@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- The connection badge is now dark yellow (#C7A100), the color dbt Studio's ClickHouse example uses. The bright yellow (#FAFF69) made the white badge text unreadable in the desktop app.
+- Tested in the dbt Studio 1.8.2 desktop app: connection screen, saved connection, Data tree, SQL editor, notebook SQL cell, dbt debug and dbt run.
+
 ## 0.1.0
 
 - ClickHouse connection: tile, form (host, port, user, password, Use HTTPS with "Trust the server certificate", database with a "List databases" picker), test, SQL Editor and Notebooks queries with Stop (`KILL QUERY` by the query's id, then the request is dropped), Data tree with the tables and views of every user database from `system.columns`, with the primary key columns.

@@ -323,7 +323,7 @@ window.rosettaStudio.define(
           descriptor,
           ui: {
             icon,
-            accentColor: "#FAFF69",
+            accentColor: "#C7A100",
             Form: ClickHouseForm,
             listDetails: (conn) =>
               `${conn.secure ? 'https' : 'http'}://${conn.host}:${conn.port || (conn.secure ? 8443 : 8123)}/${conn.database || 'default'}`,

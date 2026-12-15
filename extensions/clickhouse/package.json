@@ -3,7 +3,7 @@
   "publisher": "dbt-studio",
   "displayName": "ClickHouse",
   "description": "Adds ClickHouse as a database connection (ClickHouse Cloud, self-managed or the public playground) over the HTTP interface, with a database picker, Stop for running queries, dbt profiles (dbt-clickhouse) and Rosetta JDBC URLs.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "engines": {
     "rosettaStudio": ">=1.8.1"
   },

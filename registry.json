@@ -245,11 +245,11 @@
       "name": "clickhouse",
       "displayName": "ClickHouse",
       "description": "Adds ClickHouse as a database connection (ClickHouse Cloud, self-managed or the public playground) over the HTTP interface, with a database picker, Stop for running queries, dbt profiles (dbt-clickhouse) and Rosetta JDBC URLs.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "tier": "official",
       "category": "connection",
       "path": "extensions/clickhouse",
-      "download": "dist/dbt-studio.clickhouse-0.1.0.zip",
+      "download": "dist/dbt-studio.clickhouse-0.1.1.zip",
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
