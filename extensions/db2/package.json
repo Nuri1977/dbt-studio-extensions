@@ -3,8 +3,10 @@
   "publisher": "dbt-studio",
   "displayName": "IBM Db2",
   "description": "Adds IBM Db2 (LUW and z/OS) and IBM Db2 for i as database connections, with dbt profiles and Rosetta JDBC URLs.",
-  "version": "0.1.0",
-  "engines": { "rosettaStudio": ">=1.8.1" },
+  "version": "0.1.1",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
   "main": "main.js",
   "renderer": "renderer.js",
   "extensionDependencies": [],

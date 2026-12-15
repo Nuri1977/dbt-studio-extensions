@@ -122,6 +122,37 @@ window.rosettaStudio.define(
       caCertPath: '',
     });
 
+    // Puts the login and the env fields where Studio reads them before a dbt
+    // or Rosetta command runs (its keystore: db-user-<name>,
+    // db-password-<name>, db-token-<name>, db-<field>-<name>), the way
+    // Studio's own forms do on save. Secrets of other sign-ins are removed,
+    // so an old password is not handed to dbt after a switch to a token.
+    const storeLogin = async (secure, conn) => {
+      if (!secure) return;
+      const name = conn.name;
+      const put = async (value, set, remove) => {
+        const text = value == null ? '' : String(value);
+        if (text) await set(text, name);
+        else if (remove) await remove(name);
+      };
+      const authType = conn.authType || 'none';
+      await put(conn.username, secure.setDatabaseUsername, secure.deleteDatabaseUsername);
+      await put(
+        authType === 'password' ? conn.password : '',
+        secure.setDatabasePassword,
+        secure.deleteDatabasePassword,
+      );
+      await put(authType === 'jwt' ? conn.token : '', secure.setDatabaseToken, secure.deleteDatabaseToken);
+      if (secure.setConnectionField) {
+        const fields = { dbname: conn.catalog, schema: conn.schema };
+        for (const field of Object.keys(fields)) {
+          const value = fields[field] == null ? '' : String(fields[field]);
+          if (value) await secure.setConnectionField(field, value, name);
+          else if (secure.deleteConnectionField) await secure.deleteConnectionField(field, name);
+        }
+      }
+    };
+
     // Set by activate: how the form asks the main half for catalogs and
     // schemas.
     let ipc = null;
@@ -143,6 +174,8 @@ window.rosettaStudio.define(
       const [schemas, setSchemas] = React.useState([]);
       const [listing, setListing] = React.useState(null);
 
+      const secure = typeof studio.useSecureStorage === 'function' ? studio.useSecureStorage() : null;
+      const [isStoring, setIsStoring] = React.useState(false);
       const { data: existing = [] } = studio.useGetConnections();
       const { validateName } = studio.useConnectionNameValidation(existing, connection && connection.id);
       const nameCheck = validateName(form.name);
@@ -201,14 +234,27 @@ window.rosettaStudio.define(
         ...(authType === 'jwt' ? {} : { token: '' }),
       });
 
-      const save = (event) => {
-        event.preventDefault();
+      const save = async (event) => {
+        if (event && event.preventDefault) event.preventDefault();
         if (!nameCheck.isValid) {
           setStatus({ severity: 'error', text: nameCheck.message });
           return;
         }
-        if (connection) update({ connection: { id: connection.id, connection: toSave() } });
-        else create({ connection: toSave() });
+        const toStore = toSave();
+        setIsStoring(true);
+        try {
+          await storeLogin(secure, toStore);
+        } catch (error) {
+          setStatus({
+            severity: 'error',
+            text: `Could not store the login for dbt: ${(error && error.message) || error}`,
+          });
+          return;
+        } finally {
+          setIsStoring(false);
+        }
+        if (connection) update({ connection: { id: connection.id, connection: toStore } });
+        else create({ connection: toStore });
       };
 
       // Asks the server for its catalogs or the schemas of the catalog.
@@ -293,7 +339,7 @@ window.rosettaStudio.define(
           imageSource: icon,
           onClose: onCancel,
           onSave: save,
-          isLoading: isCreating || isUpdating,
+          isLoading: isStoring || isCreating || isUpdating,
         }),
         h(
           Mui.Box,
@@ -395,6 +441,8 @@ window.rosettaStudio.define(
       deactivate() {
         ipc = null;
       },
+      // For the tests.
+      internals: { storeLogin },
     };
   },
 );

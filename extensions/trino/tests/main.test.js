@@ -431,6 +431,7 @@ test('dbt profiles for each sign-in method', () => {
       schema: 'dbt',
       http_scheme: 'http',
       user: '{{ env_var("db-user-local") }}',
+      cert: true,
       threads: 4,
     },
   );
@@ -458,6 +459,7 @@ test('dbt profiles for each sign-in method', () => {
       http_scheme: 'https',
       user: '{{ env_var("db-user-local") }}',
       password: '{{ env_var("db-password-local") }}',
+      cert: true,
       roles: { system: 'analyst' },
       session_properties: { query_max_run_time: '4h' },
       threads: 4,
@@ -471,6 +473,7 @@ test('dbt profiles for each sign-in method', () => {
   assert.equal(jwt.jwt_token, '{{ env_var("db-token-local") }}');
   assert.equal(jwt.user, undefined);
   assert.equal(jwt.cert, false);
+  assert.equal(jwt.suppress_cert_warning, true);
   const oauth = dbtSupport.toProfileOutput(
     { host: 'h', https: true, catalog: 'c', schema: 's', authType: 'oauth', caCertPath: '/certs/ca.pem' },
     refs,

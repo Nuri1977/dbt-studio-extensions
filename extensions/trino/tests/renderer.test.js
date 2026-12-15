@@ -124,3 +124,36 @@ test('Presto offers no OAuth 2.0 sign-in', () => {
   assert.ok(!texts.includes('OAuth 2.0 in the browser'));
   assert.ok(texts.includes('User name only (no password)'));
 });
+
+test('saving puts the login where dbt reads it (Studio keystore)', async () => {
+  const { module } = load();
+  const { storeLogin } = module.internals;
+  const store = new Map();
+  const secure = {
+    setDatabaseUsername: async (value, name) => store.set(`db-user-${name}`, value),
+    deleteDatabaseUsername: async (name) => store.delete(`db-user-${name}`),
+    setDatabasePassword: async (value, name) => store.set(`db-password-${name}`, value),
+    deleteDatabasePassword: async (name) => store.delete(`db-password-${name}`),
+    setDatabaseToken: async (value, name) => store.set(`db-token-${name}`, value),
+    deleteDatabaseToken: async (name) => store.delete(`db-token-${name}`),
+    setConnectionField: async (field, value, name) => store.set(`db-${field}-${name}`, value),
+    deleteConnectionField: async (field, name) => store.delete(`db-${field}-${name}`),
+  };
+  await storeLogin(secure, {
+    name: 'trino_local', authType: 'password', username: 'nuri', password: 'pw', token: 'old', catalog: 'hive', schema: 'sales',
+  });
+  assert.deepEqual(Object.fromEntries(store), {
+    'db-user-trino_local': 'nuri',
+    'db-password-trino_local': 'pw',
+    'db-dbname-trino_local': 'hive',
+    'db-schema-trino_local': 'sales',
+  });
+  // Switching to a token removes the old password.
+  await storeLogin(secure, { name: 'trino_local', authType: 'jwt', username: '', token: 'tok', catalog: 'hive', schema: '' });
+  assert.deepEqual(Object.fromEntries(store), {
+    'db-token-trino_local': 'tok',
+    'db-dbname-trino_local': 'hive',
+  });
+  // An older Studio without the keystore hook: nothing to do, no error.
+  await storeLogin(null, { name: 'x' });
+});

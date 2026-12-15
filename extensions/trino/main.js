@@ -106,9 +106,18 @@ const dbtSupport = {
     }
     if (auth === 'password') output.password = refs.env('password');
     if (auth === 'jwt') output.jwt_token = refs.env('token');
-    if (usesHttps(conn)) {
-      if (conn.verifyTls === false) output.cert = false;
-      else if (trimmed(conn.caCertPath)) output.cert = trimmed(conn.caCertPath);
+    // Always set `cert`. Left out, dbt-trino checks its
+    // require_certificate_validation flag and prints a warning on every
+    // command, which Studio shows as a failed command.
+    if (usesHttps(conn) && conn.verifyTls === false) {
+      output.cert = false;
+      // The user turned verification off, so urllib3's warning about it on
+      // every request is noise too.
+      output.suppress_cert_warning = true;
+    } else if (usesHttps(conn) && trimmed(conn.caCertPath)) {
+      output.cert = trimmed(conn.caCertPath);
+    } else {
+      output.cert = true;
     }
     if (trimmed(conn.role)) output.roles = { system: trimmed(conn.role) };
     const properties = parseSessionProperties(conn.sessionProperties);

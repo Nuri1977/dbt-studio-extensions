@@ -100,3 +100,20 @@ test('the form shows the fields of the sign-in method', () => {
   assert.ok(fallback.includes('Managed identity client ID'));
   assert.ok(!fallback.includes('Password'));
 });
+
+test('saving puts the user name and password where dbt reads them (Studio keystore)', async () => {
+  const { module } = load();
+  const { storeLogin } = module.internals;
+  const store = new Map();
+  const secure = {
+    setDatabaseUsername: async (value, name) => store.set(`db-user-${name}`, value),
+    deleteDatabaseUsername: async (name) => store.delete(`db-user-${name}`),
+    setDatabasePassword: async (value, name) => store.set(`db-password-${name}`, value),
+    deleteDatabasePassword: async (name) => store.delete(`db-password-${name}`),
+  };
+  await storeLogin(secure, { name: 'local', username: 'sa', password: 'pw' });
+  assert.deepEqual(Object.fromEntries(store), { 'db-user-local': 'sa', 'db-password-local': 'pw' });
+  await storeLogin(secure, { name: 'local', username: 'sa', password: '' });
+  assert.deepEqual(Object.fromEntries(store), { 'db-user-local': 'sa' });
+  await storeLogin(null, { name: 'local' });
+});

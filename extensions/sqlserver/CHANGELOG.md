@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Saving the form now puts the user name and password in Studio's keystore, where Studio reads them before a dbt or Rosetta command. Before, every dbt command failed with "Env var required but not provided: db-user-<name>" until the login was added by hand.
+
 ## 0.1.1
 
 - dbt profiles now use the `mssql-python` backend by default, which needs no ODBC driver on the computer. Naming an ODBC driver in the advanced settings switches the profile to `pyodbc` with that driver.

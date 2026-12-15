@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Saving the form now puts the user name, password or token, the catalog and the schema in Studio's keystore, where Studio reads them before a dbt or Rosetta command. Before, every dbt command failed with "Env var required but not provided: db-user-<name>" until the login was added by hand.
+- The dbt profile always sets `cert` (`true`, a CA file, or `false` with `suppress_cert_warning`). Without it dbt-trino printed its certificate-validation warning on every command, and Studio showed a passing `dbt debug` as "Command failed".
+
 ## 0.1.0
 
 - Trino connection, also for Starburst Enterprise, Starburst Galaxy and Presto: tile, form, test, SQL Editor and Notebooks queries with Stop (the query is cancelled on the server too), Data tree of the connection's catalog.

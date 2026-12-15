@@ -8,6 +8,19 @@ window.rosettaStudio.define(
   (React, Mui, Router, studio) => {
     const h = React.createElement;
 
+    // Writes the user name and password to Studio's keystore under the
+    // connection's name (an empty one is removed), so dbt finds them.
+    const storeLogin = async (secure, conn) => {
+      if (!secure) return;
+      const put = async (value, set, remove) => {
+        const text = value == null ? '' : String(value);
+        if (text) await set(text, conn.name);
+        else if (remove) await remove(conn.name);
+      };
+      await put(conn.username, secure.setDatabaseUsername, secure.deleteDatabaseUsername);
+      await put(conn.password, secure.setDatabasePassword, secure.deleteDatabasePassword);
+    };
+
     // The same facts as in main.js.
     const descriptor = {
       type: 'sqlserver',
@@ -115,6 +128,10 @@ window.rosettaStudio.define(
       const [status, setStatus] = React.useState(null);
       const [showAdvanced, setShowAdvanced] = React.useState(false);
 
+      // Studio's keystore, where dbt reads the login (db-user-<name>,
+      // db-password-<name>). Missing on Studio builds without it.
+      const secure = typeof studio.useSecureStorage === 'function' ? studio.useSecureStorage() : null;
+      const [isStoring, setIsStoring] = React.useState(false);
       const { data: existing = [] } = studio.useGetConnections();
       const { validateName } = studio.useConnectionNameValidation(
         existing,
@@ -171,16 +188,28 @@ window.rosettaStudio.define(
         ...(authType === 'entra-default' ? { username: '', password: '' } : {}),
       });
 
-      const save = (event) => {
-        event.preventDefault();
+      const save = async (event) => {
+        if (event && event.preventDefault) event.preventDefault();
         if (!nameCheck.isValid) {
           setStatus({ severity: 'error', text: nameCheck.message });
           return;
         }
+        const toStore = toSave();
+        // Put the login where Studio reads it before a dbt or Rosetta command,
+        // as Studio's own forms do on save.
+        setIsStoring(true);
+        try {
+          await storeLogin(secure, toStore);
+        } catch (error) {
+          setStatus({ severity: 'error', text: `Could not store the login for dbt: ${(error && error.message) || error}` });
+          return;
+        } finally {
+          setIsStoring(false);
+        }
         if (connection) {
-          update({ connection: { id: connection.id, connection: toSave() } });
+          update({ connection: { id: connection.id, connection: toStore } });
         } else {
-          create({ connection: toSave() });
+          create({ connection: toStore });
         }
       };
 
@@ -218,7 +247,7 @@ window.rosettaStudio.define(
           imageSource: icon,
           onClose: onCancel,
           onSave: save,
-          isLoading: isCreating || isUpdating,
+          isLoading: isStoring || isCreating || isUpdating,
         }),
         h(
           Mui.Box,
@@ -296,6 +325,8 @@ window.rosettaStudio.define(
     };
 
     return {
+      // For the tests.
+      internals: { storeLogin },
       activate(api) {
         // The tile on the add-connection screen, the form, and how the
         // connection shows in lists. Removed again when the extension is

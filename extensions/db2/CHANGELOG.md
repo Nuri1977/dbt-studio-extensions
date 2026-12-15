@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Saving the form now puts the user name and password in Studio's keystore, where Studio reads them before a dbt or Rosetta command. Before, every dbt command failed with "Env var required but not provided: db-user-<name>" until the login was added by hand.
+
 ## 0.1.0
 
 - IBM Db2 (LUW and z/OS) and IBM Db2 for i connections: tile, form, test, SQL Editor and Notebooks queries with Stop, Data tree.
