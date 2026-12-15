@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- dbt profiles now use the `mssql-python` backend by default, which needs no ODBC driver on the computer. Naming an ODBC driver in the advanced settings switches the profile to `pyodbc` with that driver.
+- Tested against SQL Server 2022: connection test, queries, Stop, Data tree, dbt on both backends, and the JDBC URL.
+
 ## 0.1.0
 
 - Microsoft SQL Server connection (also Azure SQL Database and Azure SQL Managed Instance): tile, form, test, SQL Editor and Notebooks queries with Stop, Data tree with primary and foreign keys.

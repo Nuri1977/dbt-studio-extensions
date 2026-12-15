@@ -182,7 +182,7 @@ test('driver config for each sign-in method', () => {
 test('dbt profile with a SQL Server login keeps secrets out of the file', () => {
   assert.deepEqual(dbtSupport.toProfileOutput(conn(), refs), {
     type: 'sqlserver',
-    driver: 'ODBC Driver 18 for SQL Server',
+    backend: 'mssql-python',
     server: 'sql.example.com',
     port: 1433,
     database: 'sales',
@@ -208,6 +208,7 @@ test('dbt profile for each Entra ID method', () => {
   assert.equal(principal.tenant_id, 't-1');
   assert.equal(principal.client_id, '{{ env_var("db-user-warehouse") }}');
   assert.equal(principal.client_secret, '{{ env_var("db-password-warehouse") }}');
+  assert.equal(principal.backend, 'pyodbc');
   assert.equal(principal.driver, 'ODBC Driver 17 for SQL Server');
   assert.equal(principal.user, undefined);
   assert.equal(principal.password, undefined);
@@ -216,6 +217,9 @@ test('dbt profile for each Entra ID method', () => {
   assert.equal(fallback.authentication, 'auto');
   assert.equal(fallback.user, undefined);
   assert.equal(fallback.schema, 'dbo');
+  assert.equal(fallback.backend, 'mssql-python');
+  assert.equal(fallback.driver, undefined);
+  assert.equal(dbtSupport.toProfileOutput(conn({ odbcDriver: '  ' }), refs).backend, 'mssql-python');
 });
 
 test('a dbt profile reads back into a connection', () => {
@@ -258,6 +262,9 @@ test('a dbt profile reads back into a connection', () => {
   assert.equal(principal.encrypt, false);
   assert.equal(principal.port, 1433);
   assert.equal(dbtSupport.fromProfileOutput({ server: 'h', authentication: 'CLI' }).authType, 'entra-default');
+  // No backend means pyodbc to dbt-sqlserver, so the driver is kept.
+  assert.equal(dbtSupport.fromProfileOutput({ server: 'h' }).odbcDriver, 'ODBC Driver 18 for SQL Server');
+  assert.equal(dbtSupport.fromProfileOutput({ server: 'h', backend: 'mssql-python', driver: 'x' }).odbcDriver, '');
   assert.equal(
     dbtSupport.fromProfileOutput({ server: 'h', authentication: 'ActiveDirectoryPassword' }).authType,
     'entra-password',

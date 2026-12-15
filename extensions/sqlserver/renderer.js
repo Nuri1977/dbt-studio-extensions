@@ -79,8 +79,8 @@ window.rosettaStudio.define(
     const ADVANCED_FIELDS = [
       {
         name: 'odbcDriver',
-        label: 'ODBC driver (for dbt)',
-        helperText: 'The Microsoft ODBC driver installed on this computer',
+        label: 'ODBC driver (for dbt, optional)',
+        helperText: 'Leave empty to use mssql-python. Name an installed Microsoft ODBC driver to use pyodbc instead.',
       },
     ];
 
@@ -98,7 +98,7 @@ window.rosettaStudio.define(
       clientId: '',
       encrypt: true,
       trustServerCertificate: false,
-      odbcDriver: 'ODBC Driver 18 for SQL Server',
+      odbcDriver: '',
     });
 
     // The add / edit form. It gets the same props as Studio's own forms:
@@ -276,7 +276,7 @@ window.rosettaStudio.define(
           h(
             Mui.Alert,
             { key: 'driver-note', severity: 'info' },
-            'Studio connects on its own. dbt needs the dbt-sqlserver adapter (Settings > dbt Core) and Microsoft ODBC Driver 18 for SQL Server on this computer.',
+            'Studio connects on its own. dbt also needs the dbt-sqlserver adapter (Settings > dbt Core) and the mssql-python package in the same Python environment.',
           ),
           status && h(Mui.Alert, { key: 'status', severity: status.severity }, status.text),
           h(

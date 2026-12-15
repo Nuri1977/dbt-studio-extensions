@@ -46,15 +46,31 @@ const isTemplated = (value) => typeof value === 'string' && value.includes('{{')
 
 // ------------------------------------------------------------------ dbt
 
-// The community adapter `dbt-sqlserver` (type `sqlserver`). It connects
-// through Microsoft's ODBC driver, which the user installs. The v2 (Rust)
-// engine has no SQL Server adapter, so dbt runs on the v1 (Python) engine.
+// The community adapter `dbt-sqlserver` (type `sqlserver`). The plain
+// package has no way to connect by itself: it needs one of two optional
+// Python packages. By default the profile uses `mssql-python`, Microsoft's
+// driver that brings its own ODBC library, so nothing else is installed on
+// the computer. When the user names an ODBC driver (advanced settings) the
+// profile uses `pyodbc` with that driver instead. The v2 (Rust) engine has
+// no SQL Server adapter, so dbt runs on the v1 (Python) engine.
 const DBT_AUTHENTICATION = {
   'entra-password': 'ActiveDirectoryPassword',
   'entra-service-principal': 'ServicePrincipal',
   // dbt-sqlserver's `auto` tries environment, managed identity and the
   // Azure CLI, like the default credential of the Node driver.
   'entra-default': 'auto',
+};
+
+const backendOf = (conn) => {
+  const odbcDriver = typeof conn.odbcDriver === 'string' ? conn.odbcDriver.trim() : '';
+  return odbcDriver ? { backend: 'pyodbc', driver: odbcDriver } : { backend: 'mssql-python' };
+};
+
+// dbt-sqlserver uses pyodbc when a profile names no backend.
+const odbcDriverOf = (output) => {
+  const backend = String(output.backend || 'pyodbc').toLowerCase();
+  if (backend !== 'pyodbc') return '';
+  return output.driver || DEFAULT_ODBC_DRIVER;
 };
 
 const dbtSupport = {
@@ -64,7 +80,7 @@ const dbtSupport = {
     const auth = authOf(conn);
     const output = {
       type: 'sqlserver',
-      driver: conn.odbcDriver || DEFAULT_ODBC_DRIVER,
+      ...backendOf(conn),
       server: conn.host,
       port: portOf(conn),
       database: conn.database,
@@ -104,7 +120,7 @@ const dbtSupport = {
       authType,
       encrypt: output.encrypt !== false && String(output.encrypt).toLowerCase() !== 'false',
       trustServerCertificate: output.trust_cert === true || String(output.trust_cert).toLowerCase() === 'true',
-      odbcDriver: output.driver || DEFAULT_ODBC_DRIVER,
+      odbcDriver: odbcDriverOf(output),
     };
     if (output.tenant_id && !isTemplated(output.tenant_id)) result.tenantId = output.tenant_id;
     if (username && !isTemplated(username)) result.username = username;
