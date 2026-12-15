@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-impala-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/hive-driver.js: the hive-driver package (HiveServer2 over Thrift) and its dependencies in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "hive-driver": "1.0.1"
+  }
+}

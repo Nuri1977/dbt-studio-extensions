@@ -1,0 +1,18 @@
+{
+  "name": "druid",
+  "publisher": "dbt-studio",
+  "displayName": "Apache Druid",
+  "description": "Adds Apache Druid (over the Druid SQL API) as a database connection, with Stop for running queries, INSERT and REPLACE as ingestion tasks, the Data tree and Rosetta JDBC URLs (Avatica). No dbt profile: there is no maintained dbt adapter for Druid.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

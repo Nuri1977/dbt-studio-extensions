@@ -1,0 +1,9 @@
+{
+  "name": "dbt-studio-cassandra-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "cassandra-driver": "4.10.0",
+    "esbuild": "0.28.2"
+  }
+}

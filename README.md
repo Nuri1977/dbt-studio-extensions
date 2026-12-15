@@ -18,7 +18,13 @@ CONTRIBUTING.md        how to add or update an extension
 
 | Extension | Id | Tier | Adds |
 |---|---|---|---|
+| [Apache Cassandra](extensions/cassandra) | `dbt-studio.cassandra` | official | Apache Cassandra connections (CQL, bundled DataStax driver), with a keyspace picker, key columns in the Data tree and Rosetta JDBC URLs; no dbt profile (no maintained dbt adapter) |
 | [Apache Doris](extensions/doris) | `dbt-studio.doris` | official | Apache Doris connections over the MySQL protocol, with a database picker, dbt profiles (dbt-doris) and Rosetta JDBC URLs |
+| [Apache Druid](extensions/druid) | `dbt-studio.druid` | official | Apache Druid connections over the Druid SQL API, with Stop, INSERT and REPLACE as ingestion tasks and Rosetta JDBC URLs; no dbt profile (no maintained dbt adapter) |
+| [Apache Hive](extensions/hive) | `dbt-studio.hive` | official | Apache Hive connections through HiveServer2 (binary or HTTP transport), with a schema picker, Stop for running queries, dbt profiles (dbt-hive) and Rosetta JDBC URLs |
+| [Apache Impala](extensions/impala) | `dbt-studio.impala` | official | Apache Impala connections (HiveServer2 protocol, binary or HTTP; NOSASL, LDAP, JWT), with a schema picker, Stop for running queries, dbt profiles (dbt-impala) and Rosetta JDBC URLs |
+| [Apache Kylin](extensions/kylin) | `dbt-studio.kylin` | official | Apache Kylin connections over the REST API, with a project picker, the Data tree and Rosetta JDBC URLs; no dbt profile (no maintained dbt adapter) |
+| [Apache Pinot](extensions/pinot) | `dbt-studio.pinot` | official | Apache Pinot connections over the Broker and Controller REST APIs, with the multi-stage engine for joins, Stop and Rosetta JDBC URLs; no dbt profile (no maintained dbt adapter) |
 | [Apache Spark](extensions/spark) | `dbt-studio.spark` | official | Apache Spark connections through the Spark Thrift Server (NONE, LDAP, NOSASL; binary or HTTP transport), with dbt profiles (dbt-spark) and Rosetta JDBC URLs |
 | [Dremio](extensions/dremio) | `dbt-studio.dremio` | official | Dremio Software and Dremio Cloud connections over the REST API (password or personal access token), with dbt profiles (dbt-dremio) and Rosetta Arrow Flight SQL JDBC URLs |
 | [Exasol](extensions/exasol) | `dbt-studio.exasol` | official | Exasol connections over the WebSocket API (TLS with certificate fingerprint), with dbt profiles (dbt-exasol) and Rosetta JDBC URLs |

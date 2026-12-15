@@ -1,0 +1,19 @@
+{
+  "name": "cassandra",
+  "publisher": "dbt-studio",
+  "displayName": "Apache Cassandra",
+  "description": "Adds Apache Cassandra (CQL over the native protocol, with the bundled DataStax Node.js driver) as a database connection, with a keyspace picker, the Data tree with key columns and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for Cassandra.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}
