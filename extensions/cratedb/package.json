@@ -3,7 +3,7 @@
   "publisher": "dbt-studio",
   "displayName": "CrateDB",
   "description": "Adds CrateDB as a database connection (CrateDB Cloud, self-hosted or Docker) over the PostgreSQL wire protocol, with a schema picker, Stop for running queries (KILL by job), dbt profiles (dbt-cratedb2) and Rosetta JDBC URLs.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "engines": {
     "rosettaStudio": ">=1.8.1"
   },

@@ -286,7 +286,7 @@ window.rosettaStudio.define(
           h(
             Mui.Alert,
             { key: 'driver-note', severity: 'info' },
-            "Studio connects on its own (the driver is inside the extension). dbt also needs the dbt-mysql adapter (Settings > dbt Core).",
+            "Studio connects on its own (the driver is inside the extension). dbt also needs the dbt-singlestore adapter (Settings > dbt Core).",
           ),
           status && h(Mui.Alert, { key: 'status', severity: status.severity }, status.text),
           h(

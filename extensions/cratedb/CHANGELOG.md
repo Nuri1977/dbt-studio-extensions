@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- The note under the form now names the right dbt adapter, dbt-cratedb2.
+- Checked in the dbt Studio 1.8.2 desktop app.
+
 ## 0.1.0
 
 - CrateDB connection: tile, form, test, SQL Editor and Notebooks queries with Stop, Data tree with tables and views of every user schema, schema picker.

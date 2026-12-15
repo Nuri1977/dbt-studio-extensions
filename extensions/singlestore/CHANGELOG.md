@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- The note under the form now names the right dbt adapter, dbt-singlestore.
+- Checked in the dbt Studio 1.8.2 desktop app.
+
 ## 0.1.0
 
 - SingleStore connection (Helios, self-managed or the Dev Image): tile, form (host, port, user, password, Use TLS, database with a "List databases" picker), test, SQL Editor and Notebooks queries with Stop (`KILL QUERY` from a second connection), Data tree with tables and views of every user database and their primary keys.
