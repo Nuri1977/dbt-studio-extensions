@@ -339,3 +339,13 @@ test('without dbt the error says how to fix it', async () => {
   await assert.rejects(resolve(td), /dbt-teradata adapter in Settings > dbt Core/);
   await assert.rejects(resolve({ ...td, pythonPath: '/no/such/python' }), /Python not found/);
 });
+
+test("notebooks: Studio's LIMIT wrapper becomes TOP", () => {
+  const { studioPaging } = main.internals;
+  const wrap = (q) => `SELECT * FROM (\n${q}\n) AS rs_result LIMIT 100001`;
+  assert.equal(studioPaging(wrap('SELECT a FROM t')), 'SELECT TOP 100001 * FROM (\nSELECT a FROM t\n) AS rs_result');
+  assert.equal(studioPaging(wrap('SELECT a FROM t ORDER BY a')), 'SELECT TOP 100001 a FROM t ORDER BY a');
+  assert.equal(studioPaging(wrap('-- hi\nSELECT DISTINCT a FROM t ORDER BY a')), '-- hi\nSELECT DISTINCT TOP 100001 a FROM t ORDER BY a');
+  assert.equal(studioPaging(wrap('SELECT a FROM t UNION SELECT b FROM u ORDER BY 1')), 'SELECT a FROM t UNION SELECT b FROM u ORDER BY 1');
+  assert.equal(studioPaging('SELECT 1'), 'SELECT 1');
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Notebooks: SQL cells now run. Studio caps a notebook query with LIMIT, which SQL Server does not have; the query is rewritten to TOP, or OFFSET/FETCH when it sorts.
+
 ## 0.1.2
 
 - Saving the form now puts the user name and password in Studio's keystore, where Studio reads them before a dbt or Rosetta command. Before, every dbt command failed with "Env var required but not provided: db-user-<name>" until the login was added by hand.

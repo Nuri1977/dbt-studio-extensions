@@ -237,7 +237,8 @@ const makeConnector = (api, deps = {}) => {
     return true;
   };
 
-  const query = async (conn, sql, ctx) => {
+  const query = async (conn, studioSql, ctx) => {
+    const sql = studioPaging(studioSql);
     try {
       const answer = await call(
         conn,
@@ -304,6 +305,7 @@ exports.activate = (api) => {
 
 // For the extension's own tests.
 exports.internals = {
+  studioPaging,
   descriptor,
   dbtSupport,
   rosettaSupport,
@@ -317,3 +319,90 @@ exports.internals = {
   TMODES,
   SSLMODES,
 };
+
+// ------------------------------------------------- Studio's notebook row cap
+// Studio's notebooks cap a SELECT with ANSI-style wrappers:
+//   SELECT * FROM (\n<query>\n) AS rs_result LIMIT <n>
+//   SELECT * FROM (<query>) AS subquery [ORDER BY ...] LIMIT <n> OFFSET <m>
+// Studio has no hook for a database to give its own form, so the query
+// function rewrites these two (and only these two) into this database's SQL.
+
+// The words of `sql` outside parentheses, strings and comments, upper case.
+function topLevelWords(sql) {
+  const words = [];
+  let depth = 0;
+  let i = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    if (c === '-' && sql[i + 1] === '-') {
+      const end = sql.indexOf('\n', i);
+      i = end < 0 ? sql.length : end;
+    } else if (c === '/' && sql[i + 1] === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      i = end < 0 ? sql.length : end + 2;
+    } else if (c === "'" || c === '"' || c === '`' || c === '[') {
+      const close = c === '[' ? ']' : c;
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === close) {
+          if (close !== ']' && sql[j + 1] === close) {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j += 1;
+      }
+      i = j + 1;
+    } else if (c === '(') {
+      depth += 1;
+      i += 1;
+    } else if (c === ')') {
+      depth -= 1;
+      i += 1;
+    } else if (/[A-Za-z_]/.test(c)) {
+      let j = i;
+      while (j < sql.length && /[A-Za-z0-9_$#@]/.test(sql[j])) j += 1;
+      if (depth === 0) words.push(sql.slice(i, j).toUpperCase());
+      i = j;
+    } else {
+      i += 1;
+    }
+  }
+  return words;
+}
+
+function clausesOf(body) {
+  const words = topLevelWords(body);
+  const has = (w) => words.includes(w);
+  const orderBy = words.some((w, k) => w === 'ORDER' && words[k + 1] === 'BY');
+  return {
+    first: words[0] || '',
+    orderBy,
+    paging: has('LIMIT') || has('OFFSET') || has('FETCH') || has('TOP') || has('SAMPLE'),
+  };
+}
+
+const ROW_CAP_WRAPPER = /^SELECT \* FROM \(\n([\s\S]*)\n\) AS rs_result LIMIT (\d+)$/;
+const PAGED_WRAPPER = /^SELECT \* FROM \(([\s\S]*)\) AS subquery( ORDER BY [\s\S]+)? LIMIT (\d+) OFFSET (\d+)$/;
+
+// Teradata has no LIMIT and no ORDER BY in a derived table: cap with TOP,
+// on the query itself when it sorts.
+function studioPaging(sql) {
+  if (typeof sql !== 'string') return sql;
+  const cap = ROW_CAP_WRAPPER.exec(sql);
+  if (!cap) return sql;
+  const [, body, n] = cap;
+  const c = clausesOf(body);
+  const words = topLevelWords(body);
+  const setOp = ['UNION', 'INTERSECT', 'EXCEPT', 'MINUS'].some((w) => words.includes(w));
+  if (c.paging || c.first === 'WITH' || setOp) return body;
+  if (c.orderBy) {
+    if (c.first !== 'SELECT') return body;
+    return body.replace(
+      /^((?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*SELECT)(\s+DISTINCT\b)?/i,
+      (all, select, distinct) => `${select}${distinct || ''} TOP ${n}`,
+    );
+  }
+  return `SELECT TOP ${n} * FROM (\n${body}\n) AS rs_result`;
+}

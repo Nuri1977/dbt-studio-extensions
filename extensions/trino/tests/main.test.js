@@ -582,3 +582,19 @@ test('activate registers the connection and the form\'s two channels', () => {
   assert.ok(registered[0].integrations['rosetta.rosetta-cli'].toJdbcUrl);
   assert.deepEqual(channels, ['trino:list-catalogs', 'trino:list-schemas']);
 });
+
+test("notebooks: the LIMIT goes on the query, so Trino keeps its ORDER BY", () => {
+  const { studioPaging } = extension.internals;
+  const wrap = (q) => `SELECT * FROM (\n${q}\n) AS rs_result LIMIT 100001`;
+  assert.equal(
+    studioPaging(wrap('SELECT a FROM t ORDER BY a DESC')),
+    'SELECT a FROM t ORDER BY a DESC\nLIMIT 100001',
+  );
+  assert.equal(studioPaging(wrap('SELECT a FROM t -- note')), 'SELECT a FROM t -- note\nLIMIT 100001');
+  assert.equal(studioPaging(wrap('SELECT a FROM t LIMIT 5')), wrap('SELECT a FROM t LIMIT 5'));
+  assert.equal(
+    studioPaging('SELECT * FROM (SELECT a FROM t) AS subquery ORDER BY a LIMIT 50 OFFSET 100'),
+    'SELECT * FROM (SELECT a FROM t) AS subquery ORDER BY a OFFSET 100 LIMIT 50',
+  );
+  assert.equal(studioPaging('SELECT 1'), 'SELECT 1');
+});

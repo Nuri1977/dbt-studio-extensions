@@ -468,3 +468,32 @@ test('helpers', () => {
   assert.equal(sameTarget(conn(), conn({ database: 'other' })), false);
   assert.equal(descriptor.sql.rules.quote, 'bracket');
 });
+
+test("notebooks: Studio's LIMIT wrappers become T-SQL", () => {
+  const { studioPaging } = extension.internals;
+  const wrap = (q) => `SELECT * FROM (\n${q}\n) AS rs_result LIMIT 100001`;
+  assert.equal(
+    studioPaging(wrap('SELECT a FROM t')),
+    'SELECT TOP (100001) * FROM (\nSELECT a FROM t\n) AS rs_result',
+  );
+  assert.equal(
+    studioPaging(wrap('SELECT a FROM t ORDER BY a DESC')),
+    'SELECT a FROM t ORDER BY a DESC\nOFFSET 0 ROWS FETCH NEXT 100001 ROWS ONLY',
+  );
+  assert.equal(studioPaging(wrap('WITH x AS (SELECT 1 AS a) SELECT a FROM x')), 'WITH x AS (SELECT 1 AS a) SELECT a FROM x');
+  assert.equal(studioPaging(wrap('SELECT TOP 5 a FROM t')), 'SELECT TOP 5 a FROM t');
+  // An ORDER BY inside a subquery or a string is not the query's own.
+  assert.equal(
+    studioPaging(wrap("SELECT a, 'ORDER BY' AS s FROM (SELECT TOP 3 a FROM t ORDER BY a) AS q")),
+    "SELECT TOP (100001) * FROM (\nSELECT a, 'ORDER BY' AS s FROM (SELECT TOP 3 a FROM t ORDER BY a) AS q\n) AS rs_result",
+  );
+  assert.equal(
+    studioPaging('SELECT * FROM (SELECT a FROM t) AS subquery ORDER BY a LIMIT 50 OFFSET 100'),
+    'SELECT * FROM (SELECT a FROM t) AS subquery ORDER BY a OFFSET 100 ROWS FETCH NEXT 50 ROWS ONLY',
+  );
+  assert.equal(
+    studioPaging('SELECT * FROM (SELECT a FROM t) AS subquery LIMIT 50 OFFSET 0'),
+    'SELECT * FROM (SELECT a FROM t) AS subquery ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 50 ROWS ONLY',
+  );
+  assert.equal(studioPaging('SELECT a FROM t'), 'SELECT a FROM t');
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Notebooks: a SQL cell's ORDER BY is kept. Studio wraps the query in a subquery with LIMIT, and Trino drops an ORDER BY inside a subquery; the LIMIT now goes on the query itself.
+
 ## 0.1.1
 
 - Saving the form now puts the user name, password or token, the catalog and the schema in Studio's keystore, where Studio reads them before a dbt or Rosetta command. Before, every dbt command failed with "Env var required but not provided: db-user-<name>" until the login was added by hand.

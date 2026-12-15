@@ -354,7 +354,8 @@ const test = async (conn) => {
   }
 };
 
-const query = async (conn, sql, ctx) => {
+const query = async (conn, studioSql, ctx) => {
+  const sql = studioPaging(studioSql);
   let cancelled = false;
   let handle = null;
   try {
@@ -572,6 +573,7 @@ exports.deactivate = () => closeAllPools();
 
 // For the extension's own tests.
 exports.internals = {
+  studioPaging,
   descriptor,
   dbtSupport,
   rosettaSupport,
@@ -589,3 +591,92 @@ exports.internals = {
     driver = fake;
   },
 };
+
+// ------------------------------------------------- Studio's notebook row cap
+// Studio's notebooks cap a SELECT with ANSI-style wrappers:
+//   SELECT * FROM (\n<query>\n) AS rs_result LIMIT <n>
+//   SELECT * FROM (<query>) AS subquery [ORDER BY ...] LIMIT <n> OFFSET <m>
+// Studio has no hook for a database to give its own form, so the query
+// function rewrites these two (and only these two) into this database's SQL.
+
+// The words of `sql` outside parentheses, strings and comments, upper case.
+function topLevelWords(sql) {
+  const words = [];
+  let depth = 0;
+  let i = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    if (c === '-' && sql[i + 1] === '-') {
+      const end = sql.indexOf('\n', i);
+      i = end < 0 ? sql.length : end;
+    } else if (c === '/' && sql[i + 1] === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      i = end < 0 ? sql.length : end + 2;
+    } else if (c === "'" || c === '"' || c === '`' || c === '[') {
+      const close = c === '[' ? ']' : c;
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === close) {
+          if (close !== ']' && sql[j + 1] === close) {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j += 1;
+      }
+      i = j + 1;
+    } else if (c === '(') {
+      depth += 1;
+      i += 1;
+    } else if (c === ')') {
+      depth -= 1;
+      i += 1;
+    } else if (/[A-Za-z_]/.test(c)) {
+      let j = i;
+      while (j < sql.length && /[A-Za-z0-9_$#@]/.test(sql[j])) j += 1;
+      if (depth === 0) words.push(sql.slice(i, j).toUpperCase());
+      i = j;
+    } else {
+      i += 1;
+    }
+  }
+  return words;
+}
+
+function clausesOf(body) {
+  const words = topLevelWords(body);
+  const has = (w) => words.includes(w);
+  const orderBy = words.some((w, k) => w === 'ORDER' && words[k + 1] === 'BY');
+  return {
+    first: words[0] || '',
+    orderBy,
+    paging: has('LIMIT') || has('OFFSET') || has('FETCH') || has('TOP') || has('SAMPLE'),
+  };
+}
+
+const ROW_CAP_WRAPPER = /^SELECT \* FROM \(\n([\s\S]*)\n\) AS rs_result LIMIT (\d+)$/;
+const PAGED_WRAPPER = /^SELECT \* FROM \(([\s\S]*)\) AS subquery( ORDER BY [\s\S]+)? LIMIT (\d+) OFFSET (\d+)$/;
+
+// T-SQL has no LIMIT. A query that sorts keeps its order with OFFSET/FETCH;
+// one that does not is capped with TOP.
+function studioPaging(sql) {
+  if (typeof sql !== 'string') return sql;
+  const cap = ROW_CAP_WRAPPER.exec(sql);
+  if (cap) {
+    const [, body, n] = cap;
+    const c = clausesOf(body);
+    if (c.paging) return body;
+    if (c.orderBy) return `${body}\nOFFSET 0 ROWS FETCH NEXT ${n} ROWS ONLY`;
+    // A WITH cannot sit inside a derived table in T-SQL.
+    if (c.first === 'WITH') return body;
+    return `SELECT TOP (${n}) * FROM (\n${body}\n) AS rs_result`;
+  }
+  const paged = PAGED_WRAPPER.exec(sql);
+  if (paged) {
+    const [, base, orderBy, n, m] = paged;
+    const order = orderBy ? orderBy.trim() : 'ORDER BY (SELECT NULL)';
+    return `SELECT * FROM (${base}) AS subquery ${order} OFFSET ${m} ROWS FETCH NEXT ${n} ROWS ONLY`;
+  }
+  return sql;
+}
