@@ -87,6 +87,10 @@ Not tested yet:
 - Exasol SaaS, a multi-node cluster, host ranges and lists (`exa1..3`; the form takes one host), OpenID tokens (only user and password are supported), virtual schemas.
 - The Rosetta CLI itself (only the JDBC URL's form was checked against Exasol's documentation).
 
+## Logo
+
+`assets/logo.*` is the Exasol logo from the exasol/pyexasol repository (Exasol's documentation theme). It is the project's trademark and is used only to name the connection.
+
 ## Development
 
 ```

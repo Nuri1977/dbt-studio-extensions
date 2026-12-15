@@ -79,6 +79,10 @@ Against the Materialize emulator v26.54.0 (`materialize/materialized`) with the 
 
 Not tested yet: Materialize Cloud (TLS, app passwords), sources and sinks from Kafka or Postgres, the Rosetta CLI itself (only the JDBC URL's form was checked).
 
+## Logo
+
+`assets/logo.*` is the Materialize logo from the MaterializeInc/materialize repository (its documentation site), resized to 256 pixels. It is the project's trademark and is used only to name the connection.
+
 ## Development
 
 ```

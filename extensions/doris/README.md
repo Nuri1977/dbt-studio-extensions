@@ -94,6 +94,10 @@ Not tested yet:
 - TLS (the test cluster has no TLS listener), external catalogs, Doris 3.x, VeloDB.
 - The Rosetta CLI itself (only the JDBC URL's form was checked).
 
+## Logo
+
+`assets/logo.*` is the Apache Doris mark from the apache/doris repository (its web UI), resized to 256 pixels. It is the project's trademark and is used only to name the connection.
+
 ## Development
 
 ```

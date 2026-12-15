@@ -89,6 +89,10 @@ Not tested yet:
 - Personal access tokens against a live server (Dremio OSS has none), Dremio Cloud, HTTPS.
 - The Rosetta CLI itself (only the JDBC URL's form was checked).
 
+## Logo
+
+`assets/logo.*` is the Dremio narwhal from the dremio/dremio-oss repository (Dremio's own UI icons). It is the project's trademark and is used only to name the connection.
+
 ## Development
 
 ```

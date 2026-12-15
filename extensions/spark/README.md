@@ -95,6 +95,10 @@ Not tested yet:
 - LDAP, TLS, token sign-in, Kyuubi, Databricks (and so dbt's `http` method), a catalog other than `spark_catalog` against a live server (unit tests only).
 - The Rosetta CLI itself (only the JDBC URL's form was checked).
 
+## Logo
+
+`assets/logo.*` is the Apache Spark logo from the apache/spark repository (the logo in Spark's own web UI). It is the project's trademark and is used only to name the connection.
+
 ## Development
 
 ```

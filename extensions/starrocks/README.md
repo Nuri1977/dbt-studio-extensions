@@ -79,6 +79,10 @@ Not tested yet:
 - TLS (the test cluster has no TLS listener), external catalogs, CelerData.
 - The Rosetta CLI itself (only the JDBC URL's form was checked).
 
+## Logo
+
+`assets/logo.*` is the StarRocks mark from the StarRocks/starrocks repository (its documentation site). It is the project's trademark and is used only to name the connection.
+
 ## Development
 
 ```

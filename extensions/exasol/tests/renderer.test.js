@@ -69,9 +69,9 @@ test('registers the tile with the same descriptor as the main half', () => {
   assert.equal(registered.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(registered[0].descriptor)), JSON.parse(JSON.stringify(mainDescriptor)));
   const { ui } = registered[0];
-  assert.match(ui.icon, /^data:image\/png;base64,/);
+  assert.match(ui.icon, /^data:image\/svg\+xml;base64,/);
   assert.equal(
-    Buffer.from(ui.icon.split(',')[1], 'base64').equals(fs.readFileSync(path.join(__dirname, '..', 'assets', 'logo.png'))),
+    Buffer.from(ui.icon.split(',')[1], 'base64').equals(fs.readFileSync(path.join(__dirname, '..', 'assets', 'logo.svg'))),
     true,
   );
   assert.equal(ui.listDetails({ host: 'h', port: 8563, schema: 'DEMO' }), 'h:8563/DEMO');
