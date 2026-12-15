@@ -1,0 +1,100 @@
+# Live database tests
+
+Every extension has two kinds of tests:
+
+- **Unit tests** (`tests/*.test.js`), run by `npm test` and in CI. They need no database.
+- **Live tests** (`tests/live.js`), run by `npm run test:live`. They talk to a real server.
+
+A live test does what a person does in DBT Studio with that connection:
+
+1. creates a small check table (`live_orders`, two rows, one of them a 64-bit id that must come back exact),
+2. presses **Test Connection**,
+3. runs a query and checks the typed rows,
+4. runs a notebook cell (Studio wraps it in its row-cap query),
+5. runs a bad query and checks the error is clear,
+6. finds the check table in the Data tree (schema extraction),
+7. calls the connection form's pickers (catalogs, schemas, projects...),
+8. runs `dbt debug` with the profile the extension writes, when a dbt adapter exists for that database and is installed,
+9. drops what it created.
+
+When a database is not configured or not reachable, its tests are **skipped**, never failed.
+Settings come only from environment variables. No password is stored in a test.
+
+## Running
+
+```sh
+npm run test:live                    # every extension, settings from your shell
+npm run test:live -- trino hive      # only these
+npm run test:live:local              # settings for the local servers below
+node --test extensions/trino/tests/live.js   # one extension, full output
+```
+
+For `dbt debug`, put dbt and the adapter on `PATH`, or point `LIVE_DBT` (or `<PREFIX>_DBT`,
+such as `DB2_DBT`) at the `dbt` program of a virtualenv that has the adapter.
+Without it that one test is skipped.
+
+## Local servers (Docker)
+
+`compose.yml` has one profile per database. Start one, run its tests, stop it:
+
+```sh
+docker compose -f scripts/live/compose.yml --profile trino up -d
+npm run test:live:local -- trino
+docker compose -f scripts/live/compose.yml --profile trino down -v
+```
+
+| Extension | Profile | First start | Notes |
+|---|---|---|---|
+| Trino | `trino` | ~20 s | memory catalog |
+| StarRocks | `starrocks` | ~1 min | all-in-one image |
+| Apache Doris | `doris` | ~1 min | FE + BE, MySQL port 9031 here |
+| Materialize | `materialize` | ~20 s | emulator image |
+| Dremio | `dremio` | ~1 min | then run `node scripts/live/setup.mjs dremio` once (makes the first user and the `studio_live` space) |
+| Exasol | `exasol` | ~3 min | needs `privileged` |
+| Apache Spark | `spark` | ~40 s | Thrift server on 10001 |
+| Apache Hive | `hive` | ~1 min | HiveServer2 |
+| Apache Impala | `impala` | ~1 min | quickstart cluster (HMS, catalogd, statestored, impalad) |
+| Apache Druid | `druid` | ~2 min | small cluster; ingestion takes up to 2 min |
+| Apache Pinot | `pinot` | ~2 min | batch quickstart, reads its `baseballStats` table |
+| Apache Cassandra | `cassandra` | ~1 min | |
+| Apache Kylin | `kylin` | ~5 min | standalone image, needs ~10 GB of memory |
+| SQL Server | `sqlserver` | ~30 s | Developer edition: you accept its license by setting `SQLSERVER_ACCEPT_EULA=Y` yourself |
+| IBM Db2 | `db2` | ~5 min | Community edition: you accept its license by setting `DB2_ACCEPT_LICENSE=accept` yourself; needs Python with `ibm_db` (`DB2_PYTHON`) |
+
+`local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
+
+Teradata and Microsoft Fabric have no local image. Their tests run only against an account you
+point them at, and skip otherwise.
+
+## Settings per database
+
+Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
+
+| Extension | Prefix | Variables |
+|---|---|---|
+| Trino | `TRINO` | HOST, PORT, USER, PASSWORD, HTTPS, VERIFY_TLS, SERVER |
+| SQL Server | `SQLSERVER` | HOST, PORT, USER, PASSWORD (required), ENCRYPT, TRUST_CERT |
+| IBM Db2 | `DB2` | HOST, PORT, DATABASE, USER, PASSWORD (required), PYTHON (required), DBT |
+| Teradata | `TERADATA` | HOST, PORT, DATABASE, USER, PASSWORD, PYTHON (all required but PORT/DATABASE), LOGMECH, TMODE, SSLMODE |
+| Microsoft Fabric | `FABRIC` | HOST, DATABASE, TENANT_ID, USER, PASSWORD (required: a service principal's client id and secret), PORT, SCHEMA, AUTH |
+| Apache Spark | `SPARK` | HOST, PORT, USER, PASSWORD |
+| StarRocks | `STARROCKS` | HOST, PORT, USER, PASSWORD, SSL |
+| Dremio | `DREMIO` | HOST, PORT, USER, PASSWORD (both required), HTTPS |
+| Materialize | `MATERIALIZE` | HOST, PORT, USER, PASSWORD, DATABASE, CLUSTER, SSLMODE |
+| Apache Doris | `DORIS` | HOST, PORT, USER, PASSWORD, SSL |
+| Exasol | `EXASOL` | HOST, PORT, USER, PASSWORD (required), ENCRYPTION, VERIFY_CERTIFICATE, FINGERPRINT |
+| Apache Hive | `HIVE` | HOST, PORT, USER, PASSWORD (LDAP when set) |
+| Apache Impala | `IMPALA` | HOST, PORT, USER, PASSWORD (LDAP when set) |
+| Apache Druid | `DRUID` | HOST, PORT, USER, PASSWORD, HTTPS |
+| Apache Pinot | `PINOT` | HOST, PORT (broker), CONTROLLER_HOST, CONTROLLER_PORT, USER, PASSWORD, HTTPS |
+| Apache Cassandra | `CASSANDRA` | HOST, PORT, USER, PASSWORD, DATA_CENTER |
+| Apache Kylin | `KYLIN` | HOST, PORT, USER, PASSWORD (required), HTTPS, TABLE (a table to find in the Data tree, default SSB.CUSTOMER) |
+
+The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
+server or a scratch schema, not at production data. Pinot and Kylin only read.
+
+## Public servers
+
+The tests read the same variables for any server, so a free hosted or public database works
+the same way. As of December 2026 we found no free public endpoint for these 17 databases that
+works without signing up, so the local images are the default.
