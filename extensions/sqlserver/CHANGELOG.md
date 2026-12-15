@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- The connection tile and the saved connection now show Microsoft's SQL Server logo, the same image Studio uses for its built-in SQL Server connection.
+
 ## 0.1.3
 
 - Notebooks: SQL cells now run. Studio caps a notebook query with LIMIT, which SQL Server does not have; the query is rewritten to TOP, or OFFSET/FETCH when it sorts.

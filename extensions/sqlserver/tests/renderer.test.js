@@ -64,7 +64,7 @@ test('registers the tile with the same descriptor as the main half', () => {
   assert.equal(registered.length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(registered[0].descriptor)), JSON.parse(JSON.stringify(mainDescriptor)));
   const { ui } = registered[0];
-  assert.match(ui.icon, /^data:image\/svg\+xml/);
+  assert.match(ui.icon, /^data:image\/png;base64,/);
   assert.equal(ui.listDetails({ host: 'h', port: 1433, database: 'db', schema: 'dbo' }), 'h:1433/db (dbo)');
   assert.deepEqual([...ui.envFields], ['dbname', 'schema']);
   assert.equal(ui.envFieldValue({ database: 'sales' }, 'dbname'), 'sales');

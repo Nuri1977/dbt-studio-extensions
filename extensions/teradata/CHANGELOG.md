@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- The connection tile and the saved connection now show Teradata's own logo mark, from Teradata's Covalent icon set.
+
 ## 0.1.2
 
 - Notebooks: Studio caps a notebook query with LIMIT, which Teradata does not have; the query is rewritten to TOP.

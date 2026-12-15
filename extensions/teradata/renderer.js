@@ -31,16 +31,8 @@ window.rosettaStudio.define(
 
     const COLOR = '#F37440';
 
-    // A plain database icon with the name under it (not Teradata's logo).
-    const icon = `data:image/svg+xml;utf8,${encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">' +
-        `<g fill="none" stroke="${COLOR}" stroke-width="3">` +
-        '<ellipse cx="24" cy="9" rx="15" ry="5"/>' +
-        '<path d="M9 9v18c0 2.8 6.7 5 15 5s15-2.2 15-5V9"/>' +
-        '<path d="M9 18c0 2.8 6.7 5 15 5s15-2.2 15-5"/></g>' +
-        `<text x="24" y="45" text-anchor="middle" font-family="Arial,sans-serif" ` +
-        `font-size="12" font-weight="700" fill="${COLOR}">TD</text></svg>`,
-    )}`;
+    // Teradata's logo mark, from Teradata's own Covalent icon set (github.com/Teradata/covalent, libs/icons/svgs/teradata.svg), in Teradata orange (#F37440).
+    const icon = 'data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjRjM3NDQwIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMyAxYTIgMiAwIDAgMC0yIDJ2MThhMiAyIDAgMCAwIDIgMmgxOGEyIDIgMCAwIDAgMi0yVjNhMiAyIDAgMCAwLTItMkgzWm00LjcwNyA0LjE3NHY5LjI4M2MwIDIuNjc4IDEuMzIgMy45MTMgNC4xNSAzLjkxNWgxLjcwNHYtMi40NDdoLTEuNzAzYy0uODA5IDAtMS4zODQtLjM2MS0xLjM4NC0xLjQ2OHYtNC4yODFoMy4wOXYtMi40NWgtMy4wOVY1LjE3NEg3LjcwN1ptNy40NTQgMTAuOTQ1YTEuNDY4IDEuNDY4IDAgMSAwIDIuMDc2IDIuMDc2IDEuNDY4IDEuNDY4IDAgMCAwLTIuMDc2LTIuMDc2WiIvPjwvc3ZnPg==';
 
     const option = (value, label) => ({ value, label: label || value });
 

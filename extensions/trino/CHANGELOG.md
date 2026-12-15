@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- The connection tile and the saved connection now show Trino's own logo, from the Trino project's logo set.
+
 ## 0.1.2
 
 - Notebooks: a SQL cell's ORDER BY is kept. Studio wraps the query in a subquery with LIMIT, and Trino drops an ORDER BY inside a subquery; the LIMIT now goes on the query itself.
