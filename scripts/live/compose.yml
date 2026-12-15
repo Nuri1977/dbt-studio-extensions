@@ -285,6 +285,45 @@ services:
       nofile: { soft: 65536, hard: 65536 }
     ports: ['5433:5433']
 
+  cratedb:
+    profiles: [cratedb]
+    image: crate:6.1  # tested with 6.1.6
+    command: ['-Cdiscovery.type=single-node']
+    environment:
+      CRATE_HEAP_SIZE: 512M
+    ports: ['5435:5432']
+
+  greenplum:
+    profiles: [greenplum]
+    image: woblerr/greenplum:6.27.1
+    environment:
+      GREENPLUM_PASSWORD: studio_test
+    ports: ['5434:5432']
+
+  risingwave:
+    profiles: [risingwave]
+    image: risingwavelabs/risingwave:v3.0.6-82a6d930
+    command: ['single_node']
+    ports: ['4566:4566']
+
+  # Firebolt Core is published on ghcr.io only.
+  firebolt:
+    profiles: [firebolt]
+    image: ghcr.io/firebolt-db/firebolt-core:preview-rc
+    ulimits:
+      memlock: 8589934592
+    security_opt: ['seccomp=unconfined']
+    ports: ['3473:3473']
+
+  # Pulling the SingleStore Dev Image means agreeing to the SingleStore Free
+  # Tier License Agreement: start this profile only if you agree to it.
+  singlestore:
+    profiles: [singlestore]
+    image: ghcr.io/singlestore-labs/singlestoredb-dev:latest
+    environment:
+      ROOT_PASSWORD: ${SINGLESTORE_PASSWORD:-}
+    ports: ['3307:3306']
+
 networks:
   doris:
     ipam:

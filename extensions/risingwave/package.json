@@ -1,0 +1,19 @@
+{
+  "name": "risingwave",
+  "publisher": "dbt-studio",
+  "displayName": "RisingWave",
+  "description": "Adds RisingWave as a database connection (RisingWave Cloud, self-hosted or Docker) over the PostgreSQL protocol, with materialized views in the Data tree, a schema picker, Stop for running queries, dbt profiles (dbt-risingwave) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

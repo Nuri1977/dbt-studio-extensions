@@ -58,6 +58,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | Apache Pinot | `pinot` | ~2 min | batch quickstart, reads its `baseballStats` table |
 | Apache Cassandra | `cassandra` | ~1 min | |
 | Apache Kylin | `kylin` | ~5 min | standalone image, needs ~10 GB of memory |
+| CrateDB | `cratedb` | ~20 s | PostgreSQL port on 5435 here |
+| Greenplum | `greenplum` | ~1 min | single node, user `gpadmin`, port 5434 here |
+| RisingWave | `risingwave` | ~20 s | single node |
+| Amazon Athena | `trino` | ~20 s | no AWS: run `node scripts/live/athena-trino-shim.cjs` too (the Athena API on 127.0.0.1:4599, SQL on Trino). It does not check AWS keys, IAM, S3, Glue or Athena's own SQL; `dbt run` needs real AWS |
+| Firebolt | `firebolt` | ~30 s | Firebolt Core, from ghcr.io |
+| SingleStore | `singlestore` | ~1 min | Dev Image from ghcr.io; pulling it means agreeing to the SingleStore Free Tier License Agreement. Set `SINGLESTORE_PASSWORD` |
 | SQL Server | `sqlserver` | ~30 s | Developer edition: you accept its license by setting `SQLSERVER_ACCEPT_EULA=Y` yourself |
 | IBM Db2 | `db2` | ~5 min | Community edition: you accept its license by setting `DB2_ACCEPT_LICENSE=accept` yourself; needs Python with `ibm_db` (`DB2_PYTHON`) |
 | ClickHouse | `clickhouse` | ~10 s | HTTP port 8123 |
