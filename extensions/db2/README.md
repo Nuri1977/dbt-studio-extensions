@@ -53,7 +53,7 @@ There was no Db2 server where this was built. The tests run the real bridge agai
 ## Development
 
 ```
-npm test          # from this folder: node --test tests/
+npm test          # from this folder: node --test
 npm run pack -- db2   # from the repository root: builds dist/dbt-studio.db2-<version>.zip
 ```
 

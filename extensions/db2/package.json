@@ -11,6 +11,6 @@
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test"
   }
 }

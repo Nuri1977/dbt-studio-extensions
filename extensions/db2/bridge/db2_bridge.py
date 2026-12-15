@@ -119,10 +119,15 @@ def _connect_luw(conn):
         parts.append(("SSLServerCertificate", conn.get("sslServerCertificate")))
     if conn.get("schema"):
         parts.append(("CURRENTSCHEMA", str(conn["schema"]).upper()))
+    extras = []
     for extra in str(conn.get("extraOptions") or "").split(";"):
         if "=" in extra:
             key, value = extra.split("=", 1)
-            parts.append((key.strip(), value.strip()))
+            extras.append((key.strip(), value.strip()))
+    # Give up on an unreachable server after 30 s, unless the user said.
+    if not any(key.upper() == "CONNECTTIMEOUT" for key, _ in extras):
+        extras.append(("ConnectTimeout", 30))
+    parts.extend(extras)
 
     connection = ibm_db_dbi.connect(_conn_string(parts), "", "")
     connection.set_autocommit(True)
@@ -133,6 +138,12 @@ def _connect_ibmi(conn):
     try:
         import pyodbc  # noqa: WPS433
     except ImportError as error:
+        if "libodbc" in str(error):
+            raise BridgeError(
+                "pyodbc is installed but this computer has no ODBC driver "
+                "manager (unixODBC). Install unixODBC and the IBM i Access "
+                f"ODBC Driver from IBM. ({error})"
+            )
         raise BridgeError(
             "The pyodbc Python package is not installed in this Python "
             f"({sys.executable}). Install the dbt-db2fori adapter in "

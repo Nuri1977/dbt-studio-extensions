@@ -11,7 +11,7 @@ for (const name of fs.readdirSync(extensions)) {
   const tests = path.join(extensions, name, 'tests');
   if (!fs.existsSync(tests)) continue;
   console.log(`\n# ${name}`);
-  const result = spawnSync(process.execPath, ['--test', 'tests/'], {
+  const result = spawnSync(process.execPath, ['--test'], {
     cwd: path.join(extensions, name),
     stdio: 'inherit',
   });
