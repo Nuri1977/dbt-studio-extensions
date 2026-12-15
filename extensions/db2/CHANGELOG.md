@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Whole numbers past 2^53 (a BIGINT such as 9007199254740993) now show exactly in query results and notebooks. Before, they came back rounded to the nearest double.
+
 ## 0.1.2
 
 - The Db2 and Db2 for i tiles and saved connections now show the IBM DB2 logo.

@@ -62,10 +62,17 @@ def _split_names(text):
     return [name.strip().upper() for name in str(text).split(",") if name.strip()]
 
 
+MAX_SAFE_INTEGER = 2 ** 53 - 1
+
+
 def _json_value(value):
     """A cell as something JSON can carry, without losing precision."""
-    if value is None or isinstance(value, (bool, int, str)):
+    if value is None or isinstance(value, (bool, str)):
         return value
+    if isinstance(value, int):
+        # JSON numbers become JavaScript doubles: past 2^53 a BIGINT would come
+        # back rounded (9007199254740993 as ...992), so those go as exact text.
+        return value if -MAX_SAFE_INTEGER <= value <= MAX_SAFE_INTEGER else str(value)
     if isinstance(value, float):
         return value if value == value and value not in (float("inf"), float("-inf")) else str(value)
     if isinstance(value, decimal.Decimal):

@@ -38,6 +38,7 @@ Without it that one test is skipped.
 `compose.yml` has one profile per database. Start one, run its tests, stop it:
 
 ```sh
+set -a; . scripts/live/local.env; set +a   # the containers read their passwords from here too
 docker compose -f scripts/live/compose.yml --profile trino up -d
 npm run test:live:local -- trino
 docker compose -f scripts/live/compose.yml --profile trino down -v

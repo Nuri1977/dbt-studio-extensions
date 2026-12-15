@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Whole numbers past 2^53 (a BIGINT such as 9007199254740993) now show exactly in query results and notebooks. Before, they came back rounded to the nearest double.
+
 ## 0.1.3
 
 - The connection tile and the saved connection now show Teradata's own logo mark, from Teradata's Covalent icon set.
