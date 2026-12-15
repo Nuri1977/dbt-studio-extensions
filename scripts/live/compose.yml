@@ -11,6 +11,8 @@
 # only when you accept the license yourself, by setting SQLSERVER_ACCEPT_EULA=Y
 # or DB2_ACCEPT_LICENSE=accept in your shell; without it they refuse to start.
 #
+# YugabyteDB and Vertica both use port 5433: start one at a time.
+#
 # Teradata and Microsoft Fabric have no container: their tests need an account.
 
 name: studio-live
@@ -232,6 +234,56 @@ services:
       DB2INST1_PASSWORD: ${DB2_PASSWORD:-}
       DBNAME: testdb
     ports: ['50000:50000']
+
+  clickhouse:
+    profiles: [clickhouse]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: studio
+      CLICKHOUSE_PASSWORD: studio_test
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    ports: ['8123:8123']
+
+  mariadb:
+    profiles: [mariadb]
+    image: mariadb:11.8
+    environment:
+      MARIADB_ROOT_PASSWORD: studio_test
+    ports: ['3306:3306']
+
+  cockroachdb:
+    profiles: [cockroachdb]
+    image: cockroachdb/cockroach:v25.4.1
+    command: ['start-single-node', '--insecure']
+    ports: ['26257:26257']
+
+  yugabytedb:
+    profiles: [yugabytedb]
+    image: yugabytedb/yugabyte:latest  # tested with 2026.1.3.2
+    command: ['bin/yugabyted', 'start', '--background=false']
+    ports: ['5433:5433']
+
+  timescaledb:
+    profiles: [timescaledb]
+    image: timescale/timescaledb:latest-pg17  # tested with 2.32.3 on PostgreSQL 17.12
+    environment:
+      POSTGRES_USER: studio
+      POSTGRES_PASSWORD: studio_test
+      POSTGRES_DB: demo
+    ports: ['5432:5432']
+
+  # Vertica Community Edition checks for an open-file limit of 32768 or more.
+  # On a host that refuses the ulimit below, see scripts/live/README.md.
+  vertica:
+    profiles: [vertica]
+    image: molo17/vertica-ce:24.1.0-0
+    environment:
+      VERTICA_DB_NAME: VMart
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    ports: ['5433:5433']
 
 networks:
   doris:

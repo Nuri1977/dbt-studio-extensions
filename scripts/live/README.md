@@ -60,6 +60,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | Apache Kylin | `kylin` | ~5 min | standalone image, needs ~10 GB of memory |
 | SQL Server | `sqlserver` | ~30 s | Developer edition: you accept its license by setting `SQLSERVER_ACCEPT_EULA=Y` yourself |
 | IBM Db2 | `db2` | ~5 min | Community edition: you accept its license by setting `DB2_ACCEPT_LICENSE=accept` yourself; needs Python with `ibm_db` (`DB2_PYTHON`) |
+| ClickHouse | `clickhouse` | ~10 s | HTTP port 8123 |
+| MariaDB | `mariadb` | ~10 s | |
+| CockroachDB | `cockroachdb` | ~10 s | single node, insecure |
+| YugabyteDB | `yugabytedb` | ~1 min | YSQL on 5433 |
+| TimescaleDB | `timescaledb` | ~10 s | PostgreSQL 17 image |
+| Vertica | `vertica` | ~2 min | Community Edition; needs an open-file limit of 32768 or more (if Docker refuses the `ulimits` setting, raise the limit on the host first) |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -89,6 +95,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | Apache Pinot | `PINOT` | HOST, PORT (broker), CONTROLLER_HOST, CONTROLLER_PORT, USER, PASSWORD, HTTPS |
 | Apache Cassandra | `CASSANDRA` | HOST, PORT, USER, PASSWORD, DATA_CENTER |
 | Apache Kylin | `KYLIN` | HOST, PORT, USER, PASSWORD (required), HTTPS, TABLE (a table to find in the Data tree, default SSB.CUSTOMER) |
+| ClickHouse | `CLICKHOUSE` | HOST, PORT, USER, PASSWORD, SECURE, TRUST_CERT, DATABASE, READONLY |
+| MariaDB | `MARIADB` | HOST, PORT, USER, PASSWORD, DATABASE, SSL, TRUST_CERT |
+| CockroachDB | `COCKROACHDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE |
+| YugabyteDB | `YUGABYTEDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE |
+| TimescaleDB | `TIMESCALEDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE |
+| Vertica | `VERTICA` | HOST, PORT, DATABASE, USER, PASSWORD, SCHEMA, SSLMODE |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.
@@ -96,5 +108,13 @@ server or a scratch schema, not at production data. Pinot and Kylin only read.
 ## Public servers
 
 The tests read the same variables for any server, so a free hosted or public database works
-the same way. As of December 2026 we found no free public endpoint for these 17 databases that
+the same way. As of December 2026 we found no free public endpoint for the first 17 databases that
 works without signing up, so the local images are the default.
+
+ClickHouse is the exception: its public playground is read-only, so set `CLICKHOUSE_READONLY`
+and the tests read computed rows instead of making a table:
+
+```sh
+CLICKHOUSE_HOST=play.clickhouse.com CLICKHOUSE_PORT=443 CLICKHOUSE_SECURE=true \
+CLICKHOUSE_USER=explorer CLICKHOUSE_READONLY=true npm run test:live -- clickhouse
+```
