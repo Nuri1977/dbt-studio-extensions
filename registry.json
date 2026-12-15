@@ -43,6 +43,20 @@
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.trino",
+      "name": "trino",
+      "displayName": "Trino, Starburst and Presto",
+      "description": "Adds Trino, Starburst Enterprise, Starburst Galaxy and Presto as a database connection over their HTTP API (no driver to install), with password, JWT and OAuth 2.0 sign-in, catalog and schema pickers, dbt profiles (dbt-trino) and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/trino",
+      "download": "dist/dbt-studio.trino-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
     }
   ]
 }
