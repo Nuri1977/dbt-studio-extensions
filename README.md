@@ -1,0 +1,67 @@
+# dbt Studio Extensions
+
+Extensions for [Rosetta DBT Studio](https://github.com/rosettadb/dbt-studio), and the registry that lists them.
+
+An extension adds to Studio without changing Studio's code: a database connection, a screen, a panel, tools for the AI agent. How to build one is in Studio's [extension guide](https://github.com/rosettadb/dbt-studio/blob/dev/docs/extensions/GUIDE.md).
+
+## What is here
+
+```
+registry.json          the index: every extension, its version, tier and download
+extensions/<name>/     one folder per extension (package.json + main.js / renderer.js)
+dist/                  the installable .zip of each released version
+scripts/               validate the registry, pack an extension
+CONTRIBUTING.md        how to add or update an extension
+```
+
+## Extensions
+
+| Extension | Id | Tier | Adds |
+|---|---|---|---|
+| [IBM Db2](extensions/db2) | `dbt-studio.db2` | official | IBM Db2 (LUW, z/OS) and Db2 for i connections, with dbt profiles and Rosetta JDBC URLs |
+
+The full list, with versions and download links, is [`registry.json`](registry.json).
+
+## Installing an extension
+
+1. Download the extension's `.zip` from `dist/` (or the `download` link in `registry.json`).
+2. In Studio, open **Settings → Extensions** and choose **Install from file**.
+3. Switch it on. Some extensions say in their README what else to install (a dbt adapter, a driver).
+
+An extension runs with the same access as Studio itself. Install only what you trust.
+
+## Tiers
+
+- **official**: built or adopted by the Studio core team, reviewed and kept working with new Studio releases.
+- **community**: contributed by others and reviewed by the core team before it is listed. Maintained by its author.
+
+## The registry file
+
+`registry.json` has one entry per extension:
+
+```json
+{
+  "id": "dbt-studio.db2",
+  "name": "db2",
+  "displayName": "IBM Db2",
+  "description": "...",
+  "version": "0.1.0",
+  "tier": "official",
+  "category": "connection",
+  "path": "extensions/db2",
+  "download": "dist/dbt-studio.db2-0.1.0.zip",
+  "studio": ">=1.8.1",
+  "author": "...",
+  "repository": "https://github.com/..."
+}
+```
+
+`id`, `version`, `displayName` and `studio` must match the extension's `package.json` (`publisher.name`, `version`, `displayName`, `engines.rosettaStudio`). `npm run validate` checks this, and CI runs it on every pull request.
+
+## Commands
+
+```
+npm run validate        check registry.json against every extension's package.json
+npm run pack -- db2     build dist/<id>-<version>.zip from extensions/db2
+npm test                run every extension's tests
+```

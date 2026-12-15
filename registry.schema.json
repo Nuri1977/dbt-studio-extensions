@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "dbt Studio extension registry",
+  "type": "object",
+  "required": ["schemaVersion", "extensions"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "displayName", "description", "version", "tier", "category", "path", "download", "studio"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "displayName": { "type": "string" },
+          "description": { "type": "string" },
+          "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+          "tier": { "enum": ["official", "community"] },
+          "category": { "enum": ["connection", "screen", "agent", "file-view", "tool", "other"] },
+          "path": { "type": "string" },
+          "download": { "type": "string" },
+          "studio": { "type": "string" },
+          "author": { "type": "string" },
+          "repository": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,16 @@
+# Contributing an extension
+
+1. Fork the repository and add your extension under `extensions/<name>/`, with a `package.json` manifest (see Studio's [extension guide](https://github.com/rosettadb/dbt-studio/blob/dev/docs/extensions/GUIDE.md)) and a `README.md` that says what it adds and what the user must install.
+2. Add an entry for it to `registry.json`, with `tier: "community"`. Only the core team sets `official`.
+3. Run `npm run pack -- <name>` to build its `.zip` into `dist/`, and `npm run validate`.
+4. Open a pull request. The core team reviews the code, since an extension runs with Studio's full access, and merges it.
+
+To release a new version, raise `version` in both `package.json` and `registry.json`, pack again, and say what changed in the extension's `CHANGELOG.md`.
+
+## Rules for a listed extension
+
+- One folder per extension; no files outside it apart from its `registry.json` entry and its `dist/` zip.
+- `publisher.name` is unique across the registry; for a database connection the connection `type` must be unique too.
+- No bundled secrets, no network calls apart from what the extension is for, no telemetry.
+- Native binaries are not bundled: tell the user what to install, as the Db2 extension does.
+- Tests where the extension has logic of its own (`npm test` in its folder).

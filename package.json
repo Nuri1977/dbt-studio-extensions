@@ -1,0 +1,12 @@
+{
+  "name": "dbt-studio-extensions",
+  "private": true,
+  "description": "Extensions for Rosetta DBT Studio, and the registry that lists them.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "validate": "node scripts/validate-registry.mjs",
+    "pack": "node scripts/pack.mjs",
+    "test": "node scripts/test-all.mjs"
+  }
+}
