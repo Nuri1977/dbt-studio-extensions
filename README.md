@@ -19,6 +19,7 @@ CONTRIBUTING.md        how to add or update an extension
 | Extension | Id | Tier | Adds |
 |---|---|---|---|
 | [IBM Db2](extensions/db2) | `dbt-studio.db2` | official | IBM Db2 (LUW, z/OS) and Db2 for i connections, with dbt profiles and Rosetta JDBC URLs |
+| [Microsoft SQL Server](extensions/sqlserver) | `dbt-studio.sqlserver` | official | SQL Server, Azure SQL Database and Managed Instance connections (SQL login, Microsoft Entra ID), with dbt profiles and Rosetta JDBC URLs |
 
 The full list, with versions and download links, is [`registry.json`](registry.json).
 

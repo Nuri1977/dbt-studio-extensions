@@ -1,0 +1,17 @@
+{
+  "name": "sqlserver",
+  "publisher": "dbt-studio",
+  "displayName": "Microsoft SQL Server",
+  "description": "Adds Microsoft SQL Server, Azure SQL Database and Azure SQL Managed Instance as a database connection, with SQL login and Microsoft Entra ID sign-in, dbt profiles (dbt-sqlserver) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": { "rosettaStudio": ">=1.8.1" },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

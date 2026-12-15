@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-sqlserver-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/mssql.js: the mssql driver and its dependencies in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "mssql": "12.8.4"
+  }
+}

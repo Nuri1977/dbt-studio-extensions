@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0
+
+- Microsoft SQL Server connection (also Azure SQL Database and Azure SQL Managed Instance): tile, form, test, SQL Editor and Notebooks queries with Stop, Data tree with primary and foreign keys.
+- Sign-in with a SQL Server login, or Microsoft Entra ID (user and password, service principal, or the default credential: environment, managed identity, `az login`).
+- Queries through the pure-JavaScript `mssql` driver (12.8.4), bundled in `vendor/mssql.js`.
+- dbt support: `dbt-sqlserver` (`type: sqlserver`) profiles, for the v1 (Python) engine.
+- Rosetta CLI JDBC URL (`jdbc:sqlserver://`, Microsoft JDBC Driver for SQL Server).
