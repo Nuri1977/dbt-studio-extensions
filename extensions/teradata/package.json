@@ -1,0 +1,16 @@
+{
+  "name": "teradata",
+  "publisher": "dbt-studio",
+  "displayName": "Teradata",
+  "description": "Adds Teradata Vantage as a database connection, with TD2 and LDAP sign-in, dbt profiles (dbt-teradata) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": { "rosettaStudio": ">=1.8.1" },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test"
+  }
+}
