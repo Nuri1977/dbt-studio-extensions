@@ -1,0 +1,12 @@
+{
+  "name": "dbt-studio-fabric-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/mssql.js: the mssql driver, @azure/identity and @azure/msal-node in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "@azure/identity": "4.14.1",
+    "@azure/msal-node": "7.2.4",
+    "esbuild": "0.28.2",
+    "mssql": "12.8.4"
+  }
+}
