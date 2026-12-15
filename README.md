@@ -18,9 +18,15 @@ CONTRIBUTING.md        how to add or update an extension
 
 | Extension | Id | Tier | Adds |
 |---|---|---|---|
+| [Apache Doris](extensions/doris) | `dbt-studio.doris` | official | Apache Doris connections over the MySQL protocol, with a database picker, dbt profiles (dbt-doris) and Rosetta JDBC URLs |
+| [Apache Spark](extensions/spark) | `dbt-studio.spark` | official | Apache Spark connections through the Spark Thrift Server (NONE, LDAP, NOSASL; binary or HTTP transport), with dbt profiles (dbt-spark) and Rosetta JDBC URLs |
+| [Dremio](extensions/dremio) | `dbt-studio.dremio` | official | Dremio Software and Dremio Cloud connections over the REST API (password or personal access token), with dbt profiles (dbt-dremio) and Rosetta Arrow Flight SQL JDBC URLs |
+| [Exasol](extensions/exasol) | `dbt-studio.exasol` | official | Exasol connections over the WebSocket API (TLS with certificate fingerprint), with dbt profiles (dbt-exasol) and Rosetta JDBC URLs |
 | [IBM Db2](extensions/db2) | `dbt-studio.db2` | official | IBM Db2 (LUW, z/OS) and Db2 for i connections, with dbt profiles and Rosetta JDBC URLs |
+| [Materialize](extensions/materialize) | `dbt-studio.materialize` | official | Materialize connections (Cloud, self-managed, emulator) with a cluster picker, dbt profiles (dbt-materialize) and Rosetta JDBC URLs |
 | [Microsoft Fabric](extensions/fabric) | `dbt-studio.fabric` | official | Microsoft Fabric Data Warehouse connections (Entra ID sign-in in the browser with MFA, service principal, Azure CLI), with a warehouse picker, dbt profiles (dbt-fabric) and Rosetta JDBC URLs |
 | [Microsoft SQL Server](extensions/sqlserver) | `dbt-studio.sqlserver` | official | SQL Server, Azure SQL Database and Managed Instance connections (SQL login, Microsoft Entra ID), with dbt profiles and Rosetta JDBC URLs |
+| [StarRocks](extensions/starrocks) | `dbt-studio.starrocks` | official | StarRocks connections (default and external catalogs) with a database picker, dbt profiles (dbt-starrocks) and Rosetta JDBC URLs |
 | [Teradata](extensions/teradata) | `dbt-studio.teradata` | official | Teradata Vantage connections (TD2 and LDAP sign-in), with dbt profiles (dbt-teradata) and Rosetta JDBC URLs |
 | [Trino, Starburst and Presto](extensions/trino) | `dbt-studio.trino` | official | Trino, Starburst Enterprise, Starburst Galaxy and Presto connections over their HTTP API (password, JWT, OAuth 2.0), with catalog and schema pickers, dbt profiles and Rosetta JDBC URLs |
 

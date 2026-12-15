@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-exasol-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/ws.js: the ws WebSocket client in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "ws": "8.23.2"
+  }
+}
