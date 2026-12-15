@@ -1,0 +1,9 @@
+{
+  "name": "dbt-studio-vertica-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "vertica-nodejs": "1.1.4"
+  }
+}

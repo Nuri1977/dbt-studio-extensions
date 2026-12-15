@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-timescaledb-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/pg.js: the node-postgres driver and its dependencies in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "pg": "8.23.1"
+  }
+}

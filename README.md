@@ -26,15 +26,21 @@ CONTRIBUTING.md        how to add or update an extension
 | [Apache Kylin](extensions/kylin) | `dbt-studio.kylin` | official | Apache Kylin connections over the REST API, with a project picker, the Data tree and Rosetta JDBC URLs; no dbt profile (no maintained dbt adapter) |
 | [Apache Pinot](extensions/pinot) | `dbt-studio.pinot` | official | Apache Pinot connections over the Broker and Controller REST APIs, with the multi-stage engine for joins, Stop and Rosetta JDBC URLs; no dbt profile (no maintained dbt adapter) |
 | [Apache Spark](extensions/spark) | `dbt-studio.spark` | official | Apache Spark connections through the Spark Thrift Server (NONE, LDAP, NOSASL; binary or HTTP transport), with dbt profiles (dbt-spark) and Rosetta JDBC URLs |
+| [ClickHouse](extensions/clickhouse) | `dbt-studio.clickhouse` | official | ClickHouse connections (Cloud, self-managed, the public playground) over the HTTP interface, with a database picker, Stop, dbt profiles (dbt-clickhouse) and Rosetta JDBC URLs |
+| [CockroachDB](extensions/cockroachdb) | `dbt-studio.cockroachdb` | official | CockroachDB connections (Cloud, self-hosted, local node) with a schema picker, Stop, dbt profiles (dbt-postgres) and Rosetta JDBC URLs |
 | [Dremio](extensions/dremio) | `dbt-studio.dremio` | official | Dremio Software and Dremio Cloud connections over the REST API (password or personal access token), with dbt profiles (dbt-dremio) and Rosetta Arrow Flight SQL JDBC URLs |
 | [Exasol](extensions/exasol) | `dbt-studio.exasol` | official | Exasol connections over the WebSocket API (TLS with certificate fingerprint), with dbt profiles (dbt-exasol) and Rosetta JDBC URLs |
 | [IBM Db2](extensions/db2) | `dbt-studio.db2` | official | IBM Db2 (LUW, z/OS) and Db2 for i connections, with dbt profiles and Rosetta JDBC URLs |
+| [MariaDB](extensions/mariadb) | `dbt-studio.mariadb` | official | MariaDB connections (Server, SkySQL, Docker) with a database picker, Stop, dbt profiles (dbt-mysql, type mariadb) and Rosetta JDBC URLs |
 | [Materialize](extensions/materialize) | `dbt-studio.materialize` | official | Materialize connections (Cloud, self-managed, emulator) with a cluster picker, dbt profiles (dbt-materialize) and Rosetta JDBC URLs |
 | [Microsoft Fabric](extensions/fabric) | `dbt-studio.fabric` | official | Microsoft Fabric Data Warehouse connections (Entra ID sign-in in the browser with MFA, service principal, Azure CLI), with a warehouse picker, dbt profiles (dbt-fabric) and Rosetta JDBC URLs |
 | [Microsoft SQL Server](extensions/sqlserver) | `dbt-studio.sqlserver` | official | SQL Server, Azure SQL Database and Managed Instance connections (SQL login, Microsoft Entra ID), with dbt profiles and Rosetta JDBC URLs |
 | [StarRocks](extensions/starrocks) | `dbt-studio.starrocks` | official | StarRocks connections (default and external catalogs) with a database picker, dbt profiles (dbt-starrocks) and Rosetta JDBC URLs |
 | [Teradata](extensions/teradata) | `dbt-studio.teradata` | official | Teradata Vantage connections (TD2 and LDAP sign-in), with dbt profiles (dbt-teradata) and Rosetta JDBC URLs |
+| [TimescaleDB](extensions/timescaledb) | `dbt-studio.timescaledb` | official | TimescaleDB connections (Tiger Cloud, self-hosted, Docker) with hypertables and continuous aggregates in the Data tree, Stop, dbt profiles (dbt-timescaledb) and Rosetta JDBC URLs |
 | [Trino, Starburst and Presto](extensions/trino) | `dbt-studio.trino` | official | Trino, Starburst Enterprise, Starburst Galaxy and Presto connections over their HTTP API (password, JWT, OAuth 2.0), with catalog and schema pickers, dbt profiles and Rosetta JDBC URLs |
+| [Vertica](extensions/vertica) | `dbt-studio.vertica` | official | Vertica connections (Enterprise, Eon, Community Edition) through Vertica's own Node.js driver, with a schema picker, Stop, dbt profiles (dbt-vertica) and Rosetta JDBC URLs |
+| [YugabyteDB](extensions/yugabytedb) | `dbt-studio.yugabytedb` | official | YugabyteDB (YSQL) connections (Aeon, self-managed, Docker) with a schema picker, Stop, dbt profiles (dbt-postgres) and Rosetta JDBC URLs |
 
 The full list, with versions and download links, is [`registry.json`](registry.json).
 
