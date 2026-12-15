@@ -21,11 +21,11 @@
       "name": "fabric",
       "displayName": "Microsoft Fabric",
       "description": "Adds Microsoft Fabric Data Warehouse as a database connection, with Microsoft Entra ID sign-in (browser with MFA, service principal, Azure CLI, default credential), a warehouse picker, dbt profiles (dbt-fabric) and Rosetta JDBC URLs.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "tier": "official",
       "category": "connection",
       "path": "extensions/fabric",
-      "download": "dist/dbt-studio.fabric-0.1.0.zip",
+      "download": "dist/dbt-studio.fabric-0.1.1.zip",
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"

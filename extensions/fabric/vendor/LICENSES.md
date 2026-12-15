@@ -77,3 +77,7 @@
 | tslib | 2.9.1 | 0BSD |
 | undici-types | 8.9.0 | MIT |
 | wsl-utils | 1.0.1 | MIT |
+
+## Microsoft Fabric icon
+
+The tile icon in `renderer.js` is `fabric_48_color.svg` from Microsoft's npm package `@fabric-msft/svg-icons` 13.0.0 (MIT, "for use in Microsoft Fabric platform extension development"), with only a `viewBox` added so it scales. Microsoft Fabric and its logo are trademarks of Microsoft; the icon is used only to label connections to Microsoft Fabric, unchanged in shape and colour, next to the product name.

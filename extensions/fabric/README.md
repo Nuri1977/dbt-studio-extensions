@@ -57,4 +57,4 @@ The Rosetta CLI gets `jdbc:sqlserver://<endpoint>:1433;databaseName=<warehouse>;
 - Installed from the zip in Rosetta DBT Studio 1.8.1 on Linux: tile, form, Test Connection, Find warehouses (Microsoft's sign-in service answered), Save, keystore entries, a new dbt project with its `profiles.yml` and Rosetta `main.conf`, and `dbt debug` with dbt-fabric 1.12.0 reading the profile.
 - **Not yet tested against a real Fabric warehouse**: that needs a Fabric workspace and a Microsoft Entra sign-in.
 
-Third-party licenses of the bundled packages are listed in `vendor/LICENSES.md`.
+The tile shows Microsoft Fabric's own product icon, from Microsoft's `@fabric-msft/svg-icons` package. Third-party licenses of the bundled packages and the icon are listed in `vendor/LICENSES.md`.

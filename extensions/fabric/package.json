@@ -3,7 +3,7 @@
   "publisher": "dbt-studio",
   "displayName": "Microsoft Fabric",
   "description": "Adds Microsoft Fabric Data Warehouse as a database connection, with Microsoft Entra ID sign-in (browser with MFA, service principal, Azure CLI, default credential), a warehouse picker, dbt profiles (dbt-fabric) and Rosetta JDBC URLs.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "engines": {
     "rosettaStudio": ">=1.8.1"
   },

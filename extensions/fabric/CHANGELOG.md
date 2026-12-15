@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The tile, form and connection list now show Microsoft Fabric's own product icon (from Microsoft's `@fabric-msft/svg-icons`), in place of a plain database drawing.
+
 ## 0.1.0
 
 - Microsoft Fabric connection (Warehouse, or a Lakehouse SQL analytics endpoint): tile, form, test, SQL Editor and Notebooks queries with Stop, Data tree.
