@@ -1,0 +1,9 @@
+{
+  "name": "dbt-studio-neo4j-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "neo4j-driver": "6.3.2"
+  }
+}

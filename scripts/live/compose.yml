@@ -406,6 +406,62 @@ services:
       ELASTIC_PASSWORD: ${ELASTICSEARCH_PASSWORD:-studiolive}
     ports: ['9200:9200']
 
+  citus:
+    profiles: [citus]
+    image: citusdata/citus:13.0  # tested with Citus 13.0 on PostgreSQL 17.2; one node, coordinator and worker
+    environment:
+      POSTGRES_PASSWORD: studiolive
+    ports: ['5441:5432']
+
+  # AlloyDB Omni: pulling the image means accepting Google's AlloyDB Omni terms.
+  alloydb:
+    profiles: [alloydb]
+    image: google/alloydbomni:latest  # tested with PostgreSQL 16.14, build alloydb_omni_pg16_20260912
+    environment:
+      POSTGRES_PASSWORD: studiolive
+    ports: ['5442:5432']
+
+  # Firebird 5 (IPL/IDPL, free). SYSDBA / studiolive; the image creates
+  # /var/lib/firebird/data/studio.fdb. Server defaults (WireCrypt Required,
+  # Srp256) are kept: the extension's driver handles them.
+  firebird:
+    profiles: [firebird]
+    image: firebirdsql/firebird:5  # tested with 5.0.4 (mirror.gcr.io/firebirdsql/firebird:5)
+    environment:
+      FIREBIRD_ROOT_PASSWORD: ${FIREBIRD_PASSWORD:-studiolive}
+      FIREBIRD_DATABASE: studio.fdb
+      FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8
+    ports: ['3050:3050']
+
+  # Redis 7 with a password (user `default`); the tests add and drop an ACL
+  # user `studio_live_reader`. No dbt adapter, so no dbt debug.
+  redis:
+    profiles: [redis]
+    image: mirror.gcr.io/redis:7
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD:-studiolive}']
+    ports: ['6379:6379']
+
+  # Neo4j Community over Bolt on 7687 (browser on 7474), user neo4j.
+  neo4j:
+    profiles: [neo4j]
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-studiolive}
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 256M
+    ports: ['7687:7687', '7474:7474']
+
+  memgraph:
+    profiles: [memgraph]
+    image: memgraph/memgraph:3.15.0
+    ports: ['7688:7687']
+
+  influxdb:
+    profiles: [influxdb]
+    image: docker.io/library/influxdb:3-core
+    command: [influxdb3, serve, --node-id, live, --object-store, memory]
+    ports: ['8181:8181']
+
 networks:
   doris:
     ipam:

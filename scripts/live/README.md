@@ -81,6 +81,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | SAP HANA | `saphana` | ~10 min | SAP HANA, express edition: you accept its license by adding `--agree-to-sap-license` yourself; needs about 16 GB of memory and a `hana-password.json` next to compose.yml |
 | MongoDB | `mongodb` | ~10 s | root user `studio` / `studiolive`; Stop is checked with `killOp`. No dbt adapter, so no `dbt debug` |
 | Elasticsearch | `elasticsearch` | ~40 s | REST API on 9200 over HTTP, security on, user `elastic`; free Basic licence (SQL works on it; do not start a trial). The tests create and drop `studio_live_orders`, `studio_live_burn` and the alias `studio_live_current`. No dbt adapter, so no `dbt debug` |
+| Citus | `citus` | ~10 s | one node (coordinator and worker), PostgreSQL port 5441 here, user `postgres`; the live test makes a distributed and a reference table |
+| AlloyDB Omni | `alloydb` | ~20 s | image is about 4 GB; PostgreSQL port 5442 here, user `postgres`; pulling it means accepting Google's AlloyDB Omni terms |
+| Firebird | `firebird` | ~10 s | Firebird 5, user `SYSDBA` / `studiolive`, database `/var/lib/firebird/data/studio.fdb`; Stop is checked with op_cancel. `dbt debug` needs dbt-firebird and a Firebird 4.0 or 5.0 client library (libfbclient) on the host; dbt run fails with the 3.0 client (Data type unknown on INT128) |
+| Redis | `redis` | ~5 s | password `studiolive` (user `default`); the tests add and drop the ACL user `studio_live_reader` and keys named `live_*` in databases 0 and 3. Stop is checked with a blocked `BLPOP` (`CLIENT KILL`) and a busy Lua script (`SCRIPT KILL`, about 5 s). No dbt adapter, so no `dbt debug` |
+| Neo4j | `neo4j` | ~15 s | Bolt on 7687, user `neo4j` / `studiolive`, database `neo4j`; Stop is checked with `TERMINATE TRANSACTIONS`. `NEO4J_DIRECT=1` (bolt://) with no password runs the same checks against Memgraph (`memgraph` profile, port 7688). `NEO4J_PUBLIC=1` adds a read-only run against Neo4j's public demo server (`demo.neo4jlabs.com`, user `movies`). No dbt adapter, so no `dbt debug` |
+| InfluxDB | `influxdb` | ~5 s | InfluxDB 3 Core 3.12 (`influxdb:3-core`), object store in memory; make an admin token with `influxdb3 create token --admin` in the container and export it as INFLUXDB_TOKEN. The tests write `cpu` and `mem` to database `studio_live` with the line protocol (fixed times, so rerunning changes nothing) and check the v1 API on the same server's /query. No dbt adapter, so no `dbt debug` |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -124,6 +130,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | SAP HANA | `SAPHANA` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
 | MongoDB | `MONGODB` | HOST, PORT, USER, PASSWORD (sign-in when set), AUTH_SOURCE, DATABASE, URI (a connection string instead of host and port), TLS, TRUST_CERT, DIRECT |
 | Elasticsearch | `ELASTICSEARCH` | HOST, PORT, USER, PASSWORD, API_KEY (used instead of USER/PASSWORD when set), SSL, TRUST_CERT |
+| Citus | `CITUS` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA |
+| AlloyDB Omni | `ALLOYDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA |
+| Firebird | `FIREBIRD` | HOST, PORT, DATABASE (path on the server or alias), USER, PASSWORD (required), ROLE, CHARSET, DBT |
+| Redis | `REDIS` | HOST, PORT, USER (an ACL user; empty for `default`), PASSWORD, DATABASE (index, 0 by default), URI (a connection string instead of host and port), TLS, TRUST_CERT |
+| InfluxDB | `INFLUXDB` | HOST, PORT (8181), TOKEN, DATABASE (studio_live), SSL, TRUST_CERT, URL (instead of HOST/PORT/SSL), SERVER_PID (optional: the server's process id on this computer; the Stop test then also checks that the server stops working) |
+| Neo4j | `NEO4J` | HOST, PORT, URI (instead of HOST and PORT), USER, PASSWORD, DATABASE, ENCRYPTED, TRUST_CERT, DIRECT (bolt://, for Memgraph), PUBLIC (1: also the read-only run against demo.neo4jlabs.com) |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.
@@ -141,3 +153,9 @@ and the tests read computed rows instead of making a table:
 CLICKHOUSE_HOST=play.clickhouse.com CLICKHOUSE_PORT=443 CLICKHOUSE_SECURE=true \
 CLICKHOUSE_USER=explorer CLICKHOUSE_READONLY=true npm run test:live -- clickhouse
 ```
+
+Neo4j has a public read-only demo server (`demo.neo4jlabs.com`, user, password and database
+`movies`). Set `NEO4J_PUBLIC=1` to add a read-only run against it next to the local one.
+
+InfluxDB 3 makes its admin token after the server starts, so it is not in `local.env`: run
+`influxdb3 create token --admin` in the container and export it as `INFLUXDB_TOKEN`.

@@ -1,0 +1,9 @@
+{
+  "name": "dbt-studio-redis-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@redis/client": "6.4.0",
+    "esbuild": "0.28.2"
+  }
+}

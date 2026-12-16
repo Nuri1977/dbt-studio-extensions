@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-firebird-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/node-firebird.js: the pure-JavaScript Firebird driver node-firebird in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "node-firebird": "2.28.0"
+  }
+}

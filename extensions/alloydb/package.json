@@ -1,0 +1,19 @@
+{
+  "name": "alloydb",
+  "publisher": "dbt-studio",
+  "displayName": "AlloyDB Omni",
+  "description": "Adds AlloyDB Omni (Docker or self-managed) and AlloyDB for PostgreSQL on Google Cloud (public IP or the AlloyDB Auth Proxy) as a database connection, with a schema picker, Stop for running queries, vector columns in the Data tree, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}
