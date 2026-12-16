@@ -384,6 +384,28 @@ services:
     volumes: ['./hana-password.json:/hana/password.json:ro']
     ports: ['39013:39013', '39017:39017', '39041:39041']
 
+  # MongoDB Community (SSPL; free to run): root user studio.
+  mongodb:
+    profiles: [mongodb]
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: studio
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD:-studiolive}
+    ports: ['27017:27017']
+
+  # Elasticsearch, default distribution on the free Basic licence (do not
+  # start a trial): REST API on 9200 over HTTP with security on, user elastic.
+  elasticsearch:
+    profiles: [elasticsearch]
+    image: docker.io/library/elasticsearch:8.17.0
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+      xpack.security.enabled: 'true'
+      xpack.security.http.ssl.enabled: 'false'
+      ELASTIC_PASSWORD: ${ELASTICSEARCH_PASSWORD:-studiolive}
+    ports: ['9200:9200']
+
 networks:
   doris:
     ipam:

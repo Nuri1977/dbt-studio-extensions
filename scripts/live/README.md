@@ -79,6 +79,8 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | QuestDB | `questdb` | ~10 s | PostgreSQL port 8812, web console on 9000; login `admin` / `quest`. The dbt adapter is a QuestDB Enterprise wheel, so `dbt debug` skips |
 | YDB | `ydb` | ~30 s | database `/local`, no sign-in. On a host without IPv6, copy the container's `/ydb_data/cluster/kikimr_configs/config.yaml` (or the generated config), change `host: '[::]'` to `host: '0.0.0.0'` and `::1` to `127.0.0.1`, set `enable_kafka_proxy: false`, mount it and start with `--config-path` |
 | SAP HANA | `saphana` | ~10 min | SAP HANA, express edition: you accept its license by adding `--agree-to-sap-license` yourself; needs about 16 GB of memory and a `hana-password.json` next to compose.yml |
+| MongoDB | `mongodb` | ~10 s | root user `studio` / `studiolive`; Stop is checked with `killOp`. No dbt adapter, so no `dbt debug` |
+| Elasticsearch | `elasticsearch` | ~40 s | REST API on 9200 over HTTP, security on, user `elastic`; free Basic licence (SQL works on it; do not start a trial). The tests create and drop `studio_live_orders`, `studio_live_burn` and the alias `studio_live_current`. No dbt adapter, so no `dbt debug` |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -120,6 +122,8 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | QuestDB | `QUESTDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, DBT_PORT, DBT |
 | YDB | `YDB` | HOST, PORT, DATABASE, AUTH, USER, PASSWORD, TOKEN, SSL, CA_FILE, SCHEMA, SKIP_DISCOVERY, DBT |
 | SAP HANA | `SAPHANA` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
+| MongoDB | `MONGODB` | HOST, PORT, USER, PASSWORD (sign-in when set), AUTH_SOURCE, DATABASE, URI (a connection string instead of host and port), TLS, TRUST_CERT, DIRECT |
+| Elasticsearch | `ELASTICSEARCH` | HOST, PORT, USER, PASSWORD, API_KEY (used instead of USER/PASSWORD when set), SSL, TRUST_CERT |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

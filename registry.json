@@ -491,6 +491,34 @@
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.mongodb",
+      "name": "mongodb",
+      "displayName": "MongoDB",
+      "description": "Adds MongoDB (self-hosted or Atlas, with the bundled official Node.js driver) as a database connection: mongosh-style commands in the SQL editor and notebooks, Stop for running queries, a database picker and collections in the Data tree with fields sampled from documents. No dbt profile: there is no dbt adapter for MongoDB.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/mongodb",
+      "download": "dist/dbt-studio.mongodb-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.elasticsearch",
+      "name": "elasticsearch",
+      "displayName": "Elasticsearch",
+      "description": "Adds Elasticsearch as a database connection (self-managed, Elastic Cloud or Docker) over its REST API: Elasticsearch SQL and Dev Tools requests in the SQL Editor, indices, aliases and data streams in the Data tree, Stop for running queries, and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/elasticsearch",
+      "download": "dist/dbt-studio.elasticsearch-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "name": "mongodb",
+  "publisher": "dbt-studio",
+  "displayName": "MongoDB",
+  "description": "Adds MongoDB (self-hosted or Atlas, with the bundled official Node.js driver) as a database connection: mongosh-style commands in the SQL editor and notebooks, Stop for running queries, a database picker and collections in the Data tree with fields sampled from documents. No dbt profile: there is no dbt adapter for MongoDB.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}
