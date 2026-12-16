@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-saphana-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/hdb.js: SAP's hdb driver and its dependencies in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "hdb": "2.30.1"
+  }
+}

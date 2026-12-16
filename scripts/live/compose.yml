@@ -324,6 +324,66 @@ services:
       ROOT_PASSWORD: ${SINGLESTORE_PASSWORD:-}
     ports: ['3307:3306']
 
+  # TiDB (Apache 2.0): one TiDB server on unistore, MySQL port 4000, user root
+  # with no password.
+  tidb:
+    profiles: [tidb]
+    image: pingcap/tidb:v8.5.1
+    ports: ['4000:4000']
+
+  # OceanBase Community Edition (Mulan PSL v2) in mini mode, MySQL tenant
+  # `test` on 2881 (user root@test). Needs about 6 GB of memory.
+  oceanbase:
+    profiles: [oceanbase]
+    image: oceanbase/oceanbase-ce:latest
+    environment:
+      MODE: mini
+      OB_SYS_PASSWORD: ${OCEANBASE_PASSWORD:-studiolive}
+      OB_TENANT_PASSWORD: ${OCEANBASE_PASSWORD:-studiolive}
+    ports: ['2881:2881']
+
+  # Databend (Apache 2.0 open source core): HTTP query API on 8000, MySQL
+  # port on 3307.
+  databend:
+    profiles: [databend]
+    image: datafuselabs/databend:latest
+    environment:
+      QUERY_DEFAULT_USER: databend
+      QUERY_DEFAULT_PASSWORD: ${DATABEND_PASSWORD:-databend}
+    ports: ['8000:8000', '3307:3307']
+
+  # QuestDB open source (Apache 2.0): PostgreSQL wire on 8812, HTTP and web
+  # console on 9000. Login admin / quest.
+  questdb:
+    profiles: [questdb]
+    image: questdb/questdb:latest  # tested with 10.3.0
+    ports: ['8812:8812', '9000:9000']
+
+  # YDB (Apache 2.0): database /local, gRPC on 2136, gRPC with TLS on 2135,
+  # web UI on 8765, no sign-in. On a host without IPv6, start it with a
+  # config that listens on 0.0.0.0 (see README.md).
+  ydb:
+    profiles: [ydb]
+    image: ydbplatform/local-ydb:latest
+    hostname: localhost
+    environment:
+      GRPC_PORT: '2136'
+      GRPC_TLS_PORT: '2135'
+      MON_PORT: '8765'
+      YDB_USE_IN_MEMORY_PDISKS: 'true'
+    ports: ['2135:2135', '2136:2136', '8765:8765']
+
+  # SAP HANA, express edition. Starting it means agreeing to the SAP HANA,
+  # express edition license: the container only starts with
+  # --agree-to-sap-license, which you add yourself. Needs about 16 GB of memory
+  # and a hana-password.json next to this file: {"master_password": "..."}.
+  saphana:
+    profiles: [saphana]
+    image: saplabs/hanaexpress:latest
+    command: ['--passwords-url', 'file:///hana/password.json']
+    volumes: ['./hana-password.json:/hana/password.json:ro']
+    ports: ['39013:39013', '39017:39017', '39041:39041']
+
 networks:
   doris:
     ipam:

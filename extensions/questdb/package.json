@@ -1,0 +1,19 @@
+{
+  "name": "questdb",
+  "publisher": "dbt-studio",
+  "displayName": "QuestDB",
+  "description": "Adds QuestDB as a database connection (open source, Enterprise or Docker) over the PostgreSQL wire protocol, with QuestDB's own type names in the Data tree, Stop for running queries, dbt profiles (dbt-questdb) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

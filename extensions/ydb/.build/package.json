@@ -1,0 +1,9 @@
+{
+  "name": "dbt-studio-ydb-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "ydb-sdk": "5.11.1"
+  }
+}

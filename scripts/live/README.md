@@ -73,6 +73,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | YugabyteDB | `yugabytedb` | ~1 min | YSQL on 5433 |
 | TimescaleDB | `timescaledb` | ~10 s | PostgreSQL 17 image |
 | Vertica | `vertica` | ~2 min | Community Edition; needs an open-file limit of 32768 or more (if Docker refuses the `ulimits` setting, raise the limit on the host first) |
+| TiDB | `tidb` | ~15 s | single TiDB server, MySQL port 4000, user `root` |
+| OceanBase | `oceanbase` | ~3 min | Community Edition in mini mode, tenant `test`, user `root@test`; needs about 6 GB of memory |
+| Databend | `databend` | ~10 s | HTTP query API on 8000, user `databend` |
+| QuestDB | `questdb` | ~10 s | PostgreSQL port 8812, web console on 9000; login `admin` / `quest`. The dbt adapter is a QuestDB Enterprise wheel, so `dbt debug` skips |
+| YDB | `ydb` | ~30 s | database `/local`, no sign-in. On a host without IPv6, copy the container's `/ydb_data/cluster/kikimr_configs/config.yaml` (or the generated config), change `host: '[::]'` to `host: '0.0.0.0'` and `::1` to `127.0.0.1`, set `enable_kafka_proxy: false`, mount it and start with `--config-path` |
+| SAP HANA | `saphana` | ~10 min | SAP HANA, express edition: you accept its license by adding `--agree-to-sap-license` yourself; needs about 16 GB of memory and a `hana-password.json` next to compose.yml |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -108,6 +114,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | YugabyteDB | `YUGABYTEDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE |
 | TimescaleDB | `TIMESCALEDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE |
 | Vertica | `VERTICA` | HOST, PORT, DATABASE, USER, PASSWORD, SCHEMA, SSLMODE |
+| TiDB | `TIDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
+| OceanBase | `OCEANBASE` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
+| Databend | `DATABEND` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
+| QuestDB | `QUESTDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, DBT_PORT, DBT |
+| YDB | `YDB` | HOST, PORT, DATABASE, AUTH, USER, PASSWORD, TOKEN, SSL, CA_FILE, SCHEMA, SKIP_DISCOVERY, DBT |
+| SAP HANA | `SAPHANA` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-tidb-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/mysql2.js: the mysql2 driver and its dependencies in one file.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "mysql2": "3.27.0"
+  }
+}

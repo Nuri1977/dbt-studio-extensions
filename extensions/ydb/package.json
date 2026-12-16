@@ -1,0 +1,19 @@
+{
+  "name": "ydb",
+  "publisher": "dbt-studio",
+  "displayName": "YDB",
+  "description": "Adds YDB (ydb.tech, open source distributed SQL) as a database connection over gRPC (anonymous, user and password, or access token; TLS with a CA file), with a folder picker, Stop for running queries, dbt profiles (dbt-ydb) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}
