@@ -31,8 +31,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 5 | CrateDB, SingleStore, Firebolt, Amazon Athena, Greenplum, RisingWave |
 | 6 | TiDB, QuestDB, SAP HANA, Databend, OceanBase, YDB |
 | 6b | MongoDB, Elasticsearch |
-
-**In progress, batch 7:** Citus (dbt-postgres), AlloyDB Omni (dbt-postgres), Firebird (dbt-firebird), Redis (browse-only), Neo4j (browse-only), InfluxDB (browse-only).
+| 7 | Citus, AlloyDB Omni, Firebird, Redis, Neo4j, InfluxDB |
 
 ### Open leftovers from earlier batches
 
@@ -59,7 +58,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 9 | | pg_duckdb | dbt-postgres | pg_duckdb Docker | |
 | 9 | | Babelfish for PostgreSQL | dbt-postgres (Postgres port) | Babelfish Docker | SQL Server port browse-only |
 | 9 | | Cloud Postgres (Aurora, Cloud SQL, Azure) | dbt-postgres | Local Postgres stand-in | Real clouds need accounts; IAM sign-in untested |
-| 9 | | Azure Cosmos DB for PostgreSQL | dbt-postgres | Citus Docker stand-in | Builds on batch 7 Citus |
+| 9 | | Azure Cosmos DB for PostgreSQL | dbt-postgres | Citus Docker stand-in | The batch 7 Citus extension already connects to it (help texts name it); only a live test on Azure is missing |
 | 10 | MySQL-compatible | Percona Server for MySQL | dbt-mysql | Percona Docker | |
 | 10 | | Vitess and PlanetScale | dbt-mysql | Vitess test server Docker | Real PlanetScale needs an account |
 | 10 | | PolarDB-X | dbt-mysql | PolarDB-X Docker | |
@@ -72,7 +71,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 11 | | Amazon DynamoDB | browse-only | DynamoDB Local Docker | |
 | 11 | | Azure Cosmos DB (NoSQL) | browse-only | Cosmos DB emulator Docker | |
 | 11 | | Apache Solr | browse-only | Solr Docker | |
-| 12 | Graph, time series, streams | Memgraph | browse-only | Memgraph Docker | Builds on Neo4j |
+| 12 | Graph, time series, streams | Memgraph | browse-only | Memgraph Docker | The batch 7 Neo4j extension already passes its live tests on Memgraph 3.15 (direct bolt://) |
 | 12 | | ArangoDB | browse-only | ArangoDB Docker | |
 | 12 | | NebulaGraph | browse-only | NebulaGraph Docker | |
 | 12 | | TDengine | browse-only | TDengine Docker | |
@@ -128,7 +127,7 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 37. In progress (batch 7): 6.
+- In the registry: 43.
 - Planned and free to test: 48 in batches 8 to 15.
 - Planned, needs a free sign-up or trial account: 6 in batch 16.
 - Parked: 14.
