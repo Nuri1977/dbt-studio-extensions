@@ -12,9 +12,24 @@ extensions/<name>/     one folder per extension (package.json + main.js / render
 dist/                  the installable .zip of each released version
 scripts/               validate the registry, pack an extension
 CONTRIBUTING.md        how to add or update an extension
+ROADMAP.md             the long-term plan, one section per kind of extension
 ```
 
 ## Extensions
+
+The registry is split into sections, one per kind of extension. Each section matches the `category` field in `registry.json`. Today there is one section, Database extensions. What comes next is in [ROADMAP.md](ROADMAP.md).
+
+| Section | `category` |
+|---|---|
+| Database extensions | `connection` |
+| Screens (later) | `screen` |
+| Agent tools (later) | `agent` |
+| File views (later) | `file-view` |
+| Tools (later) | `tool` |
+
+### Database extensions
+
+Database connections that dbt Studio does not have built in. Planned databases and the batch order are in [ROADMAP.md](ROADMAP.md).
 
 | Extension | Id | Tier | Adds |
 |---|---|---|---|
