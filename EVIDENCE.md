@@ -9,7 +9,7 @@ Every database extension was installed in the dbt Studio desktop app and tested 
 
 The `evidence/` folders are left out of the installable zips in `dist/`.
 
-68 of 72 extensions have screenshots. n/a means the database has no dbt adapter.
+74 of 78 extensions have screenshots. n/a means the database has no dbt adapter.
 
 | Extension | 1 Connection | 2 SQL Editor | 3 Notebook | 4 dbt debug | Notes |
 |---|---|---|---|---|---|
@@ -17,13 +17,18 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [Amazon Athena](extensions/athena) | [view](extensions/athena/evidence/1-connection.png) | [view](extensions/athena/evidence/2-sql-editor.png) | [view](extensions/athena/evidence/3-notebook.png) | [view](extensions/athena/evidence/4-dbt-debug.png) | Tested against a Trino stand-in, since there is no AWS account for tests |
 | [Amazon DynamoDB](extensions/dynamodb) | [view](extensions/dynamodb/evidence/1-connection.png) | [view](extensions/dynamodb/evidence/2-sql-editor.png) | [view](extensions/dynamodb/evidence/3-notebook.png) | n/a | No dbt adapter exists; tested on DynamoDB Local |
 | [Apache Cassandra](extensions/cassandra) | [view](extensions/cassandra/evidence/1-connection.png) | [view](extensions/cassandra/evidence/2-sql-editor.png) | [view](extensions/cassandra/evidence/3-notebook.png) | n/a | No dbt adapter exists |
+| [Apache Derby](extensions/derby) | [view](extensions/derby/evidence/1-connection.png) | [view](extensions/derby/evidence/2-sql-editor.png) | [view](extensions/derby/evidence/3-notebook.png) | n/a | No dbt adapter exists; Derby network server in Docker |
 | [Apache Doris](extensions/doris) | [view](extensions/doris/evidence/1-connection.png) | [view](extensions/doris/evidence/2-sql-editor.png) | [view](extensions/doris/evidence/3-notebook.png) | [view](extensions/doris/evidence/4-dbt-debug.png) |  |
+| [Apache Drill](extensions/drill) | [view](extensions/drill/evidence/1-connection.png) | [view](extensions/drill/evidence/2-sql-editor.png) | [view](extensions/drill/evidence/3-notebook.png) | n/a | No maintained dbt adapter; Drill 1.22 in Docker |
 | [Apache Druid](extensions/druid) | [view](extensions/druid/evidence/1-connection.png) | [view](extensions/druid/evidence/2-sql-editor.png) | [view](extensions/druid/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Flink](extensions/flink) | [view](extensions/flink/evidence/1-connection.png) | [view](extensions/flink/evidence/2-sql-editor.png) | [view](extensions/flink/evidence/3-notebook.png) | [view](extensions/flink/evidence/4-dbt-debug.png) |  |
 | [Apache Hive](extensions/hive) | [view](extensions/hive/evidence/1-connection.png) | [view](extensions/hive/evidence/2-sql-editor.png) | [view](extensions/hive/evidence/3-notebook.png) | [view](extensions/hive/evidence/4-dbt-debug.png) |  |
+| [Apache Ignite](extensions/ignite) | [view](extensions/ignite/evidence/1-connection.png) | [view](extensions/ignite/evidence/2-sql-editor.png) | [view](extensions/ignite/evidence/3-notebook.png) | n/a | No maintained dbt adapter; Ignite 2.x in Docker |
 | [Apache Impala](extensions/impala) | [view](extensions/impala/evidence/1-connection.png) | [view](extensions/impala/evidence/2-sql-editor.png) | [view](extensions/impala/evidence/3-notebook.png) | [view](extensions/impala/evidence/4-dbt-debug.png) |  |
 | [Apache IoTDB](extensions/iotdb) | [view](extensions/iotdb/evidence/1-connection.png) | [view](extensions/iotdb/evidence/2-sql-editor.png) | [view](extensions/iotdb/evidence/3-notebook.png) | n/a | No dbt adapter exists; IoTDB 2.0 in Docker, tree model |
 | [Apache Kylin](extensions/kylin) | [view](extensions/kylin/evidence/1-connection.png) | [view](extensions/kylin/evidence/2-sql-editor.png) | [view](extensions/kylin/evidence/3-notebook.png) | n/a | No dbt adapter exists |
+| [Apache Kyuubi](extensions/kyuubi) | [view](extensions/kyuubi/evidence/1-connection.png) | [view](extensions/kyuubi/evidence/2-sql-editor.png) | [view](extensions/kyuubi/evidence/3-notebook.png) | [view](extensions/kyuubi/evidence/4-dbt-debug.png) | dbt debug through dbt-spark (thrift); Kyuubi with a Spark 3.5 engine in Docker |
+| [Apache Phoenix](extensions/phoenix) | [view](extensions/phoenix/evidence/1-connection.png) | [view](extensions/phoenix/evidence/2-sql-editor.png) | [view](extensions/phoenix/evidence/3-notebook.png) | n/a | No maintained dbt adapter; Phoenix Query Server on HBase in Docker |
 | [Apache Pinot](extensions/pinot) | [view](extensions/pinot/evidence/1-connection.png) | [view](extensions/pinot/evidence/2-sql-editor.png) | [view](extensions/pinot/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Solr](extensions/solr) | [view](extensions/solr/evidence/1-connection.png) | [view](extensions/solr/evidence/2-sql-editor.png) | [view](extensions/solr/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Spark](extensions/spark) | [view](extensions/spark/evidence/1-connection.png) | [view](extensions/spark/evidence/2-sql-editor.png) | [view](extensions/spark/evidence/3-notebook.png) | [view](extensions/spark/evidence/4-dbt-debug.png) |  |
@@ -46,6 +51,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [Firebolt](extensions/firebolt) | – | – | – | – | The Firebolt Core image could not be downloaded in the test environment |
 | [Greenplum](extensions/greenplum) | [view](extensions/greenplum/evidence/1-connection.png) | [view](extensions/greenplum/evidence/2-sql-editor.png) | [view](extensions/greenplum/evidence/3-notebook.png) | [view](extensions/greenplum/evidence/4-dbt-debug.png) |  |
 | [GreptimeDB](extensions/greptimedb) | [view](extensions/greptimedb/evidence/1-connection.png) | [view](extensions/greptimedb/evidence/2-sql-editor.png) | [view](extensions/greptimedb/evidence/3-notebook.png) | n/a | Browse and query only: dbt-mysql connects but cannot build models on GreptimeDB |
+| [H2 Database](extensions/h2) | [view](extensions/h2/evidence/1-connection.png) | [view](extensions/h2/evidence/2-sql-editor.png) | [view](extensions/h2/evidence/3-notebook.png) | n/a | No dbt adapter exists; H2 2.x server in PostgreSQL mode in Docker |
 | [IBM Db2](extensions/db2) | [view](extensions/db2/evidence/1-connection.png) | [view](extensions/db2/evidence/2-sql-editor.png) | [view](extensions/db2/evidence/3-notebook.png) | [view](extensions/db2/evidence/4-dbt-debug.png) |  |
 | [InfluxDB](extensions/influxdb) | [view](extensions/influxdb/evidence/1-connection.png) | [view](extensions/influxdb/evidence/2-sql-editor.png) | [view](extensions/influxdb/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [InterSystems IRIS](extensions/iris) | [view](extensions/iris/evidence/1-connection.png) | [view](extensions/iris/evidence/2-sql-editor.png) | [view](extensions/iris/evidence/3-notebook.png) | [view](extensions/iris/evidence/4-dbt-debug.png) |  |
