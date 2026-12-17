@@ -1381,6 +1381,48 @@ services:
     image: omnisci/core-os-cpu:v5.10.2
     ports: ['26274:6274', '26278:6278']
 
+  # --- batch 19 ---
+  # Google Cloud Datastore emulator (gcloud beta emulators datastore start),
+  # plain gRPC on 18081, project studio-demo. Keeps nothing on disk.
+  datastore:
+    profiles: [datastore]
+    image: mirror.gcr.io/google/cloud-sdk:emulators  # tested with Google Cloud SDK 596.0.0
+    command: ['gcloud', 'beta', 'emulators', 'datastore', 'start', '--host-port=0.0.0.0:8081', '--project=studio-demo', '--no-store-on-disk']
+    mem_limit: 1g
+    ports: ['18081:8081']
+
+  # Teiid 11.0.3 (Apache 2.0) on WildFly: ODBC (PostgreSQL protocol) on 35432,
+  # used by the extension; JDBC on 31000. teiid/start.sh adds the application
+  # user studio (TEIID_PASSWORD), an H2 data source with the demo tables
+  # (teiid/init.sql) and deploys the demo VDB "studio" (teiid/studio-vdb.xml:
+  # model shop with customers and orders, virtual model reports with
+  # customer_totals). Ready when the log says "VDB studio.1 is set to ACTIVE".
+  teiid:
+    profiles: [teiid]
+    image: teiid/teiid:11.0.3
+    entrypoint: ['/opt/jboss/studio/start.sh']
+    environment:
+      TEIID_USER: studio
+      TEIID_PASSWORD: ${TEIID_PASSWORD:-studiolive}
+    volumes:
+      - ./teiid:/opt/jboss/studio:ro
+    mem_limit: 2g
+    ports: ['35432:35432', '31000:31000']
+
+  # YashanDB 23.4 (the vendor's single-node image yasdb/yashandb). It sets itself
+  # up on first start (about a minute). Demo data (STUDIO_DEMO.CUSTOMERS,
+  # ORDERS, CUSTOMER_TOTALS): copy seed.sql to scripts/live/yashandb/seed.sql and run
+  #   docker compose -f scripts/live/compose.yml exec -u yashan yashandb bash -lc 'yasql sys/"$SYS_PASSWD"@127.0.0.1:1688 -f /seed/seed.sql'
+  yashandb:
+    profiles: [yashandb]
+    image: yasdb/yashandb:23.4.7.100
+    environment:
+      SYS_PASSWD: ${YASHANDB_PASSWORD:-Yasdb_Studio123}
+    volumes:
+      - ./yashandb:/seed:ro
+    mem_limit: 3g
+    ports: ['21688:1688']
+
 networks:
   doris:
     ipam:

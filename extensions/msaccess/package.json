@@ -1,0 +1,19 @@
+{
+  "name": "msaccess",
+  "publisher": "dbt-studio",
+  "displayName": "Microsoft Access",
+  "description": "Adds Microsoft Access database files (.accdb, .mdb) as a database connection through a small bundled Java helper with the UCanAccess JDBC driver, run with your Java 11 or later on Windows, macOS or Linux, without Access or ODBC: a file picker, an optional database password, a read-only option, Access SQL in the SQL editor and notebooks, Stop for running queries, an optional query timeout, and tables, saved select queries (as views) and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Access.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Demo VDB "studio" for the Teiid live tests and screenshots: the
+     physical model "shop" (tables of an H2 database, imported with their
+     keys) and the virtual model "reports" (views defined here). -->
+<vdb name="studio" version="1">
+  <description>Rosetta DBT Studio demo VDB</description>
+  <model name="shop">
+    <property name="importer.schemaPattern" value="PUBLIC"/>
+    <property name="importer.useFullSchemaName" value="false"/>
+    <property name="importer.tableTypes" value="TABLE,VIEW"/>
+    <source name="h2" translator-name="h2" connection-jndi-name="java:/StudioH2"/>
+  </model>
+  <model name="reports" type="VIRTUAL">
+    <metadata type="DDL"><![CDATA[
+      CREATE VIEW customer_totals (
+        customer_id integer PRIMARY KEY,
+        name string,
+        country string,
+        order_count integer,
+        total bigdecimal
+      ) AS
+        SELECT c.id, c.name, c.country, COUNT(o.id), SUM(o.amount)
+          FROM shop.customers AS c LEFT OUTER JOIN shop.orders AS o ON o.customer_id = c.id
+         GROUP BY c.id, c.name, c.country;
+
+      CREATE VIEW regions (code string, region string) AS
+        SELECT 'GB', 'Europe' UNION ALL SELECT 'FI', 'Europe' UNION ALL SELECT 'NL', 'Europe'
+        UNION ALL SELECT 'US', 'Americas';
+    ]]></metadata>
+  </model>
+</vdb>

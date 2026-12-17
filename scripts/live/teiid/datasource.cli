@@ -1,0 +1,3 @@
+embed-server --server-config=standalone-teiid.xml --std-out=echo
+data-source add --name=StudioH2 --jndi-name=java:/StudioH2 --driver-name=h2 --user-name=sa --password=sa --connection-url="jdbc:h2:${jboss.server.data.dir}/studio-h2/demo;INIT=RUNSCRIPT FROM '/opt/jboss/studio/init.sql'"
+stop-embedded-server

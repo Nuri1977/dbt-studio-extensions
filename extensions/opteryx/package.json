@@ -1,0 +1,18 @@
+{
+  "name": "opteryx",
+  "publisher": "dbt-studio",
+  "displayName": "Opteryx",
+  "description": "Adds Opteryx as a database connection: SQL over a folder of Parquet, CSV, JSONL, Avro, ORC, Arrow and Excel files, read in place by the opteryx engine in your own Python (no server). Each file is a table; Opteryx's sample datasets ($planets, $satellites, $astronauts, $missions) are a schema of their own. SQL editor and notebooks, Stop for running queries, and the files' columns with their types in the Data tree. No dbt profile: the dbt adapter for Opteryx works with the hosted service only.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

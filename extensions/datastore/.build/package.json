@@ -1,0 +1,9 @@
+{
+  "name": "dbt-studio-datastore-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@google-cloud/datastore": "11.4.2",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "teiid",
+  "publisher": "dbt-studio",
+  "displayName": "Teiid",
+  "description": "Adds Teiid (the data virtualization server) as a database connection for browsing and queries of a VDB, with the PostgreSQL-protocol driver bundled, a model picker, the SYS catalog's models, tables, views and columns with keys in the Data tree, and Stop for running queries.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}
