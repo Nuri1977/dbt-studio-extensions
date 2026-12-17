@@ -9,7 +9,7 @@ Every database extension was installed in the dbt Studio desktop app and tested 
 
 The `evidence/` folders are left out of the installable zips in `dist/`.
 
-74 of 78 extensions have screenshots. n/a means the database has no dbt adapter.
+78 of 82 extensions have screenshots. n/a means the database has no dbt adapter.
 
 | Extension | 1 Connection | 2 SQL Editor | 3 Notebook | 4 dbt debug | Notes |
 |---|---|---|---|---|---|
@@ -43,6 +43,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [CockroachDB](extensions/cockroachdb) | [view](extensions/cockroachdb/evidence/1-connection.png) | [view](extensions/cockroachdb/evidence/2-sql-editor.png) | [view](extensions/cockroachdb/evidence/3-notebook.png) | [view](extensions/cockroachdb/evidence/4-dbt-debug.png) |  |
 | [Couchbase](extensions/couchbase) | [view](extensions/couchbase/evidence/1-connection.png) | [view](extensions/couchbase/evidence/2-sql-editor.png) | [view](extensions/couchbase/evidence/3-notebook.png) | n/a | No dbt adapter exists for Couchbase Server |
 | [CrateDB](extensions/cratedb) | [view](extensions/cratedb/evidence/1-connection.png) | [view](extensions/cratedb/evidence/2-sql-editor.png) | [view](extensions/cratedb/evidence/3-notebook.png) | [view](extensions/cratedb/evidence/4-dbt-debug.png) |  |
+| [CUBRID](extensions/cubrid) | [view](extensions/cubrid/evidence/1-connection.png) | [view](extensions/cubrid/evidence/2-sql-editor.png) | [view](extensions/cubrid/evidence/3-notebook.png) | n/a | No dbt adapter exists; CUBRID 11.4 in Docker |
 | [Databend](extensions/databend) | [view](extensions/databend/evidence/1-connection.png) | [view](extensions/databend/evidence/2-sql-editor.png) | [view](extensions/databend/evidence/3-notebook.png) | [view](extensions/databend/evidence/4-dbt-debug.png) |  |
 | [Dremio](extensions/dremio) | [view](extensions/dremio/evidence/1-connection.png) | [view](extensions/dremio/evidence/2-sql-editor.png) | [view](extensions/dremio/evidence/3-notebook.png) | [view](extensions/dremio/evidence/4-dbt-debug.png) |  |
 | [Elasticsearch](extensions/elasticsearch) | [view](extensions/elasticsearch/evidence/1-connection.png) | [view](extensions/elasticsearch/evidence/2-sql-editor.png) | [view](extensions/elasticsearch/evidence/3-notebook.png) | n/a | No dbt adapter exists |
@@ -53,6 +54,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [GreptimeDB](extensions/greptimedb) | [view](extensions/greptimedb/evidence/1-connection.png) | [view](extensions/greptimedb/evidence/2-sql-editor.png) | [view](extensions/greptimedb/evidence/3-notebook.png) | n/a | Browse and query only: dbt-mysql connects but cannot build models on GreptimeDB |
 | [H2 Database](extensions/h2) | [view](extensions/h2/evidence/1-connection.png) | [view](extensions/h2/evidence/2-sql-editor.png) | [view](extensions/h2/evidence/3-notebook.png) | n/a | No dbt adapter exists; H2 2.x server in PostgreSQL mode in Docker |
 | [IBM Db2](extensions/db2) | [view](extensions/db2/evidence/1-connection.png) | [view](extensions/db2/evidence/2-sql-editor.png) | [view](extensions/db2/evidence/3-notebook.png) | [view](extensions/db2/evidence/4-dbt-debug.png) |  |
+| [IBM Informix](extensions/informix) | [view](extensions/informix/evidence/1-connection.png) | [view](extensions/informix/evidence/2-sql-editor.png) | [view](extensions/informix/evidence/3-notebook.png) | n/a | No dbt adapter exists; Informix 14.10 Developer Edition in Docker, with the IBM JDBC driver the user downloads |
 | [InfluxDB](extensions/influxdb) | [view](extensions/influxdb/evidence/1-connection.png) | [view](extensions/influxdb/evidence/2-sql-editor.png) | [view](extensions/influxdb/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [InterSystems IRIS](extensions/iris) | [view](extensions/iris/evidence/1-connection.png) | [view](extensions/iris/evidence/2-sql-editor.png) | [view](extensions/iris/evidence/3-notebook.png) | [view](extensions/iris/evidence/4-dbt-debug.png) |  |
 | [ksqlDB](extensions/ksqldb) | [view](extensions/ksqldb/evidence/1-connection.png) | [view](extensions/ksqldb/evidence/2-sql-editor.png) | [view](extensions/ksqldb/evidence/3-notebook.png) | n/a | No dbt adapter exists; ksqlDB 0.29 on Kafka 3.8 in Docker |
@@ -62,6 +64,8 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [Memgraph](extensions/memgraph) | [view](extensions/memgraph/evidence/1-connection.png) | [view](extensions/memgraph/evidence/2-sql-editor.png) | [view](extensions/memgraph/evidence/3-notebook.png) | n/a | No dbt adapter exists; Memgraph 3.15 in Docker |
 | [Microsoft Fabric](extensions/fabric) | – | – | – | – | Waits on a live Microsoft Fabric account |
 | [Microsoft SQL Server](extensions/sqlserver) | [view](extensions/sqlserver/evidence/1-connection.png) | [view](extensions/sqlserver/evidence/2-sql-editor.png) | [view](extensions/sqlserver/evidence/3-notebook.png) | [view](extensions/sqlserver/evidence/4-dbt-debug.png) |  |
+| [Mimer SQL](extensions/mimersql) | [view](extensions/mimersql/evidence/1-connection.png) | [view](extensions/mimersql/evidence/2-sql-editor.png) | [view](extensions/mimersql/evidence/3-notebook.png) | n/a | No dbt adapter exists; Mimer SQL Experience 11.0 in Docker, with the Mimer JDBC driver the user downloads |
+| [MonetDB](extensions/monetdb) | [view](extensions/monetdb/evidence/1-connection.png) | [view](extensions/monetdb/evidence/2-sql-editor.png) | [view](extensions/monetdb/evidence/3-notebook.png) | n/a | No dbt adapter exists; MonetDB 11.55 (Dec2025-SP5) in Docker |
 | [MongoDB](extensions/mongodb) | [view](extensions/mongodb/evidence/1-connection.png) | [view](extensions/mongodb/evidence/2-sql-editor.png) | [view](extensions/mongodb/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [NebulaGraph](extensions/nebulagraph) | [view](extensions/nebulagraph/evidence/1-connection.png) | [view](extensions/nebulagraph/evidence/2-sql-editor.png) | [view](extensions/nebulagraph/evidence/3-notebook.png) | n/a | No dbt adapter exists; NebulaGraph 3.8 in Docker |
 | [Neo4j](extensions/neo4j) | [view](extensions/neo4j/evidence/1-connection.png) | [view](extensions/neo4j/evidence/2-sql-editor.png) | [view](extensions/neo4j/evidence/3-notebook.png) | n/a | No dbt adapter exists |
