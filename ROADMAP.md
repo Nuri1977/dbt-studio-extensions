@@ -65,7 +65,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 16 | | Alibaba MaxCompute | dbt-maxcompute | Free trial | Needs an Alibaba Cloud account |
 | 16 | | Alibaba Hologres | dbt-hologres | Free trial | Needs an Alibaba Cloud account |
 
-Batches 8 to 15 could all be tested for free. Batch 16 waits until the accounts are ready, the same way as Teradata and Fabric.
+Batches 8 to 15 could all be tested for free and are done. Batch 16 is parked for later: each database needs a sign-up, a cloud account or a licence, and it moves on once those accounts are ready, the same way as Teradata and Fabric. Actian Ingres and Altibase (below) wait the same way.
 
 ### Parked: no free way to test
 
@@ -94,7 +94,7 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 - In the registry: 87.
 - Planned and free to test: none left (the Azure Cosmos DB for PostgreSQL live test waits on an Azure account).
-- Planned, needs a free sign-up or trial account: 7 in batch 16.
+- Parked for later, needs a free sign-up or trial account: 7 in batch 16.
 - Parked: 16.
 
 ### Ongoing upkeep, alongside the batches
