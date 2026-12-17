@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (37):**
+**Already in the registry (49):**
 
 | Batch | Databases |
 |---|---|
@@ -32,6 +32,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 6 | TiDB, QuestDB, SAP HANA, Databend, OceanBase, YDB |
 | 6b | MongoDB, Elasticsearch |
 | 7 | Citus, AlloyDB Omni, Firebird, Redis, Neo4j, InfluxDB |
+| 8 | InterSystems IRIS, Timeplus Proton, Apache Flink, openGauss, ParadeDB, CedarDB |
 
 ### Open leftovers from earlier batches
 
@@ -47,12 +48,6 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 | Batch | Theme | Database | dbt adapter | Free test option | Blocker or note |
 |---|---|---|---|---|---|
-| 8 | Strong dbt adapters, free Docker | InterSystems IRIS | dbt-iris | IRIS Community Edition Docker | Community licence to accept |
-| 8 | | Timeplus Proton | dbt-timeplus | Proton Docker (open source) | |
-| 8 | | Apache Flink | dbt-flink-adapter | Flink SQL Gateway Docker | Adapter last released March 2024 |
-| 8 | | openGauss | dbt-opengauss | openGauss Docker | Adapter is old (2022); try dbt-gaussdbdws too |
-| 8 | | ParadeDB | dbt-postgres | ParadeDB Docker | |
-| 8 | | CedarDB | dbt-postgres | CedarDB Docker | Free community licence |
 | 9 | Postgres-compatible | Supabase | dbt-postgres | Supabase local Docker stack | |
 | 9 | | Neon | dbt-postgres | Local Postgres stand-in | Real Neon needs a free sign-up |
 | 9 | | pg_duckdb | dbt-postgres | pg_duckdb Docker | |
@@ -127,8 +122,8 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 43.
-- Planned and free to test: 48 in batches 8 to 15.
+- In the registry: 49.
+- Planned and free to test: 42 in batches 9 to 15.
 - Planned, needs a free sign-up or trial account: 6 in batch 16.
 - Parked: 14.
 

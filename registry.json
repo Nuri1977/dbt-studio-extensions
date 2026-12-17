@@ -637,11 +637,11 @@
       "name": "flink",
       "displayName": "Apache Flink",
       "description": "Adds Apache Flink SQL as a database connection through the Flink SQL Gateway REST API, with catalog and database pickers, batch or streaming sessions with a row limit, session init SQL, Stop for running jobs, dbt profiles (dbt-flink-adapter) and Rosetta JDBC URLs.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "tier": "official",
       "category": "connection",
       "path": "extensions/flink",
-      "download": "dist/dbt-studio.flink-0.1.0.zip",
+      "download": "dist/dbt-studio.flink-0.1.1.zip",
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"

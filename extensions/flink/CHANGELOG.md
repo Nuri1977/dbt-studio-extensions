@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The Session init SQL box is 8 lines high (long scripts scroll) with a monospace font. Studio pins inputs to 48px, so the box drew long scripts over the fields around it.
+
 ## 0.1.0
 
 - Apache Flink SQL connection through the Flink SQL Gateway REST API (v2 or later, Flink 1.17+): tile, form, Test Connection, SQL Editor and Notebooks queries with Stop (cancels the operation and its Flink job), Data tree of catalogs, databases, tables, views and columns, catalog and database pickers.

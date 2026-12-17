@@ -332,13 +332,16 @@ window.rosettaStudio.define(
             onChange: set('initSql'),
             size: 'small',
             multiline: true,
-            minRows: 3,
-            maxRows: 12,
+            // Studio's theme pins every input to 48px high, so a multiline
+            // box drew its text over the fields around it. Fixed rows plus
+            // height: auto on the input root (as Studio's own JSON box does).
+            rows: 8,
+            inputProps: { style: { fontFamily: 'monospace', fontSize: 13, overflow: 'auto' } },
             placeholder: "CREATE DATABASE IF NOT EXISTS demo;\nCREATE TABLE IF NOT EXISTS demo.flights (...) WITH ('connector' = 'filesystem', ...);",
             helperText:
               'Run on every new session, before USE: CREATE CATALOG / DATABASE / TABLE statements, SET options. ' +
               'Flink\'s default catalog lives in memory, per session, so tables that should always be there go here.',
-            InputProps: { sx: { fontFamily: 'monospace', fontSize: 13 } },
+            InputProps: { sx: { fontFamily: 'monospace', fontSize: 13, height: 'auto', alignItems: 'flex-start' } },
           }),
           h(
             Mui.Alert,
