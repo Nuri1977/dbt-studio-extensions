@@ -1,0 +1,18 @@
+{
+  "name": "flink",
+  "publisher": "dbt-studio",
+  "displayName": "Apache Flink",
+  "description": "Adds Apache Flink SQL as a database connection through the Flink SQL Gateway REST API, with catalog and database pickers, batch or streaming sessions with a row limit, session init SQL, Stop for running jobs, dbt profiles (dbt-flink-adapter) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

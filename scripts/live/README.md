@@ -87,11 +87,40 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | Redis | `redis` | ~5 s | password `studiolive` (user `default`); the tests add and drop the ACL user `studio_live_reader` and keys named `live_*` in databases 0 and 3. Stop is checked with a blocked `BLPOP` (`CLIENT KILL`) and a busy Lua script (`SCRIPT KILL`, about 5 s). No dbt adapter, so no `dbt debug` |
 | Neo4j | `neo4j` | ~15 s | Bolt on 7687, user `neo4j` / `studiolive`, database `neo4j`; Stop is checked with `TERMINATE TRANSACTIONS`. `NEO4J_DIRECT=1` (bolt://) with no password runs the same checks against Memgraph (`memgraph` profile, port 7688). `NEO4J_PUBLIC=1` adds a read-only run against Neo4j's public demo server (`demo.neo4jlabs.com`, user `movies`). No dbt adapter, so no `dbt debug` |
 | InfluxDB | `influxdb` | ~5 s | InfluxDB 3 Core 3.12 (`influxdb:3-core`), object store in memory; make an admin token with `influxdb3 create token --admin` in the container and export it as INFLUXDB_TOKEN. The tests write `cpu` and `mem` to database `studio_live` with the line protocol (fixed times, so rerunning changes nothing) and check the v1 API on the same server's /query. No dbt adapter, so no `dbt debug` |
+| InterSystems IRIS | `iris` | ~30 s | Community Edition, superserver (xDBC) on 21972 and Management Portal on 25273 here, user `_SYSTEM` / `studiolive`, namespace `USER`. The container un-expires the passwords and sets `_SYSTEM`'s password itself after start (a new IRIS answers "Password change required" until then). The tests make schema `studio_live`; Stop is checked with `%SYSTEM.CancelQuery`. `dbt debug` needs dbt-iris (it brings `intersystems-irispython`) |
+| Timeplus Proton | `proton` | ~15 s | HTTP port 28123 (historical queries), native port 27587 for dbt. The service adds the user `studio` (the image's `default` user may use only the `default` database), turns off Proton's 2 GB log-segment preallocation and raises its "disk more than 90% full" insert stop to 98% |
+| Apache Flink | `flink` | ~20 s | JobManager, TaskManager and the SQL Gateway (REST on 28083, web UI on 28081); `flink-init` seeds the shared `flink-warehouse` volume with the demo CSV. The default catalog is in memory and per session: the test makes its database with the connection's session init SQL |
+| openGauss | `opengauss` | ~30 s | Lite 7.0.0-RC3, built from `opengauss/Dockerfile` (the stock image needs OpenBLAS and a fixed first start); `privileged` and `init`; port 25434 here. Users: `studio` (sha256), `studio_sm3` (sm3), `studio_md5hba` (sha256 behind an md5 line), `studio_dbt` (md5 too, for dbt) and the image's `gaussdb` (md5), all with `GS_PASSWORD`. Set `OPENGAUSS_DBT` to a dbt with `dbt-postgres` |
+| ParadeDB | `paradedb` | ~10 s | pg_search 0.28.1 on PostgreSQL 19 (image about 1.7 GB); PostgreSQL port 25432 here, user `postgres` / `postgres`. The live test makes a BM25 index (`USING paradedb`, with a stemmer tokenizer) and checks `@@@`, `|||`, `&&&`, `pdb.score`, `pdb.snippet` and a pgvector search. A BM25 index cannot take `char(n)` columns |
+| CedarDB | `cedardb` | ~10 s | Community edition (free under CedarDB's terms), PostgreSQL port 25433 here, user `postgres` / `CedarDemo#2026` (the image refuses weak passwords). `MEMORYSIZE` caps its memory (it ignores Docker's limit); the compose entry starts it on `0.0.0.0` because the image listens on IPv6 `::`. CedarDB has no `pg_sleep`, so Stop is checked with a long cross-join count. dbt-postgres needs the macro the extension writes (`macros/cedardb_rename_relation.sql`) to rebuild a table model; `dbt debug` needs nothing |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
 Teradata and Microsoft Fabric have no local image. Their tests run only against an account you
 point them at, and skip otherwise.
+
+### Timeplus Proton
+
+- The image has no setting for a first user. The compose service starts the server, then creates `studio` (password `PROTON_PASSWORD`, all grants) with `proton-client` as the built-in admin `proton`, which may sign in only from inside the container.
+- Proton preallocates a 2 GB log segment for every stream, its own system streams included (about 17 GB on a fresh server). The service sets the segment size to 64 MB without preallocation, so a test server stays small.
+- Proton stops inserts when its disk is more than 90% full (`max_local_disk_usage_ratio`); the service raises it to 98%.
+- `dbt debug` needs `dbt-timeplus` (`PROTON_DBT=/path/to/venv/bin/dbt`). The profile uses the native port 7587, where queries read stored data and return (8463 runs streaming queries that never end).
+
+### Apache Flink
+
+`--profile flink` starts a small Flink 1.20 session cluster (one JobManager, one TaskManager with 4 slots) and the
+Flink SQL Gateway, which is what the extension and `dbt-flink-adapter` talk to. Filesystem tables live in the
+`flink-warehouse` volume, mounted at `/opt/flink/warehouse` in every Flink container, so the TaskManager writes
+where the JobManager reads. Tests run in batch mode, plus one streaming query on the `datagen` connector.
+
+`dbt debug` needs `dbt-flink-adapter` 1.3.11, which pins dbt-core 1.3 and so Python 3.10 or older
+(`uv venv -p 3.10 && uv pip install dbt-flink-adapter`). The adapter writes its session to `~/.dbt/flink-session.yml`,
+so `~/.dbt` must exist. dbt 1.3 takes `--no-use-colors` only before the subcommand, where the harness puts it after:
+set `FLINK_DBT` to a small wrapper that moves the flag (an example is in `extensions/flink/README.md`).
+
+### openGauss
+
+The stock `opengauss/opengauss:latest` image (openGauss Lite 7.0.0-RC3) does not start: `gaussdb` links `libopenblas.so.0`, which the image lacks, and on the first start `gs_ctl stop` gives up while the multi-threaded server is still exiting, so the entrypoint ends the container. `scripts/live/opengauss/Dockerfile` adds OpenBLAS 0.3.17 (from the numpy 1.21.6 wheel on PyPI, pinned by sha256) and makes that stop wait; run it with `init: true` and `privileged: true`. `opengauss/initdb/10-studio-logins.sh` makes one user per login kind, so the live test covers openGauss's SHA256, SM3 and MD5_SHA256 requests, and `studio_dbt`, whose password is stored as md5 too, for `dbt debug` (psycopg2 cannot do SHA256). The initial user `omm` cannot log in over the network.
 
 ## Settings per database
 
@@ -136,6 +165,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | Redis | `REDIS` | HOST, PORT, USER (an ACL user; empty for `default`), PASSWORD, DATABASE (index, 0 by default), URI (a connection string instead of host and port), TLS, TRUST_CERT |
 | InfluxDB | `INFLUXDB` | HOST, PORT (8181), TOKEN, DATABASE (studio_live), SSL, TRUST_CERT, URL (instead of HOST/PORT/SSL), SERVER_PID (optional: the server's process id on this computer; the Stop test then also checks that the server stops working) |
 | Neo4j | `NEO4J` | HOST, PORT, URI (instead of HOST and PORT), USER, PASSWORD, DATABASE, ENCRYPTED, TRUST_CERT, DIRECT (bolt://, for Memgraph), PUBLIC (1: also the read-only run against demo.neo4jlabs.com) |
+| InterSystems IRIS | `IRIS` | HOST, PORT (1972), NAMESPACE (USER), USER (_SYSTEM), PASSWORD, SSL, TRUST_CERT, SCHEMA (studio_live), DBT |
+| Timeplus Proton | `PROTON` | HOST, PORT (HTTP, 8123), NATIVE_PORT (dbt, 7587), USER, PASSWORD, DATABASE (studio_live), DBT |
+| Apache Flink | `FLINK` | HOST, PORT (SQL Gateway, 8083), SSL, USER, PASSWORD, DATABASE (studio_live), WAREHOUSE (a folder every Flink container sees), DBT |
+| openGauss | `OPENGAUSS` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, LOGINS (`user:password;...`, more users to log in with), DBT_USER, DBT_PASSWORD (dbt's user: psycopg2 needs an md5 password) |
+| ParadeDB | `PARADEDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, DBT |
+| CedarDB | `CEDARDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, DBT |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

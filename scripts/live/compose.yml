@@ -462,6 +462,156 @@ services:
     command: [influxdb3, serve, --node-id, live, --object-store, memory]
     ports: ['8181:8181']
 
+  # InterSystems IRIS Community Edition (free Community licence). The image's
+  # own entrypoint hook fails (embedded Python), so iris-main is started
+  # directly; its after-start command un-expires the passwords and sets
+  # _SYSTEM's password to ${IRIS_PASSWORD:-studiolive}. Superserver on 21972,
+  # Management Portal on 25273.
+  iris:
+    profiles: [iris]
+    image: mirror.gcr.io/intersystemsdc/iris-community:latest  # tested with IRIS 2026.1 (Build 234U)
+    entrypoint: ['/tini', '--', '/iris-main', '--ISCAgent', 'false', '-a']
+    command:
+      - >-
+        sh -c 'printf "%s\n"
+        "do ##class(Security.Users).UnExpireUserPasswords(\"*\")"
+        "set p(\"Password\")=\"${IRIS_PASSWORD:-studiolive}\",p(\"ChangePassword\")=0,p(\"PasswordNeverExpires\")=1"
+        "write ##class(Security.Users).Modify(\"_SYSTEM\",.p),!"
+        "halt" | iris session IRIS -U %SYS'
+    ports: ['21972:1972', '25273:52773']
+
+  proton:
+    profiles: [proton]
+    image: timeplus/proton:latest
+    # Before the server starts:
+    # - Proton preallocates a 2 GB log segment for every stream (its own
+    #   system streams too, ~17 GB on a new server): 64 MB, not preallocated.
+    # - It stops inserts when the disk is more than 90% full: 98% here.
+    # Once it answers, a `studio` user that may use every database is added:
+    # the image's `default` user may use only the `default` database, and
+    # its admin user `proton` signs in only from inside the container.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        sed -i -e 's/segment_size: 2147483648 # 2GB/segment_size: 67108864/' \
+               -e 's/min_size_to_keep: 2147483648/min_size_to_keep: 67108864/' \
+               -e 's/^\(\s*\)preallocate: true/\1preallocate: false/' \
+               -e 's/^max_local_disk_usage_ratio: 0.9\b/max_local_disk_usage_ratio: 0.98/' /etc/proton-server/config.yaml
+        /entrypoint.sh & server=$$!
+        until proton-client --user proton --password 'proton@t+' --multiquery -q "CREATE USER IF NOT EXISTS studio IDENTIFIED WITH sha256_password BY '$$PROTON_STUDIO_PASSWORD' HOST ANY; GRANT ALL ON *.* TO studio WITH GRANT OPTION" 2>/dev/null; do sleep 1; done
+        echo 'studio user ready'
+        wait $$server
+    environment:
+      PROTON_STUDIO_PASSWORD: ${PROTON_PASSWORD:-studio_test}
+    # 8123 HTTP (historical queries, Studio), 7587 native (historical
+    # queries, dbt), 8463 native (streaming queries), 3218 REST API.
+    ports: ['28123:8123', '27587:7587', '28463:8463', '23218:3218']
+
+  # Apache Flink: a small session cluster (JobManager, one TaskManager) and
+  # the Flink SQL Gateway (REST, port 8083), which is what the extension and
+  # dbt-flink-adapter talk to. Web UI on 28081, gateway on 28083.
+  # flink-init seeds the shared warehouse folder with the demo CSV
+  # (demo/flights) that the extension's "Session init SQL" maps as a table;
+  # filesystem tables live there so every container sees the same files.
+  flink-init:
+    profiles: [flink]
+    image: flink:1.20
+    user: root
+    entrypoint: ['bash', '-c']
+    command:
+      - |
+        mkdir -p /opt/flink/warehouse/demo/flights
+        f=/opt/flink/warehouse/demo/flights/flights.csv
+        [ -f "$$f" ] || printf '%s\n' \
+          '1,AA,100,JFK,LAX,2026-01-05,6,2475' \
+          '2,DL,402,ATL,SEA,2026-01-05,-3,2182' \
+          '3,UA,915,ORD,SFO,2026-01-06,22,1846' \
+          '4,WN,1201,DAL,HOU,2026-01-06,0,239' \
+          '5,B6,623,BOS,MCO,2026-01-07,41,1121' \
+          '6,AS,330,SEA,ANC,2026-01-07,-8,1448' \
+          '7,AA,2210,DFW,MIA,2026-01-08,15,1121' \
+          '8,DL,1580,MSP,DTW,2026-01-08,4,528' > "$$f"
+        chown -R 9999:9999 /opt/flink/warehouse
+    volumes: ['flink-warehouse:/opt/flink/warehouse']
+  flink-jobmanager:
+    profiles: [flink]
+    image: flink:1.20
+    command: [jobmanager]
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 1024m
+    depends_on:
+      flink-init: {condition: service_completed_successfully}
+    ports: ['28081:8081']
+    volumes: ['flink-warehouse:/opt/flink/warehouse']
+  flink-taskmanager:
+    profiles: [flink]
+    image: flink:1.20
+    command: [taskmanager]
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 4
+        taskmanager.memory.process.size: 1536m
+    depends_on: [flink-jobmanager]
+    volumes: ['flink-warehouse:/opt/flink/warehouse']
+  flink-sql-gateway:
+    profiles: [flink]
+    image: flink:1.20
+    command:
+      - bin/sql-gateway.sh
+      - start-foreground
+      - -Dsql-gateway.endpoint.rest.address=0.0.0.0
+      - -Drest.address=flink-jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        rest.address: flink-jobmanager
+    depends_on: [flink-jobmanager]
+    ports: ['28083:8083']
+    volumes: ['flink-warehouse:/opt/flink/warehouse']
+
+  # openGauss: the opengauss/opengauss:latest image (Lite 7.0.0-RC3) does not
+  # start as it is (no libopenblas, and its first-start script stops too early);
+  # opengauss/Dockerfile adds OpenBLAS from PyPI and fixes the stop, and
+  # opengauss/initdb/ makes a test user for each kind of openGauss login.
+  opengauss:
+    profiles: [opengauss]
+    build: ./opengauss
+    image: studio-live/opengauss:7.0.0-rc3  # tested with openGauss Lite 7.0.0-RC3
+    privileged: true
+    init: true
+    environment:
+      GS_PASSWORD: Studio@2026   # openGauss wants upper and lower case, a digit and a symbol
+    ports: ['25434:5432']
+
+  # ParadeDB: PostgreSQL with pg_search (BM25 full-text search) and pgvector.
+  paradedb:
+    profiles: [paradedb]
+    image: paradedb/paradedb:latest  # tested with pg_search 0.28.1 on PostgreSQL 19.0 (mirror.gcr.io/paradedb/paradedb:latest)
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PARADEDB_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+    ports: ['25432:5432']
+
+  # CedarDB Community edition (free under CedarDB's terms). CEDAR_PASSWORD
+  # must be strong (8+ characters with upper, lower, digit and symbol).
+  # CedarDB sizes its memory from the host, not from Docker's limit, so
+  # MEMORYSIZE caps it. The image listens on :: (IPv6); the entrypoint below
+  # starts it on 0.0.0.0 so it also runs on a Docker host without IPv6.
+  cedardb:
+    profiles: [cedardb]
+    image: cedardb/cedardb:latest  # tested with v2026-12-02, PostgreSQL 16.3 compatible (mirror.gcr.io/cedardb/cedardb:latest)
+    environment:
+      CEDAR_PASSWORD: ${CEDARDB_PASSWORD:-CedarDemo#2026}
+      MEMORYSIZE: 2G
+    entrypoint: ['bash', '-c', 'sed "s/-address=::/-address=0.0.0.0/" /usr/local/bin/docker-entrypoint.sh > /tmp/cedar-entrypoint.sh && chmod 755 /tmp/cedar-entrypoint.sh && exec /tmp/cedar-entrypoint.sh']
+    mem_limit: 3g
+    ports: ['25433:5432']
+
 networks:
   doris:
     ipam:
@@ -473,3 +623,4 @@ networks:
 volumes:
   impala-warehouse: {}
   druid-shared: {}
+  flink-warehouse: {}
