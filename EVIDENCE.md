@@ -9,7 +9,7 @@ Every database extension was installed in the dbt Studio desktop app and tested 
 
 The `evidence/` folders are left out of the installable zips in `dist/`.
 
-62 of 66 extensions have screenshots. n/a means the database has no dbt adapter.
+68 of 72 extensions have screenshots. n/a means the database has no dbt adapter.
 
 | Extension | 1 Connection | 2 SQL Editor | 3 Notebook | 4 dbt debug | Notes |
 |---|---|---|---|---|---|
@@ -22,10 +22,12 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [Apache Flink](extensions/flink) | [view](extensions/flink/evidence/1-connection.png) | [view](extensions/flink/evidence/2-sql-editor.png) | [view](extensions/flink/evidence/3-notebook.png) | [view](extensions/flink/evidence/4-dbt-debug.png) |  |
 | [Apache Hive](extensions/hive) | [view](extensions/hive/evidence/1-connection.png) | [view](extensions/hive/evidence/2-sql-editor.png) | [view](extensions/hive/evidence/3-notebook.png) | [view](extensions/hive/evidence/4-dbt-debug.png) |  |
 | [Apache Impala](extensions/impala) | [view](extensions/impala/evidence/1-connection.png) | [view](extensions/impala/evidence/2-sql-editor.png) | [view](extensions/impala/evidence/3-notebook.png) | [view](extensions/impala/evidence/4-dbt-debug.png) |  |
+| [Apache IoTDB](extensions/iotdb) | [view](extensions/iotdb/evidence/1-connection.png) | [view](extensions/iotdb/evidence/2-sql-editor.png) | [view](extensions/iotdb/evidence/3-notebook.png) | n/a | No dbt adapter exists; IoTDB 2.0 in Docker, tree model |
 | [Apache Kylin](extensions/kylin) | [view](extensions/kylin/evidence/1-connection.png) | [view](extensions/kylin/evidence/2-sql-editor.png) | [view](extensions/kylin/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Pinot](extensions/pinot) | [view](extensions/pinot/evidence/1-connection.png) | [view](extensions/pinot/evidence/2-sql-editor.png) | [view](extensions/pinot/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Solr](extensions/solr) | [view](extensions/solr/evidence/1-connection.png) | [view](extensions/solr/evidence/2-sql-editor.png) | [view](extensions/solr/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Spark](extensions/spark) | [view](extensions/spark/evidence/1-connection.png) | [view](extensions/spark/evidence/2-sql-editor.png) | [view](extensions/spark/evidence/3-notebook.png) | [view](extensions/spark/evidence/4-dbt-debug.png) |  |
+| [ArangoDB](extensions/arangodb) | [view](extensions/arangodb/evidence/1-connection.png) | [view](extensions/arangodb/evidence/2-sql-editor.png) | [view](extensions/arangodb/evidence/3-notebook.png) | n/a | No dbt adapter exists; ArangoDB 3.12 in Docker |
 | [Azure Cosmos DB](extensions/cosmosdb) | [view](extensions/cosmosdb/evidence/1-connection.png) | [view](extensions/cosmosdb/evidence/2-sql-editor.png) | [view](extensions/cosmosdb/evidence/3-notebook.png) | n/a | No maintained dbt adapter exists; tested on the Linux emulator |
 | [Babelfish for PostgreSQL](extensions/babelfish) | [view](extensions/babelfish/evidence/1-connection.png) | [view](extensions/babelfish/evidence/2-sql-editor.png) | [view](extensions/babelfish/evidence/3-notebook.png) | [view](extensions/babelfish/evidence/4-dbt-debug.png) |  |
 | [CedarDB](extensions/cedardb) | [view](extensions/cedardb/evidence/1-connection.png) | [view](extensions/cedardb/evidence/2-sql-editor.png) | [view](extensions/cedardb/evidence/3-notebook.png) | [view](extensions/cedardb/evidence/4-dbt-debug.png) |  |
@@ -47,12 +49,15 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [IBM Db2](extensions/db2) | [view](extensions/db2/evidence/1-connection.png) | [view](extensions/db2/evidence/2-sql-editor.png) | [view](extensions/db2/evidence/3-notebook.png) | [view](extensions/db2/evidence/4-dbt-debug.png) |  |
 | [InfluxDB](extensions/influxdb) | [view](extensions/influxdb/evidence/1-connection.png) | [view](extensions/influxdb/evidence/2-sql-editor.png) | [view](extensions/influxdb/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [InterSystems IRIS](extensions/iris) | [view](extensions/iris/evidence/1-connection.png) | [view](extensions/iris/evidence/2-sql-editor.png) | [view](extensions/iris/evidence/3-notebook.png) | [view](extensions/iris/evidence/4-dbt-debug.png) |  |
+| [ksqlDB](extensions/ksqldb) | [view](extensions/ksqldb/evidence/1-connection.png) | [view](extensions/ksqldb/evidence/2-sql-editor.png) | [view](extensions/ksqldb/evidence/3-notebook.png) | n/a | No dbt adapter exists; ksqlDB 0.29 on Kafka 3.8 in Docker |
 | [MariaDB](extensions/mariadb) | [view](extensions/mariadb/evidence/1-connection.png) | [view](extensions/mariadb/evidence/2-sql-editor.png) | [view](extensions/mariadb/evidence/3-notebook.png) | [view](extensions/mariadb/evidence/4-dbt-debug.png) |  |
 | [Materialize](extensions/materialize) | [view](extensions/materialize/evidence/1-connection.png) | [view](extensions/materialize/evidence/2-sql-editor.png) | [view](extensions/materialize/evidence/3-notebook.png) | [view](extensions/materialize/evidence/4-dbt-debug.png) |  |
 | [MatrixOne](extensions/matrixone) | [view](extensions/matrixone/evidence/1-connection.png) | [view](extensions/matrixone/evidence/2-sql-editor.png) | [view](extensions/matrixone/evidence/3-notebook.png) | [view](extensions/matrixone/evidence/4-dbt-debug.png) |  |
+| [Memgraph](extensions/memgraph) | [view](extensions/memgraph/evidence/1-connection.png) | [view](extensions/memgraph/evidence/2-sql-editor.png) | [view](extensions/memgraph/evidence/3-notebook.png) | n/a | No dbt adapter exists; Memgraph 3.15 in Docker |
 | [Microsoft Fabric](extensions/fabric) | – | – | – | – | Waits on a live Microsoft Fabric account |
 | [Microsoft SQL Server](extensions/sqlserver) | [view](extensions/sqlserver/evidence/1-connection.png) | [view](extensions/sqlserver/evidence/2-sql-editor.png) | [view](extensions/sqlserver/evidence/3-notebook.png) | [view](extensions/sqlserver/evidence/4-dbt-debug.png) |  |
 | [MongoDB](extensions/mongodb) | [view](extensions/mongodb/evidence/1-connection.png) | [view](extensions/mongodb/evidence/2-sql-editor.png) | [view](extensions/mongodb/evidence/3-notebook.png) | n/a | No dbt adapter exists |
+| [NebulaGraph](extensions/nebulagraph) | [view](extensions/nebulagraph/evidence/1-connection.png) | [view](extensions/nebulagraph/evidence/2-sql-editor.png) | [view](extensions/nebulagraph/evidence/3-notebook.png) | n/a | No dbt adapter exists; NebulaGraph 3.8 in Docker |
 | [Neo4j](extensions/neo4j) | [view](extensions/neo4j/evidence/1-connection.png) | [view](extensions/neo4j/evidence/2-sql-editor.png) | [view](extensions/neo4j/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Neon](extensions/neon) | [view](extensions/neon/evidence/1-connection.png) | [view](extensions/neon/evidence/2-sql-editor.png) | [view](extensions/neon/evidence/3-notebook.png) | [view](extensions/neon/evidence/4-dbt-debug.png) |  |
 | [OceanBase](extensions/oceanbase) | [view](extensions/oceanbase/evidence/1-connection.png) | [view](extensions/oceanbase/evidence/2-sql-editor.png) | [view](extensions/oceanbase/evidence/3-notebook.png) | [view](extensions/oceanbase/evidence/4-dbt-debug.png) |  |
@@ -70,6 +75,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [SingleStore](extensions/singlestore) | – | – | – | – | The SingleStore dev image could not be downloaded in the test environment |
 | [StarRocks](extensions/starrocks) | [view](extensions/starrocks/evidence/1-connection.png) | [view](extensions/starrocks/evidence/2-sql-editor.png) | [view](extensions/starrocks/evidence/3-notebook.png) | [view](extensions/starrocks/evidence/4-dbt-debug.png) |  |
 | [Supabase](extensions/supabase) | [view](extensions/supabase/evidence/1-connection.png) | [view](extensions/supabase/evidence/2-sql-editor.png) | [view](extensions/supabase/evidence/3-notebook.png) | [view](extensions/supabase/evidence/4-dbt-debug.png) |  |
+| [TDengine](extensions/tdengine) | [view](extensions/tdengine/evidence/1-connection.png) | [view](extensions/tdengine/evidence/2-sql-editor.png) | [view](extensions/tdengine/evidence/3-notebook.png) | n/a | No dbt adapter exists; TDengine 3.3 OSS in Docker |
 | [Teradata](extensions/teradata) | – | – | – | – | Waits on a live Teradata account |
 | [TiDB](extensions/tidb) | [view](extensions/tidb/evidence/1-connection.png) | [view](extensions/tidb/evidence/2-sql-editor.png) | [view](extensions/tidb/evidence/3-notebook.png) | [view](extensions/tidb/evidence/4-dbt-debug.png) |  |
 | [Timeplus Proton](extensions/proton) | [view](extensions/proton/evidence/1-connection.png) | [view](extensions/proton/evidence/2-sql-editor.png) | [view](extensions/proton/evidence/3-notebook.png) | [view](extensions/proton/evidence/4-dbt-debug.png) |  |
