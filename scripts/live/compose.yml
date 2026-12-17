@@ -691,6 +691,115 @@ services:
         -c ssl_min_protocol_version=TLSv1.2
     ports: ['25439:5432']
 
+  # Percona Server for MySQL 8.0 (GPL v2) with its extra features switched on:
+  # the thread pool and user statistics (command flags), MyRocks (INIT_ROCKSDB),
+  # the audit log and the data masking component (percona/init.sql), and the
+  # file keyring component (percona/mysqld.my + percona/component_keyring_file.cnf).
+  # Port 23306 here, user root.
+  percona:
+    profiles: [percona]
+    image: percona/percona-server:8.0  # tested with 8.0.46-37 (mirror.gcr.io/percona/percona-server:8.0)
+    environment:
+      MYSQL_ROOT_PASSWORD: ${PERCONA_PASSWORD:-Percona-Batch10}
+      INIT_ROCKSDB: '1'
+    command: ['--thread-handling=pool-of-threads', '--userstat=ON']
+    volumes:
+      - ./percona/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./percona/mysqld.my:/usr/sbin/mysqld.my:ro
+      - ./percona/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+    ports: ['23306:3306']
+
+  # Vitess (Apache 2.0): vttestserver, one vtgate with a sharded keyspace
+  # `demo` (2 shards) and an unsharded `analytics`, each shard with primary,
+  # replica and rdonly tablets. vtgate's MySQL port is PORT + 3 (33577),
+  # 23307 here; any user name, no password. vttestserver does not pass
+  # vtgate flags on, so a small wrapper adds --allow-kill-statement (Stop
+  # with KILL QUERY) and --queryserver-enable-views (views in sharded
+  # keyspaces). Without it the extension still works; Stop then closes the
+  # connection instead. Data lives in the container only.
+  vitess:
+    profiles: [vitess]
+    image: vitess/vttestserver:mysql80
+    environment:
+      PORT: '33574'
+      KEYSPACES: demo,analytics
+      NUM_SHARDS: '2,1'
+      MYSQL_BIND_HOST: 0.0.0.0
+      MYSQL_MAX_CONNECTIONS: '200'
+    entrypoint: ['/bin/bash', '-c']
+    command:
+      - |
+        if [ ! -e /vt/bin/vtcombo.real ]; then
+          mv /vt/bin/vtcombo /vt/bin/vtcombo.real
+          printf '#!/bin/sh\nexec /vt/bin/vtcombo.real --allow-kill-statement --queryserver-enable-views "$$@"\n' > /vt/bin/vtcombo
+          chmod +x /vt/bin/vtcombo
+        fi
+        exec /vt/run.sh 8.0.43-Vitess
+    ports: ['23307:33577']
+
+  # PolarDB-X all-in-one image (compute, data and metadata nodes, CDC);
+  # MySQL protocol on 8527, login polardbx_root / 123456. Needs about 5 GB
+  # of memory (mem_size sizes the compute node heap). The image's
+  # entrypoint runs `chown -R` over its 2.8 GB build folder, which copies
+  # it into the container layer; the files already belong to polarx, so
+  # the step is skipped here.
+  polardbx:
+    profiles: [polardbx]
+    image: polardbx/polardb-x:latest
+    environment:
+      mem_size: '4096'
+    entrypoint: ['bash', '-c', "sed '/chown -R/d' /home/polarx/entrypoint.sh > /tmp/entrypoint.sh && exec bash /tmp/entrypoint.sh"]
+    mem_limit: 6g
+    ports: ['28527:8527']
+
+  # MatrixOne (Apache-2.0), single-node launch; MySQL protocol on 6001,
+  # login root / 111 (account sys). The server logs a lot: cap the log.
+  matrixone:
+    profiles: [matrixone]
+    image: matrixorigin/matrixone:latest
+    ports: ['26001:6001']
+    logging:
+      options:
+        max-size: 5m
+        max-file: '2'
+
+  # GreptimeDB (Apache 2.0) standalone: MySQL protocol on 4002 (24002 here),
+  # HTTP API on 4000 (24000 here). No user provider, so any user (an empty
+  # one too) signs in. No dbt adapter that works, so no dbt debug.
+  greptimedb:
+    profiles: [greptimedb]
+    image: greptime/greptimedb:latest
+    command: [standalone, start, --http-addr, 0.0.0.0:4000, --mysql-addr, 0.0.0.0:4002, --postgres-addr, 0.0.0.0:4003]
+    ports: ['24002:4002', '24000:4000']
+
+  # Cloud MySQL stand-in: TLS on with a test CA, plain TCP refused
+  # (require_secure_transport=ON, as Azure and RDS with that parameter), and a
+  # PAM user (studio_iam, auth_pam_compat) that asks for mysql_clear_password
+  # as RDS IAM and Entra users do. Make the certificates once with
+  # scripts/live/cloudmysql/make-certs.sh (they go to scripts/live/cloudmysql/certs/).
+  cloudmysql:
+    profiles: [cloudmysql]
+    image: mirror.gcr.io/percona/percona-server:8.0  # tested with Percona Server 8.0.46-37
+    environment:
+      MYSQL_ROOT_PASSWORD: studiolive
+    volumes:
+      - ./cloudmysql/certs/ca.crt:/certs/ca.crt:ro
+      - ./cloudmysql/certs/server.crt:/certs/server.crt:ro
+      - ./cloudmysql/certs/server.key:/certs/server.key:ro
+      - ./cloudmysql/pam/studio-token:/etc/pam.d/studio-token:ro
+      - ./cloudmysql/pam/check-token.sh:/usr/local/bin/studio-check-token:ro
+      - ./cloudmysql/initdb:/docker-entrypoint-initdb.d:ro
+    command:
+      - --ssl-ca=/certs/ca.crt
+      - --ssl-cert=/certs/server.crt
+      - --ssl-key=/certs/server.key
+      - --require-secure-transport=ON
+      - --tls-version=TLSv1.2,TLSv1.3
+      - --plugin-load-add=auth_pam_compat.so
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
+    ports: ['23308:3306']
+
 networks:
   doris:
     ipam:

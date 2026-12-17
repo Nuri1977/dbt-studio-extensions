@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (54):**
+**Already in the registry (60):**
 
 | Batch | Databases |
 |---|---|
@@ -34,6 +34,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 7 | Citus, AlloyDB Omni, Firebird, Redis, Neo4j, InfluxDB |
 | 8 | InterSystems IRIS, Timeplus Proton, Apache Flink, openGauss, ParadeDB, CedarDB |
 | 9 | Supabase, Neon, pg_duckdb, Babelfish for PostgreSQL, Cloud PostgreSQL (Amazon RDS and Aurora, Google Cloud SQL, Azure) |
+| 10 | Percona Server for MySQL, Vitess and PlanetScale, PolarDB-X, MatrixOne, GreptimeDB (browse and query), Cloud MySQL (Amazon RDS and Aurora, Google Cloud SQL, Azure) |
 
 ### Open leftovers from earlier batches
 
@@ -50,12 +51,6 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 | Batch | Theme | Database | dbt adapter | Free test option | Blocker or note |
 |---|---|---|---|---|---|
-| 10 | MySQL-compatible | Percona Server for MySQL | dbt-mysql | Percona Docker | |
-| 10 | | Vitess and PlanetScale | dbt-mysql | Vitess test server Docker | Real PlanetScale needs an account |
-| 10 | | PolarDB-X | dbt-mysql | PolarDB-X Docker | |
-| 10 | | MatrixOne | dbt-mysql | MatrixOne Docker | dbt support to confirm in tests |
-| 10 | | GreptimeDB | dbt-mysql to try, else browse-only | GreptimeDB Docker | |
-| 10 | | Cloud MySQL (Aurora, Cloud SQL, Azure) | dbt-mysql | Local MySQL stand-in | Real clouds need accounts |
 | 11 | NoSQL and search | OpenSearch | browse-only | OpenSearch Docker | Builds on Elasticsearch |
 | 11 | | ScyllaDB | browse-only | ScyllaDB Docker | Builds on Cassandra |
 | 11 | | Couchbase | browse-only | Couchbase Community Docker | |
@@ -118,8 +113,8 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 54.
-- Planned and free to test: 36 in batches 10 to 15 (plus the Azure Cosmos DB for PostgreSQL live test).
+- In the registry: 60.
+- Planned and free to test: 30 in batches 11 to 15 (plus the Azure Cosmos DB for PostgreSQL live test).
 - Planned, needs a free sign-up or trial account: 6 in batch 16.
 - Parked: 14.
 

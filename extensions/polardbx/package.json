@@ -1,0 +1,19 @@
+{
+  "name": "polardbx",
+  "publisher": "dbt-studio",
+  "displayName": "PolarDB-X",
+  "description": "Adds PolarDB-X (Alibaba's distributed MySQL-compatible database) as a database connection over the MySQL protocol: a database picker with AUTO / DRDS mode, Check server (versions, compute and storage nodes), a Data tree that shows how each table is partitioned, Stop for running queries, dbt profiles (dbt-mysql with fix macros) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

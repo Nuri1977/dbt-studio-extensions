@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 scripts/live/neon-tls/
 scripts/live/cloudpostgres/certs/
+scripts/live/cloudmysql/certs/

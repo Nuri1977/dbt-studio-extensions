@@ -98,6 +98,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | pg_duckdb | `pgduckdb` | ~5 s | pg_duckdb 1.1.0 (DuckDB v1.4.2) on PostgreSQL 17.7; PostgreSQL port 25436 here, user `postgres` (a superuser: DuckDB runs only for superusers unless `duckdb.postgres_role` is set). The live test writes Parquet and CSV files in the container's `/tmp` (`PGDUCKDB_FILES` to change), reads them with `read_parquet` / `read_csv`, checks "Run queries with DuckDB" (`DuckDBScan` in EXPLAIN), DuckDB values (HUGEINT, lists, STRUCT, MAP, INTERVAL), a temporary `USING duckdb` table in the Data tree, the error hints and Stop on a long DuckDB query. Without MotherDuck, DuckDB tables can only be temporary |
 | Babelfish for PostgreSQL | `babelfish` | ~10 s | community image `jonathanpotts/babelfishpg`, started in multi-db mode; TDS (T-SQL) on 21433 and PostgreSQL on 25437 here, user `babelfish_user`, PostgreSQL database `babelfish_db`. The tests make the T-SQL database `studio_live` (PostgreSQL schema `studio_live_dbo`), a table on the PostgreSQL port, and check Stop on a sleeping, a CPU-bound T-SQL and a PostgreSQL statement (no statement may be left running in the server) |
 | Cloud PostgreSQL | `cloudpostgres` | ~5 s | `postgres:17-alpine` standing in for a managed server: TLS on, plain TCP refused (`hostnossl ... reject`, as RDS with `rds.force_ssl`), port 25439 here, user `postgres` / `studiolive`. Make the test CA and the server certificate once (below). The tests check verify-full and verify-ca with the CA file, a wrong CA, the refused plain login, token sign-in through stand-in `gcloud` and `az` programs, and add and drop the roles `rds_iam` and `studio_live_iam` |
+| Percona Server for MySQL | `percona` | ~30 s | port 23306, user `root`; thread pool, userstat, MyRocks, audit log, data masking and the file keyring switched on (files in `scripts/live/percona/`) |
+| Vitess / PlanetScale | `vitess` | ~40 s | vttestserver: keyspaces `demo` (2 shards) and `analytics` (unsharded), vtgate's MySQL port on 23307 here, any user, no password. The compose service starts vtgate with `--allow-kill-statement` and `--queryserver-enable-views` (Stop by `KILL QUERY`; without them Stop closes the connection). The tests create and drop `demo.live_orders` (with a hash vindex) and `analytics.live_digits`. No PlanetScale account is used |
+| PolarDB-X | `polardbx` | ~2 min | all-in-one image (compute, data and metadata nodes), MySQL port 28527 here, login `polardbx_root` / `123456`; needs about 5 GB of memory (a 4 GB limit gets the compute node killed by the kernel). The live test makes an AUTO-mode database `studio_live` with a partitioned table, a broadcast table, a global index and a view. `dbt debug` uses dbt-mysql (`POLARDBX_DBT`); `dbt run` needs `extensions/polardbx/dbt-macros/polardbx_dbt_fixes.sql` |
+| MatrixOne | `matrixone` | ~30 s | single node, MySQL port 26001 here, login `root` / `111` (account `sys`). `MATRIXONE_ACCOUNT_CHECK=1` also creates and drops a throwaway account `studio_live_acc` to test the `account:user` login. `dbt debug` uses dbt-mysql (`MATRIXONE_DBT`); `dbt run` needs the two macros in `extensions/matrixone/dbt-macros/` |
+| GreptimeDB | `greptimedb` | ~10 s | standalone server, MySQL port 24002 here (4002 in the image), no sign-in (empty user). The tests make `studio_live.live_cpu` (time index `ts`, tags `host`, `dc`) and a view, check a range query, PromQL through TQL and Stop (`KILL '<process id>'`). No dbt adapter that builds models, so no `dbt debug` |
+| Cloud MySQL | `cloudmysql` | ~15 s | Percona Server 8.0 (`mirror.gcr.io/percona/percona-server:8.0`) standing in for a managed server: TLS on, plain TCP refused (`require_secure_transport=ON`), port 23308 here, user `root` / `studiolive`, and a PAM user `studio_iam` that asks for `mysql_clear_password` like an RDS IAM or Entra user. Make the test CA and the server certificate once (below). The tests check VERIFY_IDENTITY and VERIFY_CA with the CA file, a wrong CA, the refused plain login, token sign-in through stand-in `gcloud` and `az` programs and an AWS IAM token signed by the extension, Stop for both users, and `dbt debug` with the password and the token profile. They create the database `studio_live` (a table, a view and a user `studio_live_native`) and drop the table, view and user at the end |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -165,6 +171,23 @@ printf "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n" > ext.cnf
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 -sha256 -extfile ext.cnf -out server.crt
 ```
 
+### Percona Server for MySQL
+
+The `percona` service starts Percona Server 8.0 with the features the extension shows in Check server and the Data tree: `--thread-handling=pool-of-threads` and `--userstat=ON` on the command line, MyRocks through the image's `INIT_ROCKSDB`, the `audit_log` plugin and the `component_masking_functions` component from `percona/init.sql`, and the file keyring from `percona/mysqld.my` and `percona/component_keyring_file.cnf` (copy the three files from this folder's `percona/`). Root signs in with `caching_sha2_password`, so set `PERCONA_PUBLIC_KEY_RETRIEVAL=1` (or `PERCONA_SSL=1` and `PERCONA_TRUST_CERT=1` for TLS with the server's own certificate). `dbt debug` needs dbt-core 1.7 with dbt-mysql 1.7.0: point `PERCONA_DBT` at that dbt. Each Percona check skips with its reason on a server where the feature is off.
+
+### Cloud MySQL (stand-in)
+
+The compose service needs a test CA and a server certificate for `localhost` in `scripts/live/cloudmysql/certs/` (keep it out of git; the certificate names `localhost` only, so the tests can see VERIFY_IDENTITY refuse `127.0.0.1` and a second name for this computer, `CLOUDMYSQL_ALT_HOST`). Make them once:
+
+```
+sh scripts/live/cloudmysql/make-certs.sh
+```
+
+`scripts/live/cloudmysql/initdb/10-studio.sql` adds the user `studio_iam` (`IDENTIFIED WITH auth_pam_compat AS 'studio-token'`). The PAM service `scripts/live/cloudmysql/pam/studio-token` hands the clear-text password to `pam/check-token.sh`, which takes the fixed token of the stand-in `gcloud` and `az` programs (`CLOUDMYSQL_TOKEN`) or anything shaped like an RDS IAM token for that user. It checks the shape only, not the AWS signature. `pam_exec` passes at most 512 bytes, so a token with a long AWS session token cannot be tried on the stand-in. The server keeps the PAM user's name and grants on its volume: after changing the files, recreate the container with its volume.
+
+<!-- 3. Row for the settings table (after the CLOUDPG row) -->
+| Cloud MySQL | `CLOUDMYSQL` | HOST, PORT, USER (root), PASSWORD, DATABASE (studio_live), SSLMODE (VERIFY_IDENTITY), CA_FILE (the test CA; empty: the public roots), FORCES_SSL (1: the server refuses plain TCP), TOKEN_USER and TOKEN (the PAM user and the stand-in CLIs' token), ALT_HOST (another name for this computer, such as one in `/etc/hosts`, not on the certificate), DBT |
+
 ## Settings per database
 
 Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
@@ -219,6 +242,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | pg_duckdb | `PGDUCKDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, FILES, DBT |
 | Babelfish for PostgreSQL | `BABELFISH` | HOST, PORT (TDS, 1433), PG_PORT (5432), USER, PASSWORD, PG_DATABASE (babelfish_db), DATABASE (studio_live; made if missing, which needs multi-db mode or a single-db server without a user database), MIGRATION_MODE (multi-db), DBT |
 | Cloud PostgreSQL | `CLOUDPG` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE (verify-full), CA_FILE (the test CA; empty: the public roots), FORCES_SSL (1: the server refuses plain TCP), SCHEMA, DBT |
+| Percona Server for MySQL | `PERCONA` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, PUBLIC_KEY_RETRIEVAL, DBT |
+| Vitess / PlanetScale | `VITESS` | HOST, PORT, USER, PASSWORD, FLAVOR (`vitess` or `planetscale`), SSL, TRUST_CERT, KEYSPACE (sharded, default `demo`), UNSHARDED (default `analytics`), DBT |
+| PolarDB-X | `POLARDBX` | HOST, PORT, DATABASE, USER, PASSWORD, SSL, TRUST_CERT, DBT |
+| MatrixOne | `MATRIXONE` | HOST, PORT, DATABASE (studio_live), USER, PASSWORD, SSL, TRUST_CERT, ACCOUNT_CHECK, DBT |
+| GreptimeDB | `GREPTIMEDB` | HOST, PORT (4002 by default), DATABASE (studio_live), USER, PASSWORD (empty by default), SSL, TRUST_CERT |
+| Cloud MySQL | `CLOUDMYSQL` | HOST, PORT, USER (root), PASSWORD, DATABASE (studio_live), SSLMODE (VERIFY_IDENTITY), CA_FILE (the test CA; empty: the public roots), FORCES_SSL (1: the server refuses plain TCP), TOKEN_USER and TOKEN (the PAM user and the stand-in CLIs' token), ALT_HOST (another name for this computer, such as one in `/etc/hosts`, not on the certificate), DBT |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

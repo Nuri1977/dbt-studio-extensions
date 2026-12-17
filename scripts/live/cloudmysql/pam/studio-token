@@ -1,0 +1,6 @@
+# PAM service for the token stand-in (auth_pam_compat ... AS 'studio-token').
+# The server asks the client for its password in clear text (the
+# mysql_clear_password plugin), as RDS (AWSAuthenticationPlugin) and Azure
+# (aad_auth) do for tokens, and hands it to check-token.sh on stdin.
+auth    required pam_exec.so expose_authtok quiet /usr/local/bin/studio-check-token
+account required pam_permit.so
