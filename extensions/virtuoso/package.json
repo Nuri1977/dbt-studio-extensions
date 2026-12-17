@@ -1,0 +1,19 @@
+{
+  "name": "virtuoso",
+  "publisher": "dbt-studio",
+  "displayName": "OpenLink Virtuoso",
+  "description": "Adds OpenLink Virtuoso (SQL and SPARQL database) as a database connection through a small bundled Java helper with OpenLink's Virtuoso JDBC driver (bundled, GPL-2.0 with OpenLink's client-library exemption), run with your Java 11 or later: Virtuoso SQL and SPARQL (SPARQL SELECT ...) in the SQL editor and notebooks, Stop that cancels the statement on the server, an optional query timeout, a catalog picker, and owners, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Virtuoso.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

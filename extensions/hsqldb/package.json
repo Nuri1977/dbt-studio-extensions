@@ -1,0 +1,19 @@
+{
+  "name": "hsqldb",
+  "publisher": "dbt-studio",
+  "displayName": "HyperSQL (HSQLDB)",
+  "description": "Adds HyperSQL (HSQLDB) 2.x servers as a database connection, over the HSQL protocol (Server, hsql://) or HTTP (WebServer, http://), optionally with TLS, through a small bundled Java helper with HyperSQL's own JDBC driver, run with your Java 11 or later: HyperSQL SQL in the SQL editor and notebooks, Stop for running queries, an optional query timeout, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for HyperSQL.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "machbase",
+  "publisher": "dbt-studio",
+  "displayName": "Machbase Neo",
+  "description": "Adds Machbase Neo, the time-series database (self-managed, edge or Docker), as a database connection over its HTTP API: Machbase SQL in the SQL Editor and notebooks, TAG, LOG, LOOKUP and VOLATILE tables by owner in the Data tree, sign-in with a user name and password or an API token, date-times in a chosen time zone, Stop for running queries, and Rosetta JDBC URLs. No dbt profile: there is no dbt adapter for Machbase.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

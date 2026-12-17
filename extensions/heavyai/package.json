@@ -1,0 +1,19 @@
+{
+  "name": "heavyai",
+  "publisher": "dbt-studio",
+  "displayName": "HEAVY.AI",
+  "description": "Adds HEAVY.AI (HeavyDB, formerly OmniSci and MapD) as a database connection over HeavyDB's Thrift API on its HTTP port, with a client inside the extension: HeavyDB SQL in the SQL editor and notebooks, Stop that interrupts the query on the server, an optional query timeout, a database picker, and the database's tables, views and columns in the Data tree. No dbt profile: there is no dbt adapter for HEAVY.AI.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

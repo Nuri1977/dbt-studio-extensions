@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0
+
+- OpenLink Virtuoso connection (SQL port): tile, form (host, port 1111, user `dba` and password, catalog with a "List catalogs" picker, "Show system tables in the Data tree"; catalogs in the Data tree, JDBC driver jar, Java executable, query timeout and URL attributes under Advanced settings), test, SQL Editor and Notebooks, Data tree.
+- Queries run through a small bundled Java helper (`helper/virtuoso-helper.jar`, source in `helper/src`) with OpenLink's Virtuoso JDBC driver 3.123 (`vendor/virtjdbc4_3-3.123.jar`, unmodified from Maven Central, GPL-2.0 with OpenLink's Client Protocol Driver exemption; another driver jar can be set), speaking JSON lines over stdin and stdout, on the user's Java 11 or later (the connection's setting, `JAVA_HOME`, `java_home` on macOS, or `java` on `PATH`). Test Connection explains a missing Java, a wrong port (the HTTP port 8890) or a bad login.
+- Virtuoso SQL and SPARQL: a statement that starts with `SPARQL` is a SPARQL query; several statements separated by `;` run in order (strings, quoted names, comments, `{ }` procedure bodies and graph patterns, SPARQL IRIs and `#` comments respected) and the last result is shown; Studio's notebook row cap becomes the driver's row limit, so SQL and SPARQL run as typed; text beyond ASCII in SPARQL strings is sent as `\u` escapes and read back as UTF-8; a `LIMIT` in SQL or SPARQL without its keyword gets a hint.
+- Results: exact `BIGINT` (text outside JavaScript's safe range) and `DECIMAL` (text with its scale), whole numbers as numbers, `DATE`, `TIME` and `DATETIME` as text in the server's time, `VARBINARY` as `\x` hex, IRIs and RDF literals as text; `LONG NVARCHAR`, which the driver cannot read, as a note with the `CAST` to use; up to 10,000 rows.
+- Stop cancels the statement on the server and ends the helper, which closes the connection; an optional query timeout ends long statements the same way.
+- Data tree: the connection's catalog (or several, or all, as `catalog.owner` schemas), tables and views by owner (system tables on request), columns with types, nullability and identity columns, primary keys and foreign keys.
+- No dbt profile (no dbt adapter for Virtuoso) and no Rosetta JDBC URL.

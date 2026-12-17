@@ -1227,6 +1227,160 @@ services:
     mem_limit: 4g
     ports: ['27335:47335', '27334:47334']
 
+  # HyperSQL (HSQLDB) 2.7.4: no published image, so hsqldb/Dockerfile builds
+  # one on eclipse-temurin:17-jre from the hsqldb and sqltool jars on Maven
+  # Central (BSD-style HSQLDB licence; checksums pinned). HyperSQL's Server
+  # (HSQL protocol) on 29001 and a WebServer (HTTP mode) on 29080, each with
+  # its own database under /data, both with the alias demo and the admin user
+  # SA / HSQLDB_PASSWORD. start.sh seeds both once with SqlTool: schema
+  # STUDIO_DEMO with CARRIERS, FLIGHTS and the view DELAYED_FLIGHTS.
+  hsqldb:
+    profiles: [hsqldb]
+    build: ./hsqldb
+    image: studio-live/hsqldb:2.7.4  # tested with HyperSQL 2.7.4
+    environment:
+      HSQLDB_PASSWORD: ${HSQLDB_PASSWORD:-studiolive}
+      JAVA_OPTS: -Xmx512m
+    mem_limit: 1g
+    ports: ['29001:9001', '29080:80']
+
+  # Apache Calcite Avatica 1.30.0 standalone server on HSQLDB 2.7.4 (one
+  # database `demo`, SCOTT / TIGER, SCOTT demo tables + DEMO schema).
+  # 28775 JSON, 28776 Protobuf, 28777 JSON with HTTP Basic, 28778 Protobuf
+  # with HTTP Digest (HTTP user studio / studiopass). The live tests create
+  # and drop the schemas STUDIO_LIVE_JSON and STUDIO_LIVE_PB.
+  avatica:
+    profiles: [avatica]
+    build: ./avatica
+    image: studio-live/avatica:1.30.0  # tested with Avatica 1.30.0, HSQLDB 2.7.4
+    environment:
+      AVATICA_HTTP_USER: ${AVATICA_HTTP_USER:-studio}
+      AVATICA_HTTP_PASSWORD: ${AVATICA_HTTP_PASSWORD:-studiopass}
+    mem_limit: 2g
+    ports: ['28775:8765', '28776:8766', '28777:8767', '28778:8768']
+
+  # GizmoSQL: an Arrow Flight SQL server on DuckDB. Plain gRPC on 31337.
+  flightsql:
+    profiles: [flightsql]
+    image: gizmodata/gizmosql:latest
+    environment:
+      TLS_ENABLED: '0'
+      GIZMOSQL_USERNAME: gizmosql_username
+      GIZMOSQL_PASSWORD: Studio123
+      DATABASE_FILENAME: data/tpch.duckdb
+    ports: ['31337:31337']
+
+  # Same server with TLS and its own self-signed certificate. Copy the CA out with
+  #   docker cp studio-live-flightsql-tls-1:/opt/gizmosql/tls/root-ca.pem scripts/live/flightsql-root-ca.pem
+  flightsql-tls:
+    profiles: [flightsql]
+    image: gizmodata/gizmosql:latest
+    environment:
+      TLS_ENABLED: '1'
+      GIZMOSQL_USERNAME: gizmosql_username
+      GIZMOSQL_PASSWORD: Studio123
+      DATABASE_FILENAME: data/tls.duckdb
+    ports: ['31338:31337']
+
+  # Manticore Search (real-time mode; no authentication). The image's default
+  # EXTRA=1 adds the columnar and KNN libraries.
+  manticore:
+    profiles: [manticore]
+    image: mirror.gcr.io/manticoresearch/manticore:latest  # tested with Manticore 32.1.3
+    ports: ['29306:9306', '29308:9308']
+
+  # OpenLink Virtuoso Open Source 7 (official image; tested with
+  # openlink/virtuoso-opensource-7:latest = Virtuoso 07.20.3243, digest
+  # sha256:0dbe1ab4fa0cb7bbafc1f6c0c2b0a5d6f22d918dbd17672f2ddb24580aa6756a).
+  # SQL port 1111, HTTP/SPARQL endpoint 8890; user dba (DBA_PASSWORD).
+  # virtuoso/seed.sql (catalog Demo, owner demo: customers, orders, view
+  # customer_totals; RDF graph <urn:studio:demo>) is run by the image on the
+  # first start (initdb.d). The JDBC driver is bundled in the extension.
+  virtuoso:
+    profiles: [virtuoso]
+    image: openlink/virtuoso-opensource-7:latest
+    environment:
+      DBA_PASSWORD: ${VIRTUOSO_PASSWORD:-studiolive}
+    volumes:
+      - ./virtuoso:/opt/virtuoso-opensource/initdb.d:ro
+    mem_limit: 2g
+    ports: ['21111:1111', '28890:8890']
+
+  # OrientDB 3.2, one server. HTTP REST API on 22480 here (the extension uses
+  # it), binary port on 22424 (only for the binary-port message check).
+  # Ready after about 10 s. The live test creates its own database studio_live.
+  orientdb:
+    profiles: [orientdb]
+    image: orientdb:3.2  # tested with OrientDB 3.2.58
+    environment:
+      ORIENTDB_ROOT_PASSWORD: ${ORIENTDB_PASSWORD:-studiolive}
+    ports: ['22480:2480', '22424:2424']
+    mem_limit: 2g
+
+  # --- batch 18 ---
+  # OpenObserve, the single binary with local storage (tested with 1.2.0).
+  # HTTP API on 25080 here; always asks for a sign-in (the root user below).
+  # Telemetry off. The live tests make and delete their own streams.
+  openobserve:
+    profiles: [openobserve]
+    image: openobserve/openobserve:latest  # tested with OpenObserve 1.2.0
+    environment:
+      ZO_ROOT_USER_EMAIL: root@example.com
+      ZO_ROOT_USER_PASSWORD: ${OPENOBSERVE_PASSWORD:-Studio#Test2026}
+      ZO_DATA_DIR: /data
+      ZO_TELEMETRY: 'false'
+    ports: ['25080:5080']
+
+  # Parseable (log analytics, SQL on Apache DataFusion), local-store mode. HTTP API on 28200.
+  parseable:
+    profiles: [parseable]
+    image: docker.io/parseable/parseable:latest
+    command: parseable local-store
+    environment:
+      P_USERNAME: admin
+      P_PASSWORD: admin
+    ports: ['28200:8000']
+
+  # Arc (Basekick Labs) 26.09.4, one server. HTTP API on 28100 here. The admin
+  # token is fixed by ARC_AUTH_BOOTSTRAP_TOKEN (32+ characters); telemetry off.
+  arc:
+    profiles: [arc]
+    image: docker.io/basekicklabs/arc:26.09.4
+    environment:
+      ARC_TELEMETRY_ENABLED: 'false'
+      ARC_AUTH_BOOTSTRAP_TOKEN: ${ARC_TOKEN:-arc-studio-local-test-token-0123456789}
+    ports: ['28100:8000']
+
+  # Machbase Neo 8.7.4 (engine 8.7.4, standard edition). HTTP API on 25654
+  # here (the extension uses it), native port on 25656 (JDBC, for the Rosetta
+  # CLI only). Login sys / manager. The image has no time zone database, so
+  # the host's is mounted (named zones such as Asia/Seoul need it). Ready in
+  # about 1 s. The live test creates its own tables (live_*).
+  machbase:
+    profiles: [machbase]
+    image: machbase/machbase-neo:latest  # tested with Machbase Neo 8.7.4
+    volumes:
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+    ports: ['25654:5654', '25656:5656']
+
+  # DolphinDB community edition (the image carries its free built-in licence:
+  # 2 cores and 8 GB per node, up to 3 nodes). Tested with 3.00.6.4, single
+  # node. User admin, password 123456 (the image's own; a throwaway test
+  # value). The live test creates and drops dfs://studio_live itself.
+  dolphindb:
+    profiles: [dolphindb]
+    image: dolphindb/dolphindb:v3.00.6.4
+    mem_limit: 4g
+    ports: ['28848:8848']
+
+  # HEAVY.AI open-source CPU build, tested with OmniSciDB 5.10.2 (the
+  # heavyai image is gone from Docker Hub). Login admin / HyperInteractive,
+  # database omnisci.
+  heavyai:
+    profiles: [heavyai]
+    image: omnisci/core-os-cpu:v5.10.2
+    ports: ['26274:6274', '26278:6278']
+
 networks:
   doris:
     ipam:

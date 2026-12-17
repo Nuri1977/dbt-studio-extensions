@@ -1,0 +1,19 @@
+{
+  "name": "manticore",
+  "publisher": "dbt-studio",
+  "displayName": "Manticore Search",
+  "description": "Adds Manticore Search (the open-source full-text search database) as a connection over its MySQL protocol: full-text MATCH queries, facets and KNN in the SQL Editor and Notebooks, Stop with KILL, and a Data tree of every real-time, plain, percolate and distributed table with its columns. Browse and query only (no dbt profile).",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

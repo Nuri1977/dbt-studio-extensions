@@ -1,0 +1,10 @@
+{
+  "name": "dbt-studio-flightsql-vendor-build",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "apache-arrow": "21.2.0",
+    "esbuild": "0.28.2"
+  }
+}
