@@ -122,6 +122,10 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | Apache Kyuubi | `kyuubi` | ~60 s (+15 s for the first engine) | Spark SQL engine in local mode, binary Thrift port 20009 here, no sign-in (any `KYUUBI_USER`, default `studio`); the check table is a parquet table in `studio_live` (`KYUUBI_SCHEMA` to change). Needs `scripts/live/kyuubi/kyuubi-defaults.conf`. `dbt debug` runs when `KYUUBI_DBT` or `LIVE_DBT` names a `dbt` with `dbt-spark[PyHive]` |
 | H2 Database | `h2` | ~10 s | built from `h2/Dockerfile` (H2 2.3.232 jar from Maven Central on `eclipse-temurin:17-jre`); PostgreSQL-compatible server on 25440 here (H2's own TCP port on 29092, not used by the extension), database `~/demo`, user `sa` / `H2_PASSWORD`. |
 | Apache Derby | `derby` | ~10 s | built from `derby/Dockerfile` (Derby 10.16.1.1 jars from Maven Central on `eclipse-temurin:17-jre`); network server on 21527, database `demo`, user `app` / `DERBY_PASSWORD`. The live test needs Java 11+ on the machine that runs it (`JAVA_HOME` or `java` on `PATH`) |
+| IBM Informix | `informix` | ~2 min | IBM's Developer Edition image (`LICENSE=accept` is you accepting its licence); SQLI on 29088 here, user `informix` / `in4mix` (the image's own). Needs `INFORMIX_DRIVER_JAR` (the `jdbc-<version>.jar` you downloaded from Maven Central; the extension does not bundle it) and Java 11+ on the machine that runs the test |
+| Mimer SQL | `mimersql` | ~20 s | `mimersql/mimersql_v11.0` (Mimer SQL Experience 11.0.9G, free licence for two signed-in users); port 21360, database `mimerdb`, user `SYSADM` / `MIMERSQL_PASSWORD`, seeded on the first start. Needs `MIMERSQL_DRIVER_JAR` (the Mimer JDBC jar you downloaded; not bundled) and Java 11+ |
+| CUBRID | `cubrid` | ~20 s | `cubrid/cubrid:11.4`; broker on 23300, database `demo`, user `dba` (no password, the image's default) and `studio` / `studio`. Seed `dba.flights` once with `csql` (see below) |
+| MonetDB | `monetdb` | ~15 s | `monetdb/monetdb:latest` (11.55.11, Dec2025-SP5); monetdbd on 25000, database `demo`, user `monetdb` / `MONETDB_PASSWORD`. Seed `sys.flights` once with `mclient` (see below) |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -226,6 +230,34 @@ There is no H2 server image, so `scripts/live/h2/Dockerfile` builds one on `ecli
 
 There is no Derby server image, so `scripts/live/derby/Dockerfile` builds one on `eclipse-temurin:17-jre` with the Derby 10.16.1.1 jars from Maven Central (pinned by checksum) and runs `NetworkServerControl start -h 0.0.0.0 -p 1527`. It uses 10.16 because Derby 10.17's jars need Java 19 or later; the extension was also tested against a 10.17.1.0 server. `start.sh` turns on BUILTIN authentication with the user `app` (password `DERBY_PASSWORD`) and seeds the database `demo` (table `APP.FLIGHTS`, view `APP.DELAYED_FLIGHTS`) with `ij` on the first start. The extension talks to Derby through its bundled Java helper, so the live test needs Java 11 or later on the machine that runs it. The live test creates the schema `STUDIO_LIVE` (two tables and a view) and drops it at the end. After a Stop test the server may go on computing the stopped statement for a few seconds: Derby's network client cannot cancel a statement.
 
+### IBM Informix
+
+The compose service runs IBM's Informix Developer Edition image (`ibmcom/informix-developer-database`, tested with 14.10.FC7W1DE); setting `LICENSE=accept` is you accepting its licence. The extension talks to Informix through its Java helper and the IBM Informix JDBC driver, which the extension does not bundle (its licence does not clearly allow it): download `jdbc-<version>.jar` from https://repo1.maven.org/maven2/com/ibm/informix/jdbc/ (tested with 15.0.1.4) and set `INFORMIX_DRIVER_JAR` to it; without it the tests skip. The live test needs Java 11 or later on the machine that runs it. It signs in to `sysmaster`, creates the database `studio_live` (two tables, a view and a synonym) and drops it at the end. The Stop and query-timeout tests check in `sysmaster:syssqlcurses` that the server really ended the statement: the driver's `Statement.cancel()` has no effect on the server, so the helper closes its connection, and the server ends the session at once. `scripts/live/informix/seed.sql` (run it with `dbaccess`, see the compose file) makes the demo database `demo` with the table `flights` and the view `carrier_delays`.
+
+### Mimer SQL
+
+The official image `mimersql/mimersql_v11.0:latest` runs Mimer SQL Experience 11.0.9G with its free licence, which allows **two signed-in users at a time** (raising `MIMER_MAX_USERS` stops the server from starting). The database is `mimerdb`, the user `SYSADM` (password `MIMERSQL_PASSWORD`). `seed.sql`, run by the image on the first start (`MIMER_INIT_FILE`), creates the databank `demobank`, the schema `demo` with `demo.flights` (8 rows) and the view `demo.delayed_flights`. The Mimer server opens its TCP listener as an IPv6 (dual-stack) socket; on a host whose kernel has IPv6 switched off (as on the cloud test machine) it logs `socket: [EAFNOSUPPORT]` and takes no TCP connections, so the compose service preloads `mimersql/ipv4shim.so`, a tiny library that turns that one socket into an IPv4 socket. Build it once with `sh scripts/live/mimersql/build-shim.sh` (needs gcc on the host); on a host with IPv6, drop `LD_PRELOAD` and the volume. The Mimer JDBC driver is not bundled with the extension (its licence does not allow it): download `mimjdbc-11.0.4.jar` from Maven Central (`https://repo1.maven.org/maven2/com/mimer/jdbc/mimjdbc/11.0.4/mimjdbc-11.0.4.jar`) and set `MIMERSQL_DRIVER_JAR` to it; the tests are skipped without it. The extension talks to Mimer through its Java helper, so the live test needs Java 11 or later. It creates the databank `studio_live_bank` and the schema `studio_live` (two tables, a view and a procedure) and drops both at the end.
+
+### CUBRID
+
+The `cubrid/cubrid:11.4` image creates the database `demo` (`CUBRID_DB`) and the user `studio` on its first start and runs the broker `BROKER1` on port 33000 (23300 on the host). The user `dba` has no password in this image. The image runs no init scripts, so seed the demo table `dba.flights` (8 rows) and the view `dba.carrier_delays` once the container is up:
+
+```
+docker compose -f scripts/live/compose.yml --profile cubrid exec -u cubrid cubrid csql -u dba -i /seed/seed.sql demo@localhost
+```
+
+The extension speaks the broker's CAS protocol itself, so the live test needs nothing but Node. It creates the table `dba.studio_live_orders` and drops it at the end. Its Stop and query-timeout checks run a cross join of the catalog for a few seconds; the broker cancels it.
+
+### MonetDB
+
+The `monetdb/monetdb` image creates the database `demo` (`MDB_CREATE_DBS`) with the admin password `MDB_DB_ADMIN_PASS` for the user `monetdb` on its first start, and runs `monetdbd` on port 50000 (25000 on the host). `monetdbd` asks clients for a second sign-in round when it proxies to the database; the extension answers it. The image runs no init scripts, so seed the demo table `flights` (8 rows) and the view `carrier_delays` (both in the schema `sys`, the `monetdb` user's default) once the container is up:
+
+```
+docker compose -f scripts/live/compose.yml --profile monetdb exec monetdb sh -c 'printf "user=monetdb\npassword=%s\n" "$MDB_DB_ADMIN_PASS" > /tmp/seed.monetdb && DOTMONETDBFILE=/tmp/seed.monetdb mclient -d demo /seed/seed.sql; rm -f /tmp/seed.monetdb'
+```
+
+The extension speaks MAPI itself, so the live test needs nothing but Node. It creates the schema `studio_live` (two tables, a view and a function that counts for the Stop and query-timeout checks) and drops it at the end. MonetDB sizes its memory by the host, not the container's limit: avoid cross joins of large tables in this container.
+
 ## Settings per database
 
 Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
@@ -304,6 +336,10 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | Apache Kyuubi | `KYUUBI` | HOST, PORT (10009, binary Thrift), USER (any name without sign-in; `studio`), PASSWORD, SCHEMA (`studio_live`), DBT |
 | H2 Database | `H2` | HOST, PORT (5435, the PostgreSQL-compatible server), USER (sa), PASSWORD, DATABASE (`./demo` in `local.env`, since a shell turns `~` into a home folder; `~/demo` in the app form), SCHEMA |
 | Apache Derby | `DERBY` | HOST, PORT (1527), USER (app), PASSWORD, DATABASE (`demo`), SCHEMA, JAVA (a java to run the helper; JAVA_HOME or PATH otherwise) |
+| IBM Informix | `INFORMIX` | HOST, PORT (9088, the SQLI listener), USER (informix), PASSWORD, DRIVER_JAR (required: the IBM Informix JDBC driver jar you downloaded), DATABASE (`studio_live`, created and dropped by the test), SERVER (the INFORMIXSERVER name, optional), JAVA (a java to run the helper; JAVA_HOME or PATH otherwise) |
+| Mimer SQL | `MIMERSQL` | HOST, PORT, USER, PASSWORD, DATABASE, DRIVER_JAR (required), SCHEMA, JAVA |
+| CUBRID | `CUBRID` | HOST, PORT (33000), USER (dba), PASSWORD, DATABASE (`demodb`) |
+| MonetDB | `MONETDB` | HOST, PORT (50000), USER (monetdb), PASSWORD (monetdb), DATABASE (`monetdb`) |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

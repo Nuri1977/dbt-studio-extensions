@@ -1,0 +1,19 @@
+{
+  "name": "informix",
+  "publisher": "dbt-studio",
+  "displayName": "IBM Informix",
+  "description": "Adds IBM Informix as a database connection through a small bundled Java helper with the IBM Informix JDBC driver you download (not included because of its licence), run with your Java 11 or later: Informix SQL in the SQL editor and notebooks, Stop that cancels the statement on the server, an optional query timeout, a database picker, and owners, tables, views, synonyms and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Informix.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

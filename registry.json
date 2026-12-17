@@ -1093,6 +1093,62 @@
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.informix",
+      "name": "informix",
+      "displayName": "IBM Informix",
+      "description": "Adds IBM Informix as a database connection through a small bundled Java helper with the IBM Informix JDBC driver you download (not included because of its licence), run with your Java 11 or later: Informix SQL in the SQL editor and notebooks, Stop that ends the statement on the server, an optional query timeout, a database picker, and owners, tables, views, synonyms and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Informix.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/informix",
+      "download": "dist/dbt-studio.informix-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.mimersql",
+      "name": "mimersql",
+      "displayName": "Mimer SQL",
+      "description": "Adds Mimer SQL as a database connection through a small bundled Java helper with Mimer's JDBC driver (which you download: its licence does not allow bundling), run with your Java 11 or later: Mimer SQL in the SQL editor and notebooks, Stop that cancels the statement on the server, an optional query timeout, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Mimer SQL.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/mimersql",
+      "download": "dist/dbt-studio.mimersql-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.cubrid",
+      "name": "cubrid",
+      "displayName": "CUBRID",
+      "description": "Adds CUBRID as a database connection through its broker, with the CAS protocol written in plain JavaScript (no driver to install): CUBRID SQL in the SQL editor and notebooks, Stop for running queries (the broker cancels the statement), an optional query timeout, an owner picker, and tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for CUBRID.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/cubrid",
+      "download": "dist/dbt-studio.cubrid-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.monetdb",
+      "name": "monetdb",
+      "displayName": "MonetDB",
+      "description": "Adds MonetDB as a database connection through monetdbd or mserver5, with MonetDB's MAPI protocol written in plain JavaScript (no driver to install): MonetDB SQL in the SQL editor and notebooks, Stop for running queries (the server stops the query), an optional query timeout, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for MonetDB.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/monetdb",
+      "download": "dist/dbt-studio.monetdb-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
     }
   ]
 }

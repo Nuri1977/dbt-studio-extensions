@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (78):**
+**Already in the registry (82):**
 
 | Batch | Databases |
 |---|---|
@@ -38,6 +38,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 11 | OpenSearch, ScyllaDB, Couchbase, Amazon DynamoDB, Azure Cosmos DB for NoSQL, Apache Solr (all browse and query) |
 | 12 | Memgraph, ArangoDB, NebulaGraph, TDengine, Apache IoTDB, ksqlDB (all browse and query) |
 | 13 | Apache Drill, Apache Phoenix (HBase), Apache Ignite, H2, Apache Derby (browse and query), Apache Kyuubi (dbt-spark) |
+| 14 | IBM Informix, Mimer SQL, CUBRID, MonetDB (all browse and query) |
 
 ### Open leftovers from earlier batches
 
@@ -54,12 +55,6 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 | Batch | Theme | Database | dbt adapter | Free test option | Blocker or note |
 |---|---|---|---|---|---|
-| 14 | Classic enterprise, free editions | IBM Informix | browse-only | Informix Developer Edition Docker | Developer licence to accept |
-| 14 | | Mimer SQL | browse-only | Mimer SQL Docker | Free developer licence |
-| 14 | | CUBRID | browse-only | CUBRID Docker | |
-| 14 | | Altibase | browse-only | Altibase Docker | |
-| 14 | | Actian Ingres | browse-only | Ingres Community Edition | Image availability to confirm |
-| 14 | | MonetDB | browse-only | MonetDB Docker | |
 | 15 | Regional and niche | Dameng DM8 | dbt-dameng | DM8 Docker | Trial licence; adapter last released 2023 |
 | 15 | | KingbaseES | browse-only | KingbaseES Docker | Trial licence |
 | 15 | | Azure Data Explorer (Kusto) | browse-only | Kusto emulator Docker | Query language is KQL |
@@ -95,13 +90,15 @@ These need a paid or company account, or have no maintained adapter worth buildi
 | SAP ASE and SAP IQ | none | Needs an SAP account |
 | Tinybird | none | Cloud only |
 | Cloudflare D1 | none | Cloud only, HTTP API |
+| Actian Ingres | none | The only server image needs a commercial Actian licence and key; the extension is built and waits for a licence |
+| Altibase | none | The server image ships without a licence and needs a key from Altibase; the extension is built and waits for a licence |
 
 ### Totals
 
-- In the registry: 78.
-- Planned and free to test: 12 in batches 14 and 15 (plus the Azure Cosmos DB for PostgreSQL live test).
+- In the registry: 82.
+- Planned and free to test: 6 in batch 15 (plus the Azure Cosmos DB for PostgreSQL live test).
 - Planned, needs a free sign-up or trial account: 6 in batch 16.
-- Parked: 14.
+- Parked: 16.
 
 ### Ongoing upkeep, alongside the batches
 

@@ -1,0 +1,19 @@
+{
+  "name": "mimersql",
+  "publisher": "dbt-studio",
+  "displayName": "Mimer SQL",
+  "description": "Adds Mimer SQL as a database connection through a small bundled Java helper with Mimer's JDBC driver (which you download: its licence does not allow bundling), run with your Java 11 or later: Mimer SQL in the SQL editor and notebooks, Stop that cancels the statement on the server, an optional query timeout, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Mimer SQL.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

@@ -1063,6 +1063,85 @@ services:
     mem_limit: 2g
     ports: ['21527:1527']
 
+  # IBM Informix Developer Edition (free for development; LICENSE=accept is
+  # you accepting its licence). Tested with 14.10.FC7W1DE. SQLI on 29088
+  # (the extension's port), DRDA on 29089 (not used). User informix, password
+  # in4mix (the image's own; a throwaway test value). The first start takes
+  # about 2 minutes. The live test creates and drops the database
+  # studio_live itself; for the demo database (table flights, view
+  # carrier_delays) copy seed.sql to scripts/live/informix/seed.sql and run
+  #   docker compose -f scripts/live/compose.yml exec informix bash -lc 'dbaccess - /seed/seed.sql'
+  # once the server is up. The tests need the JDBC driver jar you downloaded:
+  # set INFORMIX_DRIVER_JAR (see scripts/live/README.md).
+  informix:
+    profiles: [informix]
+    image: mirror.gcr.io/ibmcom/informix-developer-database:latest
+    environment:
+      LICENSE: accept
+    volumes:
+      - ./informix:/seed:ro
+    mem_limit: 2g
+    ports: ['29088:9088', '29089:9089']
+
+  # Mimer SQL Experience 11.0.9G (official image, free licence: 2 signed-in
+  # users). Database mimerdb, user SYSADM (MIMERSQL_PASSWORD). The server
+  # opens its TCP listener as an IPv6 socket and takes no TCP connections on a
+  # host whose kernel has IPv6 switched off (this test machine): mimersql/
+  # ipv4shim.so (built from mimersql/ipv4shim.c by mimersql/build-shim.sh with
+  # the host's gcc) is preloaded to turn that socket into an IPv4 one. On a
+  # host with IPv6, drop LD_PRELOAD and the volume. seed.sql (databank
+  # demobank, schema demo, table demo.flights, view demo.delayed_flights) is
+  # run by the image on the first start. Copy this folder's docker/ files to
+  # scripts/live/mimersql/. The live test needs the Mimer JDBC driver jar
+  # (MIMERSQL_DRIVER_JAR), downloaded from Maven Central: it is not bundled.
+  mimersql:
+    profiles: [mimersql]
+    image: mimersql/mimersql_v11.0:latest  # tested with Mimer SQL Experience 11.0.9G
+    environment:
+      MIMER_SYSADM_PASSWORD: ${MIMERSQL_PASSWORD:-studiolive}
+      MIMER_INIT_FILE: /seed/seed.sql
+      LD_PRELOAD: /shim/ipv4shim.so
+    volumes:
+      - ./mimersql/seed.sql:/seed/seed.sql:ro
+      - ./mimersql/ipv4shim.so:/shim/ipv4shim.so:ro
+    mem_limit: 2g
+    ports: ['21360:1360']
+
+  # CUBRID 11.4 (cubrid/cubrid:11.4): broker BROKER1 on 23300, database demo
+  # (user dba with no password, the image's default, and user studio /
+  # CUBRID_PASSWORD). The image has no init scripts: after the first start,
+  # seed dba.flights and the view dba.carrier_delays with
+  #   docker compose -f scripts/live/compose.yml --profile cubrid exec -u cubrid cubrid csql -u dba -i /seed/seed.sql demo@localhost
+  # Copy this folder's cubrid/seed.sql to scripts/live/cubrid/seed.sql.
+  cubrid:
+    profiles: [cubrid]
+    image: cubrid/cubrid:11.4  # tested with CUBRID 11.4.7.1995
+    environment:
+      CUBRID_DB: demo
+      CUBRID_USER: studio
+      CUBRID_PASSWORD: ${CUBRID_STUDIO_PASSWORD:-studio}
+    volumes:
+      - ./cubrid/seed.sql:/seed/seed.sql:ro
+    mem_limit: 2g
+    ports: ['23300:33000']
+
+  # MonetDB 11.55 (monetdb/monetdb, Dec2025-SP5): monetdbd on 25000,
+  # database demo, user monetdb / MONETDB_PASSWORD. The image runs no init
+  # scripts: after the first start, seed sys.flights and the view
+  # sys.carrier_delays with
+  #   docker compose -f scripts/live/compose.yml --profile monetdb exec monetdb sh -c 'printf "user=monetdb\npassword=%s\n" "$MDB_DB_ADMIN_PASS" > /tmp/seed.monetdb && DOTMONETDBFILE=/tmp/seed.monetdb mclient -d demo /seed/seed.sql; rm -f /tmp/seed.monetdb'
+  # Copy this folder's monetdb/seed.sql to scripts/live/monetdb/seed.sql.
+  monetdb:
+    profiles: [monetdb]
+    image: monetdb/monetdb:latest  # tested with MonetDB 11.55.11 (Dec2025-SP5)
+    environment:
+      MDB_CREATE_DBS: demo
+      MDB_DB_ADMIN_PASS: ${MONETDB_PASSWORD:-studio}
+    volumes:
+      - ./monetdb/seed.sql:/seed/seed.sql:ro
+    mem_limit: 2g
+    ports: ['25000:50000']
+
 networks:
   doris:
     ipam:
