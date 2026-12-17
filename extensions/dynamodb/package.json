@@ -1,0 +1,18 @@
+{
+  "name": "dynamodb",
+  "publisher": "dbt-studio",
+  "displayName": "Amazon DynamoDB",
+  "description": "Adds Amazon DynamoDB (an AWS region or DynamoDB Local) as a database connection over its JSON API with Signature V4 signing and no SDK: PartiQL queries in the SQL Editor and notebooks with paging and a row cap, tables with their key schema, GSIs and LSIs in the Data tree, and Stop for running queries. No dbt profile: there is no dbt adapter for DynamoDB.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

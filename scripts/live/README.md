@@ -104,6 +104,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | MatrixOne | `matrixone` | ~30 s | single node, MySQL port 26001 here, login `root` / `111` (account `sys`). `MATRIXONE_ACCOUNT_CHECK=1` also creates and drops a throwaway account `studio_live_acc` to test the `account:user` login. `dbt debug` uses dbt-mysql (`MATRIXONE_DBT`); `dbt run` needs the two macros in `extensions/matrixone/dbt-macros/` |
 | GreptimeDB | `greptimedb` | ~10 s | standalone server, MySQL port 24002 here (4002 in the image), no sign-in (empty user). The tests make `studio_live.live_cpu` (time index `ts`, tags `host`, `dc`) and a view, check a range query, PromQL through TQL and Stop (`KILL '<process id>'`). No dbt adapter that builds models, so no `dbt debug` |
 | Cloud MySQL | `cloudmysql` | ~15 s | Percona Server 8.0 (`mirror.gcr.io/percona/percona-server:8.0`) standing in for a managed server: TLS on, plain TCP refused (`require_secure_transport=ON`), port 23308 here, user `root` / `studiolive`, and a PAM user `studio_iam` that asks for `mysql_clear_password` like an RDS IAM or Entra user. Make the test CA and the server certificate once (below). The tests check VERIFY_IDENTITY and VERIFY_CA with the CA file, a wrong CA, the refused plain login, token sign-in through stand-in `gcloud` and `az` programs and an AWS IAM token signed by the extension, Stop for both users, and `dbt debug` with the password and the token profile. They create the database `studio_live` (a table, a view and a user `studio_live_native`) and drop the table, view and user at the end |
+| OpenSearch | `opensearch` | ~30 s | OpenSearch 2 (2.19.9), REST API on 29200 here, security plugin off (no sign-in); the SQL and PPL plugins come with the image. The tests create and drop `studio_live_orders`, the alias `studio_live_current` and `studio_live_burn` (40,000 small documents, for the Stop checks). For HTTPS and basic auth, start the image with the security plugin on and `OPENSEARCH_INITIAL_ADMIN_PASSWORD`, then set `OPENSEARCH_SSL=1`, `OPENSEARCH_TRUST_CERT=1`, `OPENSEARCH_USER=admin` and `OPENSEARCH_PASSWORD` (16 of 16 pass both ways). No dbt adapter, so no `dbt debug` |
+| Apache Solr | `solr` | ~20 s | Solr 9 (9.11.0) in SolrCloud mode (`solr-foreground -c`, embedded ZooKeeper) with `SOLR_MODULES=sql`, HTTP API on 28983 here, no sign-in. The tests create and drop the collections `studio_live_orders` and `studio_live_burn` (100,000 small documents, for the Stop checks). For basic auth, run `solr auth enable --type basicAuth --credentials solr:<password> --block-unknown true -z localhost:9983` in the container, then set `SOLR_USER=solr` and `SOLR_PASSWORD` (15 of 15 pass both ways). No dbt adapter, so no `dbt debug` |
+| ScyllaDB | `scylladb` | ~40 s | one node, one shard, 1 GB, developer mode; CQL on 29043 here, no sign-in. The tests create the keyspace `studio_live` with `live_orders`, the index `live_orders_by_day` and the view `live_orders_by_customer`, and drop the table and both at the end. Stop is checked as an at-once answer (CQL cannot cancel a sent request). No dbt adapter, so no `dbt debug` |
+| Amazon DynamoDB | `dynamodb` | ~5 s | DynamoDB Local in memory, API on 28000 here; any region and keys (it checks neither signatures nor IAM). The tests create the tables `live_orders` (with the GSI `by_customer`) and `live_big` (3,000 items, about 3 MB) with the API, and delete them at the end. Stop is checked by aborting a page request. Real AWS is not tested. No dbt adapter, so no `dbt debug` |
+| Couchbase | `couchbase` | ~30 s | Community image; Query service on 28093, management API on 28091. Set the node up once after the first start (below). The live test makes and drops its own scope `studio_live` in the bucket `demo` |
+| Azure Cosmos DB | `cosmosdb` | ~20 s | Linux emulator (vnext-preview) over HTTP on 28081, the emulator's well-known key. The live test makes and deletes its own database `studio_live`. The emulator does not check request signatures, and finishes a query on its own after Stop. A real Azure account: set `COSMOSDB_HOST` (the account host), `COSMOSDB_PORT=443`, `COSMOSDB_SSL=1` and `COSMOSDB_KEY` |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -185,8 +191,20 @@ sh scripts/live/cloudmysql/make-certs.sh
 
 `scripts/live/cloudmysql/initdb/10-studio.sql` adds the user `studio_iam` (`IDENTIFIED WITH auth_pam_compat AS 'studio-token'`). The PAM service `scripts/live/cloudmysql/pam/studio-token` hands the clear-text password to `pam/check-token.sh`, which takes the fixed token of the stand-in `gcloud` and `az` programs (`CLOUDMYSQL_TOKEN`) or anything shaped like an RDS IAM token for that user. It checks the shape only, not the AWS signature. `pam_exec` passes at most 512 bytes, so a token with a long AWS session token cannot be tried on the stand-in. The server keeps the PAM user's name and grants on its volume: after changing the files, recreate the container with its volume.
 
-<!-- 3. Row for the settings table (after the CLOUDPG row) -->
-| Cloud MySQL | `CLOUDMYSQL` | HOST, PORT, USER (root), PASSWORD, DATABASE (studio_live), SSLMODE (VERIFY_IDENTITY), CA_FILE (the test CA; empty: the public roots), FORCES_SSL (1: the server refuses plain TCP), TOKEN_USER and TOKEN (the PAM user and the stand-in CLIs' token), ALT_HOST (another name for this computer, such as one in `/etc/hosts`, not on the certificate), DBT |
+### Couchbase
+
+The `couchbase/server` image starts unconfigured. After `docker compose ... --profile couchbase up -d`, wait until `http://127.0.0.1:28091` answers, then make a one-node cluster and the bucket the live test uses:
+
+```sh
+docker compose -f scripts/live/compose.yml exec couchbase /opt/couchbase/bin/couchbase-cli cluster-init -c 127.0.0.1 \
+  --cluster-username Administrator --cluster-password "$COUCHBASE_PASSWORD" \
+  --services data,index,query --cluster-ramsize 512 --cluster-index-ramsize 256 --index-storage-setting default
+docker compose -f scripts/live/compose.yml exec couchbase /opt/couchbase/bin/couchbase-cli bucket-create -c 127.0.0.1 \
+  -u Administrator -p "$COUCHBASE_PASSWORD" --bucket demo --bucket-type couchbase --bucket-ramsize 256 \
+  --storage-backend couchstore --bucket-replica 0 --wait
+```
+
+The Community edition only offers the `couchstore` storage backend, and a one-node cluster needs `--bucket-replica 0`. Couchbase Server 8.0.2 Community does not listen on the TLS ports (18091, 18093), so TLS is not covered by the live test.
 
 ## Settings per database
 
@@ -248,6 +266,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | MatrixOne | `MATRIXONE` | HOST, PORT, DATABASE (studio_live), USER, PASSWORD, SSL, TRUST_CERT, ACCOUNT_CHECK, DBT |
 | GreptimeDB | `GREPTIMEDB` | HOST, PORT (4002 by default), DATABASE (studio_live), USER, PASSWORD (empty by default), SSL, TRUST_CERT |
 | Cloud MySQL | `CLOUDMYSQL` | HOST, PORT, USER (root), PASSWORD, DATABASE (studio_live), SSLMODE (VERIFY_IDENTITY), CA_FILE (the test CA; empty: the public roots), FORCES_SSL (1: the server refuses plain TCP), TOKEN_USER and TOKEN (the PAM user and the stand-in CLIs' token), ALT_HOST (another name for this computer, such as one in `/etc/hosts`, not on the certificate), DBT |
+| OpenSearch | `OPENSEARCH` | HOST, PORT (9200), USER (admin; used when PASSWORD is set), PASSWORD, SSL, TRUST_CERT |
+| Apache Solr | `SOLR` | HOST, PORT (8983), BASE_PATH (/solr), USER (solr; used when PASSWORD is set), PASSWORD, SSL, TRUST_CERT |
+| ScyllaDB | `SCYLLADB` | HOST, PORT (9042, or 9142 with SSL), DATA_CENTER (`datacenter1`), KEYSPACE (`studio_live`), USER, PASSWORD (PasswordAuthenticator when set), SSL, TRUST_CERT, CA_FILE |
+| Amazon DynamoDB | `DYNAMODB` | HOST, PORT (8000), SSL (https), ENDPOINT (instead of HOST/PORT/SSL), REGION (`us-east-1`), ACCESS_KEY_ID, SECRET_ACCESS_KEY (both `studiolive` by default, fine for DynamoDB Local), SESSION_TOKEN |
+| Couchbase | `COUCHBASE` | HOST, PORT (Query service, 8093), MANAGEMENT_PORT (8091), USER (Administrator), PASSWORD, BUCKET (demo), SSL, TRUST_CERT |
+| Azure Cosmos DB | `COSMOSDB` | HOST, PORT (8081), KEY (the emulator's well-known key by default), SSL, TRUST_CERT |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

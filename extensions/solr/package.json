@@ -1,0 +1,18 @@
+{
+  "name": "solr",
+  "publisher": "dbt-studio",
+  "displayName": "Apache Solr",
+  "description": "Adds Apache Solr as a database connection (SolrCloud or a standalone server, with or without a user and password) over its HTTP API: Solr SQL and requests such as /select in the SQL Editor, collections and their fields in the Data tree, Stop for running queries, and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

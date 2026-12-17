@@ -1,0 +1,19 @@
+{
+  "name": "scylladb",
+  "publisher": "dbt-studio",
+  "displayName": "ScyllaDB",
+  "description": "Adds ScyllaDB (self-managed, ScyllaDB Cloud or Docker; CQL over the native protocol, with the bundled DataStax Node.js driver) as a database connection, with a keyspace picker, server info (version, build, shards per node, tablets), tables, materialized views and secondary indexes in the Data tree, optional TLS and sign-in, Stop and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for ScyllaDB.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

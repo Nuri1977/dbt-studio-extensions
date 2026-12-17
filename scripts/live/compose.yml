@@ -800,6 +800,68 @@ services:
       - --performance-schema=OFF
     ports: ['23308:3306']
 
+  # OpenSearch 2 (2.19.9 when tested), one node with the security plugin off:
+  # REST API on 29200 here over HTTP, no sign-in. The SQL and PPL plugins
+  # come with the image. To test HTTPS and basic auth, drop
+  # DISABLE_SECURITY_PLUGIN and set OPENSEARCH_INITIAL_ADMIN_PASSWORD
+  # (user admin, demo certificate: OPENSEARCH_SSL=1, OPENSEARCH_TRUST_CERT=1).
+  opensearch:
+    profiles: [opensearch]
+    image: mirror.gcr.io/opensearchproject/opensearch:2
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: 'true'
+      DISABLE_INSTALL_DEMO_CONFIG: 'true'
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx1g
+    ports: ['29200:9200']
+
+  # Apache Solr 9 (9.11.0 when tested) in SolrCloud mode with the embedded
+  # ZooKeeper, so Solr SQL (/sql) works; the sql module is switched on with
+  # SOLR_MODULES. HTTP API on 28983 here, no sign-in. The live tests create
+  # and drop their own collections.
+  solr:
+    profiles: [solr]
+    image: docker.io/solr:9
+    command: solr-foreground -c
+    environment:
+      SOLR_HEAP: 512m
+      SOLR_MODULES: sql
+    ports: ['28983:8983']
+
+  # ScyllaDB, one node with one shard and 1 GB (developer mode). CQL on 29043.
+  scylladb:
+    profiles: [scylladb]
+    image: mirror.gcr.io/scylladb/scylla:6.2
+    command: ['--smp', '1', '--memory', '1G', '--overprovisioned', '1', '--developer-mode', '1']
+    ports: ['29043:9042']
+
+  # DynamoDB Local, in memory: the JSON API on 28000 here. Any region and
+  # keys work (it checks neither signatures nor permissions).
+  dynamodb:
+    profiles: [dynamodb]
+    image: mirror.gcr.io/amazon/dynamodb-local:latest
+    command: ['-jar', 'DynamoDBLocal.jar', '-sharedDb', '-inMemory']
+    ports: ['28000:8000']
+
+  # Couchbase Server Community: Query service on 28093, management API on
+  # 28091 here. The image does not set itself up: after the first start run
+  # the init commands in scripts/live/README.md (cluster, bucket "demo").
+  couchbase:
+    profiles: [couchbase]
+    image: mirror.gcr.io/couchbase/server:community  # tested with 8.0.2 Community
+    mem_limit: 2g
+    ports: ['28091-28096:8091-8096', '21210:11210']
+
+  # Azure Cosmos DB for NoSQL, Linux emulator (vnext-preview), over plain HTTP
+  # on 28081 here; data explorer on 21234. Account key: the emulator's
+  # well-known key (the live test uses it unless COSMOSDB_KEY is set).
+  cosmosdb:
+    profiles: [cosmosdb]
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview  # tested with release EN20261202
+    command: ['--protocol', 'http']
+    mem_limit: 2g
+    ports: ['28081:8081', '21234:1234']
+
 networks:
   doris:
     ipam:
