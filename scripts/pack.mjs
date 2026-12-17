@@ -1,6 +1,6 @@
 // Builds dist/<publisher.name>-<version>.zip from extensions/<name>, the file
-// Studio installs with Settings > Extensions > Install from file. Tests and
-// dot files stay out. No dependencies: the zip is written with node:zlib.
+// Studio installs with Settings > Extensions > Install from file. Tests, the
+// evidence screenshots and dot files stay out. No dependencies: the zip is written with node:zlib.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -17,7 +17,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(source, 'package.json'), '
 const id = `${manifest.publisher}.${manifest.name}`;
 const target = path.join(root, 'dist', `${id}-${manifest.version}.zip`);
 
-const SKIP = new Set(['tests', 'node_modules', '__pycache__']);
+const SKIP = new Set(['tests', 'evidence', 'node_modules', '__pycache__']);
 const files = [];
 const walk = (folder) => {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {

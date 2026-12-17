@@ -14,3 +14,4 @@ To release a new version, raise `version` in both `package.json` and `registry.j
 - No bundled secrets, no network calls apart from what the extension is for, no telemetry.
 - Native binaries are not bundled: tell the user what to install, as the Db2 extension does.
 - Tests where the extension has logic of its own (`npm test` in its folder).
+- Screenshots in an `evidence/` folder that show it working in the desktop app: `1-connection.png`, `2-sql-editor.png`, `3-notebook.png`, and `4-dbt-debug.png` when the database has a dbt adapter. Add a row for it to [EVIDENCE.md](EVIDENCE.md). `npm run pack` leaves this folder out of the zip.
