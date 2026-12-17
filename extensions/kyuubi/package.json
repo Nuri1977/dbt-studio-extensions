@@ -1,0 +1,18 @@
+{
+  "name": "kyuubi",
+  "publisher": "dbt-studio",
+  "displayName": "Apache Kyuubi",
+  "description": "Adds Apache Kyuubi (a serverless SQL gateway that runs Spark SQL, over the HiveServer2 Thrift protocol, binary or HTTP) as a database connection, with engine settings, a schema picker, Stop for running queries, dbt profiles (dbt-spark, thrift) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

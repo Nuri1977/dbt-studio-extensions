@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!-- HBase 2.5 standalone (master, region server and ZooKeeper in one JVM)
+     on the local file system, with Apache Phoenix 5.2 and the Phoenix
+     Query Server for the dbt Studio extension's tests. -->
+<configuration>
+  <property><name>hbase.cluster.distributed</name><value>false</value></property>
+  <property><name>hbase.rootdir</name><value>file:///data/hbase</value></property>
+  <property><name>hbase.tmp.dir</name><value>/data/tmp</value></property>
+  <property><name>hbase.zookeeper.property.dataDir</name><value>/data/zookeeper</value></property>
+  <property><name>hbase.zookeeper.quorum</name><value>localhost</value></property>
+  <property><name>hbase.unsafe.stream.capability.enforce</name><value>false</value></property>
+  <property><name>hbase.regionserver.wal.codec</name><value>org.apache.hadoop.hbase.regionserver.wal.IndexedWALEditCodec</value></property>
+  <!-- The Query Server speaks Avatica's JSON serialization (not protobuf). -->
+  <property><name>phoenix.queryserver.serialization</name><value>JSON</value></property>
+  <property><name>phoenix.queryserver.http.port</name><value>8765</value></property>
+  <!-- Its Hadoop JMX servlet does not load next to the Phoenix 5.2 client. -->
+  <property><name>phoenix.queryserver.jmxjsonendpoint.disabled</name><value>true</value></property>
+</configuration>

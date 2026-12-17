@@ -116,6 +116,12 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | TDengine | `tdengine` | ~15 s | TDengine 3.x OSS (tested 3.3.6.13) with taosAdapter, REST on 26041 here (native port 26030), user `root` / `taosdata`. The tests create and drop the database `studio_live` (a super table with two subtables, and two 100,000-row tables for a slow window join) and check Stop with `SHOW QUERIES` and `KILL QUERY`. No dbt adapter, so no `dbt debug` |
 | Apache IoTDB | `iotdb` | ~20 s | IoTDB 2.0.12 standalone (`apache/iotdb`), REST service switched on through environment variables (`enable_rest_service`), REST port 28180 here; user `root`, password `root`. The tests write `root.studio_live` (tree model) and `studio_live` (table model) and drop both. On IoTDB 1.x set `IOTDB_TABLE_MODEL=false`. No dbt adapter, so no `dbt debug` |
 | ksqlDB | `ksqldb` | ~40 s | ksqlDB 0.29.0 (`ksqldb-server`, Confluent Community License) on one Apache Kafka 3.8.1 broker in KRaft mode (`ksqldb-kafka`), REST API on 28088 here, no sign-in. The tests make the stream `studio_live_orders` and the table `studio_live_totals` (a persistent query) and drop both with their topics. No dbt adapter, so no `dbt debug` |
+| Apache Drill | `drill` | ~30 s | embedded mode, no sign-in, web/REST port 28047 here; the check table is a CTAS Parquet table in `dfs.tmp` (`DRILL_WORKSPACE` to change). With user authentication set `DRILL_USER`, `DRILL_PASSWORD` and `DRILL_AUTH` (`form` or `basic`) |
+| Apache Phoenix | `phoenix` | ~60 s (first start; the image is built from `phoenix/`, run `phoenix/fetch.sh` once before) | Phoenix 5.2.1 on HBase 2.5.10 standalone with the Phoenix Query Server 6.0.0 (Avatica JSON), port 28765 here, no sign-in. The tests create and drop `STUDIO_LIVE.ORDERS`, the view `STUDIO_LIVE.BIG_ORDERS` and `STUDIO_LIVE.BURN` (16,384 rows, then 65,536 for Stop on a long self-join). 13 of 13 pass. No dbt adapter, so no `dbt debug` |
+| Apache Ignite | `ignite` | ~15 s | Ignite 2.17.0, one node in memory, thin client port 20800 here, no sign-in. The tests create and drop `STUDIO_LIVE_ORDERS` (a replicated table); Stop is checked on a long `SYSTEM_RANGE` cross join. For authentication, start a node with native persistence and `authenticationEnabled`, activate it (`control.sh --user ignite --password ignite --set-state ACTIVE --yes`) and set `IGNITE_USER=ignite`, `IGNITE_PASSWORD`; for TLS, set `IGNITE_SSL=1` (and `IGNITE_TRUST_CERT=1` for a self-signed certificate). 14 of 14 pass in each of the three setups. No dbt adapter, so no `dbt debug` |
+| Apache Kyuubi | `kyuubi` | ~60 s (+15 s for the first engine) | Spark SQL engine in local mode, binary Thrift port 20009 here, no sign-in (any `KYUUBI_USER`, default `studio`); the check table is a parquet table in `studio_live` (`KYUUBI_SCHEMA` to change). Needs `scripts/live/kyuubi/kyuubi-defaults.conf`. `dbt debug` runs when `KYUUBI_DBT` or `LIVE_DBT` names a `dbt` with `dbt-spark[PyHive]` |
+| H2 Database | `h2` | ~10 s | built from `h2/Dockerfile` (H2 2.3.232 jar from Maven Central on `eclipse-temurin:17-jre`); PostgreSQL-compatible server on 25440 here (H2's own TCP port on 29092, not used by the extension), database `~/demo`, user `sa` / `H2_PASSWORD`. |
+| Apache Derby | `derby` | ~10 s | built from `derby/Dockerfile` (Derby 10.16.1.1 jars from Maven Central on `eclipse-temurin:17-jre`); network server on 21527, database `demo`, user `app` / `DERBY_PASSWORD`. The live test needs Java 11+ on the machine that runs it (`JAVA_HOME` or `java` on `PATH`) |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -212,6 +218,14 @@ docker compose -f scripts/live/compose.yml exec couchbase /opt/couchbase/bin/cou
 
 The Community edition only offers the `couchstore` storage backend, and a one-node cluster needs `--bucket-replica 0`. Couchbase Server 8.0.2 Community does not listen on the TLS ports (18091, 18093), so TLS is not covered by the live test.
 
+### H2 Database
+
+There is no H2 server image, so `scripts/live/h2/Dockerfile` builds one on `eclipse-temurin:17-jre` with the `h2` 2.3.232 jar from Maven Central (pinned by checksum) and runs `org.h2.tools.Server -tcp -tcpAllowOthers -pg -pgAllowOthers -ifNotExists -baseDir /data`. `start.sh` seeds `~/demo` (table `flights`, view `delayed_flights`) on the first start, with `MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH`: H2's PostgreSQL server opens every database with those settings and cannot open one made with H2's defaults. The live test creates the schema `studio_live` (two tables and a view) and drops it at the end. H2's PostgreSQL server reports every sign-in error by closing the connection; its reason is in `docker logs` of the container.
+
+### Apache Derby
+
+There is no Derby server image, so `scripts/live/derby/Dockerfile` builds one on `eclipse-temurin:17-jre` with the Derby 10.16.1.1 jars from Maven Central (pinned by checksum) and runs `NetworkServerControl start -h 0.0.0.0 -p 1527`. It uses 10.16 because Derby 10.17's jars need Java 19 or later; the extension was also tested against a 10.17.1.0 server. `start.sh` turns on BUILTIN authentication with the user `app` (password `DERBY_PASSWORD`) and seeds the database `demo` (table `APP.FLIGHTS`, view `APP.DELAYED_FLIGHTS`) with `ij` on the first start. The extension talks to Derby through its bundled Java helper, so the live test needs Java 11 or later on the machine that runs it. The live test creates the schema `STUDIO_LIVE` (two tables and a view) and drops it at the end. After a Stop test the server may go on computing the stopped statement for a few seconds: Derby's network client cannot cancel a statement.
+
 ## Settings per database
 
 Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
@@ -284,6 +298,12 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | TDengine | `TDENGINE` | HOST, PORT (6041, the REST port), USER (root), PASSWORD (taosdata), TOKEN (TDengine Cloud: used instead of user and password), SSL, TRUST_CERT |
 | Apache IoTDB | `IOTDB` | HOST, PORT (the REST port, 18080), USER (root), PASSWORD (root), SSL, TRUST_CERT, TABLE_MODEL (true; false on IoTDB 1.x) |
 | ksqlDB | `KSQLDB` | HOST, PORT (8088), SSL, TRUST_CERT, USER and PASSWORD (only for a server with Basic authentication) |
+| Apache Drill | `DRILL` | HOST, PORT (8047, the web/REST port), USER and PASSWORD (only with user authentication), AUTH (`form` or `basic`), HTTPS, TRUST_CERT, WORKSPACE (`dfs.tmp`) |
+| Apache Phoenix | `PHOENIX` | HOST, PORT (8765), BASE_PATH, USER, PASSWORD (sign-in with user and password when set), SSL, TRUST_CERT |
+| Apache Ignite | `IGNITE` | HOST, PORT (10800), USER (ignite; used when PASSWORD is set), PASSWORD, SCHEMA (PUBLIC), SSL, TRUST_CERT |
+| Apache Kyuubi | `KYUUBI` | HOST, PORT (10009, binary Thrift), USER (any name without sign-in; `studio`), PASSWORD, SCHEMA (`studio_live`), DBT |
+| H2 Database | `H2` | HOST, PORT (5435, the PostgreSQL-compatible server), USER (sa), PASSWORD, DATABASE (`./demo` in `local.env`, since a shell turns `~` into a home folder; `~/demo` in the app form), SCHEMA |
+| Apache Derby | `DERBY` | HOST, PORT (1527), USER (app), PASSWORD, DATABASE (`demo`), SCHEMA, JAVA (a java to run the helper; JAVA_HOME or PATH otherwise) |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

@@ -974,6 +974,95 @@ services:
     mem_limit: 2g
     ports: ['28088:8088']
 
+  # Apache Drill in embedded mode: its entry point is Drill's shell, which
+  # needs a terminal (stdin_open and tty), or the Drillbit stops at once.
+  drill:
+    profiles: [drill]
+    image: apache/drill:latest  # tested with Apache Drill 1.22.0
+    stdin_open: true
+    tty: true
+    mem_limit: 2g
+    environment:
+      DRILL_HEAP: 1G
+      DRILL_MAX_DIRECT_MEMORY: 768M
+    ports: ['28047:8047', '31010:31010']
+
+  # Apache Phoenix 5.2.1 on HBase 2.5.10 (standalone: master, region server
+  # and ZooKeeper in one JVM) with the Phoenix Query Server 6.0.0 set to JSON
+  # serialization, on eclipse-temurin:17-jre. There is no maintained image,
+  # so phoenix/ builds one: run phoenix/fetch.sh first (it downloads the three
+  # release files from archive.apache.org, checks their SHA-512 and unpacks
+  # about 410 MB into phoenix/hbase and phoenix/pqs, which are not committed).
+  # Query Server port 28765 here, no sign-in. HBase heap 768 MB, PQS 384 MB.
+  # The live tests create and drop STUDIO_LIVE.ORDERS, BIG_ORDERS and BURN.
+  phoenix:
+    profiles: [phoenix]
+    build: ./phoenix
+    image: studio-live/phoenix:5.2.1  # tested with Phoenix 5.2.1, HBase 2.5.10, PQS 6.0.0
+    mem_limit: 2g
+    ports: ['28765:8765']
+
+  # Apache Ignite 2.17.0, one node, in memory, no sign-in. Thin client
+  # (client connector) port on 20800 here. The live tests create and drop
+  # the table STUDIO_LIVE_ORDERS. The batch 13 container ran with a small
+  # config (default data region capped at 384 MB, discovery on 127.0.0.1
+  # only); the image's default config works too.
+  ignite:
+    profiles: [ignite]
+    image: mirror.gcr.io/apacheignite/ignite:2.17.0
+    environment:
+      JVM_OPTS: -Xms256m -Xmx768m -XX:MaxMetaspaceSize=256m
+    mem_limit: 2g
+    ports: ['20800:10800']
+
+  # Apache Kyuubi with one shared Spark SQL engine in local mode (about 2.5 GB
+  # with the engine). The settings file is
+  # scripts/live/kyuubi/kyuubi-defaults.conf. The first session waits ~15 s while
+  # Kyuubi starts the engine.
+  kyuubi:
+    profiles: [kyuubi]
+    image: apache/kyuubi:1.10.2-all  # tested with Kyuubi 1.10.2, Spark 3.5.2 engine
+    mem_limit: 3g
+    environment:
+      SPARK_HOME: /opt/kyuubi/externals/spark-3.5.2-bin-hadoop3
+      KYUUBI_JAVA_OPTS: -Xmx512m
+    volumes:
+      - ./kyuubi/kyuubi-defaults.conf:/opt/kyuubi/conf/kyuubi-defaults.conf:ro
+    ports: ['20009:10009', '20099:10099']
+
+  # H2 Database 2.3.232 in server mode: no published image, so h2/Dockerfile
+  # builds one on eclipse-temurin:17-jre from the h2 jar on Maven Central
+  # (checksum pinned). PostgreSQL-compatible server on 25440 (the extension's
+  # port), H2's own TCP server on 29092. Seeds the database ~/demo (user sa,
+  # H2_PASSWORD) with the table flights. Copy this folder's docker/ files
+  # (Dockerfile, start.sh, seed.sql) to scripts/live/h2/.
+  h2:
+    profiles: [h2]
+    build: ./h2
+    image: studio-live/h2:2.3.232  # tested with H2 2.3.232 (2024-08-11)
+    environment:
+      H2_PASSWORD: ${H2_PASSWORD:-studiolive}
+      JAVA_OPTS: -Xmx768m
+    mem_limit: 2g
+    ports: ['25440:5435', '29092:9092']
+
+  # Apache Derby 10.16.1.1 network server: no published image, so
+  # derby/Dockerfile builds one on eclipse-temurin:17-jre from the derby,
+  # derbynet, derbytools and derbyshared jars on Maven Central (checksums
+  # pinned). 10.16 because Derby 10.17 needs Java 19+. Network server on 21527.
+  # Seeds the database demo (user app, DERBY_PASSWORD, BUILTIN authentication)
+  # with APP.FLIGHTS. Copy this folder's docker/ files (Dockerfile, start.sh,
+  # derby.properties, seed.sql) to scripts/live/derby/.
+  derby:
+    profiles: [derby]
+    build: ./derby
+    image: studio-live/derby:10.16.1.1  # tested with Derby 10.16.1.1 (and 10.17.1.0 outside compose)
+    environment:
+      DERBY_PASSWORD: ${DERBY_PASSWORD:-studiolive}
+      JAVA_OPTS: -Xmx768m
+    mem_limit: 2g
+    ports: ['21527:1527']
+
 networks:
   doris:
     ipam:

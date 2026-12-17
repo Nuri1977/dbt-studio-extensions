@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (72):**
+**Already in the registry (78):**
 
 | Batch | Databases |
 |---|---|
@@ -37,6 +37,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 10 | Percona Server for MySQL, Vitess and PlanetScale, PolarDB-X, MatrixOne, GreptimeDB (browse and query), Cloud MySQL (Amazon RDS and Aurora, Google Cloud SQL, Azure) |
 | 11 | OpenSearch, ScyllaDB, Couchbase, Amazon DynamoDB, Azure Cosmos DB for NoSQL, Apache Solr (all browse and query) |
 | 12 | Memgraph, ArangoDB, NebulaGraph, TDengine, Apache IoTDB, ksqlDB (all browse and query) |
+| 13 | Apache Drill, Apache Phoenix (HBase), Apache Ignite, H2, Apache Derby (browse and query), Apache Kyuubi (dbt-spark) |
 
 ### Open leftovers from earlier batches
 
@@ -53,12 +54,6 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 | Batch | Theme | Database | dbt adapter | Free test option | Blocker or note |
 |---|---|---|---|---|---|
-| 13 | Apache and Java engines | Apache Drill | browse-only | Drill Docker | |
-| 13 | | Apache Phoenix (HBase) | browse-only | Phoenix and HBase Docker | |
-| 13 | | Apache Ignite | browse-only | Ignite Docker | |
-| 13 | | Apache Kyuubi | dbt-spark (Thrift) to try | Kyuubi Docker | |
-| 13 | | H2 | browse-only | H2 server Docker | |
-| 13 | | Apache Derby | browse-only | Derby network server Docker | |
 | 14 | Classic enterprise, free editions | IBM Informix | browse-only | Informix Developer Edition Docker | Developer licence to accept |
 | 14 | | Mimer SQL | browse-only | Mimer SQL Docker | Free developer licence |
 | 14 | | CUBRID | browse-only | CUBRID Docker | |
@@ -103,8 +98,8 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 72.
-- Planned and free to test: 18 in batches 13 to 15 (plus the Azure Cosmos DB for PostgreSQL live test).
+- In the registry: 78.
+- Planned and free to test: 12 in batches 14 and 15 (plus the Azure Cosmos DB for PostgreSQL live test).
 - Planned, needs a free sign-up or trial account: 6 in batch 16.
 - Parked: 14.
 
