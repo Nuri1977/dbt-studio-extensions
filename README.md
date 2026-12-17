@@ -9,10 +9,12 @@ An extension adds to Studio without changing Studio's code: a database connectio
 ```
 registry.json          the index: every extension, its version, tier and download
 extensions/<name>/     one folder per extension (package.json + main.js / renderer.js)
+  evidence/            screenshots from the desktop app that show the extension working
 dist/                  the installable .zip of each released version
 scripts/               validate the registry, pack an extension
 CONTRIBUTING.md        how to add or update an extension
 ROADMAP.md             the long-term plan, one section per kind of extension
+EVIDENCE.md            the test screenshots of every extension, in one table
 ```
 
 ## Extensions
@@ -89,6 +91,10 @@ Database connections that dbt Studio does not have built in. Planned databases a
 | [Cloud PostgreSQL](extensions/cloudpostgres) | `dbt-studio.cloudpostgres` | official | Managed PostgreSQL (Amazon RDS / Aurora, Google Cloud SQL, Azure Flexible Server) connections with provider TLS defaults (Amazon RDS CA bundle included, verify-full / verify-ca with a CA file), AWS IAM, Google IAM and Entra token sign-in, a server check (TLS, service, read-only replica), Stop, dbt profiles (dbt-postgres) and Rosetta JDBC URLs |
 
 The full list, with versions and download links, is [`registry.json`](registry.json).
+
+### Test evidence
+
+Each database extension was tested in the dbt Studio desktop app against a real database. Its `evidence/` folder has up to four screenshots: the connection test passing, the SQL Editor with the schema and a successful SELECT, the same SELECT in a Notebook, and `dbt debug` passing where the database has a dbt adapter. [EVIDENCE.md](EVIDENCE.md) links every screenshot in one table.
 
 ## Installing an extension
 
