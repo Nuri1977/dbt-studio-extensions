@@ -451,10 +451,15 @@ services:
       NEO4J_server_memory_pagecache_size: 256M
     ports: ['7687:7687', '7474:7474']
 
+  # Memgraph over Bolt, no sign-in. This REPLACES the existing `memgraph`
+  # service (same profile): it adds --schema-info-enabled so the Data tree
+  # reads SHOW SCHEMA INFO, and a second host port, 27687, for the Memgraph
+  # extension's live tests. 7688 stays for the Neo4j extension's Memgraph run.
   memgraph:
     profiles: [memgraph]
     image: memgraph/memgraph:3.15.0
-    ports: ['7688:7687']
+    command: ['--schema-info-enabled=true', '--storage-enable-schema-metadata=true']
+    ports: ['7688:7687', '27687:7687']
 
   influxdb:
     profiles: [influxdb]
@@ -861,6 +866,113 @@ services:
     command: ['--protocol', 'http']
     mem_limit: 2g
     ports: ['28081:8081', '21234:1234']
+
+  # ArangoDB single server, user root with a password. Ready after about
+  # 10 s. HTTP API on 28529 here.
+  arangodb:
+    profiles: [arangodb]
+    image: arangodb:3.12
+    environment:
+      ARANGO_ROOT_PASSWORD: ${ARANGODB_PASSWORD:-studiolive}
+    ports: ['28529:8529']
+    mem_limit: 2g
+
+  # NebulaGraph 3.8: one meta, one storage and one graph service. The graph
+  # service (graphd) on 29669 here, user root / nebula (password checks on).
+  # A new cluster has no storage host: the live test adds it once
+  # (NEBULAGRAPH_STORAGED). --containerized makes graphd's memory tracker
+  # use the container's memory limit.
+  nebula-metad:
+    profiles: [nebulagraph]
+    image: mirror.gcr.io/vesoft/nebula-metad:v3.8.0
+    hostname: nebula-metad
+    command: [--meta_server_addrs=nebula-metad:9559, --local_ip=nebula-metad, --ws_ip=0.0.0.0, --port=9559, --ws_http_port=19559, --data_path=/data/meta, --logtostderr=true]
+    mem_limit: 1g
+
+  nebula-storaged:
+    profiles: [nebulagraph]
+    image: mirror.gcr.io/vesoft/nebula-storaged:v3.8.0
+    hostname: nebula-storaged
+    command: [--meta_server_addrs=nebula-metad:9559, --local_ip=nebula-storaged, --ws_ip=0.0.0.0, --port=9779, --ws_http_port=19779, --data_path=/data/storage, --logtostderr=true]
+    depends_on: [nebula-metad]
+    mem_limit: 2g
+
+  nebulagraph:
+    profiles: [nebulagraph]
+    image: mirror.gcr.io/vesoft/nebula-graphd:v3.8.0
+    hostname: nebula-graphd
+    command: [--meta_server_addrs=nebula-metad:9559, --local_ip=nebula-graphd, --ws_ip=0.0.0.0, --port=9669, --ws_http_port=19669, --logtostderr=true, --containerized=true, --enable_authorize=true]
+    depends_on: [nebula-metad, nebula-storaged]
+    mem_limit: 2g
+    ports: ['29669:9669']
+
+  # TDengine 3.x OSS: taosd with taosAdapter (REST) on 26041 here and the
+  # native port on 26030, user root / taosdata.
+  tdengine:
+    profiles: [tdengine]
+    image: mirror.gcr.io/tdengine/tdengine:latest
+    hostname: tdengine
+    mem_limit: 2g
+    ports: ['26041:6041', '26030:6030']
+
+  # Apache IoTDB 2.x standalone (ConfigNode and DataNode in one container),
+  # REST service on 18080 (host 28180), session port 6667 (host 26667).
+  # Lower-case environment variables are written into
+  # iotdb-system.properties on start. More regions per DataNode, so the
+  # check databases (tree and table model) get their regions next to the
+  # demo ones on a small machine.
+  iotdb:
+    profiles: [iotdb]
+    image: mirror.gcr.io/apache/iotdb:latest  # tested with IoTDB 2.0.12
+    environment:
+      MEMORY_SIZE: 1G
+      enable_rest_service: 'true'
+      rest_service_port: '18080'
+      dn_rpc_address: 0.0.0.0
+      data_region_per_data_node: '16'
+      schema_region_per_data_node: '16'
+      default_data_region_group_num_per_database: '1'
+    mem_limit: 2g
+    ports: ['28180:18080', '26667:6667']
+
+  # ksqlDB 0.29 on a single Apache Kafka broker in KRaft mode (no
+  # ZooKeeper). Only the ksqlDB REST API is published (host 28088); the
+  # broker is reached by ksqlDB inside the compose network.
+  ksqldb-kafka:
+    profiles: [ksqldb]
+    image: mirror.gcr.io/apache/kafka:3.8.1
+    hostname: ksqldb-kafka
+    environment:
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://ksqldb-kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: '0'
+      KAFKA_NUM_PARTITIONS: '1'
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+    mem_limit: 1g
+  ksqldb:
+    profiles: [ksqldb]
+    image: mirror.gcr.io/confluentinc/ksqldb-server:0.29.0  # Confluent Community License
+    depends_on: [ksqldb-kafka]
+    environment:
+      KSQL_LISTENERS: http://0.0.0.0:8088
+      KSQL_BOOTSTRAP_SERVERS: ksqldb-kafka:9092
+      KSQL_KSQL_SERVICE_ID: studio_live_
+      KSQL_KSQL_INTERNAL_TOPIC_REPLICAS: '1'
+      KSQL_KSQL_STREAMS_REPLICATION_FACTOR: '1'
+      KSQL_KSQL_SINK_REPLICAS: '1'
+      KSQL_KSQL_LOGGING_PROCESSING_TOPIC_AUTO_CREATE: 'true'
+      KSQL_KSQL_LOGGING_PROCESSING_STREAM_AUTO_CREATE: 'true'
+      KSQL_HEAP_OPTS: -Xms512m -Xmx1g
+    mem_limit: 2g
+    ports: ['28088:8088']
 
 networks:
   doris:

@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+- Memgraph connection: tile, form (an optional `bolt://`, `bolt+s://`, `bolt+ssc://` connection URI, or `neo4j://` / `neo4j+s://` for an HA cluster's coordinators; or host, port 7687 and TLS on or off with "trust the server certificate"; no sign-in or user name and password; database with a "List databases" picker from `SHOW DATABASES`), Test Connection, a **Server info** button, SQL Editor and Notebooks, Data tree.
+- Test Connection asks `SHOW VERSION` and `SHOW STORAGE INFO` and refuses a Bolt server that is not Memgraph. After it, and on **Server info**, one line shows the version, database, storage mode (`IN_MEMORY_TRANSACTIONAL`, `IN_MEMORY_ANALYTICAL`, `ON_DISK_TRANSACTIONAL`), isolation level, replication role and memory.
+- Queries are Memgraph's Cypher, sent as typed. Several statements separated by `;` run in order in one session and the last result is shown.
+- Results: integers exact (text outside JavaScript's safe range), temporal values as ISO text, points as text. A result whose one column is all nodes (or all edges) is flattened to `_id`, `_labels` (or `_type`, `_start`, `_end`) and one column per property; nodes, edges and paths in other results are JSON text. Statements without `RETURN` answer with one row of counts. Up to 10,000 rows; Studio's notebook row cap becomes a `LIMIT` on a statement that ends in `RETURN`, and the rows read are capped in any case.
+- Stop: each query carries a unique id in its transaction metadata; Stop answers "Query cancelled" at once, finds the transaction with `SHOW TRANSACTIONS`, ends it with `TERMINATE TRANSACTIONS "<id>"` and drops the request (closes the session).
+- Data tree: node labels in `nodes`, edge types in `relationships`, property keys as columns with their types and counts from `SHOW SCHEMA INFO` (when Memgraph runs with `--schema-info-enabled`) or from a sample of 100 and counting; unique constraints mark keys and existence constraints required properties. Indexes (label, label+property, edge-type, edge-type+property...), constraints, triggers and streams each in a schema of their own. The Data tree menu's SQL runs as Cypher; on an index, constraint, trigger or stream it shows that item's row of `SHOW INDEX INFO`, `SHOW CONSTRAINT INFO`, `SHOW TRIGGERS` or `SHOW STREAMS`.
+- Clear messages for SQL typed by mistake (Memgraph's long list of expected tokens is cut), a wrong sign-in, a server that is not reachable, and TLS set the wrong way round.
+- Bundled official Neo4j JavaScript driver (`neo4j-driver` 6.3.2) in `vendor/neo4j-driver.js`.
+- No dbt profile (no dbt adapter for Memgraph) and no Rosetta JDBC URL.

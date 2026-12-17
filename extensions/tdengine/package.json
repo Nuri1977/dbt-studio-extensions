@@ -1,0 +1,18 @@
+{
+  "name": "tdengine",
+  "publisher": "dbt-studio",
+  "displayName": "TDengine",
+  "description": "Adds TDengine 3.x as a database connection (TDengine OSS self-hosted or in Docker, or TDengine Cloud) through its REST API, with no driver to install: TDengine SQL in the SQL Editor and Notebooks, Stop for running queries, a database picker, and databases, super tables (with their tags) and tables in the Data tree.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "arangodb",
+  "publisher": "dbt-studio",
+  "displayName": "ArangoDB",
+  "description": "Adds ArangoDB (Docker, self-hosted single server or cluster, or ArangoGraph) as a database connection over its HTTP API with no driver: AQL in the SQL editor and notebooks with paged cursors, Stop that kills the query on the server, a Server info line (version, license, role, storage engine, database), and document collections, edge collections, views and named graphs in the Data tree. No dbt profile: there is no dbt adapter for ArangoDB.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
