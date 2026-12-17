@@ -1149,6 +1149,76 @@
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.dameng",
+      "name": "dameng",
+      "displayName": "Dameng DM8",
+      "description": "Adds Dameng DM8 as a database connection through a small bundled Java helper with the Dameng JDBC driver you point to (DmJdbcDriver18.jar, not included because its licence is unclear), run with your Java 11 or later: DM SQL in the SQL editor and notebooks, PL/SQL blocks, Stop that cancels the statement on the server, an optional query timeout, a schema picker, and schemas, tables, views, synonyms and columns with keys and identity columns in the Data tree. No dbt profile: the only dbt adapter for DM8 needs dbt Core 1.4.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/dameng",
+      "download": "dist/dbt-studio.dameng-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.kingbase",
+      "name": "kingbase",
+      "displayName": "KingbaseES",
+      "description": "Adds KingbaseES as a database connection over its PostgreSQL wire protocol, with the pg driver bundled so nothing needs installing: KingbaseES SQL in the SQL editor and notebooks, English server messages, Stop that cancels the statement on the server, a schema picker, and tables, views and columns with keys and serial columns from the sys_* catalog in the Data tree. No dbt profile: dbt-postgres cannot read KingbaseES's renamed catalog.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/kingbase",
+      "download": "dist/dbt-studio.kingbase-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.kusto",
+      "name": "kusto",
+      "displayName": "Azure Data Explorer (Kusto)",
+      "description": "Adds Azure Data Explorer (Kusto) as a database connection (a cluster in Azure or the Kusto emulator) over the Kusto REST API: KQL, Kusto's T-SQL subset and management commands in the SQL Editor, databases, tables, materialized views and functions in the Data tree, Stop for running queries (.cancel query), a database picker and sign-in with an access token, an app registration or the Azure CLI. No dbt profile: there is no dbt adapter for Kusto.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/kusto",
+      "download": "dist/dbt-studio.kusto-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.libsql",
+      "name": "libsql",
+      "displayName": "libSQL and Turso",
+      "description": "Adds libSQL as a database connection (a Turso database or a self-hosted libSQL server, sqld) over Hrana over HTTP, with no driver: SQLite SQL in the SQL Editor and Notebooks with several statements in one run, Stop for running statements, an auth token for Turso, a table list with the server version, and tables and views with their columns, keys and foreign keys in the Data tree. No dbt profile: there is no dbt adapter for a libSQL server.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/libsql",
+      "download": "dist/dbt-studio.libsql-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.mindsdb",
+      "name": "mindsdb",
+      "displayName": "MindsDB",
+      "description": "Adds MindsDB as a database connection (Docker, pip or self-hosted) over its MySQL API: MindsDB SQL in the SQL Editor and Notebooks, projects and data integrations with their tables, views, models, agents and knowledge bases in the Data tree, Stop for running queries, and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/mindsdb",
+      "download": "dist/dbt-studio.mindsdb-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
     }
   ]
 }

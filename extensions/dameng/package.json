@@ -1,0 +1,19 @@
+{
+  "name": "dameng",
+  "publisher": "dbt-studio",
+  "displayName": "Dameng DM8",
+  "description": "Adds Dameng DM8 as a database connection through a small bundled Java helper with the Dameng JDBC driver you point to (DmJdbcDriver18.jar, not included because its licence is unclear), run with your Java 11 or later: DM SQL in the SQL editor and notebooks, PL/SQL blocks, Stop that cancels the statement on the server, an optional query timeout, a schema picker, and schemas, tables, views, synonyms and columns with keys and identity columns in the Data tree. No dbt profile: the only dbt adapter for DM8 needs dbt Core 1.4.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

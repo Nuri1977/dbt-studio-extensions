@@ -126,6 +126,11 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | Mimer SQL | `mimersql` | ~20 s | `mimersql/mimersql_v11.0` (Mimer SQL Experience 11.0.9G, free licence for two signed-in users); port 21360, database `mimerdb`, user `SYSADM` / `MIMERSQL_PASSWORD`, seeded on the first start. Needs `MIMERSQL_DRIVER_JAR` (the Mimer JDBC jar you downloaded; not bundled) and Java 11+ |
 | CUBRID | `cubrid` | ~20 s | `cubrid/cubrid:11.4`; broker on 23300, database `demo`, user `dba` (no password, the image's default) and `studio` / `studio`. Seed `dba.flights` once with `csql` (see below) |
 | MonetDB | `monetdb` | ~15 s | `monetdb/monetdb:latest` (11.55.11, Dec2025-SP5); monetdbd on 25000, database `demo`, user `monetdb` / `MONETDB_PASSWORD`. Seed `sys.flights` once with `mclient` (see below) |
+| Dameng DM8 | `dameng` | ~30 s | community image `sizx/dm8` with Dameng's built-in trial licence (it runs out on a fixed date; then the server needs a `dm.key`); port 25236 here, user `SYSDBA`, password from `DAMENG_PASSWORD`. Needs `DAMENG_DRIVER_JAR` (`DmJdbcDriver18.jar`; the extension does not bundle it) and Java 11+ on the machine that runs the test |
+| KingbaseES | `kingbase` | ~30 s | community image `wephoon/kingbase` (KingbaseES V8R3) with Kingbase's trial licence (365 days); port 24321 here, database `TEST`, user `SYSTEM`, password from `KINGBASE_PASSWORD`. The compose service changes the image's start script so the first start works |
+| Azure Data Explorer (Kusto) | `kusto` | ~15 s | Kusto emulator (`kustainer-linux`); you accept its EULA by setting `KUSTO_ACCEPT_EULA=Y` yourself. REST API on 28084, no sign-in. Needs a memory limit above 2 GB (3 GB here). Seed the demo database with `node scripts/live/kusto/seed.mjs` after each start |
+| libSQL and Turso | `libsql` | ~3 s | libSQL server `sqld` 0.24.33, Hrana over HTTP on 28085, no auth token. Seed the demo table with `node scripts/live/libsql/seed.mjs` |
+| MindsDB | `mindsdb` | ~30 s | MySQL API on 27335 (HTTP API on 27334), user `mindsdb`. The tests make a DuckDB integration `studio_live` inside MindsDB (table `live_orders`) and a view `mindsdb.live_totals`, and drop both. No working dbt adapter (dbt-mindsdb pins dbt-core 1.0.1), so no `dbt debug` |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -258,6 +263,38 @@ docker compose -f scripts/live/compose.yml --profile monetdb exec monetdb sh -c 
 
 The extension speaks MAPI itself, so the live test needs nothing but Node. It creates the schema `studio_live` (two tables, a view and a function that counts for the Stop and query-timeout checks) and drops it at the end. MonetDB sizes its memory by the host, not the container's limit: avoid cross joins of large tables in this container.
 
+### Dameng DM8
+
+The compose service runs a community image of DM8 (`sizx/dm8`, tested with DM DBMS 8.1.3.12) that starts with Dameng's built-in trial licence; the trial runs out on a fixed date (the test server reported 2026-12-31), after which the server needs a licence key (`dm.key`). The extension talks to DM8 through its Java helper and the Dameng JDBC driver, which the extension does not bundle (its licence is unclear): take `DmJdbcDriver18.jar` from the `drivers/jdbc` folder of a DM8 installation (in this image: `docker compose -f scripts/live/compose.yml cp dameng:/home/dmdba/dmdbms/drivers/jdbc/DmJdbcDriver18.jar /tmp/`), or download `DmJdbcDriver18-<version>.jar` from https://repo1.maven.org/maven2/com/dameng/DmJdbcDriver18/ (tested with 8.1.3.140), and set `DAMENG_DRIVER_JAR` to it; without it the tests skip. The live test needs Java 11 or later on the machine that runs it. It creates the schema `STUDIO_LIVE` (two tables, a view and a synonym) and drops it at the end. The wrong-login check uses an unknown user, so that DM8 does not lock `SYSDBA` after wrong passwords. The Stop and query-timeout tests check in `V$SESSIONS` that the server really ended the statement: DM8 acts on `Statement.cancel()` at its next check, so the test waits up to 8 seconds (it took 0.5 to 3 s). `scripts/live/dameng/seed.sql` (run it with `disql`, see the compose file) makes the demo schema `DEMO` with the table `FLIGHTS` and the view `DELAYED_FLIGHTS`.
+
+### KingbaseES
+
+The compose service runs a community image of KingbaseES V8R3 (`wephoon/kingbase`, tested with V008R003C002B0320) with Kingbase's trial licence (365 days from the first start). The image's own start script runs `sys_ctl restart` right after `initdb`, which fails because no server is running yet, so the service's entrypoint runs a copy of that script with `start -w` instead. The image creates its database with `initdb --case-insensitive`: names keep the case they are written in and match in any case (a default KingbaseES folds unquoted names to upper case). The extension talks to KingbaseES with the bundled `pg` driver over its PostgreSQL wire protocol, so nothing else is needed. The live test creates the schema `STUDIO_LIVE` (two tables and a view) and drops it at the end. The Stop test checks in `sys_stat_activity` that the server really ended the `sys_sleep(30)` statement. `scripts/live/kingbase/seed.sql` (run it with `ksql`, see the compose file) makes the demo schema `DEMO` with the table `FLIGHTS` and the view `DELAYED_FLIGHTS`.
+
+### Azure Data Explorer (Kusto)
+
+The `kustainer-linux` image runs the Kusto engine with its REST API on port 8080 (28084 on the host) and no sign-in, with one database, `NetDefaultDB`. It starts only with `ACCEPT_EULA=Y`, which you set yourself (`KUSTO_ACCEPT_EULA=Y`). With a 2 GB memory limit the engine refuses queries (`LowMemoryCondition`, "Engine under memory pressure") and can stop, so the service has 3 GB; it uses about 500 MB. Databases made in the emulator here are volatile: seed the demo database `demo` (the table `Flights`, 8 rows, the function `DelayedFlights()` and the materialized view `DelaysByCarrier`) after each start:
+
+```
+node scripts/live/kusto/seed.mjs http://127.0.0.1:28084
+```
+
+The extension talks to the REST API itself, so the live test needs nothing but Node. It makes the table `live_orders` and the function `live_totals()` in `KUSTO_DATABASE` (`NetDefaultDB`) with management commands and drops them at the end. Its Stop and query-timeout checks run a long `range` query, which the engine cancels. On a cluster in Azure, set `KUSTO_SSL=1`, `KUSTO_PORT=443` and `KUSTO_TOKEN` (an access token of a principal with the admin role on the database).
+
+### libSQL and Turso
+
+The `wyattau/libsql` image runs `sqld` 0.24.33 (a build of the libSQL repository) with its HTTP endpoint (Hrana over HTTP, `/v2/pipeline`) on port 8080 (28085 on the host) and no auth token. It has one database, `main`, kept in the volume `/var/lib/sqld`. Seed the demo table `flights` (8 rows) and the view `delayed_flights` with:
+
+```
+node scripts/live/libsql/seed.mjs http://127.0.0.1:28085
+```
+
+The extension speaks the HTTP protocol itself, so the live test needs nothing but Node. It makes the tables `live_orders`, `live_items` and `live_slow` and the view `live_totals` and drops them at the end. Its Stop check runs a long `INSERT ... SELECT` over a recursive query, which the server ends and rolls back when the request is dropped. To test the auth token, start `sqld` with `SQLD_AUTH_JWT_KEY` (the base64url Ed25519 public key) and set `LIBSQL_AUTH_TOKEN` to a JWT signed with its private key. On Turso, set `LIBSQL_HOST=<db>-<org>.turso.io`, `LIBSQL_SSL=1`, `LIBSQL_PORT=443` and `LIBSQL_AUTH_TOKEN` (from `turso db tokens create <db>`).
+
+### MindsDB
+
+MindsDB's MySQL API has no `KILL QUERY`; the Stop check passes because Stop closes the connection, while MindsDB finishes the statement on its own side.
+
 ## Settings per database
 
 Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
@@ -340,6 +377,11 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | Mimer SQL | `MIMERSQL` | HOST, PORT, USER, PASSWORD, DATABASE, DRIVER_JAR (required), SCHEMA, JAVA |
 | CUBRID | `CUBRID` | HOST, PORT (33000), USER (dba), PASSWORD, DATABASE (`demodb`) |
 | MonetDB | `MONETDB` | HOST, PORT (50000), USER (monetdb), PASSWORD (monetdb), DATABASE (`monetdb`) |
+| Dameng DM8 | `DAMENG` | HOST, PORT (5236), USER (SYSDBA), PASSWORD, DRIVER_JAR (required: the Dameng JDBC driver jar), SCHEMA (`STUDIO_LIVE`, created and dropped by the test), JAVA (a java to run the helper; JAVA_HOME or PATH otherwise) |
+| KingbaseES | `KINGBASE` | HOST, PORT (54321), USER (SYSTEM), PASSWORD, DATABASE (`TEST`), SSLMODE (`disable`), SCHEMA (`STUDIO_LIVE`, created and dropped by the test) |
+| Azure Data Explorer (Kusto) | `KUSTO` | HOST, PORT (8080, or 443 with SSL), SSL (https), DATABASE (`NetDefaultDB`), TOKEN (an Entra ID access token; none for the emulator) |
+| libSQL and Turso | `LIBSQL` | HOST, PORT (8080, or 443 with SSL), SSL (https), AUTH_TOKEN (a Turso database token or a JWT; none for a plain sqld) |
+| MindsDB | `MINDSDB` | HOST, PORT, USER, PASSWORD, SSL, TRUST_CERT, LIVE_DATABASE (name of the check integration, default `studio_live`) |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.

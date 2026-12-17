@@ -1142,6 +1142,91 @@ services:
     mem_limit: 2g
     ports: ['25000:50000']
 
+  # Dameng DM8 (community image sizx/dm8 with Dameng's built-in trial
+  # licence; the trial runs out on a fixed date, after which the server needs
+  # a dm.key). Tested with DM DBMS 8.1.3.12. Port 25236 here, user SYSDBA,
+  # password DAMENG_PASSWORD (at least 9 characters, letters and digits). The
+  # first start takes about 30 s. The live test creates and drops the schema
+  # STUDIO_LIVE itself; for the demo schema (DEMO.FLIGHTS, view
+  # DEMO.DELAYED_FLIGHTS) copy seed.sql to scripts/live/dameng/seed.sql and run
+  #   docker compose -f scripts/live/compose.yml exec dameng sh -c 'cd /home/dmdba/dmdbms/bin && ./disql SYSDBA/"$SYSDBA_PWD"@localhost:5236 \`/seed/seed.sql'
+  # once the server is up. The tests need the Dameng JDBC driver jar: set
+  # DAMENG_DRIVER_JAR (see scripts/live/README.md).
+  dameng:
+    profiles: [dameng]
+    image: sizx/dm8:latest
+    environment:
+      SYSDBA_PWD: ${DAMENG_PASSWORD:-StudioDm8pass1}
+      PAGE_SIZE: '16'
+      CHARSET: '1'
+      LENGTH_IN_CHAR: '1'
+      CASE_SENSITIVE: '1'
+    volumes:
+      - ./dameng:/seed:ro
+    mem_limit: 2g
+    ports: ['25236:5236']
+
+  # KingbaseES V8R3 (community image wephoon/kingbase with Kingbase's trial
+  # licence, 365 days). Tested with KingbaseES V008R003C002B0320. Port 24321
+  # here, database TEST, user SYSTEM, password KINGBASE_PASSWORD. The image's
+  # start script runs `sys_ctl restart` after initdb, which fails on the first
+  # start (no server is running yet), so the entrypoint below runs that script
+  # with `start -w` instead. initdb runs with --case-insensitive (names keep
+  # their case and match in any case). The first start takes about 30 s. The
+  # live test creates and drops the schema STUDIO_LIVE itself; for the demo
+  # schema (DEMO.FLIGHTS, view DEMO.DELAYED_FLIGHTS) copy seed.sql to
+  # scripts/live/kingbase/seed.sql and run
+  #   docker compose -f scripts/live/compose.yml exec kingbase sh -c '/opt/kingbase/ES/Server/bin/ksql "host=127.0.0.1 port=54321 user=SYSTEM password=$SYSTEM_PASSWORD dbname=TEST" -f /seed/seed.sql'
+  # once the server is up.
+  kingbase:
+    profiles: [kingbase]
+    image: wephoon/kingbase:latest
+    entrypoint: ['/bin/bash', '-c', "sed 's/ restart$$/ start -w/' /opt/kingbase/docker-entrypoint.sh > /tmp/entry.sh && exec bash /tmp/entry.sh"]
+    environment:
+      SYSTEM_PASSWORD: ${KINGBASE_PASSWORD:-StudioKb2026}
+    volumes:
+      - ./kingbase:/seed:ro
+    mem_limit: 2g
+    ports: ['24321:54321']
+
+  # Azure Data Explorer (Kusto) emulator (kustainer-linux): the REST API on
+  # 28084, no sign-in. Pulling and running it means accepting its EULA: set
+  # KUSTO_ACCEPT_EULA=Y yourself. It needs more than 2 GB of memory limit
+  # (at 2 GB it answers LowMemoryCondition); it uses about 500 MB.
+  # After each start, seed the volatile database demo (Flights, DelayedFlights(),
+  # DelaysByCarrier) with: node scripts/live/kusto/seed.mjs http://127.0.0.1:28084
+  kusto:
+    profiles: [kusto]
+    image: mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest  # tested with engine 1.0.9844.12291 (build 2026.12.14)
+    environment:
+      ACCEPT_EULA: ${KUSTO_ACCEPT_EULA:-}
+    mem_limit: 3g
+    ports: ['28084:8080']
+
+  # libSQL server (sqld 0.24.33): Hrana over HTTP on 28085, no auth token.
+  # Seed the demo table flights and the view delayed_flights with:
+  # node scripts/live/libsql/seed.mjs http://127.0.0.1:28085
+  # (kept in the container's volume /var/lib/sqld).
+  libsql:
+    profiles: [libsql]
+    image: wyattau/libsql:latest  # sqld 0.24.33 (SQLite 3.47.0), a build of github.com/tursodatabase/libsql
+    mem_limit: 2g
+    ports: ['28085:8080']
+
+  # MindsDB (server under the Elastic License 2.0; free to self-host).
+  # MySQL API on 47335 (host 27335), HTTP API on 47334 (host 27334). With
+  # MINDSDB_USERNAME / MINDSDB_PASSWORD set, both APIs need that login. The
+  # live test makes its own DuckDB integration inside MindsDB, so no other
+  # server is needed. Capped at 4 GB of memory.
+  mindsdb:
+    profiles: [mindsdb]
+    image: mindsdb/mindsdb:latest  # tested with MindsDB 26.1.0
+    environment:
+      MINDSDB_USERNAME: mindsdb
+      MINDSDB_PASSWORD: ${MINDSDB_PASSWORD:-studiolive}
+    mem_limit: 4g
+    ports: ['27335:47335', '27334:47334']
+
 networks:
   doris:
     ipam:

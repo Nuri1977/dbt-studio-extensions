@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (82):**
+**Already in the registry (87):**
 
 | Batch | Databases |
 |---|---|
@@ -39,6 +39,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 12 | Memgraph, ArangoDB, NebulaGraph, TDengine, Apache IoTDB, ksqlDB (all browse and query) |
 | 13 | Apache Drill, Apache Phoenix (HBase), Apache Ignite, H2, Apache Derby (browse and query), Apache Kyuubi (dbt-spark) |
 | 14 | IBM Informix, Mimer SQL, CUBRID, MonetDB (all browse and query) |
+| 15 | Dameng DM8, KingbaseES, Azure Data Explorer (Kusto), libSQL and Turso, MindsDB (all browse and query) |
 
 ### Open leftovers from earlier batches
 
@@ -49,26 +50,22 @@ The registry is split into sections, one per kind of extension. Today there is o
 - **Amazon Athena:** everything passes on the stand-in except dbt run, which needs a real AWS account (S3 staging, Glue catalog).
 - **Apache Kylin:** table queries need a cube or model set up in Kylin first.
 - **Azure Cosmos DB for PostgreSQL:** the batch 7 Citus extension already connects to it (its help texts name it); only a live test on Azure is missing, so it waits on an Azure account.
+- **dbt for Dameng DM8, KingbaseES and MindsDB:** all three are browse and query for now. dbt-dameng needs dbt Core 1.4, dbt-mindsdb needs dbt Core 1.0, and dbt-postgres passes dbt debug on KingbaseES but dbt run stops on its `sys_*` catalog.
 - **ClickHouse public playground:** the saved connection works on Nuri's machine, but the cloud test machine's network blocks it.
 
 ### Batch schedule
 
 | Batch | Theme | Database | dbt adapter | Free test option | Blocker or note |
 |---|---|---|---|---|---|
-| 15 | Regional and niche | Dameng DM8 | dbt-dameng | DM8 Docker | Trial licence; adapter last released 2023 |
-| 15 | | KingbaseES | browse-only | KingbaseES Docker | Trial licence |
-| 15 | | Azure Data Explorer (Kusto) | browse-only | Kusto emulator Docker | Query language is KQL |
-| 15 | | Denodo | dbt-denodo | Denodo Express | Needs a free sign-up |
-| 15 | | MindsDB | dbt-mindsdb | MindsDB Docker | Adapter is old (2022) |
-| 15 | | libSQL and Turso | browse-only | libSQL server Docker | Real Turso needs a free sign-up |
 | 16 | Needs a free sign-up or trial account | MotherDuck | dbt-duckdb | Free tier | Needs a sign-up |
+| 16 | | Denodo | dbt-denodo | Denodo Express | Needs a free sign-up |
 | 16 | | Yellowbrick | dbt-yellowbrick | Community Edition | Needs a sign-up |
 | 16 | | Azure Synapse | dbt-synapse | Azure free credit | Needs an Azure account |
 | 16 | | AWS Glue | dbt-glue | AWS free tier | Needs an AWS account |
 | 16 | | Alibaba MaxCompute | dbt-maxcompute | Free trial | Needs an Alibaba Cloud account |
 | 16 | | Alibaba Hologres | dbt-hologres | Free trial | Needs an Alibaba Cloud account |
 
-Batches 8 to 15 can all be tested for free. Batch 16 waits until the accounts are ready, the same way as Teradata and Fabric.
+Batches 8 to 15 could all be tested for free. Batch 16 waits until the accounts are ready, the same way as Teradata and Fabric.
 
 ### Parked: no free way to test
 
@@ -95,9 +92,9 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 82.
-- Planned and free to test: 6 in batch 15 (plus the Azure Cosmos DB for PostgreSQL live test).
-- Planned, needs a free sign-up or trial account: 6 in batch 16.
+- In the registry: 87.
+- Planned and free to test: none left (the Azure Cosmos DB for PostgreSQL live test waits on an Azure account).
+- Planned, needs a free sign-up or trial account: 7 in batch 16.
 - Parked: 16.
 
 ### Ongoing upkeep, alongside the batches
