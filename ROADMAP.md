@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (49):**
+**Already in the registry (54):**
 
 | Batch | Databases |
 |---|---|
@@ -33,6 +33,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 6b | MongoDB, Elasticsearch |
 | 7 | Citus, AlloyDB Omni, Firebird, Redis, Neo4j, InfluxDB |
 | 8 | InterSystems IRIS, Timeplus Proton, Apache Flink, openGauss, ParadeDB, CedarDB |
+| 9 | Supabase, Neon, pg_duckdb, Babelfish for PostgreSQL, Cloud PostgreSQL (Amazon RDS and Aurora, Google Cloud SQL, Azure) |
 
 ### Open leftovers from earlier batches
 
@@ -42,18 +43,13 @@ The registry is split into sections, one per kind of extension. Today there is o
 - **SingleStore:** not tested live yet, for the same reason; its free developer image also comes with a free licence to accept.
 - **Amazon Athena:** everything passes on the stand-in except dbt run, which needs a real AWS account (S3 staging, Glue catalog).
 - **Apache Kylin:** table queries need a cube or model set up in Kylin first.
+- **Azure Cosmos DB for PostgreSQL:** the batch 7 Citus extension already connects to it (its help texts name it); only a live test on Azure is missing, so it waits on an Azure account.
 - **ClickHouse public playground:** the saved connection works on Nuri's machine, but the cloud test machine's network blocks it.
 
 ### Batch schedule
 
 | Batch | Theme | Database | dbt adapter | Free test option | Blocker or note |
 |---|---|---|---|---|---|
-| 9 | Postgres-compatible | Supabase | dbt-postgres | Supabase local Docker stack | |
-| 9 | | Neon | dbt-postgres | Local Postgres stand-in | Real Neon needs a free sign-up |
-| 9 | | pg_duckdb | dbt-postgres | pg_duckdb Docker | |
-| 9 | | Babelfish for PostgreSQL | dbt-postgres (Postgres port) | Babelfish Docker | SQL Server port browse-only |
-| 9 | | Cloud Postgres (Aurora, Cloud SQL, Azure) | dbt-postgres | Local Postgres stand-in | Real clouds need accounts; IAM sign-in untested |
-| 9 | | Azure Cosmos DB for PostgreSQL | dbt-postgres | Citus Docker stand-in | The batch 7 Citus extension already connects to it (help texts name it); only a live test on Azure is missing |
 | 10 | MySQL-compatible | Percona Server for MySQL | dbt-mysql | Percona Docker | |
 | 10 | | Vitess and PlanetScale | dbt-mysql | Vitess test server Docker | Real PlanetScale needs an account |
 | 10 | | PolarDB-X | dbt-mysql | PolarDB-X Docker | |
@@ -122,8 +118,8 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 49.
-- Planned and free to test: 42 in batches 9 to 15.
+- In the registry: 54.
+- Planned and free to test: 36 in batches 10 to 15 (plus the Azure Cosmos DB for PostgreSQL live test).
 - Planned, needs a free sign-up or trial account: 6 in batch 16.
 - Parked: 14.
 

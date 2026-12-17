@@ -1,0 +1,11 @@
+{
+  "name": "dbt-studio-babelfish-vendor-build",
+  "private": true,
+  "description": "Builds ../vendor/pg.js (node-postgres) and ../vendor/mssql.js (mssql + tedious): the two drivers of the Babelfish extension.",
+  "license": "MIT",
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "mssql": "12.8.4",
+    "pg": "8.23.1"
+  }
+}

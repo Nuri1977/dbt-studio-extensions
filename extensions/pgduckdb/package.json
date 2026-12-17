@@ -1,0 +1,19 @@
+{
+  "name": "pgduckdb",
+  "publisher": "dbt-studio",
+  "displayName": "pg_duckdb",
+  "description": "Adds pg_duckdb (PostgreSQL with the DuckDB engine inside: Docker or self-managed) as a database connection, with a \"Run queries with DuckDB\" option, a pg_duckdb check, a schema picker, DuckDB tables and types in the Data tree, hints for common pg_duckdb errors, Stop for running queries (DuckDB too), dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

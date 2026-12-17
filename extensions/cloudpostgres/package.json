@@ -1,0 +1,19 @@
+{
+  "name": "cloudpostgres",
+  "publisher": "dbt-studio",
+  "displayName": "Cloud PostgreSQL",
+  "description": "Adds managed PostgreSQL in the cloud (Amazon RDS and Aurora PostgreSQL, Google Cloud SQL, Azure Database for PostgreSQL Flexible Server) as a database connection: provider TLS defaults with the Amazon RDS CA bundle included, verify-full or verify-ca with your own CA file, sign-in with AWS IAM, Google IAM or Microsoft Entra tokens, a server check (TLS, service, read-only replica), Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

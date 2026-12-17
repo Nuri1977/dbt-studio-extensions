@@ -1,0 +1,19 @@
+{
+  "name": "supabase",
+  "publisher": "dbt-studio",
+  "displayName": "Supabase",
+  "description": "Adds Supabase (the PostgreSQL database of a Supabase project: hosted, self-hosted or the supabase/postgres Docker image) as a database connection, with a pasted connection string, direct, session-pooler and transaction-pooler modes, Supabase's system schemas hidden, Row Level Security marked in the Data tree, Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:vendor": "npm ci --prefix .build && node .build/build.mjs"
+  }
+}

@@ -612,6 +612,85 @@ services:
     mem_limit: 3g
     ports: ['25433:5432']
 
+  # Supabase's own PostgreSQL image: its roles (anon, authenticated, service_role ...),
+  # schemas (auth, storage, realtime, graphql, vault, extensions) and extensions; no pooler.
+  # POSTGRES_PASSWORD is the password of both postgres and supabase_admin.
+  supabase:
+    profiles: [supabase]
+    image: supabase/postgres:17.6.1.064  # tested with PostgreSQL 17.6 (also pulled as mirror.gcr.io/supabase/postgres)
+    environment:
+      POSTGRES_PASSWORD: studiolive
+    ports: ['25435:5432']
+
+  # Neon stand-in: there is no free Neon server without signing up, so this is
+  # PostgreSQL 17 with TLS on (a self-signed certificate made by the command in
+  # scripts/live/README.md into scripts/live/neon-tls/), SCRAM passwords and
+  # plain connections refused, as on Neon.
+  neon:
+    profiles: [neon]
+    image: postgres:17-alpine  # tested with PostgreSQL 17.12 (mirror.gcr.io/postgres:17-alpine)
+    environment:
+      POSTGRES_USER: neondb_owner
+      POSTGRES_PASSWORD: ${NEON_PASSWORD:-npg_studio}
+      POSTGRES_DB: neondb
+    volumes: ['./neon-tls:/tls-src:ro']
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /var/lib/postgresql/tls /docker-entrypoint-initdb.d
+        cp /tls-src/server.crt /tls-src/server.key /var/lib/postgresql/tls/
+        chown -R postgres:postgres /var/lib/postgresql/tls
+        chmod 600 /var/lib/postgresql/tls/server.key
+        printf '%s\n' 'sed -i "s/^host all all all scram-sha-256/hostssl all all all scram-sha-256\nhostnossl all all all reject/" "$$PGDATA/pg_hba.conf"' > /docker-entrypoint-initdb.d/10-tls-only.sh
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/var/lib/postgresql/tls/server.crt -c ssl_key_file=/var/lib/postgresql/tls/server.key
+    ports: ['25438:5432']
+
+  # pg_duckdb: PostgreSQL 17 with the DuckDB engine (pg_duckdb preloaded and
+  # created in the postgres database). The live test writes its Parquet and
+  # CSV check files into the container's /tmp with COPY ... TO.
+  pgduckdb:
+    profiles: [pgduckdb]
+    image: pgduckdb/pgduckdb:17-v1.1.0  # tested with pg_duckdb 1.1.0 (DuckDB v1.4.2) on PostgreSQL 17.7
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PGDUCKDB_PASSWORD:-Duck-Batch9}
+      POSTGRES_DB: postgres
+    ports: ['25436:5432']
+
+  # Babelfish for PostgreSQL (community image, Apache-2.0/PostgreSQL licences).
+  # TDS (T-SQL) on 21433, PostgreSQL on 25437. The image's login is
+  # babelfish_user / 12345678 unless -u/-p are given; -m multi-db so the live
+  # test can make its own database (studio_live -> schema studio_live_dbo).
+  babelfish:
+    profiles: [babelfish]
+    image: jonathanpotts/babelfishpg:latest  # tested with Babelfish 6.1.0 on PostgreSQL 18.4
+    command: ['-u', 'babelfish_user', '-p', 'studiolive', '-m', 'multi-db']
+    ports: ['21433:1433', '25437:5432']
+
+  # Cloud PostgreSQL: a stand-in for a managed server. TLS on with a certificate from your own
+  # test CA (made for the name localhost, see scripts/live/README.md), plain TCP refused as on
+  # RDS with rds.force_ssl. Put ca.crt, server.crt, server.key in scripts/live/cloudpostgres/certs/.
+  cloudpostgres:
+    profiles: [cloudpostgres]
+    image: postgres:17-alpine  # tested with PostgreSQL 17.12
+    environment:
+      POSTGRES_PASSWORD: studiolive
+    volumes:
+      - ./cloudpostgres/certs/server.crt:/certs/server.crt:ro
+      - ./cloudpostgres/certs/server.key:/certs/server.key:ro
+      - ./cloudpostgres/initdb:/docker-entrypoint-initdb.d:ro
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        install -o postgres -g postgres -m 600 /certs/server.key /var/lib/postgresql/server.key &&
+        install -o postgres -g postgres -m 644 /certs/server.crt /var/lib/postgresql/server.crt &&
+        exec docker-entrypoint.sh postgres -c ssl=on
+        -c ssl_cert_file=/var/lib/postgresql/server.crt -c ssl_key_file=/var/lib/postgresql/server.key
+        -c ssl_min_protocol_version=TLSv1.2
+    ports: ['25439:5432']
+
 networks:
   doris:
     ipam:

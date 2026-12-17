@@ -2,3 +2,5 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+scripts/live/neon-tls/
+scripts/live/cloudpostgres/certs/

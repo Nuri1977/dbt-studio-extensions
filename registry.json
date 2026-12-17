@@ -687,6 +687,76 @@
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.supabase",
+      "name": "supabase",
+      "displayName": "Supabase",
+      "description": "Adds Supabase (the PostgreSQL database of a Supabase project: hosted, self-hosted or the supabase/postgres Docker image) as a database connection, with a pasted connection string, direct, session-pooler and transaction-pooler modes, Supabase's system schemas hidden, Row Level Security marked in the Data tree, Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/supabase",
+      "download": "dist/dbt-studio.supabase-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.neon",
+      "name": "neon",
+      "displayName": "Neon",
+      "description": "Adds Neon (serverless PostgreSQL) as a database connection: paste the Neon connection string, switch between the direct and pooled (-pooler) endpoint, TLS with SNI (or the endpoint id in options), one retry while a suspended compute wakes, an optional branch picker through the Neon API, Stop for running queries, dbt profiles (dbt-postgres, on the direct host) and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/neon",
+      "download": "dist/dbt-studio.neon-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.pgduckdb",
+      "name": "pgduckdb",
+      "displayName": "pg_duckdb",
+      "description": "Adds pg_duckdb (PostgreSQL with the DuckDB engine inside: Docker or self-managed) as a database connection, with a \"Run queries with DuckDB\" option, a pg_duckdb check, a schema picker, DuckDB tables and types in the Data tree, hints for common pg_duckdb errors, Stop for running queries (DuckDB too), dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/pgduckdb",
+      "download": "dist/dbt-studio.pgduckdb-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.babelfish",
+      "name": "babelfish",
+      "displayName": "Babelfish for PostgreSQL",
+      "description": "Adds Babelfish for PostgreSQL (Docker, self-built or Amazon Aurora) as a database connection on both of its ports: T-SQL over TDS for the SQL Editor and Notebooks, PostgreSQL for dbt (dbt-postgres) and PostgreSQL queries. Database and schema pickers with the T-SQL to PostgreSQL schema map, a Data tree that also shows tables made on the PostgreSQL port, hints for T-SQL that Babelfish does not support, Stop that really ends the statement, and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/babelfish",
+      "download": "dist/dbt-studio.babelfish-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.cloudpostgres",
+      "name": "cloudpostgres",
+      "displayName": "Cloud PostgreSQL",
+      "description": "Adds managed PostgreSQL in the cloud (Amazon RDS and Aurora PostgreSQL, Google Cloud SQL, Azure Database for PostgreSQL Flexible Server) as a database connection: provider TLS defaults with the Amazon RDS CA bundle included, verify-full or verify-ca with your own CA file, sign-in with AWS IAM, Google IAM or Microsoft Entra tokens, a server check (TLS, service, read-only replica), Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/cloudpostgres",
+      "download": "dist/dbt-studio.cloudpostgres-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
     }
   ]
 }

@@ -93,6 +93,11 @@ docker compose -f scripts/live/compose.yml --profile trino down -v
 | openGauss | `opengauss` | ~30 s | Lite 7.0.0-RC3, built from `opengauss/Dockerfile` (the stock image needs OpenBLAS and a fixed first start); `privileged` and `init`; port 25434 here. Users: `studio` (sha256), `studio_sm3` (sm3), `studio_md5hba` (sha256 behind an md5 line), `studio_dbt` (md5 too, for dbt) and the image's `gaussdb` (md5), all with `GS_PASSWORD`. Set `OPENGAUSS_DBT` to a dbt with `dbt-postgres` |
 | ParadeDB | `paradedb` | ~10 s | pg_search 0.28.1 on PostgreSQL 19 (image about 1.7 GB); PostgreSQL port 25432 here, user `postgres` / `postgres`. The live test makes a BM25 index (`USING paradedb`, with a stemmer tokenizer) and checks `@@@`, `|||`, `&&&`, `pdb.score`, `pdb.snippet` and a pgvector search. A BM25 index cannot take `char(n)` columns |
 | CedarDB | `cedardb` | ~10 s | Community edition (free under CedarDB's terms), PostgreSQL port 25433 here, user `postgres` / `CedarDemo#2026` (the image refuses weak passwords). `MEMORYSIZE` caps its memory (it ignores Docker's limit); the compose entry starts it on `0.0.0.0` because the image listens on IPv6 `::`. CedarDB has no `pg_sleep`, so Stop is checked with a long cross-join count. dbt-postgres needs the macro the extension writes (`macros/cedardb_rename_relation.sql`) to rebuild a table model; `dbt debug` needs nothing |
+| Supabase | `supabase` | ~25 s | `supabase/postgres` 17.6.1.064 (image about 4.5 GB), PostgreSQL port 25435 here, user `postgres` (not a superuser, as on a hosted project) with `POSTGRES_PASSWORD`. The image runs Supabase's init scripts (roles, `auth`, `storage`, `realtime`, `graphql`, `vault`, `extensions`) but has no pooler (Supavisor): the live test also runs the session and transaction modes straight against the server, which checks what the extension sends (SET once, SET LOCAL per statement, the protocol CancelRequest), not the pooler. `SUPABASE_MODE` picks the mode of the main run. Set `SUPABASE_DBT` (or `LIVE_DBT`) to a dbt with `dbt-postgres` |
+| Neon (stand-in) | `neon` | ~5 s | There is no free Neon server without signing up, so this is PostgreSQL 17.12 (`postgres:17-alpine`) with TLS on, SCRAM passwords and plain connections refused, as on Neon; port 25438 here, user `neondb_owner` / `npg_studio`, database `neondb`. Make its self-signed certificate first (below). What only Neon's proxy does (SNI routing, the `endpoint=` option, the `-pooler` host, a real suspended compute) is not covered |
+| pg_duckdb | `pgduckdb` | ~5 s | pg_duckdb 1.1.0 (DuckDB v1.4.2) on PostgreSQL 17.7; PostgreSQL port 25436 here, user `postgres` (a superuser: DuckDB runs only for superusers unless `duckdb.postgres_role` is set). The live test writes Parquet and CSV files in the container's `/tmp` (`PGDUCKDB_FILES` to change), reads them with `read_parquet` / `read_csv`, checks "Run queries with DuckDB" (`DuckDBScan` in EXPLAIN), DuckDB values (HUGEINT, lists, STRUCT, MAP, INTERVAL), a temporary `USING duckdb` table in the Data tree, the error hints and Stop on a long DuckDB query. Without MotherDuck, DuckDB tables can only be temporary |
+| Babelfish for PostgreSQL | `babelfish` | ~10 s | community image `jonathanpotts/babelfishpg`, started in multi-db mode; TDS (T-SQL) on 21433 and PostgreSQL on 25437 here, user `babelfish_user`, PostgreSQL database `babelfish_db`. The tests make the T-SQL database `studio_live` (PostgreSQL schema `studio_live_dbo`), a table on the PostgreSQL port, and check Stop on a sleeping, a CPU-bound T-SQL and a PostgreSQL statement (no statement may be left running in the server) |
+| Cloud PostgreSQL | `cloudpostgres` | ~5 s | `postgres:17-alpine` standing in for a managed server: TLS on, plain TCP refused (`hostnossl ... reject`, as RDS with `rds.force_ssl`), port 25439 here, user `postgres` / `studiolive`. Make the test CA and the server certificate once (below). The tests check verify-full and verify-ca with the CA file, a wrong CA, the refused plain login, token sign-in through stand-in `gcloud` and `az` programs, and add and drop the roles `rds_iam` and `studio_live_iam` |
 
 `local.env` holds the throwaway settings for these containers. Never reuse them for a real server.
 
@@ -121,6 +126,44 @@ set `FLINK_DBT` to a small wrapper that moves the flag (an example is in `extens
 ### openGauss
 
 The stock `opengauss/opengauss:latest` image (openGauss Lite 7.0.0-RC3) does not start: `gaussdb` links `libopenblas.so.0`, which the image lacks, and on the first start `gs_ctl stop` gives up while the multi-threaded server is still exiting, so the entrypoint ends the container. `scripts/live/opengauss/Dockerfile` adds OpenBLAS 0.3.17 (from the numpy 1.21.6 wheel on PyPI, pinned by sha256) and makes that stop wait; run it with `init: true` and `privileged: true`. `opengauss/initdb/10-studio-logins.sh` makes one user per login kind, so the live test covers openGauss's SHA256, SM3 and MD5_SHA256 requests, and `studio_dbt`, whose password is stored as md5 too, for `dbt debug` (psycopg2 cannot do SHA256). The initial user `omm` cannot log in over the network.
+
+### Neon (stand-in)
+
+The compose service needs a self-signed certificate in `scripts/live/neon-tls/` (keep it out of git):
+
+```sh
+mkdir -p scripts/live/neon-tls && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -keyout scripts/live/neon-tls/server.key -out scripts/live/neon-tls/server.crt
+```
+
+The service copies it where the `postgres` user owns it, starts PostgreSQL with `ssl=on` and, on the first start,
+changes `pg_hba.conf` to `hostssl ... scram-sha-256` plus `hostnossl ... reject`. The live test checks TLS
+(`pg_stat_ssl`), that SSL off is refused, SCRAM-SHA-256-PLUS (channel binding), Stop on a direct connection
+(`pg_cancel_backend`) and in pooled mode (cancel request over TLS), and that a plain server refuses the `endpoint=`
+option. Set `NEON_CONTAINER` to the container's name (and allow `sudo -n docker`) to add the cold-start test, which
+pauses the container for 4 s to play a suspended compute.
+
+Row for the "Settings per database" table:
+
+| Neon | `NEON` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, CONTAINER (optional: pause test), DBT |
+
+Public servers: none found. Neon needs an account (its free plan needs signing up), and there is no public read-only endpoint.
+
+### Cloud PostgreSQL (stand-in)
+
+The compose service needs a test CA and a server certificate for `localhost` in `scripts/live/cloudpostgres/certs/` (keep it out of git; the server certificate names `localhost` only, so `127.0.0.1` checks that verify-full refuses an address not on it). `scripts/live/cloudpostgres/initdb/10-force-ssl.sh` makes plain TCP logins fail, as `rds.force_ssl` does.
+
+```sh
+mkdir -p scripts/live/cloudpostgres/certs && cd scripts/live/cloudpostgres/certs
+openssl ecparam -name prime256v1 -genkey -noout -out ca.key
+openssl req -x509 -new -key ca.key -sha256 -days 3650 -subj "/CN=Studio Live Test CA" \
+  -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -out ca.crt
+openssl ecparam -name prime256v1 -genkey -noout -out server.key
+openssl req -new -key server.key -subj "/CN=localhost" -out server.csr
+printf "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n" > ext.cnf
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 -sha256 -extfile ext.cnf -out server.crt
+```
 
 ## Settings per database
 
@@ -171,6 +214,11 @@ Each database reads `<PREFIX>_<NAME>`. `<PREFIX>_HOST` turns its tests on.
 | openGauss | `OPENGAUSS` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, LOGINS (`user:password;...`, more users to log in with), DBT_USER, DBT_PASSWORD (dbt's user: psycopg2 needs an md5 password) |
 | ParadeDB | `PARADEDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, DBT |
 | CedarDB | `CEDARDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, DBT |
+| Supabase | `SUPABASE` | HOST, PORT, DATABASE, USER (postgres; postgres.<ref> on a pooler), PASSWORD, SSLMODE (require for a hosted project), SCHEMA (studio_live), MODE (direct, session or transaction), DBT |
+| Neon | `NEON` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, CONTAINER (optional: pause test), DBT |
+| pg_duckdb | `PGDUCKDB` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE, SCHEMA, FILES, DBT |
+| Babelfish for PostgreSQL | `BABELFISH` | HOST, PORT (TDS, 1433), PG_PORT (5432), USER, PASSWORD, PG_DATABASE (babelfish_db), DATABASE (studio_live; made if missing, which needs multi-db mode or a single-db server without a user database), MIGRATION_MODE (multi-db), DBT |
+| Cloud PostgreSQL | `CLOUDPG` | HOST, PORT, DATABASE, USER, PASSWORD, SSLMODE (verify-full), CA_FILE (the test CA; empty: the public roots), FORCES_SSL (1: the server refuses plain TCP), SCHEMA, DBT |
 
 The tests create and drop objects named `studio_live` / `live_orders`. Point them at a test
 server or a scratch schema, not at production data. Pinot and Kylin only read.
