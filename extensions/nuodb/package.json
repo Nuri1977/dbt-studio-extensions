@@ -1,0 +1,19 @@
+{
+  "name": "nuodb",
+  "publisher": "dbt-studio",
+  "displayName": "NuoDB",
+  "description": "Adds NuoDB as a database connection through a small bundled Java helper with NuoDB's JDBC driver (bundled, BSD-3-Clause), run with your Java 11 or later: NuoDB SQL in the SQL editor and notebooks, Stop that cancels the running statement, an optional query timeout, connecting through the admin process or straight to a transaction engine, extra JDBC properties (such as TLS), a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for NuoDB.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=1.8.1"
+  },
+  "main": "main.js",
+  "renderer": "renderer.js",
+  "extensionDependencies": [],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:helper": "sh helper/build.sh"
+  }
+}

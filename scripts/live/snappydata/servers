@@ -1,0 +1,1 @@
+localhost -client-port=1527 -client-bind-address=0.0.0.0 -hostname-for-clients=localhost -heap-size=1536m

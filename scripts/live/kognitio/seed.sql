@@ -1,0 +1,11 @@
+CREATE SCHEMA studio_demo;
+CREATE TABLE studio_demo.customers (id INTEGER NOT NULL PRIMARY KEY, name VARCHAR(40), city VARCHAR(30), signed_up DATE, balance DECIMAL(10,2));
+INSERT INTO studio_demo.customers VALUES (1, 'Ada', 'London', DATE '2026-01-02', 12.50);
+INSERT INTO studio_demo.customers VALUES (2, 'Linus', 'Helsinki', DATE '2026-02-03', 7.25);
+INSERT INTO studio_demo.customers VALUES (3, 'Grace', 'New York', DATE '2026-03-04', 100.00);
+CREATE TABLE studio_demo.orders (order_id INTEGER NOT NULL PRIMARY KEY, customer_id INTEGER REFERENCES studio_demo.customers(id), ordered_at TIMESTAMP(3), amount DECIMAL(10,2));
+INSERT INTO studio_demo.orders VALUES (101, 1, TIMESTAMP '2026-04-01 09:15:00', 42.00);
+INSERT INTO studio_demo.orders VALUES (102, 1, TIMESTAMP '2026-04-03 14:02:30', 8.50);
+INSERT INTO studio_demo.orders VALUES (103, 3, TIMESTAMP '2026-04-05 18:45:10', 120.00);
+INSERT INTO studio_demo.orders VALUES (104, 2, TIMESTAMP '2026-04-06 07:30:00', 15.75);
+CREATE VIEW studio_demo.customer_totals AS SELECT c.name, c.city, COUNT(o.order_id) AS orders, SUM(o.amount) AS spent FROM studio_demo.customers c LEFT JOIN studio_demo.orders o ON o.customer_id = c.id GROUP BY c.name, c.city;

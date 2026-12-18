@@ -9,10 +9,12 @@ Every database extension was installed in the dbt Studio desktop app and tested 
 
 The `evidence/` folders are left out of the installable zips in `dist/`.
 
-101 of 105 extensions have screenshots. n/a means the database has no dbt adapter.
+104 of 109 extensions have screenshots. n/a means the database has no dbt adapter.
 
 | Extension | 1 Connection | 2 SQL Editor | 3 Notebook | 4 dbt debug | Notes |
 |---|---|---|---|---|---|
+| [GBase 8s](extensions/gbase8s) | [view](extensions/gbase8s/evidence/1-connection.png) | [view](extensions/gbase8s/evidence/2-sql-editor.png) | [view](extensions/gbase8s/evidence/3-notebook.png) | n/a | No dbt adapter exists. Tested on GBase 8s 8.8 with the driver from Maven Central (not bundled) |
+| [Kognitio](extensions/kognitio) | [view](extensions/kognitio/evidence/1-connection.png) | [view](extensions/kognitio/evidence/2-sql-editor.png) | [view](extensions/kognitio/evidence/3-notebook.png) | n/a | No dbt adapter exists. Tested on Kognitio 8.2.4 with the driver from the image (not bundled) |
 | [Microsoft Access](extensions/msaccess) | [view](extensions/msaccess/evidence/1-connection.png) | [view](extensions/msaccess/evidence/2-sql-editor.png) | [view](extensions/msaccess/evidence/3-notebook.png) | n/a | No dbt adapter exists. Tested on a local .accdb file |
 | [AlloyDB Omni](extensions/alloydb) | [view](extensions/alloydb/evidence/1-connection.png) | [view](extensions/alloydb/evidence/2-sql-editor.png) | [view](extensions/alloydb/evidence/3-notebook.png) | [view](extensions/alloydb/evidence/4-dbt-debug.png) |  |
 | [Amazon Athena](extensions/athena) | [view](extensions/athena/evidence/1-connection.png) | [view](extensions/athena/evidence/2-sql-editor.png) | [view](extensions/athena/evidence/3-notebook.png) | [view](extensions/athena/evidence/4-dbt-debug.png) | Tested against a Trino stand-in, since there is no AWS account for tests |
@@ -81,6 +83,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [NebulaGraph](extensions/nebulagraph) | [view](extensions/nebulagraph/evidence/1-connection.png) | [view](extensions/nebulagraph/evidence/2-sql-editor.png) | [view](extensions/nebulagraph/evidence/3-notebook.png) | n/a | No dbt adapter exists; NebulaGraph 3.8 in Docker |
 | [Neo4j](extensions/neo4j) | [view](extensions/neo4j/evidence/1-connection.png) | [view](extensions/neo4j/evidence/2-sql-editor.png) | [view](extensions/neo4j/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Neon](extensions/neon) | [view](extensions/neon/evidence/1-connection.png) | [view](extensions/neon/evidence/2-sql-editor.png) | [view](extensions/neon/evidence/3-notebook.png) | [view](extensions/neon/evidence/4-dbt-debug.png) |  |
+| [NuoDB](extensions/nuodb) | – | – | – | – | Waits on a NuoDB licence: current images start no database without one |
 | [OceanBase](extensions/oceanbase) | [view](extensions/oceanbase/evidence/1-connection.png) | [view](extensions/oceanbase/evidence/2-sql-editor.png) | [view](extensions/oceanbase/evidence/3-notebook.png) | [view](extensions/oceanbase/evidence/4-dbt-debug.png) |  |
 | [openGauss](extensions/opengauss) | [view](extensions/opengauss/evidence/1-connection.png) | [view](extensions/opengauss/evidence/2-sql-editor.png) | [view](extensions/opengauss/evidence/3-notebook.png) | [view](extensions/opengauss/evidence/4-dbt-debug.png) |  |
 | [OpenLink Virtuoso](extensions/virtuoso) | [view](extensions/virtuoso/evidence/1-connection.png) | [view](extensions/virtuoso/evidence/2-sql-editor.png) | [view](extensions/virtuoso/evidence/3-notebook.png) | n/a | No dbt adapter exists |
@@ -104,6 +107,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [Apache Solr](extensions/solr) | [view](extensions/solr/evidence/1-connection.png) | [view](extensions/solr/evidence/2-sql-editor.png) | [view](extensions/solr/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Spark](extensions/spark) | [view](extensions/spark/evidence/1-connection.png) | [view](extensions/spark/evidence/2-sql-editor.png) | [view](extensions/spark/evidence/3-notebook.png) | [view](extensions/spark/evidence/4-dbt-debug.png) |  |
 | [Microsoft SQL Server](extensions/sqlserver) | [view](extensions/sqlserver/evidence/1-connection.png) | [view](extensions/sqlserver/evidence/2-sql-editor.png) | [view](extensions/sqlserver/evidence/3-notebook.png) | [view](extensions/sqlserver/evidence/4-dbt-debug.png) |  |
+| [SnappyData](extensions/snappydata) | [view](extensions/snappydata/evidence/1-connection.png) | [view](extensions/snappydata/evidence/2-sql-editor.png) | [view](extensions/snappydata/evidence/3-notebook.png) | n/a | No dbt adapter exists. Tested on SnappyData 1.0.2.1 |
 | [StarRocks](extensions/starrocks) | [view](extensions/starrocks/evidence/1-connection.png) | [view](extensions/starrocks/evidence/2-sql-editor.png) | [view](extensions/starrocks/evidence/3-notebook.png) | [view](extensions/starrocks/evidence/4-dbt-debug.png) |  |
 | [Supabase](extensions/supabase) | [view](extensions/supabase/evidence/1-connection.png) | [view](extensions/supabase/evidence/2-sql-editor.png) | [view](extensions/supabase/evidence/3-notebook.png) | [view](extensions/supabase/evidence/4-dbt-debug.png) |  |
 | [TDengine](extensions/tdengine) | [view](extensions/tdengine/evidence/1-connection.png) | [view](extensions/tdengine/evidence/2-sql-editor.png) | [view](extensions/tdengine/evidence/3-notebook.png) | n/a | No dbt adapter exists; TDengine 3.3 OSS in Docker |

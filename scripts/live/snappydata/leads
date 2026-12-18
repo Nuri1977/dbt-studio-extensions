@@ -1,0 +1,1 @@
+localhost -heap-size=1536m -spark.ui.port=5050

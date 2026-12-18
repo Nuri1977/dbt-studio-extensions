@@ -20,7 +20,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 **In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
-**Already in the registry (105):**
+**Already in the registry (109):**
 
 | Batch | Databases |
 |---|---|
@@ -43,6 +43,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 17 | HyperSQL (HSQLDB), Apache Calcite Avatica, Manticore Search, OpenLink Virtuoso, OrientDB (all browse and query), Arrow Flight SQL (dbt-gizmosql) |
 | 18 | OpenObserve, Parseable, Arc, Machbase Neo, DolphinDB, HEAVY.AI (all browse and query) |
 | 19 | Google Cloud Datastore, Teiid, Microsoft Access, Apache DataFusion, Opteryx, YashanDB (all browse and query) |
+| 20 | GBase 8s, Kognitio, SnappyData (TIBCO ComputeDB), NuoDB (all browse and query; NuoDB's live test waits on a licence) |
 
 ### Open leftovers from earlier batches
 
@@ -54,6 +55,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 - **Apache Kylin:** table queries need a cube or model set up in Kylin first.
 - **Azure Cosmos DB for PostgreSQL:** the batch 7 Citus extension already connects to it (its help texts name it); only a live test on Azure is missing, so it waits on an Azure account.
 - **dbt for Dameng DM8, KingbaseES and MindsDB:** all three are browse and query for now. dbt-dameng needs dbt Core 1.4, dbt-mindsdb needs dbt Core 1.0, and dbt-postgres passes dbt debug on KingbaseES but dbt run stops on its `sys_*` catalog.
+- **NuoDB:** built with unit tests; current NuoDB images start no storage manager or transaction engine without a licence from NuoDB, so the live test and screenshots wait on one.
 - **ClickHouse public playground:** the saved connection works on Nuri's machine, but the cloud test machine's network blocks it.
 
 ### Batch schedule
@@ -67,12 +69,8 @@ The registry is split into sections, one per kind of extension. Today there is o
 | 16 | | AWS Glue | dbt-glue | AWS free tier | Needs an AWS account |
 | 16 | | Alibaba MaxCompute | dbt-maxcompute | Free trial | Needs an Alibaba Cloud account |
 | 16 | | Alibaba Hologres | dbt-hologres | Free trial | Needs an Alibaba Cloud account |
-| 20 | More free databases | GBase 8s | none | Docker, to be checked | Browse and query |
-| 20 | | NuoDB | none | Community edition, to be checked | Browse and query |
-| 20 | | SnappyData (TIBCO ComputeDB) | none | Docker, to be checked | Browse and query |
-| 20 | | Kognitio | none | Free edition, to be checked | Browse and query |
 
-Batches 8 to 15 and 17 to 19 could all be tested for free and are done; batch 20 is next. Batch 16 is parked for later: each database needs a sign-up, a cloud account or a licence, and it moves on once those accounts are ready, the same way as Teradata and Fabric. Actian Ingres and Altibase (below) wait the same way.
+Batches 8 to 15 and 17 to 20 could all be tested for free and are done. Batch 16 is parked for later: each database needs a sign-up, a cloud account or a licence, and it moves on once those accounts are ready, the same way as Teradata and Fabric. Actian Ingres and Altibase (below) wait the same way.
 
 ### Parked: no free way to test
 
@@ -99,8 +97,8 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Totals
 
-- In the registry: 105.
-- Planned and free to test: 4 in batch 20 (the Azure Cosmos DB for PostgreSQL live test waits on an Azure account).
+- In the registry: 109.
+- Planned and free to test: none left (the Azure Cosmos DB for PostgreSQL live test waits on an Azure account).
 - Parked for later, needs a free sign-up or trial account: 7 in batch 16.
 - Parked: 16.
 

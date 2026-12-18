@@ -1423,6 +1423,102 @@ services:
     mem_limit: 3g
     ports: ['21688:1688']
 
+  # --- batch 20 ---
+  # GBase 8s 8.8 (a database that grew out of IBM Informix; community image
+  # liaosnet/gbase8s). SQLI on 19088, server name gbase01, user gbasedbt,
+  # password GBase123$% (the image's own; a throwaway test value). The first
+  # start takes about a minute. The live test creates and drops the database
+  # studio_live itself. The tests need the GBase 8s JDBC driver jar you
+  # downloaded from Maven Central (com.gbasedbt:jdbc): set GBASE8S_DRIVER_JAR.
+  gbase8s:
+    profiles: [gbase8s]
+    image: mirror.gcr.io/liaosnet/gbase8s:v8.8_3652L11_csdk_x64
+    environment:
+      SERVERNAME: gbase01
+      USERPASS: GBase123$$%
+      CPUS: '1'
+      MEMS: '2048'
+    mem_limit: 3g
+    ports: ['19088:9088']
+
+  # Kognitio 8.2.4 (kognitio/kognitio:8.2.4, free to use under 512 GB of memory;
+  # the EULA is accepted by accept_eula). The image starts empty. Make the
+  # system once, and seed it (copy /home/claude/b20/kognitio/seed.sql to
+  # scripts/live/kognitio/seed.sql):
+  #   docker compose -f scripts/live/compose.yml --profile kognitio exec kognitio accept_eula
+  #   docker compose -f scripts/live/compose.yml --profile kognitio exec kognitio kognitio-cluster-init studio 1 10 -
+  #   docker compose -f scripts/live/compose.yml --profile kognitio exec kognitio kognitio-create-database studiolive
+  #   docker compose -f scripts/live/compose.yml --profile kognitio exec kognitio bash -lc 'wxsubmit -s localhost sys -p studiolive < /seed/seed.sql'
+  # After a restart: ... exec kognitio wxserver start. The JDBC driver for the
+  # live tests: docker compose ... cp kognitio:/opt/kognitio/wx2/current/java/KognitioJDBC.jar .
+  kognitio:
+    profiles: [kognitio]
+    image: kognitio/kognitio:8.2.4  # tested with Kognitio 8.02.04
+    volumes:
+      - kognitio-data:/data
+      - ./kognitio:/seed:ro
+    mem_limit: 5g
+    shm_size: 4g
+    ports: ['16550:6550']
+
+  # NuoDB (official nuodb/nuodb image): admin process, one storage manager
+  # (SM) and one transaction engine (TE). NuoDB needs a licence before a
+  # database can start (an unlicensed domain allows 0 SMs and 0 TEs); the
+  # Limited Use Licence for Docker comes from NuoDB Support. Put the licence
+  # file at NUODB_LICENSE_FILE, start the profile, then once:
+  #   docker compose -f scripts/live/compose.yml exec nuodb-admin nuocmd set license --license-file /lic/nuodb.lic
+  # The SM and TE restart until the licence is in. The TE advertises
+  # 127.0.0.1:48006, so the driver can reach it from the host after the
+  # admin (38004) hands it over. User dba / NUODB_PASSWORD, database demo.
+  nuodb-admin:
+    profiles: [nuodb]
+    image: mirror.gcr.io/nuodb/nuodb:8.0.2
+    hostname: nuodb-admin
+    command: ['nuoadmin']
+    environment:
+      NUODB_DOMAIN_ENTRYPOINT: nuodb-admin
+    volumes:
+      - ${NUODB_LICENSE_FILE:-./nuodb/nuodb.lic}:/lic/nuodb.lic:ro
+    mem_limit: 1g
+    ports: ['38004:48004']
+  nuodb-sm:
+    profiles: [nuodb]
+    image: mirror.gcr.io/nuodb/nuodb:8.0.2
+    hostname: nuodb-sm
+    depends_on: [nuodb-admin]
+    restart: on-failure
+    command: ['nuodocker', '--api-server', 'nuodb-admin:8888', 'start', 'sm', '--db-name', 'demo', '--server-id', 'nuodb-admin',
+              '--dba-user', 'dba', '--dba-password', '${NUODB_PASSWORD:-studiolive}', '--labels', 'zone z1 node localhost',
+              '--archive-dir', '/var/opt/nuodb/archive', '--options', 'mem 512m']
+    mem_limit: 1536m
+  nuodb-te:
+    profiles: [nuodb]
+    image: mirror.gcr.io/nuodb/nuodb:8.0.2
+    hostname: nuodb-te
+    depends_on: [nuodb-sm]
+    restart: on-failure
+    command: ['nuodocker', '--api-server', 'nuodb-admin:8888', 'start', 'te', '--db-name', 'demo', '--server-id', 'nuodb-admin',
+              '--options', 'mem 512m alt-address 127.0.0.1']
+    mem_limit: 1536m
+    ports: ['48006:48006']
+
+  # SnappyData (TIBCO ComputeDB), Apache-2.0 image, SnappyData 1.0.2.1: a
+  # locator (client port 1530), a data server (client port 1527) and a lead
+  # (Spark driver), started by `start all` from the conf files. The extension
+  # connects to the data server's client port with load balancing off. The
+  # first start takes about a minute. No authentication: any user works; the
+  # live test creates and drops the schema STUDIO_LIVE.
+  snappydata:
+    profiles: [snappydata]
+    image: mirror.gcr.io/snappydatainc/snappydata:latest
+    command: ['start', 'all']
+    volumes:
+      - ./snappydata/locators:/opt/snappydata/conf/locators:ro
+      - ./snappydata/servers:/opt/snappydata/conf/servers:ro
+      - ./snappydata/leads:/opt/snappydata/conf/leads:ro
+    mem_limit: 5g
+    ports: ['11527:1527']
+
 networks:
   doris:
     ipam:
@@ -1435,3 +1531,4 @@ volumes:
   impala-warehouse: {}
   druid-shared: {}
   flink-warehouse: {}
+  kognitio-data: {}

@@ -1471,6 +1471,62 @@
       "studio": ">=1.8.1",
       "author": "Rosetta DBT Studio core team",
       "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.gbase8s",
+      "name": "gbase8s",
+      "displayName": "GBase 8s",
+      "description": "Adds GBase 8s (a database that grew out of IBM Informix) as a database connection through a small bundled Java helper with the GBase 8s JDBC driver you download (not included because of its licence), run with your Java 11 or later: GBase 8s SQL in the GBase, Oracle or MySQL SQL mode in the SQL editor and notebooks, Stop that ends the statement on the server, an optional query timeout, a database picker, and owners, tables, views, synonyms and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for GBase 8s.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/gbase8s",
+      "download": "dist/dbt-studio.gbase8s-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.kognitio",
+      "name": "kognitio",
+      "displayName": "Kognitio",
+      "description": "Adds Kognitio as a database connection through a small bundled Java helper with Kognitio's JDBC driver (your own KognitioJDBC.jar: its licence does not allow bundling), run with your Java 11 or later: Kognitio SQL in the SQL editor and notebooks, Stop that cancels the statement on the server, an optional query timeout, encrypted sessions with the server's certificate, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Kognitio.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/kognitio",
+      "download": "dist/dbt-studio.kognitio-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.nuodb",
+      "name": "nuodb",
+      "displayName": "NuoDB",
+      "description": "Adds NuoDB as a database connection through a small bundled Java helper with NuoDB's JDBC driver (bundled, BSD-3-Clause), run with your Java 11 or later: NuoDB SQL in the SQL editor and notebooks, Stop that cancels the running statement, an optional query timeout, connecting through the admin process or straight to a transaction engine, extra JDBC properties (such as TLS), a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for NuoDB.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/nuodb",
+      "download": "dist/dbt-studio.nuodb-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
+    },
+    {
+      "id": "dbt-studio.snappydata",
+      "name": "snappydata",
+      "displayName": "SnappyData",
+      "description": "Adds SnappyData (TIBCO ComputeDB) as a database connection through a small bundled Java helper with SnappyData's own JDBC client, run with your Java 11 or later: SnappyData SQL (Spark SQL) in the SQL editor and notebooks, Stop for running queries, an optional query timeout, a schema picker, optional load balancing, and schemas, row and column tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for SnappyData.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "connection",
+      "path": "extensions/snappydata",
+      "download": "dist/dbt-studio.snappydata-0.1.0.zip",
+      "studio": ">=1.8.1",
+      "author": "Rosetta DBT Studio core team",
+      "repository": "https://github.com/Nuri1977/dbt-studio-extensions"
     }
   ]
 }
