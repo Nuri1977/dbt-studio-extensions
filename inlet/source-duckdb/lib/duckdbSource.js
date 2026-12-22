@@ -2,9 +2,10 @@
 // The DuckDB source of Rosetta Inlet: reads the tables and views of a DuckDB
 // database file into any Inlet destination.
 //
-// It runs its queries through dbt Studio's own DuckDB connection type (the
-// DuckDB engine Studio ships), so this extension bundles no native driver.
-// The database is either a DuckDB connection saved in Studio or a file path.
+// The source is given the path of a .duckdb file and reads it with the
+// DuckDB engine that ships inside dbt Studio itself, so it needs no saved
+// Studio connection and no other extension. DuckDB is a native program built
+// for each operating system, so the extension does not bundle a copy of it.
 
 const fs = require('node:fs');
 
@@ -23,18 +24,10 @@ const spec = () => ({
     type: 'object',
     title: 'DuckDB',
     properties: {
-      connection_id: {
-        type: 'string',
-        title: 'Studio DuckDB connection',
-        description: 'A DuckDB connection saved in Studio. Or leave it empty and give a file below.',
-        'x-inlet-widget': 'studio-connection',
-        'x-inlet-connection-types': ['duckdb'],
-        order: 0,
-      },
       database_path: {
         type: 'string',
         title: 'Database file',
-        description: 'The path of a .duckdb file, when no Studio connection is picked.',
+        description: 'The path of the .duckdb file to read.',
         'x-inlet-widget': 'file',
         examples: ['/Users/me/data/shop.duckdb'],
         order: 1,
@@ -118,15 +111,7 @@ const createDuckDBSource = ({ inlet }) => {
 
   // A function that runs one statement on the configured database.
   const queryFor = async (config) => {
-    if (config.connection_id) {
-      const info = await inlet.studio.describe(config.connection_id);
-      if (!info) throw new ConfigError('The Studio connection picked for this source no longer exists');
-      if (info.type !== 'duckdb') throw new ConfigError(`${info.name} is a ${info.type} connection, not DuckDB`);
-      const path = info.connection && info.connection.database_path;
-      if (path && !fs.existsSync(path)) throw new ConfigError(`The database file of ${info.name} is not there any more: ${path}`);
-      return async (sql) => (await inlet.studio.query(config.connection_id, sql)).rows;
-    }
-    if (!config.database_path) throw new ConfigError('Pick a Studio DuckDB connection or give the path of a .duckdb file');
+    if (!config.database_path) throw new ConfigError('Give the path of a .duckdb file');
     // DuckDB creates a missing file when it opens it, so a mistyped path must fail here.
     if (!fs.existsSync(config.database_path)) throw new ConfigError(`No DuckDB file at ${config.database_path}`);
     if (fs.statSync(config.database_path).isDirectory()) throw new ConfigError(`${config.database_path} is a folder, not a DuckDB file`);

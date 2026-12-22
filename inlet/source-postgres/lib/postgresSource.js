@@ -1,6 +1,7 @@
 'use strict';
 // The PostgreSQL source of Rosetta Inlet: reads the tables and views of a
-// PostgreSQL database through a PostgreSQL connection saved in dbt Studio.
+// PostgreSQL database with its own driver (pg, bundled in vendor/pg.js), so
+// it needs no Studio connection and no other extension.
 
 const SYSTEM_SCHEMAS = ['information_schema', 'pg_catalog', 'pg_toast'];
 
@@ -57,6 +58,34 @@ const discover = (inlet) => async (query, config) => {
   return groupTables(columns, keys);
 };
 
+// The login fields of the form, and a connection with them. Rows come as
+// pg gives them; the columns that need care are read as text (typeInfo).
+const connection = {
+  required: ['host', 'database', 'username'],
+  properties: {
+    host: { type: 'string', title: 'Host', examples: ['db.example.com'], order: 0 },
+    port: { type: 'integer', title: 'Port', default: 5432, minimum: 1, maximum: 65535, order: 1 },
+    database: { type: 'string', title: 'Database', default: 'postgres', order: 2 },
+    username: { type: 'string', title: 'User', order: 3 },
+    password: { type: 'string', title: 'Password', secret: true, order: 4 },
+    ssl_mode: { type: 'string', title: 'SSL', enum: ['disable', 'require', 'verify-full'], default: 'disable', description: 'require encrypts without checking the certificate; verify-full also checks it.', order: 5 },
+  },
+  open: async (login) => {
+    const { Client } = require('../vendor/pg.js'); // eslint-disable-line global-require
+    const ssl = login.ssl_mode === 'verify-full' ? true : login.ssl_mode === 'require' ? { rejectUnauthorized: false } : false;
+    const client = new Client({ host: login.host, port: login.port || 5432, database: login.database, user: login.username, password: login.password || '', ssl, connectionTimeoutMillis: 15000, application_name: 'Rosetta Inlet' });
+    await client.connect();
+    client.on('error', () => {}); // a dropped connection is reopened on the next sync
+    return {
+      query: async (sql) => {
+        const results = await client.query(sql);
+        return (Array.isArray(results) ? results[results.length - 1] : results).rows;
+      },
+      close: () => client.end(),
+    };
+  },
+};
+
 const createPostgresSource = (inlet) =>
   inlet.kit.createStudioSqlSource({
     type: 'source-postgres',
@@ -64,10 +93,10 @@ const createPostgresSource = (inlet) =>
     description: 'Reads the tables and views of a PostgreSQL database.',
     icon: inlet.kit.badgeIcon('PG', '#336791'),
     documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-postgres',
-    connectionTypes: ['postgres'],
+    connection,
     quote,
     typeInfo,
     discover: discover(inlet),
   });
 
-module.exports = { createPostgresSource, typeInfo, SYSTEM_SCHEMAS };
+module.exports = { createPostgresSource, typeInfo, connection, SYSTEM_SCHEMAS };

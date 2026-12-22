@@ -142,6 +142,8 @@ Rosetta Inlet and its DuckDB source, installed in the dbt Studio 2.0.0 desktop a
 
 Each source was installed with the Inlet core in the same desktop app, read a real server through a saved Studio connection (PostgreSQL 16 and MySQL 8.0 in the cloud test machine), and wrote into the DuckDB `Warehouse` connection. The second sync ran after one row was changed and new rows were added.
 
+These screenshots are from the sources' 0.1.0 versions. Since 0.2.0 the PostgreSQL, MySQL, SQL Server, Oracle and MongoDB sources have their own bundled drivers and their own login in the Inlet form, and need no saved Studio connection or other extension; their live test suites were run again on the same servers with the same row counts.
+
 | Step | PostgreSQL | MySQL |
 |---|---|---|
 | Source test passing | [view](inlet/source-postgres/evidence/1-source.png) | [view](inlet/source-mysql/evidence/1-source.png) |
@@ -153,6 +155,8 @@ Each source was installed with the Inlet core in the same desktop app, read a re
 ### SQL Server, Oracle, MongoDB, SFTP files and Amazon S3 sources
 
 Each source was installed with the Inlet core in the same desktop app and wrote into the DuckDB `Warehouse` connection. The databases ran in the cloud test machine: SQL Server 2022 and MongoDB 7.0 read through this repository's SQL Server and MongoDB extensions, Oracle Database 23ai Free through Studio's own Oracle connection. The SFTP source read a local OpenSSH server; the S3 source read a local S3-compatible server (moto) with signature checks on, not Amazon S3 itself. The second sync ran after rows were changed and added, or after a new monthly file arrived.
+
+These screenshots are from the sources' 0.1.0 versions. Since 0.2.0 the PostgreSQL, MySQL, SQL Server, Oracle and MongoDB sources have their own bundled drivers and their own login in the Inlet form, and need no saved Studio connection or other extension; their live test suites were run again on the same servers with the same row counts.
 
 | Step | SQL Server | Oracle | MongoDB | SFTP files | Amazon S3 |
 |---|---|---|---|---|---|

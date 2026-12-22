@@ -8,26 +8,27 @@
 //   INLET_SQLSERVER_DATABASE=inletdb node --test tests/live.js
 const { runLiveSourceSuite } = require('../../core/tests/support/liveSqlSource');
 const connector = require('../main');
+const { connection } = require('../lib/sqlserverSource');
 
 const e = process.env;
 runLiveSourceSuite({
   name: 'SQL Server',
   type: 'sqlserver',
   connector,
+  connection,
   schema: 'inlet_live',
   bigId: '9007199254740993',
   jsonColumn: false,
-  connection: {
+  login: {
     host: e.INLET_SQLSERVER_HOST,
     port: Number(e.INLET_SQLSERVER_PORT || 1433),
-    authType: 'sql',
     username: e.INLET_SQLSERVER_USER || 'sa',
     password: e.INLET_SQLSERVER_PASSWORD || '',
     database: e.INLET_SQLSERVER_DATABASE || 'master',
-    schema: 'dbo',
     encrypt: true,
-    trustServerCertificate: true,
+    trust_server_certificate: true,
   },
+
   setup: (s) => [
     `DROP VIEW IF EXISTS ${s}.paid_orders`,
     `DROP TABLE IF EXISTS ${s}.orders`,

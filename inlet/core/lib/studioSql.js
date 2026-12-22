@@ -1,8 +1,13 @@
 'use strict';
-// A source for a database that dbt Studio already connects to (PostgreSQL,
-// MySQL, SQL Server, Oracle, Snowflake and the others). The source reads
-// through one of the user's saved Studio connections, so the login stays in
-// Studio's keystore and the connector bundles no driver.
+// A source for a SQL database (PostgreSQL, MySQL, SQL Server, Oracle and
+// the others). With `connection`, the source has its own driver and its own
+// connection settings in the Inlet form, and needs nothing from Studio's
+// connections or another extension. Without it, the source reads through
+// one of the user's saved Studio connections.
+//
+//   connection   { properties, required, open(config) -> { query(sql) -> rows, close() } }
+//                properties and required are the form fields of the login
+//                (secret: true for a password); open connects with them.
 //
 // A connector gives what differs per database:
 //   type, displayName, description, icon, documentationUrl
@@ -36,14 +41,9 @@ const toSafeNumber = (value) => {
 
 const LIKELY_CURSOR = /^(updated_at|updatedat|modified_at|modifiedat|last_modified|last_modified_at|lastmodified|updated|modified|_updated_at|update_time|last_update|systemmodstamp)$/i;
 
-const studioSqlSpec = (def) => ({
-  documentationUrl: def.documentationUrl,
-  supportsIncremental: true,
-  connectionSpecification: {
-    type: 'object',
-    title: def.displayName,
-    required: ['connection_id'],
-    properties: {
+const loginProperties = (def) => (def.connection
+  ? def.connection.properties
+  : {
       connection_id: {
         type: 'string',
         title: `Studio ${def.displayName} connection`,
@@ -52,15 +52,27 @@ const studioSqlSpec = (def) => ({
         'x-inlet-connection-types': def.connectionTypes,
         order: 0,
       },
+    });
+const loginCount = (def) => Object.keys(loginProperties(def)).length;
+
+const studioSqlSpec = (def) => ({
+  documentationUrl: def.documentationUrl,
+  supportsIncremental: true,
+  connectionSpecification: {
+    type: 'object',
+    title: def.displayName,
+    required: def.connection ? def.connection.required || [] : ['connection_id'],
+    properties: {
+      ...loginProperties(def),
       schemas: {
         type: 'array',
         title: def.schemaLabel || 'Schemas',
         description: `Only these ${(def.schemaLabel || 'schemas').toLowerCase()}. Empty for every one the login can read.`,
         items: { type: 'string' },
         default: [],
-        order: 1,
+        order: loginCount(def) + 1,
       },
-      include_views: { type: 'boolean', title: 'Include views', default: true, order: 2 },
+      include_views: { type: 'boolean', title: 'Include views', default: true, order: loginCount(def) + 2 },
       page_size: {
         type: 'integer',
         title: 'Rows per query',
@@ -68,16 +80,48 @@ const studioSqlSpec = (def) => ({
         default: 10000,
         minimum: 100,
         maximum: 1000000,
-        order: 3,
+        order: loginCount(def) + 3,
       },
     },
   },
 });
 
+// Open connections of a source's own driver, one per set of login
+// settings, kept while they are used and closed after a short idle time.
+const pooledLogins = (open, { idleMs = 30000 } = {}) => {
+  const clients = new Map();
+  const touch = (key, entry) => {
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      clients.delete(key);
+      Promise.resolve(entry.client).then((c) => c && c.close && c.close()).catch(() => {});
+    }, idleMs);
+    if (entry.timer.unref) entry.timer.unref();
+  };
+  return async (login) => {
+    const key = JSON.stringify(login);
+    let entry = clients.get(key);
+    if (!entry) {
+      entry = { client: open(login), timer: null };
+      clients.set(key, entry);
+      entry.client.catch(() => clients.delete(key));
+    }
+    touch(key, entry);
+    const client = await entry.client;
+    return async (sql) => {
+      touch(key, entry);
+      return client.query(sql);
+    };
+  };
+};
+
 const createStudioSqlSource = (inlet, def) => {
   const quote = def.quote;
+  const loginKeys = def.connection ? Object.keys(def.connection.properties) : [];
+  const own = def.connection ? pooledLogins(def.connection.open, def.connection) : null;
 
   const queryFor = async (config) => {
+    if (own) return own(Object.fromEntries(loginKeys.map((k) => [k, config[k]])));
     if (!config.connection_id) throw new ConfigError(`Pick a Studio ${def.displayName} connection`);
     const info = await inlet.studio.describe(config.connection_id);
     if (!info) throw new ConfigError(`The Studio connection picked for this source no longer exists`);
@@ -183,4 +227,4 @@ const groupTables = (columnRows, keyRows, names = {}) => {
   return [...tables.values()];
 };
 
-module.exports = { createStudioSqlSource, studioSqlSpec, schemaFilter, groupTables, toSafeNumber, text };
+module.exports = { createStudioSqlSource, pooledLogins, studioSqlSpec, schemaFilter, groupTables, toSafeNumber, text };

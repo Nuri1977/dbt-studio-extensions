@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "Pins the packages bundled into ../vendor/oracledb.js. Not installed with the extension.",
+  "dependencies": {
+    "oracledb": "7.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

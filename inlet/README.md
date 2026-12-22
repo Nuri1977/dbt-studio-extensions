@@ -10,11 +10,11 @@ This folder is the registry's section for Inlet, next to the database extensions
 |---|---|---|---|
 | [Rosetta Inlet](core) | `dbt-studio.inlet` | `inlet/core` | The core: the protocol, the connector kit, the sync engine, the Studio connection destination and the Inlet screen |
 | [Inlet source: DuckDB](source-duckdb) | `dbt-studio.inlet-source-duckdb` | `inlet/source-duckdb` | Reads the tables and views of a DuckDB file |
-| [Inlet source: PostgreSQL](source-postgres) | `dbt-studio.inlet-source-postgres` | `inlet/source-postgres` | Reads a PostgreSQL database through a saved Studio connection |
-| [Inlet source: MySQL](source-mysql) | `dbt-studio.inlet-source-mysql` | `inlet/source-mysql` | Reads a MySQL or MariaDB server through a saved Studio connection |
-| [Inlet source: SQL Server](source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | `inlet/source-sqlserver` | Reads SQL Server, Azure SQL Database or Managed Instance through a saved SQL Server connection |
-| [Inlet source: Oracle](source-oracle) | `dbt-studio.inlet-source-oracle` | `inlet/source-oracle` | Reads an Oracle database through a saved Studio connection |
-| [Inlet source: MongoDB](source-mongodb) | `dbt-studio.inlet-source-mongodb` | `inlet/source-mongodb` | Reads MongoDB collections through a saved MongoDB connection |
+| [Inlet source: PostgreSQL](source-postgres) | `dbt-studio.inlet-source-postgres` | `inlet/source-postgres` | Reads a PostgreSQL database with its own driver |
+| [Inlet source: MySQL](source-mysql) | `dbt-studio.inlet-source-mysql` | `inlet/source-mysql` | Reads a MySQL or MariaDB server with its own driver |
+| [Inlet source: SQL Server](source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | `inlet/source-sqlserver` | Reads SQL Server, Azure SQL Database or Managed Instance with its own driver |
+| [Inlet source: Oracle](source-oracle) | `dbt-studio.inlet-source-oracle` | `inlet/source-oracle` | Reads an Oracle database with its own driver |
+| [Inlet source: MongoDB](source-mongodb) | `dbt-studio.inlet-source-mongodb` | `inlet/source-mongodb` | Reads MongoDB collections with its own driver |
 | [Inlet source: SFTP files](source-sftp) | `dbt-studio.inlet-source-sftp` | `inlet/source-sftp` | Reads CSV and JSON files from a folder on an SFTP server |
 | [Inlet source: Amazon S3](source-s3) | `dbt-studio.inlet-source-s3` | `inlet/source-s3` | Reads CSV and JSON files from an S3 bucket or an S3-compatible store |
 | [Inlet source: Stripe](source-stripe) | `dbt-studio.inlet-source-stripe` | `inlet/source-stripe` | Reads customers, charges, payments, invoices, subscriptions and more from Stripe (a config file) |
@@ -124,7 +124,7 @@ exports.activate = (api) => {
 
 The kit does the rest: discover, the read loop, state checkpoints every `stateCheckpointInterval` records, stream status and error reporting. A stream can also split its work with `streamSlices()` (date ranges, partitions), and override `getUpdatedState()` when its state is more than the largest cursor value.
 
-For a database that Studio already connects to, `inlet.kit.createStudioSqlSource({ type, displayName, connectionTypes, quote, typeInfo, discover })` gives the whole source: the form asks for a saved Studio connection of those types, and the connector only says how to list tables and keys and how each column type is read. The PostgreSQL, MySQL, SQL Server and Oracle sources are built this way, in under a hundred lines each.
+For a SQL database, `inlet.kit.createStudioSqlSource({ type, displayName, connection, quote, typeInfo, discover })` gives the whole source. `connection` holds the login fields and an `open(login)` that connects with the source's own bundled driver, so the source needs no Studio connection and no other extension; the connector only says how to list tables and keys and how each column type is read. (Without `connection`, the form asks for a saved Studio connection of the types in `connectionTypes` instead.) The PostgreSQL, MySQL, SQL Server and Oracle sources are built this way.
 
 For a source that reads a SaaS app's web API, `inlet.kit.http` has what such connectors share: `request()` (JSON in and out, retries on 429 and 5xx with the server's Retry-After, errors marked as settings problems or passing ones), `refreshTokenAuth()` (an OAuth 2.0 refresh token, kept until it runs out), `serviceAccountAuth()` (a Google service account key, its token request signed with Node's crypto), and day windows for incremental reports that read the last days again (`dayWindows()`, `reportStartDay()`). The Stripe, Salesforce, Google Ads, Facebook Ads and Google Analytics 4 sources are built on it. For tests, `INLET_HTTP_REDIRECT` sends an API's origin to a local server; [`core/tests/support/recordedApiSource.js`](core/tests/support/recordedApiSource.js) runs a connector end to end against recorded responses.
 

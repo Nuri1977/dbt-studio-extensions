@@ -6,8 +6,8 @@ const { createSqlServerSource } = require('./lib/sqlserverSource');
 
 exports.activate = (api) => {
   const inlet = api.extensions.getExports('dbt-studio.inlet');
-  if (!inlet || inlet.apiVersion !== 1 || !inlet.kit || !inlet.kit.createStudioSqlSource) {
-    throw new Error('Rosetta Inlet (dbt-studio.inlet) 0.1.0 or later is not running. Install it and switch it on, then switch this extension on again.');
+  if (!inlet || inlet.apiVersion !== 1 || !inlet.kit || !inlet.kit.createStudioSqlSource || !inlet.kit.pooledLogins) {
+    throw new Error('Rosetta Inlet (dbt-studio.inlet) 0.3.0 or later is not running. Install it and switch it on, then switch this extension on again.');
   }
   api.subscriptions.push(inlet.registerSource(createSqlServerSource(inlet)));
 };

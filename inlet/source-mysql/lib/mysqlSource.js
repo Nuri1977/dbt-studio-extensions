@@ -1,6 +1,7 @@
 'use strict';
 // The MySQL source of Rosetta Inlet: reads the tables and views of a MySQL
-// (or MariaDB) server through a MySQL connection saved in dbt Studio.
+// (or MariaDB) server with its own driver (mysql2, bundled in
+// vendor/mysql2.js), so it needs no Studio connection and no other extension.
 
 const SYSTEM_SCHEMAS = ['information_schema', 'mysql', 'performance_schema', 'sys'];
 
@@ -51,6 +52,32 @@ const discover = (inlet) => async (query, config) => {
   return groupTables(columns, keys);
 };
 
+// The login fields of the form, and a connection with them.
+const connection = {
+  required: ['host', 'username'],
+  properties: {
+    host: { type: 'string', title: 'Host', examples: ['db.example.com'], order: 0 },
+    port: { type: 'integer', title: 'Port', default: 3306, minimum: 1, maximum: 65535, order: 1 },
+    database: { type: 'string', title: 'Database to connect to', description: 'Optional; pick the databases to read below.', order: 2 },
+    username: { type: 'string', title: 'User', order: 3 },
+    password: { type: 'string', title: 'Password', secret: true, order: 4 },
+    ssl_mode: { type: 'string', title: 'SSL', enum: ['disable', 'require', 'verify-full'], default: 'disable', description: 'require encrypts without checking the certificate; verify-full also checks it.', order: 5 },
+  },
+  open: async (login) => {
+    const mysql = require('../vendor/mysql2.js'); // eslint-disable-line global-require
+    const ssl = login.ssl_mode === 'verify-full' ? {} : login.ssl_mode === 'require' ? { rejectUnauthorized: false } : undefined;
+    const conn = await mysql.createConnection({ host: login.host, port: login.port || 3306, user: login.username, password: login.password || '', database: login.database || undefined, ssl, connectTimeout: 15000 });
+    conn.on('error', () => {}); // a dropped connection is reopened on the next sync
+    return {
+      query: async (sql) => {
+        const [rows] = await conn.query(sql);
+        return Array.isArray(rows) ? rows : [];
+      },
+      close: () => conn.end(),
+    };
+  },
+};
+
 const createMySqlSource = (inlet) =>
   inlet.kit.createStudioSqlSource({
     type: 'source-mysql',
@@ -58,7 +85,7 @@ const createMySqlSource = (inlet) =>
     description: 'Reads the tables and views of a MySQL or MariaDB server.',
     icon: inlet.kit.badgeIcon('My', '#00758F'),
     documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-mysql',
-    connectionTypes: ['mysql'],
+    connection,
     schemaLabel: 'Databases',
     quote,
     typeInfo,
@@ -67,4 +94,4 @@ const createMySqlSource = (inlet) =>
     literal: (value, column) => (typeof value === 'number' || typeof value === 'bigint' || (column.info.numeric && /^-?\d+(\.\d+)?$/.test(String(value))) ? String(value) : `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`),
   });
 
-module.exports = { createMySqlSource, typeInfo, SYSTEM_SCHEMAS };
+module.exports = { createMySqlSource, typeInfo, connection, SYSTEM_SCHEMAS };

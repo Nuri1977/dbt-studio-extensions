@@ -1,7 +1,7 @@
 // Live test against a real Oracle database, through the Inlet core, into a
 // DuckDB warehouse. Not part of `npm test`: run `npm run test:live` at the
 // repository root. Skipped unless INLET_ORACLE_HOST is set and the database
-// answers. Needs INLET_DUCKDB_NODE_API and oracledb in INLET_ORACLE_NODE_MODULES
+// answers. Needs INLET_DUCKDB_NODE_API
 // (see ../../core/tests/support/studio.js). The tables are made in the
 // login's own schema, with quoted lowercase names.
 //
@@ -9,6 +9,7 @@
 //   INLET_ORACLE_PASSWORD=... node --test tests/live.js
 const { runLiveSourceSuite } = require('../../core/tests/support/liveSqlSource');
 const connector = require('../main');
+const { connection } = require('../lib/oracleSource');
 
 const e = process.env;
 const drop = (kind, name) => `BEGIN EXECUTE IMMEDIATE 'DROP ${kind} "${name}"${kind === 'TABLE' ? ' PURGE' : ''}'; EXCEPTION WHEN OTHERS THEN NULL; END;`;
@@ -16,19 +17,18 @@ runLiveSourceSuite({
   name: 'Oracle',
   type: 'oracle',
   connector,
+  connection,
   schema: (e.INLET_ORACLE_USER || 'inlet').toUpperCase(),
   bigId: '9007199254740993',
   dateIsTimestamp: true,
-  connection: {
-    connectMode: 'basic',
+  login: {
     host: e.INLET_ORACLE_HOST,
     port: Number(e.INLET_ORACLE_PORT || 1521),
-    serviceName: e.INLET_ORACLE_SERVICE || 'FREEPDB1',
+    service_name: e.INLET_ORACLE_SERVICE || 'FREEPDB1',
     username: e.INLET_ORACLE_USER || 'inlet',
     password: e.INLET_ORACLE_PASSWORD || '',
-    database: '',
-    schema: '',
   },
+
   setup: () => [
     drop('VIEW', 'paid_orders'),
     drop('TABLE', 'orders'),

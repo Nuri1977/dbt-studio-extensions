@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- `kit.createStudioSqlSource` takes `connection` ({ properties, required, open }): the source then has its own driver and its own login fields in the Inlet form, and reads with no Studio connection. `kit.pooledLogins` keeps one open connection per login while a sync uses it.
+
 ## 0.2.0
 
 - The connector engine: a source can be a config file (`connector.json`) instead of code. The config says the form, the sign-in (bearer, basic, header, query, OAuth refresh token, client credentials, Google service account, or a choice between them), the check, and each stream's request, where its records are, its columns, primary key, incremental cursor (start, lookback, floor, filter), paging (next link, token, offset, page number, `Link` header) and slices (time windows, a list, a parent stream). Values that depend on the settings or an answer are `{{ }}` templates in a small expression language of Inlet's own, which runs no JavaScript. Hooks add code where a config is not enough. See [CONNECTORS.md](CONNECTORS.md).

@@ -2,13 +2,15 @@
   "name": "inlet-source-mysql",
   "publisher": "dbt-studio",
   "displayName": "Inlet source: MySQL",
-  "description": "A MySQL source for Rosetta Inlet: reads the tables and views of a MySQL or MariaDB server through a MySQL connection saved in Studio, full refresh or incremental on a cursor column.",
-  "version": "0.1.0",
+  "description": "A MySQL source for Rosetta Inlet: reads the tables and views of a MySQL or MariaDB server with its own bundled driver and login, full refresh or incremental on a cursor column. Needs no Studio connection and no other extension.",
+  "version": "0.2.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": [
+    "dbt-studio.inlet"
+  ],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

@@ -1,8 +1,8 @@
 'use strict';
 // The SQL Server source of Rosetta Inlet: reads the tables and views of a
 // SQL Server, Azure SQL Database or Azure SQL Managed Instance database
-// through a SQL Server connection saved in dbt Studio. That connection type
-// comes from this repository's SQL Server extension (dbt-studio.sqlserver).
+// with its own driver (mssql, bundled in vendor/mssql.js), so it needs no
+// Studio connection and no other extension.
 
 const SYSTEM_SCHEMAS = ['sys', 'INFORMATION_SCHEMA', 'guest', 'db_owner', 'db_accessadmin', 'db_securityadmin', 'db_ddladmin', 'db_backupoperator', 'db_datareader', 'db_datawriter', 'db_denydatareader', 'db_denydatawriter'];
 
@@ -55,6 +55,76 @@ const discover = (inlet) => async (query, config) => {
   return groupTables(columns, keys);
 };
 
+// Column names for a row: SQL Server allows empty and repeated ones.
+const uniqueNames = (columns) => {
+  const seen = new Map();
+  return columns.map((column, index) => {
+    const base = column && column.name ? column.name : `column${index + 1}`;
+    const count = seen.get(base) || 0;
+    seen.set(base, count + 1);
+    return count === 0 ? base : `${base}_${count + 1}`;
+  });
+};
+
+// The error of a batch: the first message says why.
+const messageOf = (error) => {
+  const parts = [...(error.precedingErrors || []).map((e) => e && e.message).filter(Boolean), error.message || String(error)];
+  const original = error.originalError && error.originalError.message;
+  if (original && !parts.includes(original)) parts.push(original);
+  return parts.join('\n');
+};
+
+// The login fields of the form (SQL Server sign-in), and a connection with them.
+const connection = {
+  required: ['host', 'database', 'username'],
+  properties: {
+    host: { type: 'string', title: 'Host', examples: ['myserver.database.windows.net'], order: 0 },
+    port: { type: 'integer', title: 'Port', default: 1433, minimum: 1, maximum: 65535, order: 1 },
+    database: { type: 'string', title: 'Database', order: 2 },
+    username: { type: 'string', title: 'User', order: 3 },
+    password: { type: 'string', title: 'Password', secret: true, order: 4 },
+    encrypt: { type: 'boolean', title: 'Encrypt the connection', default: true, order: 5 },
+    trust_server_certificate: { type: 'boolean', title: 'Trust the server certificate', description: 'For a server with a self-signed certificate.', default: false, order: 6 },
+  },
+  open: async (login) => {
+    const mssql = require('../vendor/mssql.js'); // eslint-disable-line global-require
+    const pool = new mssql.ConnectionPool({
+      server: String(login.host || '').trim(),
+      port: login.port || 1433,
+      database: login.database,
+      user: login.username,
+      password: login.password || '',
+      connectionTimeout: 30000,
+      requestTimeout: 0,
+      options: { encrypt: login.encrypt !== false, trustServerCertificate: login.trust_server_certificate === true, appName: 'Rosetta Inlet', enableArithAbort: true },
+      pool: { max: 2, min: 0, idleTimeoutMillis: 60000 },
+    });
+    try {
+      await pool.connect();
+    } catch (error) {
+      throw new Error(messageOf(error));
+    }
+    return {
+      query: async (sql) => {
+        const request = pool.request();
+        request.arrayRowMode = true;
+        let result;
+        try {
+          result = await request.query(sql);
+        } catch (error) {
+          throw new Error(messageOf(error));
+        }
+        const sets = result.recordsets || [];
+        if (!sets.length) return [];
+        const last = sets.length - 1;
+        const names = uniqueNames((result.columns || [])[last] || []);
+        return (sets[last] || []).map((row) => Object.fromEntries(names.map((name, i) => [name, Buffer.isBuffer(row[i]) ? `0x${row[i].toString('hex').toUpperCase()}` : row[i]])));
+      },
+      close: () => pool.close(),
+    };
+  },
+};
+
 const createSqlServerSource = (inlet) =>
   inlet.kit.createStudioSqlSource({
     type: 'source-sqlserver',
@@ -62,7 +132,7 @@ const createSqlServerSource = (inlet) =>
     description: 'Reads the tables and views of a SQL Server or Azure SQL database.',
     icon: inlet.kit.badgeIcon('SQL', '#A91D22'),
     documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-sqlserver',
-    connectionTypes: ['sqlserver'],
+    connection,
     quote,
     typeInfo,
     discover: discover(inlet),
@@ -70,4 +140,4 @@ const createSqlServerSource = (inlet) =>
     page: (sql, limit, offset) => `${sql} OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY`,
   });
 
-module.exports = { createSqlServerSource, typeInfo, SYSTEM_SCHEMAS };
+module.exports = { createSqlServerSource, typeInfo, connection, SYSTEM_SCHEMAS };

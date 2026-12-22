@@ -2,23 +2,23 @@
 
 A **MongoDB** source for [Rosetta Inlet](../core): reads the collections of a MongoDB database (a server, a replica set or a MongoDB Atlas cluster) into any Inlet destination, as tables.
 
-It reads through a MongoDB connection saved in dbt Studio, so the login stays in Studio's keystore. That connection type comes from this repository's **MongoDB** extension (`dbt-studio.mongodb`), so install that too.
+It has its own driver (mongodb, bundled in `vendor/`), so it needs no Studio connection and no other extension: the connection string goes in the Inlet form and into Studio's keystore.
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) and the **MongoDB** extension (`dbt-studio.mongodb`), and save a MongoDB connection in Studio.
+1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) first.
 2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-mongodb-<version>.zip` from this repository's `dist/` folder, and switch it on.
-3. In the Inlet screen, **New connection → MongoDB**, and pick your saved connection.
+3. In the Inlet screen, **New connection → MongoDB**, and paste the connection string.
 
 ## Settings
 
 | Field | Default | Notes |
 |---|---|---|
-| Studio MongoDB connection | none | Required. Its user needs read access to the database. |
-| Database | the connection's | Another database on the same server, if you want. |
+| Connection string | | `mongodb://` or `mongodb+srv://` (Atlas: Connect → Drivers) with the user and password in it. Its user needs read access to the database. Kept in Studio's keystore. |
+| Database | the string's | The database to read, when the connection string names none or another one. |
 | Collections | every one | Only these. `system.*` collections are always left out. Views are read like collections. |
 | Documents sampled for the columns | 1000 | The columns are the top-level fields found in a random sample of this many documents. |
-| Documents per query | 5000 | At most 10000, which is what the MongoDB extension returns for one command. |
+| Documents per query | 5000 | At most 10000. |
 
 ## Streams
 
@@ -31,4 +31,4 @@ It reads through a MongoDB connection saved in dbt Studio, so the login stays in
 ## Tests
 
 - `npm test`: type mapping and command literals, no server needed.
-- `tests/live.js` (`npm run test:live` at the repository root): a full sync into a DuckDB warehouse through the MongoDB extension's own connector: discover (nested documents, arrays, a 64-bit `_id`), first sync with 2,500 documents paged by ObjectId, a view, incremental with one document changed and one added, dedup on `_id`, overwrite and append, a sync with nothing new, and a reset. Passed on MongoDB 7.0. Settings are in the file's header.
+- `tests/live.js` (`npm run test:live` at the repository root): a full sync into a DuckDB warehouse with the source's own driver: discover (nested documents, arrays, a 64-bit `_id`), first sync with 2,500 documents paged by ObjectId, a view, incremental with one document changed and one added, dedup on `_id`, overwrite and append, a sync with nothing new, and a reset. Passed on MongoDB 7.0. Settings are in the file's header.

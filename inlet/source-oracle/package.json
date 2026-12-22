@@ -2,13 +2,15 @@
   "name": "inlet-source-oracle",
   "publisher": "dbt-studio",
   "displayName": "Inlet source: Oracle",
-  "description": "An Oracle source for Rosetta Inlet: reads the tables and views of an Oracle database through an Oracle connection saved in Studio, full refresh or incremental on a cursor column.",
-  "version": "0.1.0",
+  "description": "An Oracle source for Rosetta Inlet: reads the tables and views of an Oracle database with its own bundled driver (thin mode, no Oracle Client) and login, full refresh or incremental on a cursor column. Needs no Studio connection and no other extension.",
+  "version": "0.2.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": [
+    "dbt-studio.inlet"
+  ],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

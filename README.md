@@ -156,12 +156,12 @@ The full list, with versions and download links, is [`registry.json`](registry.j
 | Extension | Id | Tier | Adds |
 |---|---|---|---|
 | [Rosetta Inlet](inlet/core) | `dbt-studio.inlet` | official | The Inlet screen, the sync engine (per-stream state saved only after the rows are stored), the connector kit, and the destination that writes into any Studio connection (tested on DuckDB) |
-| [Inlet source: DuckDB](inlet/source-duckdb) | `dbt-studio.inlet-source-duckdb` | official | Reads the tables and views of a DuckDB file (a saved Studio connection or a path), full refresh or incremental on a cursor column, through Studio's own DuckDB engine |
-| [Inlet source: PostgreSQL](inlet/source-postgres) | `dbt-studio.inlet-source-postgres` | official | Reads the tables and views of a PostgreSQL database through a saved Studio PostgreSQL connection; tested live on PostgreSQL 16 |
-| [Inlet source: MySQL](inlet/source-mysql) | `dbt-studio.inlet-source-mysql` | official | Reads the tables and views of a MySQL or MariaDB server through a saved Studio MySQL connection; tested live on MySQL 8.0 |
-| [Inlet source: SQL Server](inlet/source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | official | Reads the tables and views of a SQL Server, Azure SQL Database or Managed Instance database through a SQL Server connection saved with the SQL Server extension; tested live on SQL Server 2022 |
-| [Inlet source: Oracle](inlet/source-oracle) | `dbt-studio.inlet-source-oracle` | official | Reads the tables and views of an Oracle database through a saved Studio Oracle connection; tested live on Oracle Database 23ai Free |
-| [Inlet source: MongoDB](inlet/source-mongodb) | `dbt-studio.inlet-source-mongodb` | official | Reads the collections of a MongoDB database or Atlas cluster through a MongoDB connection saved with the MongoDB extension, nested documents as JSON; tested live on MongoDB 7.0 |
+| [Inlet source: DuckDB](inlet/source-duckdb) | `dbt-studio.inlet-source-duckdb` | official | Reads the tables and views of a DuckDB file (by its path), full refresh or incremental on a cursor column, with the DuckDB engine built into Studio |
+| [Inlet source: PostgreSQL](inlet/source-postgres) | `dbt-studio.inlet-source-postgres` | official | Reads the tables and views of a PostgreSQL database with its own bundled driver and login, no other extension needed; tested live on PostgreSQL 16 |
+| [Inlet source: MySQL](inlet/source-mysql) | `dbt-studio.inlet-source-mysql` | official | Reads the tables and views of a MySQL or MariaDB server with its own bundled driver and login, no other extension needed; tested live on MySQL 8.0 |
+| [Inlet source: SQL Server](inlet/source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | official | Reads the tables and views of a SQL Server, Azure SQL Database or Managed Instance database with its own bundled driver and login, no other extension needed; tested live on SQL Server 2022 |
+| [Inlet source: Oracle](inlet/source-oracle) | `dbt-studio.inlet-source-oracle` | official | Reads the tables and views of an Oracle database with its own bundled driver and login, no other extension needed; tested live on Oracle Database 23ai Free |
+| [Inlet source: MongoDB](inlet/source-mongodb) | `dbt-studio.inlet-source-mongodb` | official | Reads the collections of a MongoDB database or Atlas cluster with its own bundled driver and a connection string, nested documents as JSON, no other extension needed; tested live on MongoDB 7.0 |
 | [Inlet source: SFTP files](inlet/source-sftp) | `dbt-studio.inlet-source-sftp` | official | Reads CSV, TSV, JSON lines and JSON files (gzip too) from a folder on an SFTP server, one table per file group, password or key sign-in with the host key checked; tested live on OpenSSH 9.6 |
 | [Inlet source: Amazon S3](inlet/source-s3) | `dbt-studio.inlet-source-s3` | official | Reads CSV, TSV, JSON lines and JSON files (gzip too) from an S3 bucket or an S3-compatible store, one table per file group; tested live on a local S3-compatible server, not yet on Amazon S3 |
 | [Inlet source: Stripe](inlet/source-stripe) | `dbt-studio.inlet-source-stripe` | official | Reads customers, charges, payment intents, invoices, subscriptions, payouts and more from a Stripe account; tested on recorded API responses, not yet on a real account |
@@ -179,6 +179,10 @@ The full list, with versions and download links, is [`registry.json`](registry.j
 
 Each database extension was tested in the dbt Studio desktop app against a real database. Its `evidence/` folder has up to four screenshots: the connection test passing, the SQL Editor with the schema and a successful SELECT, the same SELECT in a Notebook, and `dbt debug` passing where the database has a dbt adapter. [EVIDENCE.md](EVIDENCE.md) links every screenshot in one table.
 
+### Testing with real accounts
+
+[TESTING.md](TESTING.md) lists every database extension and every Inlet source, how each has been tested so far, and whether it has been tried with a real account yet. It also says how to test one and how to add the screenshots to [`evidence/`](evidence).
+
 ## Installing an extension
 
 1. Download the extension's `.zip` from `dist/` (or the `download` link in `registry.json`).
@@ -186,6 +190,12 @@ Each database extension was tested in the dbt Studio desktop app against a real 
 3. Switch it on. Some extensions say in their README what else to install (a dbt adapter, a driver).
 
 An extension runs with the same access as Studio itself. Install only what you trust.
+
+## Releases
+
+Every extension's zip is also attached to the repository's [GitHub releases](https://github.com/Nuri1977/dbt-studio-extensions/releases). Pushing a version tag such as `v0.0.1-beta.1` runs the Release workflow (`.github/workflows/release.yml`): it checks the registry, runs the tests, builds a zip for every extension (`node scripts/pack-all.mjs`) and publishes them as a **pre-release**.
+
+These releases are an early beta. The zip names keep each extension's own version; the tag names the release as a whole.
 
 ## Tiers
 
@@ -222,4 +232,5 @@ npm run validate        check registry.json against every extension's package.js
 npm run pack -- db2     build dist/<id>-<version>.zip from extensions/db2
 npm run pack -- inlet/core   the same for an Inlet extension, by its path
 npm test                run every extension's tests
+node scripts/pack-all.mjs    build every extension's zip into release-zips/
 ```

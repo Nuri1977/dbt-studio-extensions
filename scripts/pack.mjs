@@ -22,7 +22,9 @@ if (!fs.existsSync(path.join(source, 'package.json'))) {
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'));
 const id = `${manifest.publisher}.${manifest.name}`;
-const target = path.join(root, 'dist', `${id}-${manifest.version}.zip`);
+// PACK_OUT_DIR puts the zip somewhere else than dist/ (the release workflow uses it).
+const outDir = process.env.PACK_OUT_DIR ? path.resolve(process.env.PACK_OUT_DIR) : path.join(root, 'dist');
+const target = path.join(outDir, `${id}-${manifest.version}.zip`);
 
 const SKIP = new Set(['tests', 'evidence', 'node_modules', '__pycache__']);
 const files = [];
