@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-xero",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Xero",
+  "description": "A Xero source for Rosetta Inlet: reads contacts, invoices, credit notes, payments, bank transactions, accounts and items of a Xero organisation, full refresh or incremental by last change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

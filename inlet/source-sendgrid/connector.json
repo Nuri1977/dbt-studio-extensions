@@ -1,0 +1,340 @@
+{
+  "inlet": 1,
+  "type": "source-sendgrid",
+  "displayName": "SendGrid",
+  "description": "Reads contact lists, segments, single sends, templates, suppressions and daily email stats from SendGrid.",
+  "icon": {
+    "badge": "SG",
+    "color": "#1a82e2"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sendgrid",
+  "spec": {
+    "type": "object",
+    "title": "SendGrid",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "From SendGrid: Settings → API Keys → Create API Key, with Read Access to Marketing, Suppressions, Stats and Template Engine (or Full Access).",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "global for most accounts; eu for an account or subuser pinned to SendGrid's EU region.",
+        "enum": [
+          "global",
+          "eu"
+        ],
+        "default": "global",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Suppressions added and stats from this day on (YYYY-MM-DD). Empty for all suppressions and the last 90 days of stats.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "requester": {
+    "base": "https://{{ if(config.region == 'eu', 'api.eu.sendgrid.com', 'api.sendgrid.com') }}/v3",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ config.api_key | trim }}"
+    },
+    "error": "{{ response.errors | map('message') | join('; ') }}"
+  },
+  "check": {
+    "request": {
+      "path": "/user/account"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "SendGrid refused the API key: {{ error ?? 'authorization required' }}."
+      }
+    ],
+    "success": "Signed in to SendGrid ({{ response.type }} account, reputation {{ response.reputation }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "result"
+  },
+  "templates": {
+    "suppressions": {
+      "records": "",
+      "primaryKey": "email",
+      "request": {
+        "query": {
+          "limit": 500,
+          "offset": "{{ page.offset }}",
+          "start_time": "{{ start | unix }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 500
+      },
+      "incremental": {
+        "cursor": "created",
+        "start": "{{ config.start_date }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "lists",
+      "request": {
+        "path": "/marketing/lists",
+        "query": {
+          "page_size": 1000
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "contact_count": "integer"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._metadata.next }}"
+      }
+    },
+    {
+      "name": "segments",
+      "request": {
+        "path": "/marketing/segments/2.0"
+      },
+      "records": "results",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "contacts_count": "integer",
+        "parent_list_ids": "json",
+        "query_version": "string",
+        "status": {
+          "type": "string",
+          "from": "status.query_validation"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "sample_updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "single_sends",
+      "request": {
+        "path": "/marketing/singlesends",
+        "query": {
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": "string",
+        "categories": "json",
+        "is_abtest": "boolean",
+        "send_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._metadata.next }}"
+      }
+    },
+    {
+      "name": "templates",
+      "request": {
+        "path": "/templates",
+        "query": {
+          "generations": "legacy,dynamic",
+          "page_size": 200
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "generation": "string",
+        "updated_at": "timestamp",
+        "version_count": {
+          "type": "integer",
+          "value": "{{ record.versions | length }}"
+        },
+        "active_version_id": {
+          "type": "string",
+          "value": "{{ (record.versions | compact | map('id') | first) ?? null }}"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._metadata.next }}"
+      }
+    },
+    {
+      "name": "bounces",
+      "use": "suppressions",
+      "request": {
+        "path": "/suppression/bounces"
+      },
+      "columns": {
+        "email": "string",
+        "created": "timestamp",
+        "reason": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "blocks",
+      "use": "suppressions",
+      "request": {
+        "path": "/suppression/blocks"
+      },
+      "columns": {
+        "email": "string",
+        "created": "timestamp",
+        "reason": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "spam_reports",
+      "use": "suppressions",
+      "request": {
+        "path": "/suppression/spam_reports"
+      },
+      "columns": {
+        "email": "string",
+        "created": "timestamp",
+        "reason": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "invalid_emails",
+      "use": "suppressions",
+      "request": {
+        "path": "/suppression/invalid_emails"
+      },
+      "columns": {
+        "email": "string",
+        "created": "timestamp",
+        "reason": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "global_unsubscribes",
+      "use": "suppressions",
+      "request": {
+        "path": "/suppression/unsubscribes"
+      },
+      "columns": {
+        "email": "string",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "stats",
+      "request": {
+        "path": "/stats",
+        "query": {
+          "start_date": "{{ start | date }}",
+          "end_date": "{{ now | date }}",
+          "aggregated_by": "day"
+        }
+      },
+      "records": "",
+      "primaryKey": "date",
+      "paginate": {
+        "type": "none"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date ?? (now | minus('90d') | date) }}",
+        "lookback": "2d"
+      },
+      "columns": {
+        "date": "date",
+        "requests": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.requests ?? null }}"
+        },
+        "processed": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.processed ?? null }}"
+        },
+        "delivered": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.delivered ?? null }}"
+        },
+        "deferred": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.deferred ?? null }}"
+        },
+        "bounces": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.bounces ?? null }}"
+        },
+        "blocks": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.blocks ?? null }}"
+        },
+        "bounce_drops": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.bounce_drops ?? null }}"
+        },
+        "spam_reports": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.spam_reports ?? null }}"
+        },
+        "spam_report_drops": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.spam_report_drops ?? null }}"
+        },
+        "unsubscribes": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.unsubscribes ?? null }}"
+        },
+        "unsubscribe_drops": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.unsubscribe_drops ?? null }}"
+        },
+        "invalid_emails": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.invalid_emails ?? null }}"
+        },
+        "opens": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.opens ?? null }}"
+        },
+        "unique_opens": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.unique_opens ?? null }}"
+        },
+        "clicks": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.clicks ?? null }}"
+        },
+        "unique_clicks": {
+          "type": "integer",
+          "value": "{{ record.stats[0].metrics.unique_clicks ?? null }}"
+        }
+      }
+    }
+  ]
+}

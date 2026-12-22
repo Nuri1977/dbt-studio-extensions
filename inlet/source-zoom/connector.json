@@ -1,0 +1,189 @@
+{
+  "inlet": 1,
+  "type": "source-zoom",
+  "displayName": "Zoom",
+  "description": "Reads users, groups, scheduled meetings and cloud recordings of a Zoom account.",
+  "icon": {
+    "badge": "ZM",
+    "color": "#0b5cff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zoom",
+  "spec": {
+    "type": "object",
+    "title": "Zoom",
+    "required": [
+      "account_id",
+      "client_id",
+      "client_secret"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "From a Server-to-Server OAuth app in the Zoom App Marketplace (Develop → Build app → Server-to-Server OAuth app → App credentials), with the scopes user:read:list_users:admin, group:read:list_groups:admin, meeting:read:list_meetings:admin and cloud_recording:read:list_user_recordings:admin.",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From the same app's credentials.",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "From the same app's credentials.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Cloud recordings from this day on (YYYY-MM-DD). Empty for the last 180 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "requester": {
+    "base": "https://api.zoom.us/v2",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://zoom.us/oauth/token",
+      "clientId": "{{ config.client_id | trim }}",
+      "clientSecret": "{{ config.client_secret | trim }}",
+      "sendAs": "basic",
+      "extra": {
+        "grant_type": "account_credentials",
+        "account_id": "{{ config.account_id | trim }}"
+      }
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.reason }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users",
+      "query": {
+        "page_size": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401,
+          403
+        ],
+        "message": "Zoom refused the request: {{ error ?? 'check the app credentials and scopes' }}."
+      }
+    ],
+    "success": "Signed in to Zoom; the account has {{ response.total_records }} active users."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.next_page_token }}"
+    },
+    "request": {
+      "query": {
+        "page_size": 300,
+        "next_page_token": "{{ page.token }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "status": "active"
+        }
+      },
+      "records": "users",
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "display_name": "string",
+        "type": "integer",
+        "role_id": "string",
+        "status": "string",
+        "timezone": "string",
+        "dept": "string",
+        "group_ids": "json",
+        "user_created_at": "timestamp",
+        "created_at": "timestamp",
+        "last_login_time": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/groups"
+      },
+      "records": "groups",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "total_members": "integer"
+      }
+    },
+    {
+      "name": "meetings",
+      "slices": {
+        "type": "parent",
+        "stream": "users"
+      },
+      "request": {
+        "path": "/users/{{ slice.parent.id }}/meetings",
+        "query": {
+          "type": "scheduled"
+        }
+      },
+      "records": "meetings",
+      "primaryKey": "uuid",
+      "columns": {
+        "uuid": "string",
+        "id": "integer",
+        "host_id": "string",
+        "topic": "string",
+        "type": "integer",
+        "start_time": "timestamp",
+        "duration": "integer",
+        "timezone": "string",
+        "agenda": "string",
+        "join_url": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "recordings",
+      "read": "readRecordings",
+      "primaryKey": "uuid",
+      "incremental": {
+        "cursor": "start_time",
+        "start": "{{ config.start_date ?? (now | minus('180d') | date) }}"
+      },
+      "columns": {
+        "uuid": "string",
+        "id": "integer",
+        "host_id": "string",
+        "topic": "string",
+        "type": "integer",
+        "start_time": "timestamp",
+        "duration": "integer",
+        "total_size": "integer",
+        "recording_count": "integer",
+        "share_url": "string",
+        "recording_files": "json"
+      }
+    }
+  ]
+}

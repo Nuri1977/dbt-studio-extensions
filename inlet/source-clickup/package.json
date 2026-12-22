@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-clickup",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: ClickUp",
+  "description": "A ClickUp source for Rosetta Inlet: reads workspaces, members, spaces, folders, lists and tasks of a ClickUp workspace, tasks incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

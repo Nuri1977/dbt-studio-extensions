@@ -1,0 +1,193 @@
+{
+  "inlet": 1,
+  "type": "source-clickup",
+  "displayName": "ClickUp",
+  "description": "Reads workspaces, members, spaces, folders, lists and tasks from ClickUp.",
+  "icon": { "badge": "CU", "color": "#7b68ee" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-clickup",
+  "spec": {
+    "type": "object",
+    "title": "ClickUp",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Personal API token",
+        "description": "From ClickUp: your avatar → Settings → Apps → API Token (starts with pk_). It reads what your ClickUp user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "workspace_ids": {
+        "type": "string",
+        "title": "Workspaces",
+        "description": "Only these workspaces, by their number (the first number in a ClickUp address), separated by commas. Empty for every workspace you belong to.",
+        "order": 1
+      },
+      "include_closed": {
+        "type": "boolean",
+        "title": "Closed tasks",
+        "description": "Also read tasks that are closed.",
+        "default": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Tasks changed after this day (YYYY-MM-DD). Empty for all tasks.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "workspace_ids": "{{ config.workspace_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://api.clickup.com/api/v2",
+    "auth": { "type": "header", "name": "Authorization", "value": "{{ config.api_token | trim }}" },
+    "error": "{{ response.err }}"
+  },
+  "check": {
+    "request": { "path": "/user" },
+    "errors": [{ "status": [400, 401], "message": "ClickUp refused the token: {{ error ?? 'Token invalid' }}." }],
+    "success": "Signed in to ClickUp as {{ response.user.username }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "none" },
+    "request": { "query": { "archived": false } }
+  },
+  "streams": [
+    {
+      "name": "workspaces",
+      "request": { "path": "/team", "query": { "archived": null } },
+      "records": { "path": "teams", "where": "{{ not vars.workspace_ids or record.id in vars.workspace_ids }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "color": "string",
+        "member_count": { "type": "integer", "value": "{{ record.members | length }}" }
+      }
+    },
+    {
+      "name": "members",
+      "request": { "path": "/team", "query": { "archived": null } },
+      "records": { "path": "teams", "each": "members", "where": "{{ not vars.workspace_ids or parent.id in vars.workspace_ids }}" },
+      "primaryKey": ["workspace_id", "user_id"],
+      "columns": {
+        "workspace_id": { "type": "string", "value": "{{ parent.id }}" },
+        "user_id": { "type": "string", "from": "user.id" },
+        "username": { "type": "string", "from": "user.username" },
+        "email": { "type": "string", "from": "user.email" },
+        "role": { "type": "integer", "from": "user.role" },
+        "last_active": { "type": "timestamp", "from": "user.last_active" },
+        "date_joined": { "type": "timestamp", "from": "user.date_joined" },
+        "date_invited": { "type": "timestamp", "from": "user.date_invited" }
+      }
+    },
+    {
+      "name": "spaces",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/team/{{ slice.parent.id }}/space" },
+      "records": "spaces",
+      "columns": {
+        "id": "string",
+        "workspace_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "private": "boolean",
+        "archived": "boolean",
+        "statuses": "json"
+      }
+    },
+    {
+      "name": "folders",
+      "slices": { "type": "parent", "stream": "spaces" },
+      "request": { "path": "/space/{{ slice.parent.id }}/folder" },
+      "records": "folders",
+      "columns": {
+        "id": "string",
+        "space_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "orderindex": "integer",
+        "hidden": "boolean",
+        "archived": "boolean",
+        "task_count": "integer"
+      }
+    },
+    {
+      "name": "lists",
+      "slices": { "type": "parent", "stream": "folders" },
+      "request": { "path": "/folder/{{ slice.parent.id }}/list" },
+      "records": "lists",
+      "columns": {
+        "id": "string",
+        "folder_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "space_id": { "type": "string", "from": "space.id" },
+        "name": "string",
+        "orderindex": "integer",
+        "content": "string",
+        "status": { "type": "string", "from": "status.status" },
+        "priority": { "type": "string", "from": "priority.priority" },
+        "task_count": "integer",
+        "start_date": "timestamp",
+        "due_date": "timestamp",
+        "archived": "boolean"
+      }
+    },
+    {
+      "name": "folderless_lists",
+      "slices": { "type": "parent", "stream": "spaces" },
+      "request": { "path": "/space/{{ slice.parent.id }}/list" },
+      "records": "lists",
+      "columns": {
+        "id": "string",
+        "space_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "orderindex": "integer",
+        "content": "string",
+        "status": { "type": "string", "from": "status.status" },
+        "priority": { "type": "string", "from": "priority.priority" },
+        "task_count": "integer",
+        "start_date": "timestamp",
+        "due_date": "timestamp",
+        "archived": "boolean"
+      }
+    },
+    {
+      "name": "tasks",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/team/{{ slice.parent.id }}/task", "query": { "archived": null, "page": "{{ page.number }}", "order_by": "updated", "reverse": true, "subtasks": true, "include_closed": "{{ config.include_closed ?? true }}", "include_markdown_description": false, "date_updated_gt": "{{ start | unix_ms }}" } },
+      "records": "tasks",
+      "paginate": { "type": "page_number", "startAt": 0, "size": 100, "stop": "{{ response.last_page }}" },
+      "incremental": { "cursor": "date_updated", "start": "{{ config.start_date }}" },
+      "columns": {
+        "id": "string",
+        "custom_id": "string",
+        "workspace_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "description": { "type": "string", "from": "text_content" },
+        "status": { "type": "string", "from": "status.status" },
+        "status_type": { "type": "string", "from": "status.type" },
+        "priority": { "type": "string", "from": "priority.priority" },
+        "parent": "string",
+        "list_id": { "type": "string", "from": "list.id" },
+        "folder_id": { "type": "string", "from": "folder.id" },
+        "space_id": { "type": "string", "from": "space.id" },
+        "creator_id": { "type": "string", "from": "creator.id" },
+        "assignee_ids": { "type": "json", "value": "{{ record.assignees | map('id') }}" },
+        "tags": { "type": "json", "value": "{{ record.tags | map('name') }}" },
+        "custom_fields": "json",
+        "time_estimate": "integer",
+        "start_date": "timestamp",
+        "due_date": "timestamp",
+        "date_created": "timestamp",
+        "date_updated": "timestamp",
+        "date_closed": "timestamp",
+        "date_done": "timestamp",
+        "archived": "boolean",
+        "url": "string"
+      }
+    }
+  ]
+}

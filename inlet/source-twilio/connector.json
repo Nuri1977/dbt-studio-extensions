@@ -1,0 +1,232 @@
+{
+  "inlet": 1,
+  "type": "source-twilio",
+  "displayName": "Twilio",
+  "description": "Reads messages, calls, recordings, phone numbers and daily usage of a Twilio account.",
+  "icon": {
+    "badge": "TW",
+    "color": "#f22f46"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-twilio",
+  "spec": {
+    "type": "object",
+    "title": "Twilio",
+    "required": [
+      "account_sid",
+      "secret"
+    ],
+    "properties": {
+      "account_sid": {
+        "type": "string",
+        "title": "Account SID",
+        "description": "Starts with AC; on the Twilio Console's home page.",
+        "pattern": "^\\s*AC[0-9a-fA-F]{32}\\s*$",
+        "order": 0
+      },
+      "api_key_sid": {
+        "type": "string",
+        "title": "API key SID",
+        "description": "Optional: an API key (starts with SK) made under Account → API keys & tokens. Empty to sign in with the account's Auth Token.",
+        "order": 1
+      },
+      "secret": {
+        "type": "string",
+        "title": "Auth Token or API key secret",
+        "description": "The account's Auth Token (Console home page), or the secret of the API key above.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Messages, calls and recordings from this day on, and usage from this day (YYYY-MM-DD). Empty for all history (usage: the last 90 days).",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ config.account_sid | trim }}"
+  },
+  "requester": {
+    "base": "https://api.twilio.com/2010-04-01",
+    "auth": {
+      "type": "basic",
+      "username": "{{ (config.api_key_sid | trim) or (config.account_sid | trim) }}",
+      "password": "{{ config.secret | trim }}"
+    },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/Accounts/{{ vars.account }}.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403,
+          404
+        ],
+        "message": "Twilio refused the request: {{ error ?? 'Authenticate' }}. Check the Account SID and the token or key."
+      }
+    ],
+    "success": "Signed in to the Twilio account {{ response.friendly_name }} ({{ response.status }})."
+  },
+  "defaults": {
+    "primaryKey": "sid",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next_page_uri }}"
+    },
+    "request": {
+      "query": {
+        "PageSize": 1000
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "messages",
+      "request": {
+        "path": "/Accounts/{{ vars.account }}/Messages.json",
+        "query": {
+          "DateSent>": "{{ start | date }}"
+        }
+      },
+      "records": "messages",
+      "incremental": {
+        "cursor": "date_sent",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "sid": "string",
+        "messaging_service_sid": "string",
+        "from": "string",
+        "to": "string",
+        "direction": "string",
+        "status": "string",
+        "body": "string",
+        "num_segments": "integer",
+        "num_media": "integer",
+        "price": "number",
+        "price_unit": "string",
+        "error_code": "integer",
+        "error_message": "string",
+        "date_created": "timestamp",
+        "date_sent": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "calls",
+      "request": {
+        "path": "/Accounts/{{ vars.account }}/Calls.json",
+        "query": {
+          "StartTime>": "{{ start | date }}"
+        }
+      },
+      "records": "calls",
+      "incremental": {
+        "cursor": "start_time",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "sid": "string",
+        "parent_call_sid": "string",
+        "from": "string",
+        "to": "string",
+        "direction": "string",
+        "status": "string",
+        "answered_by": "string",
+        "duration": "integer",
+        "price": "number",
+        "price_unit": "string",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "recordings",
+      "request": {
+        "path": "/Accounts/{{ vars.account }}/Recordings.json",
+        "query": {
+          "DateCreated>": "{{ start | date }}"
+        }
+      },
+      "records": "recordings",
+      "incremental": {
+        "cursor": "date_created",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "sid": "string",
+        "call_sid": "string",
+        "conference_sid": "string",
+        "status": "string",
+        "source": "string",
+        "channels": "integer",
+        "duration": "integer",
+        "price": "number",
+        "price_unit": "string",
+        "start_time": "timestamp",
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "incoming_phone_numbers",
+      "request": {
+        "path": "/Accounts/{{ vars.account }}/IncomingPhoneNumbers.json"
+      },
+      "records": "incoming_phone_numbers",
+      "columns": {
+        "sid": "string",
+        "phone_number": "string",
+        "friendly_name": "string",
+        "status": "string",
+        "capabilities": "json",
+        "sms_url": "string",
+        "voice_url": "string",
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "usage_records",
+      "request": {
+        "path": "/Accounts/{{ vars.account }}/Usage/Records/Daily.json",
+        "query": {
+          "StartDate": "{{ start | date }}",
+          "EndDate": "{{ now | date }}",
+          "IncludeSubaccounts": false
+        }
+      },
+      "records": "usage_records",
+      "primaryKey": [
+        "category",
+        "start_date"
+      ],
+      "incremental": {
+        "cursor": "start_date",
+        "start": "{{ config.start_date ?? (now | minus('90d') | date) }}",
+        "lookback": "2d"
+      },
+      "columns": {
+        "category": "string",
+        "description": "string",
+        "start_date": "date",
+        "end_date": "date",
+        "count": "number",
+        "count_unit": "string",
+        "usage": "number",
+        "usage_unit": "string",
+        "price": "number",
+        "price_unit": "string"
+      }
+    }
+  ]
+}
