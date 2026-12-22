@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const extensions = path.join(root, 'extensions');
+const inletDir = path.join(root, 'inlet');
 const args = process.argv.slice(2);
 const env = { ...process.env };
 
@@ -29,9 +30,11 @@ if (envAt !== -1) {
   }
 }
 
-const names = fs
-  .readdirSync(extensions)
-  .filter((name) => fs.existsSync(path.join(extensions, name, 'tests', 'live.js')))
+// Database extensions by folder name; Inlet extensions as inlet/<name>.
+const folderOf = (name) => (name.startsWith('inlet/') ? path.join(root, name) : path.join(extensions, name));
+const inletNames = fs.existsSync(inletDir) ? fs.readdirSync(inletDir).map((name) => `inlet/${name}`) : [];
+const names = [...fs.readdirSync(extensions), ...inletNames]
+  .filter((name) => fs.existsSync(path.join(folderOf(name), 'tests', 'live.js')))
   .filter((name) => !args.length || args.includes(name))
   .sort();
 
@@ -40,7 +43,7 @@ let failed = false;
 for (const name of names) {
   const started = Date.now();
   const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'tests/live.js'], {
-    cwd: path.join(extensions, name),
+    cwd: folderOf(name),
     env,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,

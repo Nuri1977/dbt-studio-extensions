@@ -1,0 +1,380 @@
+{
+  "inlet": 1,
+  "type": "source-stripe",
+  "displayName": "Stripe",
+  "description": "Reads customers, charges, payments, invoices, subscriptions, products, payouts and more from a Stripe account.",
+  "icon": { "badge": "S", "color": "#635bff" },
+  "documentationUrl": "https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-stripe",
+  "spec": {
+    "type": "object",
+    "title": "Stripe",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "Secret or restricted key",
+        "description": "A restricted key with read access is best (Developers → API keys → Create restricted key). It starts with rk_live_ or sk_live_ (rk_test_ / sk_test_ for test mode).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Objects created on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "examples": ["2024-01-01"],
+        "order": 1
+      },
+      "account_id": {
+        "type": "string",
+        "title": "Connected account",
+        "description": "Only for a Stripe Connect platform: the acct_ id of a connected account to read instead of your own.",
+        "pattern": "^(acct_[A-Za-z0-9]+)?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync also reads objects created this many days before the saved cursor.",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 365,
+        "order": 3
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per request window",
+        "description": "Lists are read in windows of creation time this long; the cursor is saved after each.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 3650,
+        "order": 4
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "The Stripe-Version sent with each request. Empty uses your account's default.",
+        "default": "2026-09-30.endive",
+        "order": 5
+      }
+    }
+  },
+  "requester": {
+    "base": "https://api.stripe.com",
+    "auth": { "type": "bearer", "token": "{{ config.api_key }}" },
+    "headers": { "stripe-version": "{{ config.api_version or null }}", "stripe-account": "{{ config.account_id or null }}" },
+    "error": "{{ response.error.message }}"
+  },
+  "check": {
+    "request": { "path": "/v1/customers", "query": { "limit": 1 } },
+    "errors": [{ "status": 401, "message": "Stripe refused the key: {{ error ?? 'invalid API key' }}" }],
+    "success": "Stripe answered ({{ if(response.data[0].livemode ?? (not (config.api_key | matches('_test_'))), 'live', 'test') }} mode{{ if(config.account_id, ', account ' + config.account_id, '') }})."
+  },
+  "defaults": {
+    "request": {
+      "query": {
+        "limit": 100,
+        "created[gte]": "{{ slice.start | unix ?? 0 }}",
+        "created[lt]": "{{ slice.end | unix }}",
+        "starting_after": "{{ page.token }}"
+      }
+    },
+    "records": "data",
+    "primaryKey": "id",
+    "incremental": {
+      "cursor": "created",
+      "start": "{{ config.start_date }}",
+      "floor": "{{ config.start_date }}",
+      "lookback": "{{ config.lookback_days }}d"
+    },
+    "slices": {
+      "type": "time_windows",
+      "from": "{{ start }}",
+      "to": "{{ now | plus('1s') }}",
+      "step": "{{ config.window_days }}d"
+    },
+    "paginate": { "type": "token", "token": "{{ page.lastRecord.id }}", "stop": "{{ not response.has_more }}" },
+    "columns": { "id": "string", "object": "string", "created": "timestamp", "livemode": "boolean", "metadata": "json" }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": { "path": "/v1/customers" },
+      "columns": {
+        "address": "json",
+        "balance": "integer",
+        "currency": "string",
+        "default_source": "string",
+        "delinquent": "boolean",
+        "description": "string",
+        "discount": "json",
+        "email": "string",
+        "invoice_prefix": "string",
+        "invoice_settings": "json",
+        "name": "string",
+        "next_invoice_sequence": "integer",
+        "phone": "string",
+        "preferred_locales": "json",
+        "shipping": "json",
+        "tax_exempt": "string",
+        "test_clock": "string"
+      }
+    },
+    {
+      "name": "charges",
+      "request": { "path": "/v1/charges" },
+      "columns": {
+        "amount": "integer",
+        "amount_captured": "integer",
+        "amount_refunded": "integer",
+        "application_fee_amount": "integer",
+        "balance_transaction": "string",
+        "billing_details": "json",
+        "calculated_statement_descriptor": "string",
+        "captured": "boolean",
+        "currency": "string",
+        "customer": "string",
+        "description": "string",
+        "disputed": "boolean",
+        "failure_code": "string",
+        "failure_message": "string",
+        "fraud_details": "json",
+        "invoice": "string",
+        "on_behalf_of": "string",
+        "outcome": "json",
+        "paid": "boolean",
+        "payment_intent": "string",
+        "payment_method": "string",
+        "payment_method_details": "json",
+        "receipt_email": "string",
+        "receipt_number": "string",
+        "receipt_url": "string",
+        "refunded": "boolean",
+        "review": "string",
+        "shipping": "json",
+        "statement_descriptor": "string",
+        "statement_descriptor_suffix": "string",
+        "status": "string",
+        "transfer_data": "json",
+        "transfer_group": "string"
+      }
+    },
+    {
+      "name": "payment_intents",
+      "request": { "path": "/v1/payment_intents" },
+      "columns": {
+        "amount": "integer",
+        "amount_capturable": "integer",
+        "amount_received": "integer",
+        "application_fee_amount": "integer",
+        "automatic_payment_methods": "json",
+        "canceled_at": "timestamp",
+        "cancellation_reason": "string",
+        "capture_method": "string",
+        "confirmation_method": "string",
+        "currency": "string",
+        "customer": "string",
+        "description": "string",
+        "last_payment_error": "json",
+        "latest_charge": "string",
+        "on_behalf_of": "string",
+        "payment_method": "string",
+        "payment_method_types": "json",
+        "receipt_email": "string",
+        "setup_future_usage": "string",
+        "shipping": "json",
+        "statement_descriptor": "string",
+        "status": "string",
+        "transfer_group": "string"
+      }
+    },
+    {
+      "name": "refunds",
+      "request": { "path": "/v1/refunds" },
+      "columns": {
+        "amount": "integer",
+        "balance_transaction": "string",
+        "charge": "string",
+        "currency": "string",
+        "description": "string",
+        "failure_reason": "string",
+        "payment_intent": "string",
+        "reason": "string",
+        "receipt_number": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "invoices",
+      "request": { "path": "/v1/invoices" },
+      "columns": {
+        "account_country": "string",
+        "account_name": "string",
+        "amount_due": "integer",
+        "amount_paid": "integer",
+        "amount_remaining": "integer",
+        "amount_shipping": "integer",
+        "attempt_count": "integer",
+        "attempted": "boolean",
+        "auto_advance": "boolean",
+        "automatic_tax": "json",
+        "billing_reason": "string",
+        "collection_method": "string",
+        "currency": "string",
+        "customer": "string",
+        "customer_email": "string",
+        "customer_name": "string",
+        "description": "string",
+        "discounts": "json",
+        "due_date": "timestamp",
+        "ending_balance": "integer",
+        "footer": "string",
+        "hosted_invoice_url": "string",
+        "invoice_pdf": "string",
+        "lines": "json",
+        "next_payment_attempt": "timestamp",
+        "number": "string",
+        "paid_out_of_band": "boolean",
+        "parent": "json",
+        "period_end": "timestamp",
+        "period_start": "timestamp",
+        "receipt_number": "string",
+        "starting_balance": "integer",
+        "status": "string",
+        "status_transitions": "json",
+        "subtotal": "integer",
+        "total": "integer",
+        "total_taxes": "json",
+        "webhooks_delivered_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": { "path": "/v1/subscriptions", "query": { "status": "all" } },
+      "columns": {
+        "application": "string",
+        "billing_cycle_anchor": "timestamp",
+        "cancel_at": "timestamp",
+        "cancel_at_period_end": "boolean",
+        "canceled_at": "timestamp",
+        "cancellation_details": "json",
+        "collection_method": "string",
+        "currency": "string",
+        "customer": "string",
+        "days_until_due": "integer",
+        "default_payment_method": "string",
+        "description": "string",
+        "discounts": "json",
+        "ended_at": "timestamp",
+        "items": "json",
+        "latest_invoice": "string",
+        "pause_collection": "json",
+        "schedule": "string",
+        "start_date": "timestamp",
+        "status": "string",
+        "trial_end": "timestamp",
+        "trial_start": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": { "path": "/v1/products" },
+      "columns": {
+        "active": "boolean",
+        "default_price": "string",
+        "description": "string",
+        "images": "json",
+        "marketing_features": "json",
+        "name": "string",
+        "package_dimensions": "json",
+        "shippable": "boolean",
+        "statement_descriptor": "string",
+        "tax_code": "string",
+        "type": "string",
+        "unit_label": "string",
+        "updated": "timestamp",
+        "url": "string"
+      }
+    },
+    {
+      "name": "prices",
+      "request": { "path": "/v1/prices" },
+      "columns": {
+        "active": "boolean",
+        "billing_scheme": "string",
+        "currency": "string",
+        "lookup_key": "string",
+        "nickname": "string",
+        "product": "string",
+        "recurring": "json",
+        "tax_behavior": "string",
+        "tiers_mode": "string",
+        "transform_quantity": "json",
+        "type": "string",
+        "unit_amount": "integer",
+        "unit_amount_decimal": "string"
+      }
+    },
+    {
+      "name": "balance_transactions",
+      "request": { "path": "/v1/balance_transactions" },
+      "columns": {
+        "amount": "integer",
+        "available_on": "timestamp",
+        "currency": "string",
+        "description": "string",
+        "exchange_rate": "number",
+        "fee": "integer",
+        "fee_details": "json",
+        "net": "integer",
+        "reporting_category": "string",
+        "source": "string",
+        "status": "string",
+        "type": "string"
+      }
+    },
+    {
+      "name": "payouts",
+      "request": { "path": "/v1/payouts" },
+      "columns": {
+        "amount": "integer",
+        "arrival_date": "timestamp",
+        "automatic": "boolean",
+        "balance_transaction": "string",
+        "currency": "string",
+        "description": "string",
+        "destination": "string",
+        "failure_code": "string",
+        "failure_message": "string",
+        "method": "string",
+        "reconciliation_status": "string",
+        "source_type": "string",
+        "statement_descriptor": "string",
+        "status": "string",
+        "type": "string"
+      }
+    },
+    {
+      "name": "disputes",
+      "request": { "path": "/v1/disputes" },
+      "columns": {
+        "amount": "integer",
+        "balance_transactions": "json",
+        "charge": "string",
+        "currency": "string",
+        "evidence": "json",
+        "evidence_details": "json",
+        "is_charge_refundable": "boolean",
+        "payment_intent": "string",
+        "reason": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "events",
+      "request": { "path": "/v1/events" },
+      "columns": { "api_version": "string", "data": "json", "pending_webhooks": "integer", "request": "json", "type": "string" }
+    }
+  ]
+}

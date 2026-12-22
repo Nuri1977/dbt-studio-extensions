@@ -17,7 +17,7 @@
           "description": { "type": "string" },
           "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
           "tier": { "enum": ["official", "community"] },
-          "category": { "enum": ["connection", "screen", "agent", "file-view", "tool", "other"] },
+          "category": { "enum": ["connection", "inlet", "screen", "agent", "file-view", "tool", "other"] },
           "path": { "type": "string" },
           "download": { "type": "string" },
           "studio": { "type": "string" },

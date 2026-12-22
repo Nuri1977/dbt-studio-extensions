@@ -1,4 +1,5 @@
-// Builds dist/<publisher.name>-<version>.zip from extensions/<name>, the file
+// Builds dist/<publisher.name>-<version>.zip from extensions/<name> (or
+// inlet/<name>), the file
 // Studio installs with Settings > Extensions > Install from file. Tests, the
 // evidence screenshots and dot files stay out. No dependencies: the zip is written with node:zlib.
 import fs from 'node:fs';
@@ -9,10 +10,16 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const name = process.argv[2];
 if (!name) {
-  console.error('Usage: npm run pack -- <extension folder name>');
+  console.error('Usage: npm run pack -- <extension folder name>   (or a path such as inlet/core)');
   process.exit(1);
 }
-const source = path.join(root, 'extensions', name);
+// A database extension is named by its folder in extensions/; an Inlet
+// extension by its path (inlet/core, inlet/source-duckdb).
+const source = name.includes('/') ? path.join(root, name) : path.join(root, 'extensions', name);
+if (!fs.existsSync(path.join(source, 'package.json'))) {
+  console.error(`No extension at ${path.relative(root, source)}`);
+  process.exit(1);
+}
 const manifest = JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'));
 const id = `${manifest.publisher}.${manifest.name}`;
 const target = path.join(root, 'dist', `${id}-${manifest.version}.zip`);

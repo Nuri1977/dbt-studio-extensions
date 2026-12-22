@@ -1,0 +1,362 @@
+{
+  "inlet": 1,
+  "type": "source-zendesk",
+  "displayName": "Zendesk Support",
+  "description": "Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings from a Zendesk Support account.",
+  "icon": { "badge": "ZD", "color": "#03363d" },
+  "documentationUrl": "https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-zendesk",
+  "spec": {
+    "type": "object",
+    "title": "Zendesk Support",
+    "required": ["subdomain", "credentials"],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Subdomain",
+        "description": "The first part of your Zendesk address: rosetta for rosetta.zendesk.com.",
+        "examples": ["rosetta"],
+        "order": 0
+      },
+      "credentials": {
+        "title": "Sign in with",
+        "type": "object",
+        "order": 1,
+        "oneOf": [
+          {
+            "title": "API token",
+            "required": ["auth_type", "email", "api_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "api_token", "order": 0 },
+              "email": {
+                "type": "string",
+                "title": "Email",
+                "description": "The email of an admin in the account.",
+                "order": 1
+              },
+              "api_token": {
+                "type": "string",
+                "title": "API token",
+                "description": "Admin Center → Apps and integrations → APIs → API tokens.",
+                "secret": true,
+                "order": 2
+              }
+            }
+          },
+          {
+            "title": "OAuth access token",
+            "required": ["auth_type", "access_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "oauth", "order": 0 },
+              "access_token": {
+                "type": "string",
+                "title": "Access token",
+                "description": "With the read scope.",
+                "secret": true,
+                "order": 1
+              }
+            }
+          }
+        ]
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Records changed on or after this day (YYYY-MM-DD). Empty for the last year.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "subdomain": "{{ config.subdomain | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.zendesk\\.com)?$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.subdomain }}",
+      "message": "The subdomain is the first part of your Zendesk address, for example rosetta for rosetta.zendesk.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.subdomain }}.zendesk.com",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.credentials.auth_type }}",
+      "cases": {
+        "api_token": {
+          "type": "basic",
+          "username": "{{ config.credentials.email }}/token",
+          "password": "{{ config.credentials.api_token }}"
+        },
+        "oauth": { "type": "bearer", "token": "{{ config.credentials.access_token }}" }
+      }
+    },
+    "error": [
+      "{{ if(response.error | type == 'text', response.error + if(response.description, ': ' + response.description, ''), null) }}",
+      "{{ if(response.error.title, response.error.title + if(response.error.message, ': ' + response.error.message, ''), null) }}",
+      "{{ response.description }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/api/v2/users/me.json" },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Zendesk refused the sign-in to {{ vars.subdomain }}.zendesk.com: {{ error ?? 'check the email and token' }}."
+      },
+      { "status": 404, "message": "There is no Zendesk account at {{ vars.subdomain }}.zendesk.com." }
+    ],
+    "fail": [
+      {
+        "when": "{{ not response.user.id }}",
+        "message": "Zendesk answered for {{ vars.subdomain }}.zendesk.com but did not sign in: check the email and token."
+      },
+      {
+        "when": "{{ response.user.role != 'admin' }}",
+        "message": "Signed in to {{ vars.subdomain }}.zendesk.com as {{ response.user.name }} ({{ response.user.role }}); the incremental exports need an admin."
+      }
+    ],
+    "success": "Signed in to {{ vars.subdomain }}.zendesk.com as {{ response.user.name }} (admin)."
+  },
+  "defaults": { "primaryKey": "id" },
+  "templates": {
+    "cursor_export": {
+      "request": { "query": { "start_time": "{{ max(0, min(start | unix, (now | unix) - 61)) }}", "per_page": 1000 } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date ?? (now | minus_days(365)) }}" },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.after_url }}",
+        "stop": "{{ response.end_of_stream }}",
+        "stopOnEmpty": false
+      }
+    },
+    "time_export": {
+      "request": { "query": { "start_time": "{{ max(0, min(start | unix, (now | unix) - 61)) }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date ?? (now | minus_days(365)) }}" },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next_page }}",
+        "stop": "{{ response.end_of_stream }}",
+        "stopOnEmpty": false
+      },
+      "dedupe": true
+    },
+    "list": {
+      "request": { "query": { "page[size]": 100 } },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}",
+        "stop": "{{ not response.meta.has_more }}",
+        "stopOnEmpty": false
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "use": "cursor_export",
+      "request": { "path": "/api/v2/incremental/tickets/cursor.json" },
+      "records": "tickets",
+      "columns": {
+        "id": "integer",
+        "url": "string",
+        "external_id": "string",
+        "type": "string",
+        "subject": "string",
+        "raw_subject": "string",
+        "description": "string",
+        "priority": "string",
+        "status": "string",
+        "recipient": "string",
+        "requester_id": "integer",
+        "submitter_id": "integer",
+        "assignee_id": "integer",
+        "organization_id": "integer",
+        "group_id": "integer",
+        "brand_id": "integer",
+        "ticket_form_id": "integer",
+        "custom_status_id": "integer",
+        "problem_id": "integer",
+        "has_incidents": "boolean",
+        "is_public": "boolean",
+        "due_at": "timestamp",
+        "tags": "json",
+        "custom_fields": "json",
+        "satisfaction_rating": "json",
+        "collaborator_ids": "json",
+        "follower_ids": "json",
+        "email_cc_ids": "json",
+        "followup_ids": "json",
+        "sharing_agreement_ids": "json",
+        "via": "json",
+        "allow_channelback": "boolean",
+        "allow_attachments": "boolean",
+        "from_messaging_channel": "boolean",
+        "generated_timestamp": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ticket_comments",
+      "use": "time_export",
+      "request": { "path": "/api/v2/incremental/ticket_events.json", "query": { "include": "comment_events" } },
+      "records": { "path": "ticket_events", "each": "child_events", "where": "{{ record.event_type == 'Comment' }}" },
+      "incremental": { "cursor": "created_at" },
+      "columns": {
+        "id": "integer",
+        "ticket_id": { "type": "integer", "value": "{{ parent.ticket_id }}" },
+        "author_id": "integer",
+        "type": "string",
+        "body": "string",
+        "html_body": "string",
+        "plain_body": "string",
+        "public": "boolean",
+        "audit_id": { "type": "integer", "value": "{{ parent.id }}" },
+        "attachments": "json",
+        "via": { "type": "json", "value": "{{ record.via or parent.via }}" },
+        "metadata": { "type": "json", "value": "{{ parent.metadata }}" },
+        "created_at": { "type": "timestamp", "value": "{{ record.created_at or parent.created_at }}" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "cursor_export",
+      "request": { "path": "/api/v2/incremental/users/cursor.json" },
+      "records": "users",
+      "columns": {
+        "id": "integer",
+        "url": "string",
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "role": "string",
+        "role_type": "integer",
+        "custom_role_id": "integer",
+        "organization_id": "integer",
+        "default_group_id": "integer",
+        "active": "boolean",
+        "verified": "boolean",
+        "suspended": "boolean",
+        "shared": "boolean",
+        "shared_agent": "boolean",
+        "restricted_agent": "boolean",
+        "moderator": "boolean",
+        "only_private_comments": "boolean",
+        "ticket_restriction": "string",
+        "two_factor_auth_enabled": "boolean",
+        "external_id": "string",
+        "alias": "string",
+        "details": "string",
+        "notes": "string",
+        "signature": "string",
+        "locale": "string",
+        "locale_id": "integer",
+        "time_zone": "string",
+        "iana_time_zone": "string",
+        "tags": "json",
+        "user_fields": "json",
+        "photo": "json",
+        "last_login_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "organizations",
+      "use": "time_export",
+      "request": { "path": "/api/v2/incremental/organizations.json" },
+      "records": "organizations",
+      "columns": {
+        "id": "integer",
+        "url": "string",
+        "name": "string",
+        "external_id": "string",
+        "details": "string",
+        "notes": "string",
+        "group_id": "integer",
+        "shared_tickets": "boolean",
+        "shared_comments": "boolean",
+        "domain_names": "json",
+        "tags": "json",
+        "organization_fields": "json",
+        "deleted_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "use": "list",
+      "request": { "path": "/api/v2/groups" },
+      "records": "groups",
+      "columns": {
+        "id": "integer",
+        "url": "string",
+        "name": "string",
+        "description": "string",
+        "default": "boolean",
+        "deleted": "boolean",
+        "is_public": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ticket_fields",
+      "use": "list",
+      "request": { "path": "/api/v2/ticket_fields" },
+      "records": "ticket_fields",
+      "columns": {
+        "id": "integer",
+        "url": "string",
+        "type": "string",
+        "title": "string",
+        "raw_title": "string",
+        "description": "string",
+        "agent_description": "string",
+        "key": "string",
+        "tag": "string",
+        "position": "integer",
+        "active": "boolean",
+        "required": "boolean",
+        "removable": "boolean",
+        "collapsed_for_agents": "boolean",
+        "regexp_for_validation": "string",
+        "title_in_portal": "string",
+        "visible_in_portal": "boolean",
+        "editable_in_portal": "boolean",
+        "required_in_portal": "boolean",
+        "custom_field_options": "json",
+        "system_field_options": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "satisfaction_ratings",
+      "use": "list",
+      "request": {
+        "path": "/api/v2/satisfaction_ratings",
+        "query": { "start_time": "{{ max(0, min(start | unix, (now | unix) - 61)) }}" }
+      },
+      "records": "satisfaction_ratings",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date ?? (now | minus_days(365)) }}", "filter": true },
+      "columns": {
+        "id": "integer",
+        "url": "string",
+        "ticket_id": "integer",
+        "assignee_id": "integer",
+        "group_id": "integer",
+        "requester_id": "integer",
+        "score": "string",
+        "comment": "string",
+        "reason": "string",
+        "reason_id": "integer",
+        "reason_code": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

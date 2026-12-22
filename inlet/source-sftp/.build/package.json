@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "Pins the packages bundled into ../vendor/ssh2.js. Not installed with the extension.",
+  "dependencies": {
+    "ssh2": "1.17.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

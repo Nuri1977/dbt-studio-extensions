@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-postgres",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: PostgreSQL",
+  "description": "A PostgreSQL source for Rosetta Inlet: reads the tables and views of a PostgreSQL database through a PostgreSQL connection saved in Studio, full refresh or incremental on a cursor column.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

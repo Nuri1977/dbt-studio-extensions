@@ -8,8 +8,9 @@ An extension adds to Studio without changing Studio's code: a database connectio
 
 ```
 registry.json          the index: every extension, its version, tier and download
-extensions/<name>/     one folder per extension (package.json + main.js / renderer.js)
+extensions/<name>/     one folder per database extension (package.json + main.js / renderer.js)
   evidence/            screenshots from the desktop app that show the extension working
+inlet/<name>/          Rosetta Inlet, data ingestion: the core and one folder per source connector
 dist/                  the installable .zip of each released version
 scripts/               validate the registry, pack an extension
 CONTRIBUTING.md        how to add or update an extension
@@ -19,11 +20,12 @@ EVIDENCE.md            the test screenshots of every extension, in one table
 
 ## Extensions
 
-The registry is split into sections, one per kind of extension. Each section matches the `category` field in `registry.json`. Today there is one section, Database extensions. What comes next is in [ROADMAP.md](ROADMAP.md).
+The registry is split into sections, one per kind of extension. Each section matches the `category` field in `registry.json`. There are two sections today: Database extensions and Inlet connections. What comes next is in [ROADMAP.md](ROADMAP.md).
 
 | Section | `category` |
 |---|---|
 | Database extensions | `connection` |
+| Inlet connections | `inlet` |
 | Screens (later) | `screen` |
 | Agent tools (later) | `agent` |
 | File views (later) | `file-view` |
@@ -147,6 +149,32 @@ Database connections that dbt Studio does not have built in. Planned databases a
 
 The full list, with versions and download links, is [`registry.json`](registry.json).
 
+### Inlet connections
+
+[Rosetta Inlet](inlet) is dbt Studio's data ingestion: an Inlet connection moves data from a source into one of your Studio connections, full refresh or incremental, on demand or on a schedule. The core is one extension and each source connector is another, in [`inlet/`](inlet). How it works and how to write a connector: [inlet/README.md](inlet/README.md).
+
+| Extension | Id | Tier | Adds |
+|---|---|---|---|
+| [Rosetta Inlet](inlet/core) | `dbt-studio.inlet` | official | The Inlet screen, the sync engine (per-stream state saved only after the rows are stored), the connector kit, and the destination that writes into any Studio connection (tested on DuckDB) |
+| [Inlet source: DuckDB](inlet/source-duckdb) | `dbt-studio.inlet-source-duckdb` | official | Reads the tables and views of a DuckDB file (a saved Studio connection or a path), full refresh or incremental on a cursor column, through Studio's own DuckDB engine |
+| [Inlet source: PostgreSQL](inlet/source-postgres) | `dbt-studio.inlet-source-postgres` | official | Reads the tables and views of a PostgreSQL database through a saved Studio PostgreSQL connection; tested live on PostgreSQL 16 |
+| [Inlet source: MySQL](inlet/source-mysql) | `dbt-studio.inlet-source-mysql` | official | Reads the tables and views of a MySQL or MariaDB server through a saved Studio MySQL connection; tested live on MySQL 8.0 |
+| [Inlet source: SQL Server](inlet/source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | official | Reads the tables and views of a SQL Server, Azure SQL Database or Managed Instance database through a SQL Server connection saved with the SQL Server extension; tested live on SQL Server 2022 |
+| [Inlet source: Oracle](inlet/source-oracle) | `dbt-studio.inlet-source-oracle` | official | Reads the tables and views of an Oracle database through a saved Studio Oracle connection; tested live on Oracle Database 23ai Free |
+| [Inlet source: MongoDB](inlet/source-mongodb) | `dbt-studio.inlet-source-mongodb` | official | Reads the collections of a MongoDB database or Atlas cluster through a MongoDB connection saved with the MongoDB extension, nested documents as JSON; tested live on MongoDB 7.0 |
+| [Inlet source: SFTP files](inlet/source-sftp) | `dbt-studio.inlet-source-sftp` | official | Reads CSV, TSV, JSON lines and JSON files (gzip too) from a folder on an SFTP server, one table per file group, password or key sign-in with the host key checked; tested live on OpenSSH 9.6 |
+| [Inlet source: Amazon S3](inlet/source-s3) | `dbt-studio.inlet-source-s3` | official | Reads CSV, TSV, JSON lines and JSON files (gzip too) from an S3 bucket or an S3-compatible store, one table per file group; tested live on a local S3-compatible server, not yet on Amazon S3 |
+| [Inlet source: Stripe](inlet/source-stripe) | `dbt-studio.inlet-source-stripe` | official | Reads customers, charges, payment intents, invoices, subscriptions, payouts and more from a Stripe account; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Salesforce](inlet/source-salesforce) | `dbt-studio.inlet-source-salesforce` | official | Reads standard and custom objects of a Salesforce org with the org's own field types, deleted records included; tested on recorded API responses, not yet on a real org |
+| [Inlet source: Google Ads](inlet/source-google-ads) | `dbt-studio.inlet-source-google-ads` | official | Reads accounts, campaigns, ad groups, ads, keywords, their daily performance and your own GAQL queries; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Facebook Ads](inlet/source-facebook-ads) | `dbt-studio.inlet-source-facebook-ads` | official | Reads ad accounts, campaigns, ad sets, ads, creatives and daily insights with breakdowns from Meta's Marketing API; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Google Analytics 4](inlet/source-google-analytics) | `dbt-studio.inlet-source-google-analytics` | official | Reads daily reports of GA4 properties (overview, traffic sources, pages, devices, locations, events) and your own reports; tested on recorded API responses, not yet on a real property |
+| [Inlet source: HubSpot](inlet/source-hubspot) | `dbt-studio.inlet-source-hubspot` | official | Reads contacts, companies, deals, tickets, products, engagements, custom objects, owners and pipelines with the account's own properties; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Google Sheets](inlet/source-google-sheets) | `dbt-studio.inlet-source-google-sheets` | official | Reads the tabs of a Google spreadsheet, one table per tab, with types worked out from the data; tested on recorded API responses, not yet on a real spreadsheet |
+| [Inlet source: Shopify](inlet/source-shopify) | `dbt-studio.inlet-source-shopify` | official | Reads orders, line items, products, variants, customers, collections and locations through the GraphQL Admin API; tested on recorded API responses, not yet on a real store |
+| [Inlet source: Zendesk Support](inlet/source-zendesk) | `dbt-studio.inlet-source-zendesk` | official | Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Jira](inlet/source-jira) | `dbt-studio.inlet-source-jira` | official | Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site; tested on recorded API responses, not yet on a real site |
+
 ### Test evidence
 
 Each database extension was tested in the dbt Studio desktop app against a real database. Its `evidence/` folder has up to four screenshots: the connection test passing, the SQL Editor with the schema and a successful SELECT, the same SELECT in a Notebook, and `dbt debug` passing where the database has a dbt adapter. [EVIDENCE.md](EVIDENCE.md) links every screenshot in one table.
@@ -192,5 +220,6 @@ An extension runs with the same access as Studio itself. Install only what you t
 ```
 npm run validate        check registry.json against every extension's package.json
 npm run pack -- db2     build dist/<id>-<version>.zip from extensions/db2
+npm run pack -- inlet/core   the same for an Inlet extension, by its path
 npm test                run every extension's tests
 ```
