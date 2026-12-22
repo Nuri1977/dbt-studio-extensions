@@ -1,0 +1,327 @@
+{
+  "inlet": 1,
+  "type": "source-gitlab",
+  "displayName": "GitLab",
+  "description": "Reads projects, groups, issues, merge requests, pipelines, commits, releases, milestones and project members from GitLab.com or a self-managed GitLab.",
+  "icon": { "badge": "GL", "color": "#fc6d26" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gitlab",
+  "spec": {
+    "type": "object",
+    "title": "GitLab",
+    "required": ["access_token"],
+    "properties": {
+      "gitlab_url": {
+        "type": "string",
+        "title": "GitLab address",
+        "description": "https://gitlab.com, or the https address of your self-managed GitLab.",
+        "default": "https://gitlab.com",
+        "examples": ["https://gitlab.com", "https://gitlab.example.com"],
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A personal, group or project access token with the read_api scope (avatar → Edit profile → Access tokens, or the group's or project's Settings → Access tokens), at least Reporter.",
+        "secret": true,
+        "order": 1
+      },
+      "groups": {
+        "type": "string",
+        "title": "Groups",
+        "description": "Read the projects of these groups and their subgroups, by path (rosetta, rosetta/data) or ID, separated by commas.",
+        "examples": ["rosetta"],
+        "order": 2
+      },
+      "projects": {
+        "type": "string",
+        "title": "Projects",
+        "description": "Also read these projects, by path (rosetta/studio) or ID, separated by commas. With no groups and no projects, every project you are a member of is read.",
+        "examples": ["rosetta/studio, rosetta/docs"],
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Issues, merge requests, pipelines and commits changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "gitlab": "{{ (config.gitlab_url or 'https://gitlab.com') | trim | replace('/api/v4', '') | match('^(https://[^/?#\\s]+(/[^?#\\s]*[^/?#\\s])?)/*$', 1) }}",
+    "group_list": "{{ (config.groups ?? '') | replace(' ', '') | split(',') | compact }}",
+    "project_list": "{{ (config.projects ?? '') | replace(' ', '') | split(',') | compact }}",
+    "group_ids": "{{ vars.group_list | join(',') | urlencode | split('%2C') | compact }}",
+    "project_ids": "{{ vars.project_list | join(',') | urlencode | split('%2C') | compact }}",
+    "project_sources": "{{ if((vars.group_ids | length) + (vars.project_ids | length), if(vars.group_ids | length, ('/groups/' + (vars.group_ids | join('/projects,/groups/')) + '/projects') | split(','), []) + if(vars.project_ids | length, ('/projects/' + (vars.project_ids | join(',/projects/'))) | split(','), []), ['/projects']) }}",
+    "group_sources": "{{ if(vars.group_ids | length, ('/groups/' + (vars.group_ids | join(',/groups/')) + ',/groups/' + (vars.group_ids | join('/descendant_groups,/groups/')) + '/descendant_groups') | split(','), ['/groups']) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.gitlab }}", "message": "Write the GitLab address as https://gitlab.com or https://gitlab.example.com (https only)." }
+  ],
+  "requester": {
+    "base": "{{ vars.gitlab }}/api/v4",
+    "auth": { "type": "header", "name": "PRIVATE-TOKEN", "value": "{{ config.access_token | trim }}" },
+    "error": ["{{ response.error_description }}", "{{ if(response.message | type == 'text', response.message, null) }}", "{{ if(response.message, response.message | json, null) }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/user" },
+    "errors": [
+      { "status": 401, "message": "GitLab at {{ vars.gitlab }} refused the access token: {{ error ?? '401 Unauthorized' }}." },
+      { "status": 403, "message": "GitLab at {{ vars.gitlab }} took the token but did not let it read: give it the read_api scope ({{ error ?? '403 Forbidden' }})." },
+      { "status": 404, "message": "There is no GitLab API at {{ vars.gitlab }}/api/v4: check the address." }
+    ],
+    "fail": [{ "when": "{{ not response.username }}", "message": "{{ vars.gitlab }} answered, but not as GitLab's API: check the address." }],
+    "success": "Signed in to GitLab at {{ vars.gitlab }} as {{ response.name }} (@{{ response.username }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": { "type": "link_header" },
+    "request": { "query": { "per_page": 100 } }
+  },
+  "templates": {
+    "updated": {
+      "request": { "query": { "updated_after": "{{ start | iso }}", "order_by": "updated_at", "sort": "asc" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "slices": { "type": "list", "values": "{{ vars.project_sources }}" },
+      "request": {
+        "path": "{{ slice.value }}",
+        "query": {
+          "membership": "{{ if(slice.value == '/projects', true, null) }}",
+          "include_subgroups": "{{ if(slice.value | matches('^/groups/'), true, null) }}",
+          "with_shared": "{{ if(slice.value | matches('^/groups/'), false, null) }}",
+          "order_by": "{{ if(slice.value | matches('/projects$'), 'id', null) }}",
+          "sort": "{{ if(slice.value | matches('/projects$'), 'asc', null) }}"
+        }
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "path": "string",
+        "path_with_namespace": "string",
+        "description": "string",
+        "namespace_id": { "type": "integer", "from": "namespace.id" },
+        "namespace_path": { "type": "string", "from": "namespace.full_path" },
+        "namespace_kind": { "type": "string", "from": "namespace.kind" },
+        "visibility": "string",
+        "default_branch": "string",
+        "archived": "boolean",
+        "empty_repo": "boolean",
+        "topics": "json",
+        "star_count": "integer",
+        "forks_count": "integer",
+        "open_issues_count": "integer",
+        "creator_id": "integer",
+        "forked_from_id": { "type": "integer", "from": "forked_from_project.id" },
+        "issues_access_level": "string",
+        "merge_requests_access_level": "string",
+        "builds_access_level": "string",
+        "repository_access_level": "string",
+        "releases_access_level": "string",
+        "web_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_activity_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "slices": { "type": "list", "values": "{{ vars.group_sources }}" },
+      "request": { "path": "{{ slice.value }}", "query": { "order_by": "{{ if(slice.value | matches('^/groups/[^/]+$'), null, 'id') }}", "sort": "{{ if(slice.value | matches('^/groups/[^/]+$'), null, 'asc') }}" } },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "path": "string",
+        "full_name": "string",
+        "full_path": "string",
+        "description": "string",
+        "visibility": "string",
+        "parent_id": "integer",
+        "web_url": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "issues",
+      "use": "updated",
+      "slices": { "type": "parent", "stream": "projects", "where": "{{ (record.issues_access_level ?? 'enabled') != 'disabled' }}" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/issues", "query": { "scope": "all", "state": "all" } },
+      "columns": {
+        "id": "integer",
+        "iid": "integer",
+        "project_id": "integer",
+        "title": "string",
+        "description": "string",
+        "state": "string",
+        "issue_type": "string",
+        "confidential": "boolean",
+        "author_id": { "type": "integer", "from": "author.id" },
+        "author_username": { "type": "string", "from": "author.username" },
+        "assignees": { "type": "json", "value": "{{ (record.assignees ?? []) | map('username') }}" },
+        "labels": "json",
+        "milestone_id": { "type": "integer", "from": "milestone.id" },
+        "milestone_title": { "type": "string", "from": "milestone.title" },
+        "user_notes_count": "integer",
+        "upvotes": "integer",
+        "downvotes": "integer",
+        "due_date": "date",
+        "weight": "integer",
+        "time_estimate": { "type": "integer", "from": "time_stats.time_estimate" },
+        "total_time_spent": { "type": "integer", "from": "time_stats.total_time_spent" },
+        "closed_by_id": { "type": "integer", "from": "closed_by.id" },
+        "reference": { "type": "string", "from": "references.full" },
+        "web_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "closed_at": "timestamp"
+      }
+    },
+    {
+      "name": "merge_requests",
+      "use": "updated",
+      "slices": { "type": "parent", "stream": "projects", "where": "{{ (record.merge_requests_access_level ?? 'enabled') != 'disabled' }}" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/merge_requests", "query": { "scope": "all", "state": "all" } },
+      "columns": {
+        "id": "integer",
+        "iid": "integer",
+        "project_id": "integer",
+        "title": "string",
+        "description": "string",
+        "state": "string",
+        "draft": "boolean",
+        "source_branch": "string",
+        "target_branch": "string",
+        "source_project_id": "integer",
+        "target_project_id": "integer",
+        "author_id": { "type": "integer", "from": "author.id" },
+        "author_username": { "type": "string", "from": "author.username" },
+        "assignees": { "type": "json", "value": "{{ (record.assignees ?? []) | map('username') }}" },
+        "reviewers": { "type": "json", "value": "{{ (record.reviewers ?? []) | map('username') }}" },
+        "merge_user_username": { "type": "string", "from": "merge_user.username" },
+        "labels": "json",
+        "milestone_title": { "type": "string", "from": "milestone.title" },
+        "detailed_merge_status": "string",
+        "sha": "string",
+        "merge_commit_sha": "string",
+        "squash_commit_sha": "string",
+        "user_notes_count": "integer",
+        "upvotes": "integer",
+        "downvotes": "integer",
+        "reference": { "type": "string", "from": "references.full" },
+        "web_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "merged_at": "timestamp",
+        "closed_at": "timestamp"
+      }
+    },
+    {
+      "name": "pipelines",
+      "use": "updated",
+      "slices": { "type": "parent", "stream": "projects", "where": "{{ (record.builds_access_level ?? 'enabled') != 'disabled' }}" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/pipelines" },
+      "columns": {
+        "id": "integer",
+        "iid": "integer",
+        "project_id": "integer",
+        "status": "string",
+        "source": "string",
+        "ref": "string",
+        "sha": "string",
+        "name": "string",
+        "web_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "commits",
+      "slices": { "type": "parent", "stream": "projects", "where": "{{ not record.empty_repo and (record.repository_access_level ?? 'enabled') != 'disabled' }}" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/repository/commits", "query": { "since": "{{ if(start, (start | iso | match('^(.{19})', 1)) + 'Z', null) }}" } },
+      "primaryKey": ["project_id", "id"],
+      "incremental": { "cursor": "committed_date", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "string",
+        "project_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "short_id": "string",
+        "title": "string",
+        "message": "string",
+        "author_name": "string",
+        "author_email": "string",
+        "authored_date": "timestamp",
+        "committer_name": "string",
+        "committer_email": "string",
+        "committed_date": "timestamp",
+        "created_at": "timestamp",
+        "parent_ids": "json",
+        "web_url": "string"
+      }
+    },
+    {
+      "name": "releases",
+      "slices": { "type": "parent", "stream": "projects", "where": "{{ (record.releases_access_level ?? 'enabled') != 'disabled' }}" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/releases", "query": { "order_by": "released_at", "sort": "asc" } },
+      "primaryKey": ["project_id", "tag_name"],
+      "columns": {
+        "project_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "tag_name": "string",
+        "name": "string",
+        "description": "string",
+        "upcoming_release": "boolean",
+        "author_username": { "type": "string", "from": "author.username" },
+        "commit_sha": { "type": "string", "from": "commit.id" },
+        "milestones": { "type": "json", "value": "{{ (record.milestones ?? []) | map('title') }}" },
+        "assets_count": { "type": "integer", "from": "assets.count" },
+        "web_url": { "type": "string", "from": "_links.self" },
+        "created_at": "timestamp",
+        "released_at": "timestamp"
+      }
+    },
+    {
+      "name": "milestones",
+      "slices": { "type": "parent", "stream": "projects" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/milestones" },
+      "columns": {
+        "id": "integer",
+        "iid": "integer",
+        "project_id": "integer",
+        "title": "string",
+        "description": "string",
+        "state": "string",
+        "start_date": "date",
+        "due_date": "date",
+        "expired": "boolean",
+        "web_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "project_members",
+      "slices": { "type": "parent", "stream": "projects" },
+      "request": { "path": "/projects/{{ slice.parent.id }}/members/all" },
+      "primaryKey": ["project_id", "id"],
+      "columns": {
+        "project_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "id": "integer",
+        "username": "string",
+        "name": "string",
+        "state": "string",
+        "access_level": "integer",
+        "expires_at": "date",
+        "web_url": "string",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

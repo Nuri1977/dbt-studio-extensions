@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-confluence",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Confluence",
+  "description": "A Confluence source for Rosetta Inlet: reads spaces, pages, blog posts, footer and inline comments, attachments and labels of a Confluence Cloud site, pages, blog posts, comments and attachments incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

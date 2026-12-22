@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-paypal",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: PayPal",
+  "description": "A PayPal source for Rosetta Inlet: reads transactions, balances, disputes, invoices, catalog products, billing plans and subscriptions of your PayPal business account, transactions and disputes incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

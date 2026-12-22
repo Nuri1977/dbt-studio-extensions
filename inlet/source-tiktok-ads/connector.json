@@ -1,0 +1,222 @@
+{
+  "inlet": 1,
+  "type": "source-tiktok-ads",
+  "displayName": "TikTok Ads",
+  "description": "Reads advertisers, campaigns, ad groups, ads and daily campaign and ad reports from the TikTok API for Business.",
+  "icon": { "badge": "TT", "color": "#111111" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-tiktok-ads",
+  "spec": {
+    "type": "object",
+    "title": "TikTok Ads",
+    "required": ["access_token", "advertiser_ids"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A long-term access token of your developer app in the TikTok API for Business (from /oauth2/access_token/ after an advertiser authorized the app with the Ad Account Management, Ads Management and Reporting permissions). It does not expire until it is revoked.",
+        "secret": true,
+        "order": 0
+      },
+      "advertiser_ids": {
+        "type": "string",
+        "title": "Advertiser IDs",
+        "description": "The ad accounts to read, by their advertiser ID (the number in TikTok Ads Manager, also listed in advertiser_ids when the token was made), separated by commas.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Reports from this day (YYYY-MM-DD, in each ad account's time zone). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of reports again, because conversions keep being attributed to a day for as long as the attribution window (7 days after a click by default).",
+        "default": 7,
+        "minimum": 0,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "advertiser_ids": "{{ config.advertiser_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.advertiser_ids }}", "message": "Add at least one advertiser ID: the number of the ad account in TikTok Ads Manager." }
+  ],
+  "requester": {
+    "base": "https://business-api.tiktok.com/open_api/v1.3",
+    "auth": { "type": "header", "name": "Access-Token", "value": "{{ config.access_token | trim }}" },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": { "path": "/advertiser/info/", "query": { "advertiser_ids": "{{ vars.advertiser_ids | json }}", "fields": "[\"advertiser_id\",\"name\",\"currency\"]" } },
+    "errors": [{ "status": [401, 403], "message": "TikTok refused the access token: {{ error ?? 'unauthorized' }}." }],
+    "fail": [
+      { "when": "{{ response.code != 0 }}", "message": "TikTok refused the request: {{ response.message ?? 'unknown error' }} (code {{ response.code }}). Check the access token and that the advertisers authorized your app." },
+      { "when": "{{ (response.data.list | length) < (vars.advertiser_ids | length) }}", "message": "The access token reaches {{ response.data.list | length }} of the {{ vars.advertiser_ids | length }} advertiser IDs ({{ response.data.list | map('advertiser_id') | join(', ') }}). Check the IDs, and that each advertiser authorized your app." }
+    ],
+    "success": "Signed in to TikTok: {{ response.data.list | map('name') | join(', ') }}."
+  },
+  "templates": {
+    "report": {
+      "slices": { "type": "list", "values": "{{ vars.advertiser_ids }}" },
+      "incremental": { "cursor": "stat_date", "start": "{{ config.start_date or (now | minus_days(90) | date) }}", "floor": "{{ config.start_date or null }}", "lookback": "{{ config.lookback_days ?? 7 }}d" },
+      "columns": {
+        "stat_date": "date",
+        "advertiser_id": "string",
+        "spend": "number",
+        "impressions": "integer",
+        "clicks": "integer",
+        "ctr": "number",
+        "cpc": "number",
+        "cpm": "number",
+        "reach": "integer",
+        "frequency": "number",
+        "conversions": { "type": "integer", "from": "conversion" },
+        "cost_per_conversion": "number",
+        "conversion_rate": "number",
+        "video_play_actions": "integer",
+        "video_watched_2s": "integer",
+        "video_watched_6s": "integer",
+        "video_views_p25": "integer",
+        "video_views_p50": "integer",
+        "video_views_p75": "integer",
+        "video_views_p100": "integer",
+        "likes": "integer",
+        "comments": "integer",
+        "shares": "integer",
+        "follows": "integer",
+        "profile_visits": "integer"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "advertisers",
+      "read": "readAdvertisers",
+      "primaryKey": "advertiser_id",
+      "columns": {
+        "advertiser_id": "string",
+        "name": "string",
+        "company": "string",
+        "currency": "string",
+        "timezone": "string",
+        "display_timezone": "string",
+        "status": "string",
+        "role": "string",
+        "advertiser_account_type": "string",
+        "country": "string",
+        "industry": "string",
+        "language": "string",
+        "balance": "number",
+        "owner_bc_id": "string",
+        "create_time": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "read": "readCampaigns",
+      "slices": { "type": "list", "values": "{{ vars.advertiser_ids }}" },
+      "primaryKey": "campaign_id",
+      "columns": {
+        "campaign_id": "string",
+        "advertiser_id": "string",
+        "campaign_name": "string",
+        "objective_type": "string",
+        "campaign_type": "string",
+        "campaign_automation_type": "string",
+        "budget": "number",
+        "budget_mode": "string",
+        "operation_status": "string",
+        "secondary_status": "string",
+        "is_smart_performance_campaign": "boolean",
+        "is_search_campaign": "boolean",
+        "create_time": { "type": "timestamp", "value": "{{ tiktokTime(record.create_time) }}" },
+        "modify_time": { "type": "timestamp", "value": "{{ tiktokTime(record.modify_time) }}" }
+      }
+    },
+    {
+      "name": "ad_groups",
+      "read": "readAdGroups",
+      "slices": { "type": "list", "values": "{{ vars.advertiser_ids }}" },
+      "primaryKey": "adgroup_id",
+      "columns": {
+        "adgroup_id": "string",
+        "advertiser_id": "string",
+        "campaign_id": "string",
+        "adgroup_name": "string",
+        "placement_type": "string",
+        "placements": "json",
+        "location_ids": "json",
+        "budget": "number",
+        "budget_mode": "string",
+        "schedule_type": "string",
+        "schedule_start_time": { "type": "timestamp", "value": "{{ tiktokTime(record.schedule_start_time) }}" },
+        "schedule_end_time": { "type": "timestamp", "value": "{{ tiktokTime(record.schedule_end_time) }}" },
+        "optimization_goal": "string",
+        "optimization_event": "string",
+        "billing_event": "string",
+        "bid_type": "string",
+        "bid_price": "number",
+        "conversion_bid_price": "number",
+        "pacing": "string",
+        "operation_status": "string",
+        "secondary_status": "string",
+        "create_time": { "type": "timestamp", "value": "{{ tiktokTime(record.create_time) }}" },
+        "modify_time": { "type": "timestamp", "value": "{{ tiktokTime(record.modify_time) }}" }
+      }
+    },
+    {
+      "name": "ads",
+      "read": "readAds",
+      "slices": { "type": "list", "values": "{{ vars.advertiser_ids }}" },
+      "primaryKey": "ad_id",
+      "columns": {
+        "ad_id": "string",
+        "advertiser_id": "string",
+        "campaign_id": "string",
+        "adgroup_id": "string",
+        "ad_name": "string",
+        "ad_format": "string",
+        "ad_text": "string",
+        "call_to_action": "string",
+        "landing_page_url": "string",
+        "display_name": "string",
+        "identity_id": "string",
+        "identity_type": "string",
+        "video_id": "string",
+        "image_ids": "json",
+        "operation_status": "string",
+        "secondary_status": "string",
+        "create_time": { "type": "timestamp", "value": "{{ tiktokTime(record.create_time) }}" },
+        "modify_time": { "type": "timestamp", "value": "{{ tiktokTime(record.modify_time) }}" }
+      }
+    },
+    {
+      "name": "campaign_report_daily",
+      "use": "report",
+      "read": "readCampaignReport",
+      "primaryKey": ["campaign_id", "stat_date"],
+      "columns": {
+        "campaign_id": "string",
+        "campaign_name": "string"
+      }
+    },
+    {
+      "name": "ad_report_daily",
+      "use": "report",
+      "read": "readAdReport",
+      "primaryKey": ["ad_id", "stat_date"],
+      "columns": {
+        "ad_id": "string",
+        "ad_name": "string",
+        "adgroup_id": "string",
+        "campaign_id": "string"
+      }
+    }
+  ]
+}

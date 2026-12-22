@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-tiktok-ads",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: TikTok Ads",
+  "description": "A TikTok Ads source for Rosetta Inlet: reads advertisers, campaigns, ad groups, ads and daily campaign and ad reports (spend, impressions, clicks, conversions, video views, engagement) of your TikTok advertiser accounts, reports incremental by day with a lookback for late conversions.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

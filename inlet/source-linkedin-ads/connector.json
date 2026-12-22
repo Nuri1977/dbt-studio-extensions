@@ -1,0 +1,290 @@
+{
+  "inlet": 1,
+  "type": "source-linkedin-ads",
+  "displayName": "LinkedIn Ads",
+  "description": "Reads ad accounts, campaign groups, campaigns, creatives and daily campaign and creative analytics from LinkedIn's Marketing API.",
+  "icon": { "badge": "LI", "color": "#0a66c2" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-linkedin-ads",
+  "spec": {
+    "type": "object",
+    "title": "LinkedIn Ads",
+    "required": ["credentials"],
+    "properties": {
+      "credentials": {
+        "title": "Sign in with",
+        "type": "object",
+        "order": 0,
+        "oneOf": [
+          {
+            "title": "OAuth refresh token",
+            "required": ["auth_type", "client_id", "client_secret", "refresh_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "oauth", "order": 0 },
+              "client_id": {
+                "type": "string",
+                "title": "Client ID",
+                "description": "From your app in the LinkedIn Developer Portal (linkedin.com/developers/apps → your app → Auth).",
+                "order": 1
+              },
+              "client_secret": {
+                "type": "string",
+                "title": "Client secret",
+                "description": "From the same Auth page.",
+                "secret": true,
+                "order": 2
+              },
+              "refresh_token": {
+                "type": "string",
+                "title": "Refresh token",
+                "description": "The refresh token you got when a member with a role on the ad accounts authorized the app with the scopes r_ads and r_ads_reporting. It lasts a year from that authorization.",
+                "secret": true,
+                "order": 3
+              }
+            }
+          },
+          {
+            "title": "Access token",
+            "required": ["auth_type", "access_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "access_token", "order": 0 },
+              "access_token": {
+                "type": "string",
+                "title": "Access token",
+                "description": "A member access token with the scopes r_ads and r_ads_reporting (for example from the token generator in the Developer Portal). It lasts 60 days; then paste a new one.",
+                "secret": true,
+                "order": 1
+              }
+            }
+          }
+        ]
+      },
+      "account_ids": {
+        "type": "string",
+        "title": "Ad accounts",
+        "description": "Only these ad accounts, by their ID (the number in Campaign Manager), separated by commas. Empty for every ad account the member can see.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Analytics from this day (YYYY-MM-DD). LinkedIn keeps daily analytics for about six months, so an earlier day (or an empty field) starts six months ago.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of analytics again, because conversions keep being added to a day for as long as the conversion window (30 days after a click by default).",
+        "default": 30,
+        "minimum": 0,
+        "order": 3
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "The Marketing API version (YYYYMM) sent in the LinkedIn-Version header. LinkedIn supports each version for at least a year.",
+        "default": "202611",
+        "pattern": "^\\d{6}$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "account_ids": "{{ config.account_ids | replace('urn:li:sponsoredAccount:', '') | replace(' ', '') | split(',') | compact }}",
+    "earliest": "{{ max(config.start_date, now | minus_days(182) | date) }}",
+    "window": "{{ 14 }}",
+    "fields": "dateRange,pivotValues,impressions,clicks,landingPageClicks,costInLocalCurrency,costInUsd,totalEngagements,reactions,comments,shares,follows,externalWebsiteConversions,externalWebsitePostClickConversions,externalWebsitePostViewConversions,conversionValueInLocalCurrency,oneClickLeads,oneClickLeadFormOpens,videoViews,videoCompletions"
+  },
+  "requester": {
+    "base": "https://api.linkedin.com/rest",
+    "headers": {
+      "LinkedIn-Version": "{{ config.api_version or '202611' }}",
+      "X-Restli-Protocol-Version": "2.0.0"
+    },
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.credentials.auth_type }}",
+      "cases": {
+        "oauth": {
+          "type": "oauth_refresh",
+          "tokenUrl": "https://www.linkedin.com/oauth/v2/accessToken",
+          "clientId": "{{ config.credentials.client_id | trim }}",
+          "clientSecret": "{{ config.credentials.client_secret | trim }}",
+          "refreshToken": "{{ config.credentials.refresh_token | trim }}"
+        },
+        "access_token": { "type": "bearer", "token": "{{ config.credentials.access_token | trim }}" }
+      }
+    },
+    "error": ["{{ response.message }}", "{{ response.code }}", "{{ response.error_description }}"]
+  },
+  "check": {
+    "request": { "path": "/adAccounts?q=search&pageSize=100" },
+    "errors": [
+      { "status": 401, "message": "LinkedIn refused the access token: {{ error ?? 'unauthorized' }}." },
+      { "status": 403, "message": "LinkedIn refused access: {{ error ?? 'forbidden' }}. The token needs the scopes r_ads and r_ads_reporting, and the member a role on the ad accounts." }
+    ],
+    "fail": [{ "when": "{{ not response.elements }}", "message": "The member who authorized the app has no role on any ad account (Campaign Manager → the account → Manage access)." }],
+    "success": "Signed in to LinkedIn; the member can see {{ response.elements | length }} ad account(s) on the first page."
+  },
+  "defaults": {
+    "records": "elements",
+    "primaryKey": "id"
+  },
+  "templates": {
+    "in_account": {
+      "slices": { "type": "parent", "stream": "ad_accounts" },
+      "paginate": { "type": "token", "token": "{{ response.metadata.nextPageToken }}" }
+    },
+    "analytics": {
+      "slices": { "type": "parent", "stream": "ad_accounts" },
+      "paginate": { "type": "page_number", "stopOnEmpty": false, "stop": "{{ (start | plus_days(page.number * vars.window) | date) > (now | date) }}" },
+      "incremental": { "cursor": "date", "start": "{{ vars.earliest }}", "floor": "{{ vars.earliest }}", "lookback": "{{ config.lookback_days ?? 30 }}d" },
+      "columns": {
+        "date": { "type": "date", "value": "{{ ymd(record.dateRange.start) }}" },
+        "account_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "impressions": "integer",
+        "clicks": "integer",
+        "landing_page_clicks": { "type": "integer", "from": "landingPageClicks" },
+        "cost_in_local_currency": { "type": "number", "value": "{{ record.costInLocalCurrency | number }}" },
+        "cost_in_usd": { "type": "number", "value": "{{ record.costInUsd | number }}" },
+        "currency": { "type": "string", "value": "{{ slice.parent.currency }}" },
+        "total_engagements": { "type": "integer", "from": "totalEngagements" },
+        "reactions": "integer",
+        "comments": "integer",
+        "shares": "integer",
+        "follows": "integer",
+        "conversions": { "type": "integer", "from": "externalWebsiteConversions" },
+        "post_click_conversions": { "type": "integer", "from": "externalWebsitePostClickConversions" },
+        "post_view_conversions": { "type": "integer", "from": "externalWebsitePostViewConversions" },
+        "conversion_value_in_local_currency": { "type": "number", "value": "{{ record.conversionValueInLocalCurrency | number }}" },
+        "leads": { "type": "integer", "from": "oneClickLeads" },
+        "lead_form_opens": { "type": "integer", "from": "oneClickLeadFormOpens" },
+        "video_views": { "type": "integer", "from": "videoViews" },
+        "video_completions": { "type": "integer", "from": "videoCompletions" }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "ad_accounts",
+      "request": { "path": "/adAccounts?q=search&pageSize=1000{{ if(page.token, '&pageToken=' + (page.token | urlencode), '') }}" },
+      "records": { "path": "elements", "where": "{{ not vars.account_ids or (record.id | string) in vars.account_ids }}" },
+      "paginate": { "type": "token", "token": "{{ response.metadata.nextPageToken }}" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "currency": "string",
+        "type": "string",
+        "status": "string",
+        "reference": "string",
+        "test": "boolean",
+        "serving_statuses": { "type": "json", "from": "servingStatuses" },
+        "created_at": { "type": "timestamp", "from": "changeAuditStamps.created.time" },
+        "last_modified_at": { "type": "timestamp", "from": "changeAuditStamps.lastModified.time" }
+      }
+    },
+    {
+      "name": "campaign_groups",
+      "use": "in_account",
+      "request": { "path": "/adAccounts/{{ slice.parent.id }}/adCampaignGroups?q=search&search=(status:(values:List(ACTIVE,ARCHIVED,CANCELED,DRAFT,PAUSED,PENDING_DELETION,REMOVED)))&pageSize=1000{{ if(page.token, '&pageToken=' + (page.token | urlencode), '') }}" },
+      "columns": {
+        "id": "integer",
+        "account_id": { "type": "integer", "value": "{{ record.account | match(':(\\d+)$', 1) | int }}" },
+        "name": "string",
+        "status": "string",
+        "test": "boolean",
+        "backfilled": "boolean",
+        "objective_type": { "type": "string", "from": "objectiveType" },
+        "run_schedule_start": { "type": "timestamp", "from": "runSchedule.start" },
+        "run_schedule_end": { "type": "timestamp", "from": "runSchedule.end" },
+        "total_budget_amount": { "type": "number", "value": "{{ record.totalBudget.amount | number }}" },
+        "total_budget_currency": { "type": "string", "from": "totalBudget.currencyCode" },
+        "daily_budget": { "type": "json", "from": "dailyBudget" },
+        "budget_optimization": { "type": "json", "from": "budgetOptimization" },
+        "serving_statuses": { "type": "json", "from": "servingStatuses" },
+        "created_at": { "type": "timestamp", "from": "changeAuditStamps.created.time" },
+        "last_modified_at": { "type": "timestamp", "from": "changeAuditStamps.lastModified.time" }
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "in_account",
+      "request": { "path": "/adAccounts/{{ slice.parent.id }}/adCampaigns?q=search&search=(status:(values:List(ACTIVE,PAUSED,ARCHIVED,COMPLETED,CANCELED,DRAFT,PENDING_DELETION,REMOVED)))&pageSize=1000{{ if(page.token, '&pageToken=' + (page.token | urlencode), '') }}" },
+      "columns": {
+        "id": "integer",
+        "account_id": { "type": "integer", "value": "{{ record.account | match(':(\\d+)$', 1) | int }}" },
+        "campaign_group_id": { "type": "integer", "value": "{{ record.campaignGroup | match(':(\\d+)$', 1) | int }}" },
+        "name": "string",
+        "status": "string",
+        "type": "string",
+        "test": "boolean",
+        "cost_type": { "type": "string", "from": "costType" },
+        "objective_type": { "type": "string", "from": "objectiveType" },
+        "format": "string",
+        "optimization_target_type": { "type": "string", "from": "optimizationTargetType" },
+        "creative_selection": { "type": "string", "from": "creativeSelection" },
+        "daily_budget_amount": { "type": "number", "value": "{{ record.dailyBudget.amount | number }}" },
+        "total_budget_amount": { "type": "number", "value": "{{ record.totalBudget.amount | number }}" },
+        "unit_cost_amount": { "type": "number", "value": "{{ record.unitCost.amount | number }}" },
+        "currency": { "type": "string", "value": "{{ record.dailyBudget.currencyCode ?? record.totalBudget.currencyCode ?? record.unitCost.currencyCode }}" },
+        "run_schedule_start": { "type": "timestamp", "from": "runSchedule.start" },
+        "run_schedule_end": { "type": "timestamp", "from": "runSchedule.end" },
+        "offsite_delivery_enabled": { "type": "boolean", "from": "offsiteDeliveryEnabled" },
+        "audience_expansion_enabled": { "type": "boolean", "from": "audienceExpansionEnabled" },
+        "associated_entity": { "type": "string", "from": "associatedEntity" },
+        "locale": "json",
+        "targeting_criteria": { "type": "json", "from": "targetingCriteria" },
+        "serving_statuses": { "type": "json", "from": "servingStatuses" },
+        "created_at": { "type": "timestamp", "from": "changeAuditStamps.created.time" },
+        "last_modified_at": { "type": "timestamp", "from": "changeAuditStamps.lastModified.time" }
+      }
+    },
+    {
+      "name": "creatives",
+      "use": "in_account",
+      "request": {
+        "path": "/adAccounts/{{ slice.parent.id }}/creatives?q=criteria&sortOrder=ASCENDING&pageSize=100{{ if(page.token, '&pageToken=' + (page.token | urlencode), '') }}",
+        "headers": { "X-RestLi-Method": "FINDER" }
+      },
+      "columns": {
+        "id": { "type": "integer", "value": "{{ record.id | match(':(\\d+)$', 1) | int }}" },
+        "urn": { "type": "string", "from": "id" },
+        "account_id": { "type": "integer", "value": "{{ record.account | match(':(\\d+)$', 1) | int }}" },
+        "campaign_id": { "type": "integer", "value": "{{ record.campaign | match(':(\\d+)$', 1) | int }}" },
+        "name": "string",
+        "intended_status": { "type": "string", "from": "intendedStatus" },
+        "is_serving": { "type": "boolean", "from": "isServing" },
+        "serving_hold_reasons": { "type": "json", "from": "servingHoldReasons" },
+        "is_test": { "type": "boolean", "from": "isTest" },
+        "review_status": { "type": "string", "from": "review.status" },
+        "rejection_reasons": { "type": "json", "from": "review.rejectionReasons" },
+        "content_reference": { "type": "string", "from": "content.reference" },
+        "content": "json",
+        "lead_form": { "type": "string", "from": "leadgenCallToAction.destination" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "created_by": { "type": "string", "from": "createdBy" },
+        "last_modified_at": { "type": "timestamp", "from": "lastModifiedAt" },
+        "last_modified_by": { "type": "string", "from": "lastModifiedBy" }
+      }
+    },
+    {
+      "name": "ad_analytics_by_campaign",
+      "use": "analytics",
+      "request": { "path": "/adAnalytics?q=analytics&pivot=CAMPAIGN&timeGranularity=DAILY&dateRange=(start:{{ restliDate(start | plus_days((page.number - 1) * vars.window)) }},end:{{ restliDate(min(start | plus_days(page.number * vars.window - 1) | date, now | date)) }})&accounts=List(urn%3Ali%3AsponsoredAccount%3A{{ slice.parent.id }})&fields={{ vars.fields }}" },
+      "primaryKey": ["campaign_id", "date"],
+      "columns": {
+        "campaign_id": { "type": "integer", "value": "{{ record.pivotValues[0] | match(':(\\d+)$', 1) | int }}" }
+      }
+    },
+    {
+      "name": "ad_analytics_by_creative",
+      "use": "analytics",
+      "request": { "path": "/adAnalytics?q=analytics&pivot=CREATIVE&timeGranularity=DAILY&dateRange=(start:{{ restliDate(start | plus_days((page.number - 1) * vars.window)) }},end:{{ restliDate(min(start | plus_days(page.number * vars.window - 1) | date, now | date)) }})&accounts=List(urn%3Ali%3AsponsoredAccount%3A{{ slice.parent.id }})&fields={{ vars.fields }}" },
+      "primaryKey": ["creative_id", "date"],
+      "columns": {
+        "creative_id": { "type": "integer", "value": "{{ record.pivotValues[0] | match(':(\\d+)$', 1) | int }}" }
+      }
+    }
+  ]
+}

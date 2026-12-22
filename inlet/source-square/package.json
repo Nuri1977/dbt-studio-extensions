@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-square",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Square",
+  "description": "A Square source for Rosetta Inlet: reads locations, payments, refunds, orders, customers, catalog objects, team members, invoices and inventory counts of your Square seller account, payments, refunds, orders, customers, catalog and inventory incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

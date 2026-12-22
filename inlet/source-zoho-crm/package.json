@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-zoho-crm",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Zoho CRM",
+  "description": "A Zoho CRM source for Rosetta Inlet: reads leads, contacts, accounts, deals, tasks, calls, meetings, products and users of your Zoho CRM organisation, the modules incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
