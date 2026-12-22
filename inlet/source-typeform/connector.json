@@ -1,0 +1,238 @@
+{
+  "inlet": 1,
+  "type": "source-typeform",
+  "displayName": "Typeform",
+  "description": "Reads workspaces, forms, form fields and responses from Typeform.",
+  "icon": {
+    "badge": "TF",
+    "color": "#262627"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-typeform",
+  "spec": {
+    "type": "object",
+    "title": "Typeform",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "From Typeform: your avatar → Your settings → Personal tokens → Generate a new token, with the scopes accounts:read, forms:read, responses:read and workspaces:read.",
+        "secret": true,
+        "order": 0
+      },
+      "api_host": {
+        "type": "string",
+        "title": "Data center",
+        "description": "api.typeform.com for most accounts. Accounts in the EU Data Center use api.eu.typeform.com or api.typeform.eu (the address in a form's responses link says which).",
+        "enum": [
+          "api.typeform.com",
+          "api.eu.typeform.com",
+          "api.typeform.eu"
+        ],
+        "default": "api.typeform.com",
+        "order": 1
+      },
+      "form_ids": {
+        "type": "string",
+        "title": "Forms",
+        "description": "Only these forms, by their ID (the part after /to/ in the form's link), separated by commas. Empty for every form.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Responses submitted on or after this day (YYYY-MM-DD). Empty for all responses.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "form_ids": "{{ config.form_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://{{ config.api_host ?? 'api.typeform.com' }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ config.access_token | trim }}"
+    },
+    "error": "{{ response.description }}"
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Typeform refused the token: {{ error ?? 'authentication failed' }}."
+      }
+    ],
+    "success": "Signed in to Typeform as {{ response.alias ?? response.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items"
+  },
+  "streams": [
+    {
+      "name": "workspaces",
+      "use": "list",
+      "request": {
+        "path": "/workspaces"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "default": "boolean",
+        "shared": "boolean",
+        "account_id": "string",
+        "form_count": {
+          "type": "integer",
+          "from": "forms.count"
+        }
+      }
+    },
+    {
+      "name": "forms",
+      "use": "list",
+      "request": {
+        "path": "/forms"
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not vars.form_ids or record.id in vars.form_ids }}"
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "type": "string",
+        "is_public": {
+          "type": "boolean",
+          "from": "settings.is_public"
+        },
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ record.workspace.href | after('/workspaces/') }}"
+        },
+        "url": {
+          "type": "string",
+          "from": "_links.display"
+        },
+        "created_at": "timestamp",
+        "last_updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "form_fields",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.id }}"
+      },
+      "records": "fields",
+      "primaryKey": [
+        "form_id",
+        "id"
+      ],
+      "columns": {
+        "form_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "ref": "string",
+        "title": "string",
+        "type": "string",
+        "required": {
+          "type": "boolean",
+          "from": "validations.required"
+        },
+        "properties": "json",
+        "validations": "json"
+      }
+    },
+    {
+      "name": "responses",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.id }}/responses",
+        "query": {
+          "page_size": 1000,
+          "since": "{{ start | iso | before('.') }}",
+          "before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.token }}",
+        "stop": "{{ page.count < 1000 }}"
+      },
+      "primaryKey": "response_id",
+      "dedupe": true,
+      "incremental": {
+        "cursor": "submitted_at",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "response_id": {
+          "type": "string",
+          "value": "{{ record.response_id ?? record.token }}"
+        },
+        "form_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "token": "string",
+        "landing_id": "string",
+        "landed_at": "timestamp",
+        "submitted_at": "timestamp",
+        "score": {
+          "type": "number",
+          "from": "calculated.score"
+        },
+        "browser": {
+          "type": "string",
+          "from": "metadata.browser"
+        },
+        "platform": {
+          "type": "string",
+          "from": "metadata.platform"
+        },
+        "referer": {
+          "type": "string",
+          "from": "metadata.referer"
+        },
+        "hidden": "json",
+        "variables": "json",
+        "answers": "json"
+      }
+    }
+  ],
+  "templates": {
+    "list": {
+      "paginate": {
+        "type": "page_number",
+        "size": 200,
+        "stop": "{{ page.number >= response.page_count }}"
+      },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 200
+        }
+      }
+    }
+  }
+}

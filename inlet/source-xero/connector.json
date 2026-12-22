@@ -1,0 +1,617 @@
+{
+  "inlet": 1,
+  "type": "source-xero",
+  "displayName": "Xero",
+  "description": "Reads contacts, invoices, credit notes, payments, bank transactions, accounts and items of a Xero organisation.",
+  "icon": {
+    "badge": "XE",
+    "color": "#13b5ea"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-xero",
+  "spec": {
+    "type": "object",
+    "title": "Xero",
+    "required": [
+      "auth_type",
+      "client_id",
+      "client_secret"
+    ],
+    "properties": {
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "oauth: a Xero app (Web app or PKCE) and a refresh token from connecting it to your organisation. client_credentials: a Custom Connection or Single Organisation App, which reaches one organisation with its client ID and secret only.",
+        "enum": [
+          "oauth",
+          "client_credentials"
+        ],
+        "default": "oauth",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From your app in the Xero developer portal (developer.xero.com/app/manage → your app → Configuration).",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "From the same page.",
+        "secret": true,
+        "order": 2
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "OAuth only: the refresh token you got when you connected the app to your organisation, with offline_access and read scopes for contacts, invoices, payments, bank transactions and settings. Xero replaces it each time it is used; the source keeps the newest one, so this field does not need to change.",
+        "secret": true,
+        "order": 3
+      },
+      "tenant_id": {
+        "type": "string",
+        "title": "Tenant ID",
+        "description": "OAuth only: the organisation's tenant ID (the tenantId that GET https://api.xero.com/connections lists). Not needed for client_credentials.",
+        "order": 4
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Records changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      }
+    }
+  },
+  "assert": [
+    {
+      "when": "{{ (config.auth_type ?? 'oauth') == 'oauth' and not config.refresh_token }}",
+      "message": "Paste the refresh token from connecting your Xero app to the organisation, or sign in with client_credentials."
+    },
+    {
+      "when": "{{ (config.auth_type ?? 'oauth') == 'oauth' and not config.tenant_id }}",
+      "message": "Paste the organisation's tenant ID (GET https://api.xero.com/connections lists it)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.xero.com/api.xro/2.0",
+    "headers": {
+      "xero-tenant-id": "{{ (config.tenant_id | trim) or null }}",
+      "accept": "application/json"
+    },
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.auth_type ?? 'oauth' }}",
+      "cases": {
+        "oauth": {
+          "type": "hook",
+          "name": "xeroAuth"
+        },
+        "client_credentials": {
+          "type": "client_credentials",
+          "tokenUrl": "https://identity.xero.com/connect/token",
+          "clientId": "{{ config.client_id | trim }}",
+          "clientSecret": "{{ config.client_secret | trim }}",
+          "sendAs": "basic"
+        }
+      }
+    },
+    "error": [
+      "{{ response.Elements[0].ValidationErrors | map('Message') | join('; ') }}",
+      "{{ response.Detail }}",
+      "{{ response.Message }}",
+      "{{ response.Title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/Organisation"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Xero refused the request: {{ error ?? 'unauthorized' }}."
+      }
+    ],
+    "success": "Signed in to the Xero organisation {{ response.Organisations[0].Name }} ({{ response.Organisations[0].BaseCurrency }})."
+  },
+  "templates": {
+    "paged": {
+      "request": {
+        "headers": {
+          "If-Modified-Since": "{{ start | iso | before('.') }}"
+        },
+        "query": {
+          "page": "{{ page.number }}",
+          "pageSize": 1000,
+          "order": "UpdatedDateUTC ASC"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 1000
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "use": "paged",
+      "request": {
+        "path": "/Contacts"
+      },
+      "records": "Contacts",
+      "primaryKey": "contact_id",
+      "columns": {
+        "contact_id": {
+          "type": "string",
+          "from": "ContactID"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "FirstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "LastName"
+        },
+        "email": {
+          "type": "string",
+          "from": "EmailAddress"
+        },
+        "contact_status": {
+          "type": "string",
+          "from": "ContactStatus"
+        },
+        "is_customer": {
+          "type": "boolean",
+          "from": "IsCustomer"
+        },
+        "is_supplier": {
+          "type": "boolean",
+          "from": "IsSupplier"
+        },
+        "account_number": {
+          "type": "string",
+          "from": "AccountNumber"
+        },
+        "tax_number": {
+          "type": "string",
+          "from": "TaxNumber"
+        },
+        "default_currency": {
+          "type": "string",
+          "from": "DefaultCurrency"
+        },
+        "addresses": {
+          "type": "json",
+          "from": "Addresses"
+        },
+        "phones": {
+          "type": "json",
+          "from": "Phones"
+        },
+        "balances": {
+          "type": "json",
+          "from": "Balances"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    },
+    {
+      "name": "invoices",
+      "use": "paged",
+      "request": {
+        "path": "/Invoices"
+      },
+      "records": "Invoices",
+      "primaryKey": "invoice_id",
+      "columns": {
+        "invoice_id": {
+          "type": "string",
+          "from": "InvoiceID"
+        },
+        "invoice_number": {
+          "type": "string",
+          "from": "InvoiceNumber"
+        },
+        "type": {
+          "type": "string",
+          "from": "Type"
+        },
+        "status": {
+          "type": "string",
+          "from": "Status"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "Contact.ContactID"
+        },
+        "reference": {
+          "type": "string",
+          "from": "Reference"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ xeroDate(record.Date) | date }}"
+        },
+        "due_date": {
+          "type": "date",
+          "value": "{{ xeroDate(record.DueDate) | date }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "CurrencyCode"
+        },
+        "currency_rate": {
+          "type": "number",
+          "from": "CurrencyRate"
+        },
+        "line_amount_types": {
+          "type": "string",
+          "from": "LineAmountTypes"
+        },
+        "sub_total": {
+          "type": "number",
+          "from": "SubTotal"
+        },
+        "total_tax": {
+          "type": "number",
+          "from": "TotalTax"
+        },
+        "total": {
+          "type": "number",
+          "from": "Total"
+        },
+        "amount_due": {
+          "type": "number",
+          "from": "AmountDue"
+        },
+        "amount_paid": {
+          "type": "number",
+          "from": "AmountPaid"
+        },
+        "amount_credited": {
+          "type": "number",
+          "from": "AmountCredited"
+        },
+        "fully_paid_on": {
+          "type": "date",
+          "value": "{{ xeroDate(record.FullyPaidOnDate) | date }}"
+        },
+        "line_items": {
+          "type": "json",
+          "from": "LineItems"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    },
+    {
+      "name": "credit_notes",
+      "use": "paged",
+      "request": {
+        "path": "/CreditNotes"
+      },
+      "records": "CreditNotes",
+      "primaryKey": "credit_note_id",
+      "columns": {
+        "credit_note_id": {
+          "type": "string",
+          "from": "CreditNoteID"
+        },
+        "credit_note_number": {
+          "type": "string",
+          "from": "CreditNoteNumber"
+        },
+        "type": {
+          "type": "string",
+          "from": "Type"
+        },
+        "status": {
+          "type": "string",
+          "from": "Status"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "Contact.ContactID"
+        },
+        "reference": {
+          "type": "string",
+          "from": "Reference"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ xeroDate(record.Date) | date }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "CurrencyCode"
+        },
+        "sub_total": {
+          "type": "number",
+          "from": "SubTotal"
+        },
+        "total_tax": {
+          "type": "number",
+          "from": "TotalTax"
+        },
+        "total": {
+          "type": "number",
+          "from": "Total"
+        },
+        "remaining_credit": {
+          "type": "number",
+          "from": "RemainingCredit"
+        },
+        "line_items": {
+          "type": "json",
+          "from": "LineItems"
+        },
+        "allocations": {
+          "type": "json",
+          "from": "Allocations"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    },
+    {
+      "name": "payments",
+      "use": "paged",
+      "request": {
+        "path": "/Payments"
+      },
+      "records": "Payments",
+      "primaryKey": "payment_id",
+      "columns": {
+        "payment_id": {
+          "type": "string",
+          "from": "PaymentID"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ xeroDate(record.Date) | date }}"
+        },
+        "amount": {
+          "type": "number",
+          "from": "Amount"
+        },
+        "currency_rate": {
+          "type": "number",
+          "from": "CurrencyRate"
+        },
+        "payment_type": {
+          "type": "string",
+          "from": "PaymentType"
+        },
+        "status": {
+          "type": "string",
+          "from": "Status"
+        },
+        "reference": {
+          "type": "string",
+          "from": "Reference"
+        },
+        "is_reconciled": {
+          "type": "boolean",
+          "from": "IsReconciled"
+        },
+        "invoice_id": {
+          "type": "string",
+          "from": "Invoice.InvoiceID"
+        },
+        "credit_note_id": {
+          "type": "string",
+          "from": "CreditNote.CreditNoteID"
+        },
+        "account_id": {
+          "type": "string",
+          "from": "Account.AccountID"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    },
+    {
+      "name": "bank_transactions",
+      "use": "paged",
+      "request": {
+        "path": "/BankTransactions"
+      },
+      "records": "BankTransactions",
+      "primaryKey": "bank_transaction_id",
+      "columns": {
+        "bank_transaction_id": {
+          "type": "string",
+          "from": "BankTransactionID"
+        },
+        "type": {
+          "type": "string",
+          "from": "Type"
+        },
+        "status": {
+          "type": "string",
+          "from": "Status"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "Contact.ContactID"
+        },
+        "bank_account_id": {
+          "type": "string",
+          "from": "BankAccount.AccountID"
+        },
+        "reference": {
+          "type": "string",
+          "from": "Reference"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ xeroDate(record.Date) | date }}"
+        },
+        "is_reconciled": {
+          "type": "boolean",
+          "from": "IsReconciled"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "CurrencyCode"
+        },
+        "sub_total": {
+          "type": "number",
+          "from": "SubTotal"
+        },
+        "total_tax": {
+          "type": "number",
+          "from": "TotalTax"
+        },
+        "total": {
+          "type": "number",
+          "from": "Total"
+        },
+        "line_items": {
+          "type": "json",
+          "from": "LineItems"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    },
+    {
+      "name": "accounts",
+      "request": {
+        "path": "/Accounts"
+      },
+      "records": "Accounts",
+      "primaryKey": "account_id",
+      "columns": {
+        "account_id": {
+          "type": "string",
+          "from": "AccountID"
+        },
+        "code": {
+          "type": "string",
+          "from": "Code"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "type": {
+          "type": "string",
+          "from": "Type"
+        },
+        "class": {
+          "type": "string",
+          "from": "Class"
+        },
+        "status": {
+          "type": "string",
+          "from": "Status"
+        },
+        "tax_type": {
+          "type": "string",
+          "from": "TaxType"
+        },
+        "description": {
+          "type": "string",
+          "from": "Description"
+        },
+        "bank_account_number": {
+          "type": "string",
+          "from": "BankAccountNumber"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "CurrencyCode"
+        },
+        "enable_payments": {
+          "type": "boolean",
+          "from": "EnablePaymentsToAccount"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    },
+    {
+      "name": "items",
+      "request": {
+        "path": "/Items"
+      },
+      "records": "Items",
+      "primaryKey": "item_id",
+      "columns": {
+        "item_id": {
+          "type": "string",
+          "from": "ItemID"
+        },
+        "code": {
+          "type": "string",
+          "from": "Code"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "description": {
+          "type": "string",
+          "from": "Description"
+        },
+        "is_sold": {
+          "type": "boolean",
+          "from": "IsSold"
+        },
+        "is_purchased": {
+          "type": "boolean",
+          "from": "IsPurchased"
+        },
+        "is_tracked": {
+          "type": "boolean",
+          "from": "IsTrackedAsInventory"
+        },
+        "quantity_on_hand": {
+          "type": "number",
+          "from": "QuantityOnHand"
+        },
+        "sales_unit_price": {
+          "type": "number",
+          "from": "SalesDetails.UnitPrice"
+        },
+        "purchase_unit_price": {
+          "type": "number",
+          "from": "PurchaseDetails.UnitPrice"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ xeroDate(record.UpdatedDateUTC) }}"
+        }
+      }
+    }
+  ]
+}

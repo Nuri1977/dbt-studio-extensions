@@ -1,0 +1,318 @@
+{
+  "inlet": 1,
+  "type": "source-monday",
+  "displayName": "monday.com",
+  "description": "Reads workspaces, users, boards, columns, groups, items and updates from monday.com.",
+  "icon": {
+    "badge": "MO",
+    "color": "#6161ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-monday",
+  "spec": {
+    "type": "object",
+    "title": "monday.com",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Your personal API token (your avatar → Developers → API token → Show). It reads what your monday.com user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "board_ids": {
+        "type": "string",
+        "title": "Boards",
+        "description": "Only these boards, by their number (in the board's address), separated by commas. Empty for every board you can see.",
+        "order": 1
+      },
+      "include_archived": {
+        "type": "boolean",
+        "title": "Archived boards",
+        "description": "Also read archived boards and their items.",
+        "default": false,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "board_ids": "{{ config.board_ids | replace(' ', '') | split(',') | compact }}",
+    "item_fields": "id name state created_at updated_at creator_id group { id title } column_values { id type text value }",
+    "board_fields": "id name description state type board_kind workspace_id board_folder_id items_count url updated_at owners { id } columns { id title type description archived settings_str } groups { id title color position archived deleted }"
+  },
+  "requester": {
+    "base": "https://api.monday.com",
+    "headers": {
+      "API-Version": "2026-10"
+    },
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "{{ config.api_token | trim }}"
+    },
+    "error": [
+      "{{ response.errors | map('message') | join('; ') }}",
+      "{{ response.error_message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/v2",
+      "json": {
+        "query": "query { me { name email } account { name slug } }"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "monday.com refused the API token: {{ error ?? 'Unauthorized' }}."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.errors and not response.data.me }}",
+        "message": "monday.com answered: {{ response.errors | map('message') | join('; ') }}."
+      }
+    ],
+    "success": "Signed in to monday.com as {{ response.data.me.name }}, in the {{ response.data.account.name }} account."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "templates": {
+    "boards": {
+      "request": {
+        "method": "POST",
+        "path": "/v2",
+        "json": {
+          "query": "{{ 'query ($page: Int!, $ids: [ID!]) { boards (limit: 100, page: $page, ids: $ids, state: ' + if(config.include_archived, 'all', 'active') + ') { ' + vars.board_fields + ' } }' }}",
+          "variables": {
+            "page": "{{ page.number }}",
+            "ids": "{{ vars.board_ids or null }}"
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "workspaces",
+      "request": {
+        "method": "POST",
+        "path": "/v2",
+        "json": {
+          "query": "query ($page: Int!) { workspaces (limit: 100, page: $page, state: all) { id name kind description state created_at } }",
+          "variables": {
+            "page": "{{ page.number }}"
+          }
+        }
+      },
+      "records": "{{ mondayData(response).workspaces }}",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "kind": "string",
+        "description": "string",
+        "state": "string",
+        "created_at": "timestamp"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "method": "POST",
+        "path": "/v2",
+        "json": {
+          "query": "query ($page: Int!) { users (limit: 100, page: $page) { id name email title kind status created_at last_activity time_zone_identifier } }",
+          "variables": {
+            "page": "{{ page.number }}"
+          }
+        }
+      },
+      "records": "{{ mondayData(response).users }}",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "title": "string",
+        "kind": "string",
+        "status": "string",
+        "time_zone": {
+          "type": "string",
+          "from": "time_zone_identifier"
+        },
+        "created_at": "timestamp",
+        "last_activity": "timestamp"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      }
+    },
+    {
+      "name": "boards",
+      "use": "boards",
+      "records": {
+        "path": "{{ mondayData(response).boards }}",
+        "where": "{{ record.state != 'deleted' and (record.type ?? 'board') == 'board' }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "state": "string",
+        "board_kind": "string",
+        "workspace_id": "string",
+        "folder_id": {
+          "type": "string",
+          "from": "board_folder_id"
+        },
+        "items_count": "integer",
+        "owner_ids": {
+          "type": "json",
+          "value": "{{ record.owners | map('id') }}"
+        },
+        "url": "string",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "columns",
+      "use": "boards",
+      "records": {
+        "path": "{{ mondayData(response).boards }}",
+        "each": "columns",
+        "where": "{{ parent.state != 'deleted' and (parent.type ?? 'board') == 'board' }}"
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ parent.id }}"
+        },
+        "id": "string",
+        "title": "string",
+        "type": "string",
+        "description": "string",
+        "archived": "boolean",
+        "settings": {
+          "type": "json",
+          "value": "{{ parseJson(record.settings_str) }}"
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "use": "boards",
+      "records": {
+        "path": "{{ mondayData(response).boards }}",
+        "each": "groups",
+        "where": "{{ parent.state != 'deleted' and (parent.type ?? 'board') == 'board' }}"
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ parent.id }}"
+        },
+        "id": "string",
+        "title": "string",
+        "color": "string",
+        "position": "string",
+        "archived": "boolean",
+        "deleted": "boolean"
+      }
+    },
+    {
+      "name": "items",
+      "slices": {
+        "type": "parent",
+        "stream": "boards"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v2",
+        "json": {
+          "query": "{{ if(page.token, 'query ($cursor: String!) { next_items_page (limit: 500, cursor: $cursor) { cursor items { ' + vars.item_fields + ' } } }', 'query ($board: [ID!]) { boards (ids: $board) { items_page (limit: 500) { cursor items { ' + vars.item_fields + ' } } } }') }}",
+          "variables": {
+            "cursor": "{{ page.token }}",
+            "board": "{{ [slice.parent.id] }}"
+          }
+        }
+      },
+      "records": "{{ mondayItems(response) }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.next_items_page.cursor ?? response.data.boards[0].items_page.cursor }}"
+      },
+      "columns": {
+        "id": "string",
+        "board_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "group_id": {
+          "type": "string",
+          "from": "group.id"
+        },
+        "group_title": {
+          "type": "string",
+          "from": "group.title"
+        },
+        "name": "string",
+        "state": "string",
+        "creator_id": "string",
+        "column_values": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "updates",
+      "request": {
+        "method": "POST",
+        "path": "/v2",
+        "json": {
+          "query": "query ($page: Int!) { updates (limit: 100, page: $page) { id item_id creator_id body text_body created_at updated_at } }",
+          "variables": {
+            "page": "{{ page.number }}"
+          }
+        }
+      },
+      "records": "{{ mondayData(response).updates }}",
+      "columns": {
+        "id": "string",
+        "item_id": "string",
+        "creator_id": "string",
+        "body": "string",
+        "text_body": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      }
+    }
+  ]
+}

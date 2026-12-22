@@ -37,6 +37,16 @@ This folder is the registry's section for Inlet, next to the database extensions
 | [Inlet source: Klaviyo](source-klaviyo) | `rosetta-studio.inlet-source-klaviyo` | `inlet/source-klaviyo` | Reads profiles, events, lists, segments, campaigns, flows and metrics of a Klaviyo account (a config file) |
 | [Inlet source: Asana](source-asana) | `rosetta-studio.inlet-source-asana` | `inlet/source-asana` | Reads workspaces, users, teams, projects, sections, tasks and tags from Asana (a config file) |
 | [Inlet source: QuickBooks Online](source-quickbooks) | `rosetta-studio.inlet-source-quickbooks` | `inlet/source-quickbooks` | Reads customers, vendors, items, accounts, invoices, payments, bills and purchases of a QuickBooks Online company (a config file, with hooks) |
+| [Inlet source: Slack](source-slack) | `rosetta-studio.inlet-source-slack` | `inlet/source-slack` | Reads users, channels, channel members and messages of a Slack workspace (a config file, with hooks) |
+| [Inlet source: Trello](source-trello) | `rosetta-studio.inlet-source-trello` | `inlet/source-trello` | Reads boards, lists, cards, checklists, labels, members and actions of your Trello boards (a config file) |
+| [Inlet source: monday.com](source-monday) | `rosetta-studio.inlet-source-monday` | `inlet/source-monday` | Reads workspaces, users, boards, columns, groups, items and updates of a monday.com account (a config file, with hooks) |
+| [Inlet source: ClickUp](source-clickup) | `rosetta-studio.inlet-source-clickup` | `inlet/source-clickup` | Reads workspaces, members, spaces, folders, lists and tasks of a ClickUp workspace (a config file) |
+| [Inlet source: Linear](source-linear) | `rosetta-studio.inlet-source-linear` | `inlet/source-linear` | Reads teams, users, workflow states, labels, projects, cycles, issues and comments of a Linear workspace (a config file, with hooks) |
+| [Inlet source: Typeform](source-typeform) | `rosetta-studio.inlet-source-typeform` | `inlet/source-typeform` | Reads workspaces, forms, form fields and responses of a Typeform account (a config file) |
+| [Inlet source: Zoom](source-zoom) | `rosetta-studio.inlet-source-zoom` | `inlet/source-zoom` | Reads users, groups, scheduled meetings and cloud recordings of a Zoom account (a config file, with hooks) |
+| [Inlet source: Xero](source-xero) | `rosetta-studio.inlet-source-xero` | `inlet/source-xero` | Reads contacts, invoices, credit notes, payments, bank transactions, accounts and items of a Xero organisation (a config file, with hooks) |
+| [Inlet source: Twilio](source-twilio) | `rosetta-studio.inlet-source-twilio` | `inlet/source-twilio` | Reads messages, calls, recordings, phone numbers and daily usage of a Twilio account (a config file) |
+| [Inlet source: SendGrid](source-sendgrid) | `rosetta-studio.inlet-source-sendgrid` | `inlet/source-sendgrid` | Reads contact lists, segments, single sends, templates, suppressions and daily email stats of a SendGrid account (a config file) |
 
 Each source is its own extension, so a user installs only the connectors they need, and a connector can be released on its own.
 
@@ -70,7 +80,7 @@ The destination built into the core writes through Studio's own connection layer
 
 ### As a config
 
-Most web API sources need no code: a `connector.json` says the form, the sign-in, and for each stream the request, where the records are, the columns, the paging and how to read only what changed, and the core's connector engine runs it. The Zendesk Support, Stripe, GitHub, Airtable, Freshdesk, Pipedrive, Mailchimp, Klaviyo and Asana sources are built this way; Notion, Intercom and QuickBooks Online add a few lines of code in hooks. [core/CONNECTORS.md](core/CONNECTORS.md) describes the format; `npm run new:inlet-source -- acme-crm "Acme CRM"` at the repository root starts a new one with its manifest, the `main.js` that registers the config, a test and its registry entry.
+Most web API sources need no code: a `connector.json` says the form, the sign-in, and for each stream the request, where the records are, the columns, the paging and how to read only what changed, and the core's connector engine runs it. The Zendesk Support, Stripe, GitHub, Airtable, Freshdesk, Pipedrive, Mailchimp, Klaviyo, Asana, Trello, ClickUp, Typeform, Twilio and SendGrid sources are built this way; Notion, Intercom, QuickBooks Online, Slack, monday.com, Linear, Zoom and Xero add a few lines of code in hooks. [core/CONNECTORS.md](core/CONNECTORS.md) describes the format; `npm run new:inlet-source -- acme-crm "Acme CRM"` at the repository root starts a new one with its manifest, the `main.js` that registers the config, a test and its registry entry.
 
 ### In code
 

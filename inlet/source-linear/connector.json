@@ -1,0 +1,535 @@
+{
+  "inlet": 1,
+  "type": "source-linear",
+  "displayName": "Linear",
+  "description": "Reads teams, users, workflow states, labels, projects, cycles, issues and comments from a Linear workspace.",
+  "icon": {
+    "badge": "LI",
+    "color": "#5e6ad2"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-linear",
+  "spec": {
+    "type": "object",
+    "title": "Linear",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A personal API key (Linear → Settings → Security & access → Personal API keys → New API key, with read access). It reads what your Linear user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Issues and comments changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "requester": {
+    "base": "https://api.linear.app",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "{{ config.api_key | trim }}"
+    },
+    "error": "{{ response.errors | map('message') | join('; ') }}"
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/graphql",
+      "json": {
+        "query": "query { viewer { name email } organization { name urlKey } }"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401
+        ],
+        "message": "Linear refused the API key: {{ error ?? 'Authentication required' }}."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.errors and not response.data.viewer }}",
+        "message": "Linear answered: {{ response.errors | map('message') | join('; ') }}."
+      }
+    ],
+    "success": "Signed in to the {{ response.data.organization.name }} workspace on Linear as {{ response.data.viewer.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "streams": [
+    {
+      "name": "teams",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { teams (first: 100, after: $after, includeArchived: true) { nodes { id key name description private timezone createdAt updatedAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).teams.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.teams.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.teams.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "key": "string",
+        "name": "string",
+        "description": "string",
+        "private": "boolean",
+        "timezone": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { users (first: 100, after: $after, includeDisabled: true) { nodes { id name displayName email active admin guest createdAt updatedAt lastSeen } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).users.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.users.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.users.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "email": "string",
+        "active": "boolean",
+        "admin": "boolean",
+        "guest": "boolean",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "last_seen": {
+          "type": "timestamp",
+          "from": "lastSeen"
+        }
+      }
+    },
+    {
+      "name": "workflow_states",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { workflowStates (first: 100, after: $after, includeArchived: true) { nodes { id name type color position team { id } createdAt updatedAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).workflowStates.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.workflowStates.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.workflowStates.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "team_id": {
+          "type": "string",
+          "from": "team.id"
+        },
+        "name": "string",
+        "type": "string",
+        "color": "string",
+        "position": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      }
+    },
+    {
+      "name": "labels",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { issueLabels (first: 100, after: $after, includeArchived: true) { nodes { id name color description isGroup team { id } parent { id } createdAt updatedAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).issueLabels.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.issueLabels.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.issueLabels.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "team_id": {
+          "type": "string",
+          "from": "team.id"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "name": "string",
+        "color": "string",
+        "description": "string",
+        "is_group": {
+          "type": "boolean",
+          "from": "isGroup"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      }
+    },
+    {
+      "name": "projects",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { projects (first: 100, after: $after, includeArchived: true) { nodes { id name description url status { name type } priority progress health startDate targetDate lead { id } teams { nodes { id } } createdAt updatedAt startedAt completedAt canceledAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).projects.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.projects.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.projects.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "status": {
+          "type": "string",
+          "from": "status.name"
+        },
+        "status_type": {
+          "type": "string",
+          "from": "status.type"
+        },
+        "priority": "integer",
+        "progress": "number",
+        "health": "string",
+        "lead_id": {
+          "type": "string",
+          "from": "lead.id"
+        },
+        "team_ids": {
+          "type": "json",
+          "value": "{{ record.teams.nodes | map('id') }}"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "target_date": {
+          "type": "date",
+          "from": "targetDate"
+        },
+        "url": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "started_at": {
+          "type": "timestamp",
+          "from": "startedAt"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        },
+        "canceled_at": {
+          "type": "timestamp",
+          "from": "canceledAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      }
+    },
+    {
+      "name": "cycles",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { cycles (first: 100, after: $after, includeArchived: true) { nodes { id number name team { id } startsAt endsAt completedAt progress createdAt updatedAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).cycles.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.cycles.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.cycles.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "team_id": {
+          "type": "string",
+          "from": "team.id"
+        },
+        "number": "integer",
+        "name": "string",
+        "progress": "number",
+        "starts_at": {
+          "type": "timestamp",
+          "from": "startsAt"
+        },
+        "ends_at": {
+          "type": "timestamp",
+          "from": "endsAt"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      }
+    },
+    {
+      "name": "issues",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String, $since: DateTimeOrDuration!) { issues (first: 100, after: $after, includeArchived: true, orderBy: updatedAt, filter: { updatedAt: { gte: $since } }) { nodes { id identifier number title description priority priorityLabel estimate url state { id name type } team { id } assignee { id } creator { id } project { id } cycle { id } parent { id } labels { nodes { name } } dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}",
+            "since": "{{ (start | iso) ?? '1970-01-01T00:00:00.000Z' }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).issues.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.issues.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.issues.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "identifier": "string",
+        "number": "integer",
+        "team_id": {
+          "type": "string",
+          "from": "team.id"
+        },
+        "title": "string",
+        "description": "string",
+        "state": {
+          "type": "string",
+          "from": "state.name"
+        },
+        "state_type": {
+          "type": "string",
+          "from": "state.type"
+        },
+        "priority": "integer",
+        "priority_label": {
+          "type": "string",
+          "from": "priorityLabel"
+        },
+        "estimate": "number",
+        "assignee_id": {
+          "type": "string",
+          "from": "assignee.id"
+        },
+        "creator_id": {
+          "type": "string",
+          "from": "creator.id"
+        },
+        "project_id": {
+          "type": "string",
+          "from": "project.id"
+        },
+        "cycle_id": {
+          "type": "string",
+          "from": "cycle.id"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "labels": {
+          "type": "json",
+          "value": "{{ record.labels.nodes | map('name') }}"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "url": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "started_at": {
+          "type": "timestamp",
+          "from": "startedAt"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        },
+        "canceled_at": {
+          "type": "timestamp",
+          "from": "canceledAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}"
+      }
+    },
+    {
+      "name": "comments",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String, $since: DateTimeOrDuration!) { comments (first: 100, after: $after, includeArchived: true, orderBy: updatedAt, filter: { updatedAt: { gte: $since } }) { nodes { id body url user { id } issue { id } parent { id } createdAt updatedAt editedAt archivedAt } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "after": "{{ page.token }}",
+            "since": "{{ (start | iso) ?? '1970-01-01T00:00:00.000Z' }}"
+          }
+        }
+      },
+      "records": "{{ linearData(response).comments.nodes }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.comments.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.comments.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "issue_id": {
+          "type": "string",
+          "from": "issue.id"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "user.id"
+        },
+        "body": "string",
+        "url": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "edited_at": {
+          "type": "timestamp",
+          "from": "editedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}"
+      }
+    }
+  ]
+}

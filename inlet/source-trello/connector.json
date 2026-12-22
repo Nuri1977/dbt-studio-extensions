@@ -1,0 +1,177 @@
+{
+  "inlet": 1,
+  "type": "source-trello",
+  "displayName": "Trello",
+  "description": "Reads boards, lists, cards, checklists, labels, members and actions from Trello.",
+  "icon": { "badge": "TR", "color": "#0c66e4" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-trello",
+  "spec": {
+    "type": "object",
+    "title": "Trello",
+    "required": ["api_key", "token"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The API key of a Power-Up you made in the Trello Power-Up admin portal (trello.com/power-ups/admin → your Power-Up → API key).",
+        "order": 0
+      },
+      "token": {
+        "type": "string",
+        "title": "Token",
+        "description": "A token made for that key with read access (the Token link next to the API key). It reads what your Trello user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "board_ids": {
+        "type": "string",
+        "title": "Boards",
+        "description": "Only these boards, by their ID (the 24 characters in the board's JSON, not the short link), separated by commas. Empty for every board you are a member of.",
+        "order": 2
+      },
+      "include_closed": {
+        "type": "boolean",
+        "title": "Closed boards",
+        "description": "Also read boards that are closed (archived).",
+        "default": false,
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Actions on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "board_ids": "{{ config.board_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://api.trello.com/1",
+    "auth": { "type": "header", "name": "Authorization", "value": "OAuth oauth_consumer_key=\"{{ config.api_key | trim }}\", oauth_token=\"{{ config.token | trim }}\"" }
+  },
+  "check": {
+    "request": { "path": "/members/me", "query": { "fields": "fullName,username" } },
+    "errors": [{ "status": [400, 401], "message": "Trello refused the API key and token: {{ error ?? 'unauthorized' }}." }],
+    "success": "Signed in to Trello as {{ response.fullName }} (@{{ response.username }})."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "paginate": { "type": "none" }
+  },
+  "streams": [
+    {
+      "name": "boards",
+      "request": { "path": "/members/me/boards", "query": { "filter": "{{ if(config.include_closed, 'all', 'open') }}", "fields": "name,desc,closed,idOrganization,url,shortUrl,dateLastActivity,dateClosed,prefs" } },
+      "records": { "path": "", "where": "{{ not vars.board_ids or record.id in vars.board_ids }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "desc": "string",
+        "closed": "boolean",
+        "workspace_id": { "type": "string", "from": "idOrganization" },
+        "url": "string",
+        "short_url": { "type": "string", "from": "shortUrl" },
+        "permission_level": { "type": "string", "from": "prefs.permissionLevel" },
+        "date_last_activity": { "type": "timestamp", "from": "dateLastActivity" },
+        "date_closed": { "type": "timestamp", "from": "dateClosed" }
+      }
+    },
+    {
+      "name": "lists",
+      "slices": { "type": "parent", "stream": "boards" },
+      "request": { "path": "/boards/{{ slice.parent.id }}/lists", "query": { "filter": "all", "fields": "name,closed,pos,idBoard,subscribed" } },
+      "columns": {
+        "id": "string",
+        "board_id": { "type": "string", "from": "idBoard" },
+        "name": "string",
+        "closed": "boolean",
+        "pos": "number"
+      }
+    },
+    {
+      "name": "cards",
+      "slices": { "type": "parent", "stream": "boards" },
+      "request": { "path": "/boards/{{ slice.parent.id }}/cards/all", "query": { "fields": "name,desc,closed,idBoard,idList,idMembers,idLabels,pos,due,dueComplete,start,url,shortUrl,dateLastActivity,badges,isTemplate" } },
+      "columns": {
+        "id": "string",
+        "board_id": { "type": "string", "from": "idBoard" },
+        "list_id": { "type": "string", "from": "idList" },
+        "name": "string",
+        "desc": "string",
+        "closed": "boolean",
+        "pos": "number",
+        "start": "timestamp",
+        "due": "timestamp",
+        "due_complete": { "type": "boolean", "from": "dueComplete" },
+        "member_ids": { "type": "json", "from": "idMembers" },
+        "label_ids": { "type": "json", "from": "idLabels" },
+        "comments": { "type": "integer", "from": "badges.comments" },
+        "attachments": { "type": "integer", "from": "badges.attachments" },
+        "check_items": { "type": "integer", "from": "badges.checkItems" },
+        "check_items_checked": { "type": "integer", "from": "badges.checkItemsChecked" },
+        "is_template": { "type": "boolean", "from": "isTemplate" },
+        "url": "string",
+        "date_last_activity": { "type": "timestamp", "from": "dateLastActivity" }
+      }
+    },
+    {
+      "name": "checklists",
+      "slices": { "type": "parent", "stream": "boards" },
+      "request": { "path": "/boards/{{ slice.parent.id }}/checklists", "query": { "fields": "name,idBoard,idCard,pos", "checkItem_fields": "name,state,pos,due,idMember" } },
+      "columns": {
+        "id": "string",
+        "board_id": { "type": "string", "from": "idBoard" },
+        "card_id": { "type": "string", "from": "idCard" },
+        "name": "string",
+        "pos": "number",
+        "check_items": { "type": "json", "from": "checkItems" }
+      }
+    },
+    {
+      "name": "labels",
+      "slices": { "type": "parent", "stream": "boards" },
+      "request": { "path": "/boards/{{ slice.parent.id }}/labels", "query": { "fields": "name,color,idBoard", "limit": 1000 } },
+      "columns": {
+        "id": "string",
+        "board_id": { "type": "string", "from": "idBoard" },
+        "name": "string",
+        "color": "string"
+      }
+    },
+    {
+      "name": "members",
+      "slices": { "type": "parent", "stream": "boards" },
+      "request": { "path": "/boards/{{ slice.parent.id }}/members", "query": { "fields": "fullName,username" } },
+      "primaryKey": ["board_id", "id"],
+      "columns": {
+        "board_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "id": "string",
+        "full_name": { "type": "string", "from": "fullName" },
+        "username": "string"
+      }
+    },
+    {
+      "name": "actions",
+      "slices": { "type": "parent", "stream": "boards" },
+      "request": { "path": "/boards/{{ slice.parent.id }}/actions", "query": { "limit": 1000, "since": "{{ start | iso }}", "before": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ page.lastRecord.id }}", "stop": "{{ page.count < 1000 }}" },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date }}" },
+      "columns": {
+        "id": "string",
+        "board_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "type": "string",
+        "date": "timestamp",
+        "member_creator_id": { "type": "string", "from": "idMemberCreator" },
+        "card_id": { "type": "string", "from": "data.card.id" },
+        "list_id": { "type": "string", "from": "data.list.id" },
+        "text": { "type": "string", "from": "data.text" },
+        "data": "json"
+      }
+    }
+  ]
+}

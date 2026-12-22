@@ -1,0 +1,145 @@
+{
+  "inlet": 1,
+  "type": "source-slack",
+  "displayName": "Slack",
+  "description": "Reads users, channels, channel members and messages from a Slack workspace.",
+  "icon": { "badge": "SL", "color": "#4a154b" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-slack",
+  "spec": {
+    "type": "object",
+    "title": "Slack",
+    "required": ["bot_token"],
+    "properties": {
+      "bot_token": {
+        "type": "string",
+        "title": "Bot token",
+        "description": "The Bot User OAuth Token (starts with xoxb-) of a Slack app installed in your workspace, with the scopes users:read, users:read.email, channels:read, channels:history (and groups:read, groups:history for private channels).",
+        "secret": true,
+        "order": 0
+      },
+      "channel_ids": {
+        "type": "string",
+        "title": "Channels",
+        "description": "Only these channels, by their ID (like C0123456789), separated by commas. Empty for every channel the app can see.",
+        "order": 1
+      },
+      "include_private": {
+        "type": "boolean",
+        "title": "Private channels",
+        "description": "Also read private channels the app has been added to.",
+        "default": false,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Messages sent on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of messages again, to pick up edits, reactions and new thread replies on recent messages.",
+        "default": 0,
+        "minimum": 0,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "channel_ids": "{{ config.channel_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://slack.com/api",
+    "auth": { "type": "bearer", "token": "{{ config.bot_token }}" },
+    "error": "{{ response.error }}"
+  },
+  "check": {
+    "request": { "path": "/auth.test" },
+    "fail": [{ "when": "{{ not response.ok }}", "message": "Slack refused the token: {{ response.error ?? 'unknown error' }}." }],
+    "success": "Signed in to the {{ response.team }} workspace as {{ response.user }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.response_metadata.next_cursor }}" },
+    "request": { "query": { "limit": 200, "cursor": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/users.list" },
+      "records": "{{ slackOk(response).members }}",
+      "columns": {
+        "id": "string",
+        "team_id": "string",
+        "name": "string",
+        "real_name": "string",
+        "display_name": { "type": "string", "from": "profile.display_name" },
+        "email": { "type": "string", "from": "profile.email" },
+        "title": { "type": "string", "from": "profile.title" },
+        "is_admin": "boolean",
+        "is_owner": "boolean",
+        "is_bot": "boolean",
+        "deleted": "boolean",
+        "tz": "string",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "channels",
+      "request": { "path": "/conversations.list", "query": { "types": "{{ if(config.include_private, 'public_channel,private_channel', 'public_channel') }}", "exclude_archived": false } },
+      "records": { "path": "{{ slackOk(response).channels }}", "where": "{{ not vars.channel_ids or record.id in vars.channel_ids }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_private": "boolean",
+        "is_archived": "boolean",
+        "is_general": "boolean",
+        "is_member": "boolean",
+        "num_members": "integer",
+        "creator": "string",
+        "topic": { "type": "string", "from": "topic.value" },
+        "purpose": { "type": "string", "from": "purpose.value" },
+        "created": "timestamp",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "channel_members",
+      "slices": { "type": "parent", "stream": "channels", "where": "{{ not record.is_archived }}" },
+      "request": { "path": "/conversations.members", "query": { "channel": "{{ slice.parent.id }}" } },
+      "records": "{{ slackOk(response).members }}",
+      "primaryKey": ["channel_id", "user_id"],
+      "columns": {
+        "channel_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "user_id": { "type": "string", "value": "{{ record }}" }
+      }
+    },
+    {
+      "name": "messages",
+      "slices": { "type": "parent", "stream": "channels", "where": "{{ record.is_member }}" },
+      "request": { "path": "/conversations.history", "query": { "channel": "{{ slice.parent.id }}", "oldest": "{{ start | unix }}", "inclusive": true } },
+      "records": "{{ slackOk(response).messages }}",
+      "primaryKey": ["channel_id", "ts"],
+      "incremental": { "cursor": "sent_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_days ?? 0 }}d" },
+      "columns": {
+        "channel_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "ts": "string",
+        "sent_at": { "type": "timestamp", "value": "{{ record.ts }}" },
+        "type": "string",
+        "subtype": "string",
+        "user": "string",
+        "bot_id": "string",
+        "text": "string",
+        "thread_ts": "string",
+        "reply_count": "integer",
+        "latest_reply": "string",
+        "edited_at": { "type": "timestamp", "from": "edited.ts" },
+        "reactions": "json",
+        "files": { "type": "json", "value": "{{ (record.files | map('id')) ?? null }}" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-sendgrid",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: SendGrid",
+  "description": "A SendGrid source for Rosetta Inlet: reads contact lists, segments, single sends, templates, suppressions and daily email stats of a SendGrid account, suppressions and stats incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

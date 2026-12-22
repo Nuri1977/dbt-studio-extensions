@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-trello",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Trello",
+  "description": "A Trello source for Rosetta Inlet: reads boards, lists, cards, checklists, labels, members and actions of your Trello boards, actions incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
