@@ -1,0 +1,290 @@
+{
+  "inlet": 1,
+  "type": "source-paypal",
+  "displayName": "PayPal",
+  "description": "Reads transactions, balances, disputes, invoices, catalog products, billing plans and subscriptions of a PayPal business account.",
+  "icon": { "badge": "PP", "color": "#003087" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-paypal",
+  "spec": {
+    "type": "object",
+    "title": "PayPal",
+    "required": ["client_id", "client_secret"],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From a REST API app in the PayPal Developer Dashboard (developer.paypal.com → Apps & Credentials → your app), with Transaction search turned on in the app's features.",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Secret",
+        "description": "The same app's secret (Apps & Credentials → your app → Secret key).",
+        "secret": true,
+        "order": 1
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "live reads your real account (api-m.paypal.com); sandbox reads a sandbox account (api-m.sandbox.paypal.com). The app's credentials must be from the same environment.",
+        "enum": ["live", "sandbox"],
+        "default": "live",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Transactions from this day on (YYYY-MM-DD). Empty for the last three years, which is as far back as PayPal's transaction search goes.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per request window",
+        "description": "Transactions are read in windows this long (PayPal allows at most 31 days, and at most 10,000 transactions, per search); the cursor is saved after each. Make it shorter for a very busy account.",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 31,
+        "order": 4
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads transactions this many hours before the saved cursor. PayPal says a transaction can take up to three hours to appear in the search.",
+        "default": 6,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "base": "{{ if(config.environment == 'sandbox', 'https://api-m.sandbox.paypal.com', 'https://api-m.paypal.com') }}",
+    "earliest": "{{ now | minus_days(1090) | date }}"
+  },
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "{{ vars.base }}/v1/oauth2/token",
+      "clientId": "{{ config.client_id | trim }}",
+      "clientSecret": "{{ config.client_secret | trim }}",
+      "sendAs": "basic"
+    },
+    "error": [
+      "{{ if(response.details[0].description, response.message + ' ' + response.details[0].description, null) }}",
+      "{{ response.message }}",
+      "{{ response.error_description }}",
+      "{{ response.name }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/v1/reporting/balances" },
+    "errors": [
+      { "status": [400, 401], "message": "PayPal refused the client ID and secret (they must be from the {{ config.environment }} environment): {{ error ?? 'check them' }}" },
+      { "status": 403, "message": "PayPal signed in, but the app may not read the account's transactions (turn on Transaction search in the app's features; it can take up to nine hours to apply): {{ error ?? 'not authorized' }}" }
+    ],
+    "success": "Signed in to PayPal ({{ config.environment }}), account {{ response.account_id }}, {{ response.balances | length }} balance currencies."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": { "query": { "page_size": 20, "page": "{{ page.number }}", "total_required": "true" } }
+  },
+  "streams": [
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/v1/reporting/transactions",
+        "query": {
+          "start_date": "{{ slice.start | iso }}",
+          "end_date": "{{ slice.end | iso }}",
+          "fields": "all",
+          "balance_affecting_records_only": "Y",
+          "page_size": 500,
+          "page": "{{ page.number }}",
+          "total_required": null
+        }
+      },
+      "records": "transaction_details",
+      "primaryKey": "transaction_id",
+      "dedupe": true,
+      "paginate": { "type": "page_number", "size": 500, "startAt": 1, "stop": "{{ page.number >= (response.total_pages ?? 0) }}", "maxPages": 20 },
+      "incremental": {
+        "cursor": "transaction_initiation_date",
+        "start": "{{ config.start_date or vars.earliest }}",
+        "floor": "{{ vars.earliest }}",
+        "lookback": "{{ config.lookback_hours }}h"
+      },
+      "slices": { "type": "time_windows", "from": "{{ max(start | iso, vars.earliest | iso) }}", "to": "{{ now }}", "step": "{{ config.window_days }}d" },
+      "columns": {
+        "transaction_id": { "type": "string", "from": "transaction_info.transaction_id" },
+        "account_number": { "type": "string", "value": "{{ response.account_number }}" },
+        "paypal_account_id": { "type": "string", "from": "transaction_info.paypal_account_id" },
+        "event_code": { "type": "string", "from": "transaction_info.transaction_event_code", "description": "PayPal's transaction event code, such as T0006 (checkout payment) or T1107 (refund)" },
+        "transaction_initiation_date": { "type": "timestamp", "from": "transaction_info.transaction_initiation_date" },
+        "transaction_updated_date": { "type": "timestamp", "from": "transaction_info.transaction_updated_date" },
+        "status": { "type": "string", "from": "transaction_info.transaction_status", "description": "D denied, P pending, S completed, V reversed" },
+        "currency": { "type": "string", "from": "transaction_info.transaction_amount.currency_code" },
+        "amount": { "type": "number", "from": "transaction_info.transaction_amount.value" },
+        "fee_amount": { "type": "number", "from": "transaction_info.fee_amount.value" },
+        "shipping_amount": { "type": "number", "from": "transaction_info.shipping_amount.value" },
+        "sales_tax_amount": { "type": "number", "from": "transaction_info.sales_tax_amount.value" },
+        "ending_balance": { "type": "number", "from": "transaction_info.ending_balance.value" },
+        "available_balance": { "type": "number", "from": "transaction_info.available_balance.value" },
+        "subject": { "type": "string", "from": "transaction_info.transaction_subject" },
+        "note": { "type": "string", "from": "transaction_info.transaction_note" },
+        "invoice_id": { "type": "string", "from": "transaction_info.invoice_id" },
+        "custom_field": { "type": "string", "from": "transaction_info.custom_field" },
+        "paypal_reference_id": { "type": "string", "from": "transaction_info.paypal_reference_id" },
+        "paypal_reference_id_type": { "type": "string", "from": "transaction_info.paypal_reference_id_type" },
+        "protection_eligibility": { "type": "string", "from": "transaction_info.protection_eligibility" },
+        "instrument_type": { "type": "string", "from": "transaction_info.instrument_type" },
+        "instrument_sub_type": { "type": "string", "from": "transaction_info.instrument_sub_type" },
+        "payer_account_id": { "type": "string", "from": "payer_info.account_id" },
+        "payer_email": { "type": "string", "from": "payer_info.email_address" },
+        "payer_name": { "type": "string", "value": "{{ record.payer_info.payer_name.full_name ?? record.payer_info.payer_name.alternate_full_name ?? (if(record.payer_info.payer_name.given_name, record.payer_info.payer_name.given_name + ' ' + (record.payer_info.payer_name.surname ?? ''), null) | trim) }}" },
+        "payer_country": { "type": "string", "from": "payer_info.country_code" },
+        "payer_status": { "type": "string", "from": "payer_info.payer_status" },
+        "store_id": { "type": "string", "from": "store_info.store_id" },
+        "terminal_id": { "type": "string", "from": "store_info.terminal_id" },
+        "shipping_info": "json",
+        "cart_info": "json",
+        "incentive_info": "json",
+        "auction_info": "json"
+      }
+    },
+    {
+      "name": "balances",
+      "request": { "path": "/v1/reporting/balances", "query": { "page_size": null, "page": null, "total_required": null } },
+      "records": "balances",
+      "primaryKey": "currency",
+      "paginate": { "type": "none" },
+      "columns": {
+        "currency": "string",
+        "account_id": { "type": "string", "value": "{{ response.account_id }}" },
+        "primary": "boolean",
+        "total_balance": { "type": "number", "from": "total_balance.value" },
+        "available_balance": { "type": "number", "from": "available_balance.value" },
+        "withheld_balance": { "type": "number", "from": "withheld_balance.value" },
+        "as_of_time": { "type": "timestamp", "value": "{{ response.as_of_time }}" },
+        "last_refresh_time": { "type": "timestamp", "value": "{{ response.last_refresh_time }}" }
+      }
+    },
+    {
+      "name": "disputes",
+      "request": {
+        "path": "/v1/customer/disputes",
+        "query": {
+          "update_time_after": "{{ slice.start | iso }}",
+          "update_time_before": "{{ slice.end | iso }}",
+          "page_size": 50,
+          "page": "{{ page.number }}",
+          "total_required": null
+        }
+      },
+      "records": "items",
+      "primaryKey": "dispute_id",
+      "dedupe": true,
+      "paginate": { "type": "page_number", "size": 50, "startAt": 1, "maxPages": 50 },
+      "incremental": { "cursor": "update_time", "start": "{{ config.start_date }}" },
+      "slices": { "type": "time_windows", "from": "{{ max(start | iso, now | minus_days(179)) }}", "to": "{{ now }}", "step": "30d" },
+      "columns": {
+        "dispute_id": "string",
+        "create_time": "timestamp",
+        "update_time": "timestamp",
+        "reason": "string",
+        "status": "string",
+        "dispute_state": "string",
+        "dispute_life_cycle_stage": "string",
+        "dispute_channel": "string",
+        "currency": { "type": "string", "from": "dispute_amount.currency_code" },
+        "amount": { "type": "number", "from": "dispute_amount.value" },
+        "buyer_response_due_date": "timestamp",
+        "seller_response_due_date": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "request": { "path": "/v2/invoicing/invoices", "query": { "page_size": 100 } },
+      "records": "items",
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1, "maxPages": 1000 },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "invoice_number": { "type": "string", "from": "detail.invoice_number" },
+        "reference": { "type": "string", "from": "detail.reference" },
+        "invoice_date": { "type": "date", "from": "detail.invoice_date" },
+        "due_date": { "type": "date", "from": "detail.payment_term.due_date" },
+        "term_type": { "type": "string", "from": "detail.payment_term.term_type" },
+        "currency": { "type": "string", "from": "detail.currency_code" },
+        "note": { "type": "string", "from": "detail.note" },
+        "memo": { "type": "string", "from": "detail.memo" },
+        "amount": { "type": "number", "from": "amount.value" },
+        "due_amount": { "type": "number", "from": "due_amount.value" },
+        "invoicer_email": { "type": "string", "from": "invoicer.email_address" },
+        "recipient_email": { "type": "string", "value": "{{ record.primary_recipients[0].billing_info.email_address }}" },
+        "primary_recipients": "json",
+        "create_time": { "type": "timestamp", "from": "detail.metadata.create_time" },
+        "last_update_time": { "type": "timestamp", "from": "detail.metadata.last_update_time" }
+      }
+    },
+    {
+      "name": "products",
+      "request": { "path": "/v1/catalogs/products" },
+      "records": "products",
+      "paginate": { "type": "page_number", "size": 20, "startAt": 1 },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "create_time": "timestamp"
+      }
+    },
+    {
+      "name": "plans",
+      "request": { "path": "/v1/billing/plans", "headers": { "Prefer": "return=representation" } },
+      "records": "plans",
+      "paginate": { "type": "page_number", "size": 20, "startAt": 1 },
+      "columns": {
+        "id": "string",
+        "product_id": "string",
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "usage_type": "string",
+        "quantity_supported": "boolean",
+        "billing_cycles": "json",
+        "payment_preferences": "json",
+        "taxes": "json",
+        "create_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": { "path": "/v1/billing/subscriptions", "query": { "total_required": null } },
+      "records": "subscriptions",
+      "paginate": { "type": "page_number", "size": 20, "startAt": 1 },
+      "columns": {
+        "id": "string",
+        "plan_id": "string",
+        "status": "string",
+        "status_update_time": "timestamp",
+        "start_time": "timestamp",
+        "quantity": "integer",
+        "custom_id": "string",
+        "plan_overridden": "boolean",
+        "subscriber_payer_id": { "type": "string", "from": "subscriber.payer_id" },
+        "subscriber_email": { "type": "string", "from": "subscriber.email_address" },
+        "next_billing_time": { "type": "timestamp", "from": "billing_info.next_billing_time" },
+        "last_payment_time": { "type": "timestamp", "from": "billing_info.last_payment.time" },
+        "last_payment_amount": { "type": "number", "from": "billing_info.last_payment.amount.value" },
+        "failed_payments_count": { "type": "integer", "from": "billing_info.failed_payments_count" },
+        "billing_info": "json",
+        "create_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    }
+  ]
+}

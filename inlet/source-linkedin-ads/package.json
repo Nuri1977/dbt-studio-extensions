@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-linkedin-ads",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: LinkedIn Ads",
+  "description": "A LinkedIn Ads source for Rosetta Inlet: reads ad accounts, campaign groups, campaigns, creatives and daily campaign and creative analytics (impressions, clicks, spend, conversions, leads, video views) of your LinkedIn ad accounts, analytics incremental by day with a lookback for late conversions.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

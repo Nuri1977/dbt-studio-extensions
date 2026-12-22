@@ -1,0 +1,552 @@
+{
+  "inlet": 1,
+  "type": "source-confluence",
+  "displayName": "Confluence",
+  "description": "Reads spaces, pages, blog posts, comments, attachments and labels from a Confluence Cloud site.",
+  "icon": {
+    "badge": "CF",
+    "color": "#1868db"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-confluence",
+  "spec": {
+    "type": "object",
+    "title": "Confluence",
+    "required": [
+      "site",
+      "email",
+      "api_token"
+    ],
+    "properties": {
+      "site": {
+        "type": "string",
+        "title": "Site",
+        "description": "Your Confluence Cloud address or its first part: rosetta or rosetta.atlassian.net.",
+        "examples": [
+          "rosetta.atlassian.net"
+        ],
+        "order": 0
+      },
+      "email": {
+        "type": "string",
+        "title": "Email",
+        "description": "The email of the Atlassian account the API token belongs to.",
+        "order": 1
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Made at id.atlassian.com → Security → API tokens (a token without scopes). It reads what that account can see in Confluence.",
+        "secret": true,
+        "order": 2
+      },
+      "include_body": {
+        "type": "boolean",
+        "title": "Page content",
+        "description": "Also read the content of pages, blog posts and comments (in Confluence storage format, an XHTML text). Makes the answers larger.",
+        "default": false,
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Pages, blog posts, comments and attachments changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "site": "{{ config.site | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.atlassian\\.net)?$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.site }}",
+      "message": "The site is your Confluence Cloud address, for example rosetta.atlassian.net."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.site }}.atlassian.net/wiki/api/v2",
+    "auth": {
+      "type": "basic",
+      "username": "{{ config.email | trim }}",
+      "password": "{{ config.api_token | trim }}"
+    },
+    "error": [
+      "{{ response.errors[0].detail or response.errors[0].title }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/spaces",
+      "query": {
+        "limit": 250
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Confluence refused the sign-in to {{ vars.site }}.atlassian.net: check the email and API token ({{ error ?? status }})."
+      },
+      {
+        "status": 404,
+        "message": "There is no Confluence Cloud site at {{ vars.site }}.atlassian.net."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ not response.results }}",
+        "message": "Signed in to {{ vars.site }}.atlassian.net as {{ config.email }}, but the account cannot see any space."
+      }
+    ],
+    "success": "Signed in to {{ vars.site }}.atlassian.net as {{ config.email }}: {{ response.results | length }}{{ if(response._links.next, ' or more', '') }} spaces to read."
+  },
+  "defaults": {
+    "records": "results",
+    "primaryKey": "id",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response._links.next }}"
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "limit": 250,
+          "sort": "-modified-date",
+          "body-format": "{{ if(config.include_body, 'storage', null) }}"
+        }
+      },
+      "records": {
+        "path": "results",
+        "where": "{{ not start or (record.version.createdAt | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next }}",
+        "stop": "{{ start and (response.results[-1].version.createdAt | unix) < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "last_modified_at",
+        "start": "{{ config.start_date }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "spaces",
+      "request": {
+        "path": "/spaces",
+        "query": {
+          "limit": 250,
+          "sort": "id",
+          "description-format": "plain"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "key": "string",
+        "name": "string",
+        "type": "string",
+        "status": "string",
+        "author_id": {
+          "type": "string",
+          "from": "authorId"
+        },
+        "space_owner_id": {
+          "type": "string",
+          "from": "spaceOwnerId"
+        },
+        "homepage_id": {
+          "type": "string",
+          "from": "homepageId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "description": {
+          "type": "string",
+          "from": "description.plain.value"
+        },
+        "url": {
+          "type": "string",
+          "value": "{{ if(record._links.webui, 'https://' + vars.site + '.atlassian.net/wiki' + record._links.webui, null) }}"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "changed",
+      "request": {
+        "path": "/pages",
+        "query": {
+          "status": "current,archived"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "title": "string",
+        "space_id": {
+          "type": "string",
+          "from": "spaceId"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parentId"
+        },
+        "parent_type": {
+          "type": "string",
+          "from": "parentType"
+        },
+        "position": {
+          "type": "integer",
+          "from": "position"
+        },
+        "author_id": {
+          "type": "string",
+          "from": "authorId"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "ownerId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "version_number": {
+          "type": "integer",
+          "from": "version.number"
+        },
+        "version_message": {
+          "type": "string",
+          "from": "version.message"
+        },
+        "version_minor_edit": {
+          "type": "boolean",
+          "from": "version.minorEdit"
+        },
+        "version_author_id": {
+          "type": "string",
+          "from": "version.authorId"
+        },
+        "last_modified_at": {
+          "type": "timestamp",
+          "from": "version.createdAt"
+        },
+        "body_storage": {
+          "type": "string",
+          "from": "body.storage.value"
+        },
+        "url": {
+          "type": "string",
+          "value": "{{ if(record._links.webui, 'https://' + vars.site + '.atlassian.net/wiki' + record._links.webui, null) }}"
+        }
+      }
+    },
+    {
+      "name": "blog_posts",
+      "use": "changed",
+      "request": {
+        "path": "/blogposts"
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "title": "string",
+        "space_id": {
+          "type": "string",
+          "from": "spaceId"
+        },
+        "author_id": {
+          "type": "string",
+          "from": "authorId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "version_number": {
+          "type": "integer",
+          "from": "version.number"
+        },
+        "version_message": {
+          "type": "string",
+          "from": "version.message"
+        },
+        "version_minor_edit": {
+          "type": "boolean",
+          "from": "version.minorEdit"
+        },
+        "version_author_id": {
+          "type": "string",
+          "from": "version.authorId"
+        },
+        "last_modified_at": {
+          "type": "timestamp",
+          "from": "version.createdAt"
+        },
+        "body_storage": {
+          "type": "string",
+          "from": "body.storage.value"
+        },
+        "url": {
+          "type": "string",
+          "value": "{{ if(record._links.webui, 'https://' + vars.site + '.atlassian.net/wiki' + record._links.webui, null) }}"
+        }
+      }
+    },
+    {
+      "name": "footer_comments",
+      "use": "changed",
+      "request": {
+        "path": "/footer-comments"
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "title": "string",
+        "page_id": {
+          "type": "string",
+          "from": "pageId"
+        },
+        "blog_post_id": {
+          "type": "string",
+          "from": "blogPostId"
+        },
+        "attachment_id": {
+          "type": "string",
+          "from": "attachmentId"
+        },
+        "parent_comment_id": {
+          "type": "string",
+          "from": "parentCommentId"
+        },
+        "version_number": {
+          "type": "integer",
+          "from": "version.number"
+        },
+        "version_message": {
+          "type": "string",
+          "from": "version.message"
+        },
+        "version_minor_edit": {
+          "type": "boolean",
+          "from": "version.minorEdit"
+        },
+        "version_author_id": {
+          "type": "string",
+          "from": "version.authorId"
+        },
+        "last_modified_at": {
+          "type": "timestamp",
+          "from": "version.createdAt"
+        },
+        "body_storage": {
+          "type": "string",
+          "from": "body.storage.value"
+        },
+        "url": {
+          "type": "string",
+          "value": "{{ if(record._links.webui, 'https://' + vars.site + '.atlassian.net/wiki' + record._links.webui, null) }}"
+        }
+      }
+    },
+    {
+      "name": "inline_comments",
+      "use": "changed",
+      "request": {
+        "path": "/inline-comments"
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "title": "string",
+        "page_id": {
+          "type": "string",
+          "from": "pageId"
+        },
+        "blog_post_id": {
+          "type": "string",
+          "from": "blogPostId"
+        },
+        "parent_comment_id": {
+          "type": "string",
+          "from": "parentCommentId"
+        },
+        "resolution_status": {
+          "type": "string",
+          "from": "resolutionStatus"
+        },
+        "inline_marker_ref": {
+          "type": "string",
+          "from": "properties.inlineMarkerRef"
+        },
+        "inline_original_selection": {
+          "type": "string",
+          "from": "properties.inlineOriginalSelection"
+        },
+        "version_number": {
+          "type": "integer",
+          "from": "version.number"
+        },
+        "version_message": {
+          "type": "string",
+          "from": "version.message"
+        },
+        "version_minor_edit": {
+          "type": "boolean",
+          "from": "version.minorEdit"
+        },
+        "version_author_id": {
+          "type": "string",
+          "from": "version.authorId"
+        },
+        "last_modified_at": {
+          "type": "timestamp",
+          "from": "version.createdAt"
+        },
+        "body_storage": {
+          "type": "string",
+          "from": "body.storage.value"
+        },
+        "url": {
+          "type": "string",
+          "value": "{{ if(record._links.webui, 'https://' + vars.site + '.atlassian.net/wiki' + record._links.webui, null) }}"
+        }
+      }
+    },
+    {
+      "name": "attachments",
+      "use": "changed",
+      "request": {
+        "path": "/attachments",
+        "query": {
+          "body-format": null
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "title": "string",
+        "page_id": {
+          "type": "string",
+          "from": "pageId"
+        },
+        "blog_post_id": {
+          "type": "string",
+          "from": "blogPostId"
+        },
+        "media_type": {
+          "type": "string",
+          "from": "mediaType"
+        },
+        "media_type_description": {
+          "type": "string",
+          "from": "mediaTypeDescription"
+        },
+        "comment": "string",
+        "file_id": {
+          "type": "string",
+          "from": "fileId"
+        },
+        "file_size": {
+          "type": "integer",
+          "from": "fileSize"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "version_number": {
+          "type": "integer",
+          "from": "version.number"
+        },
+        "version_message": {
+          "type": "string",
+          "from": "version.message"
+        },
+        "version_minor_edit": {
+          "type": "boolean",
+          "from": "version.minorEdit"
+        },
+        "version_author_id": {
+          "type": "string",
+          "from": "version.authorId"
+        },
+        "last_modified_at": {
+          "type": "timestamp",
+          "from": "version.createdAt"
+        },
+        "download_link": {
+          "type": "string",
+          "value": "{{ if(record.downloadLink, 'https://' + vars.site + '.atlassian.net/wiki' + record.downloadLink, null) }}"
+        },
+        "url": {
+          "type": "string",
+          "value": "{{ if(record.webuiLink, 'https://' + vars.site + '.atlassian.net/wiki' + record.webuiLink, null) }}"
+        }
+      }
+    },
+    {
+      "name": "labels",
+      "request": {
+        "path": "/labels",
+        "query": {
+          "limit": 250
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "prefix": "string"
+      }
+    },
+    {
+      "name": "page_labels",
+      "slices": {
+        "type": "parent",
+        "stream": "labels"
+      },
+      "request": {
+        "path": "/labels/{{ slice.parent.id }}/pages",
+        "query": {
+          "limit": 250
+        }
+      },
+      "primaryKey": [
+        "label_id",
+        "page_id"
+      ],
+      "columns": {
+        "label_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "label_name": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "page_id": {
+          "type": "string",
+          "from": "id"
+        },
+        "page_title": {
+          "type": "string",
+          "from": "title"
+        },
+        "space_id": {
+          "type": "string",
+          "from": "spaceId"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,314 @@
+{
+  "inlet": 1,
+  "type": "source-woocommerce",
+  "displayName": "WooCommerce",
+  "description": "Reads orders, order line items, products, product variations, product categories, customers, coupons and refunds from a WooCommerce store.",
+  "icon": { "badge": "WC", "color": "#7f54b3" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-woocommerce",
+  "spec": {
+    "type": "object",
+    "title": "WooCommerce",
+    "required": ["store_url", "consumer_key", "consumer_secret"],
+    "properties": {
+      "store_url": {
+        "type": "string",
+        "title": "Store address",
+        "description": "The https address of your WordPress site, with its folder if WordPress is in one: https://shop.example.com.",
+        "examples": ["https://shop.example.com"],
+        "order": 0
+      },
+      "consumer_key": {
+        "type": "string",
+        "title": "Consumer key",
+        "description": "WooCommerce → Settings → Advanced → REST API → Add key, with Read permission. Copy the consumer key.",
+        "secret": true,
+        "order": 1
+      },
+      "consumer_secret": {
+        "type": "string",
+        "title": "Consumer secret",
+        "description": "The consumer secret shown next to the key (WooCommerce shows it only once).",
+        "secret": true,
+        "order": 2
+      },
+      "auth_method": {
+        "type": "string",
+        "title": "Send the key as",
+        "description": "header (HTTP Basic, recommended). query only when your server drops the Authorization header (WooCommerce answers \"Consumer key is missing\"); the key and secret then go in the address over https.",
+        "enum": ["header", "query"],
+        "default": "header",
+        "order": 3
+      },
+      "customer_role": {
+        "type": "string",
+        "title": "Customer role",
+        "description": "Which WordPress users the customers stream reads: customer (WooCommerce's own role), or all users.",
+        "enum": ["customer", "subscriber", "all"],
+        "default": "customer",
+        "order": 4
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Orders, products, coupons and refunds changed on or after this day (YYYY-MM-DD, in UTC). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "store": "{{ config.store_url | trim | replace('/wp-json/wc/v3', '') | replace('/wp-json', '') | match('^(https://[^/?#\\s]+(/[^?#\\s]*[^/?#\\s])?)/*$', 1) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.store }}", "message": "Write the store address as https://shop.example.com (https only, with WordPress's folder if it is in one)." }
+  ],
+  "requester": {
+    "base": "{{ vars.store }}/wp-json/wc/v3",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.auth_method or 'header' }}",
+      "cases": {
+        "header": { "type": "basic", "username": "{{ config.consumer_key | trim }}", "password": "{{ config.consumer_secret | trim }}" },
+        "query": { "type": "hook", "name": "keyInQuery" }
+      }
+    },
+    "error": ["{{ response.message }}", "{{ response.code }}"]
+  },
+  "check": {
+    "request": { "path": "/orders", "query": { "per_page": 1, "_fields": "id" } },
+    "errors": [
+      { "status": [401, 403], "message": "WooCommerce at {{ vars.store }} refused the consumer key and secret: {{ (error ?? 'unauthorized') | match('^(.*?)\\.?$', 1) }}." },
+      { "status": 404, "message": "There is no WooCommerce REST API at {{ vars.store }}/wp-json/wc/v3: check the address, that WooCommerce is active, and that pretty permalinks are on (Settings → Permalinks)." }
+    ],
+    "fail": [{ "when": "{{ (response | type) != 'array' }}", "message": "{{ vars.store }} answered, but not as the WooCommerce REST API: check the address." }],
+    "success": "Connected to WooCommerce at {{ vars.store }}; {{ headers['x-wp-total'] ?? 'some' }} orders to read."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "request": { "query": { "per_page": 100, "page": "{{ page.number }}" } },
+    "paginate": { "type": "page_number", "size": 100, "stop": "{{ headers['x-wp-totalpages'] and page.number >= (headers['x-wp-totalpages'] | int) }}" }
+  },
+  "templates": {
+    "modified": {
+      "request": { "query": { "orderby": "modified", "order": "asc", "dates_are_gmt": true, "modified_after": "{{ start | iso | match('^(.{19})', 1) }}" } },
+      "incremental": { "cursor": "date_modified", "start": "{{ config.start_date }}", "lookback": "1s", "sorted": true }
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "use": "modified",
+      "request": { "path": "/orders", "query": { "status": "any" } },
+      "columns": {
+        "id": "integer",
+        "parent_id": "integer",
+        "number": "string",
+        "status": "string",
+        "created_via": "string",
+        "currency": "string",
+        "prices_include_tax": "boolean",
+        "total": { "type": "number", "value": "{{ record.total | number }}" },
+        "total_tax": { "type": "number", "value": "{{ record.total_tax | number }}" },
+        "discount_total": { "type": "number", "value": "{{ record.discount_total | number }}" },
+        "discount_tax": { "type": "number", "value": "{{ record.discount_tax | number }}" },
+        "shipping_total": { "type": "number", "value": "{{ record.shipping_total | number }}" },
+        "shipping_tax": { "type": "number", "value": "{{ record.shipping_tax | number }}" },
+        "cart_tax": { "type": "number", "value": "{{ record.cart_tax | number }}" },
+        "customer_id": "integer",
+        "customer_note": "string",
+        "billing_email": { "type": "string", "from": "billing.email" },
+        "billing_country": { "type": "string", "from": "billing.country" },
+        "billing_city": { "type": "string", "from": "billing.city" },
+        "billing_postcode": { "type": "string", "from": "billing.postcode" },
+        "shipping_country": { "type": "string", "from": "shipping.country" },
+        "billing": "json",
+        "shipping": "json",
+        "payment_method": "string",
+        "payment_method_title": "string",
+        "transaction_id": "string",
+        "line_item_count": { "type": "integer", "value": "{{ (record.line_items ?? []) | length }}" },
+        "shipping_lines": "json",
+        "tax_lines": "json",
+        "fee_lines": "json",
+        "coupon_codes": { "type": "json", "value": "{{ (record.coupon_lines ?? []) | map('code') }}" },
+        "refunds": "json",
+        "meta_data": "json",
+        "date_created": { "type": "timestamp", "value": "{{ if(record.date_created_gmt, record.date_created_gmt + 'Z', null) }}" },
+        "date_modified": { "type": "timestamp", "value": "{{ if(record.date_modified_gmt, record.date_modified_gmt + 'Z', null) }}" },
+        "date_paid": { "type": "timestamp", "value": "{{ if(record.date_paid_gmt, record.date_paid_gmt + 'Z', null) }}" },
+        "date_completed": { "type": "timestamp", "value": "{{ if(record.date_completed_gmt, record.date_completed_gmt + 'Z', null) }}" }
+      }
+    },
+    {
+      "name": "order_line_items",
+      "use": "modified",
+      "request": { "path": "/orders", "query": { "status": "any" } },
+      "records": { "path": "", "each": "line_items" },
+      "incremental": { "cursor": "order_date_modified" },
+      "columns": {
+        "id": "integer",
+        "order_id": { "type": "integer", "value": "{{ parent.id }}" },
+        "name": "string",
+        "product_id": "integer",
+        "variation_id": "integer",
+        "sku": "string",
+        "quantity": "number",
+        "price": { "type": "number", "value": "{{ record.price | number }}" },
+        "subtotal": { "type": "number", "value": "{{ record.subtotal | number }}" },
+        "subtotal_tax": { "type": "number", "value": "{{ record.subtotal_tax | number }}" },
+        "total": { "type": "number", "value": "{{ record.total | number }}" },
+        "total_tax": { "type": "number", "value": "{{ record.total_tax | number }}" },
+        "tax_class": "string",
+        "meta_data": "json",
+        "order_status": { "type": "string", "value": "{{ parent.status }}" },
+        "order_date_created": { "type": "timestamp", "value": "{{ if(parent.date_created_gmt, parent.date_created_gmt + 'Z', null) }}" },
+        "order_date_modified": { "type": "timestamp", "value": "{{ if(parent.date_modified_gmt, parent.date_modified_gmt + 'Z', null) }}" }
+      }
+    },
+    {
+      "name": "products",
+      "use": "modified",
+      "request": { "path": "/products", "query": { "status": "any" } },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "permalink": "string",
+        "type": "string",
+        "status": "string",
+        "featured": "boolean",
+        "catalog_visibility": "string",
+        "sku": "string",
+        "price": { "type": "number", "value": "{{ record.price | number }}" },
+        "regular_price": { "type": "number", "value": "{{ record.regular_price | number }}" },
+        "sale_price": { "type": "number", "value": "{{ record.sale_price | number }}" },
+        "on_sale": "boolean",
+        "virtual": "boolean",
+        "downloadable": "boolean",
+        "manage_stock": "boolean",
+        "stock_quantity": "integer",
+        "stock_status": "string",
+        "backorders": "string",
+        "total_sales": "integer",
+        "average_rating": { "type": "number", "value": "{{ record.average_rating | number }}" },
+        "rating_count": "integer",
+        "weight": "string",
+        "tax_status": "string",
+        "tax_class": "string",
+        "shipping_class": "string",
+        "parent_id": "integer",
+        "category_ids": { "type": "json", "value": "{{ (record.categories ?? []) | map('id') }}" },
+        "tags": { "type": "json", "value": "{{ (record.tags ?? []) | map('name') }}" },
+        "variation_ids": { "type": "json", "from": "variations" },
+        "attributes": "json",
+        "meta_data": "json",
+        "date_created": { "type": "timestamp", "value": "{{ if(record.date_created_gmt, record.date_created_gmt + 'Z', null) }}" },
+        "date_modified": { "type": "timestamp", "value": "{{ if(record.date_modified_gmt, record.date_modified_gmt + 'Z', null) }}" }
+      }
+    },
+    {
+      "name": "product_variations",
+      "use": "modified",
+      "slices": { "type": "parent", "stream": "products", "where": "{{ record.type == 'variable' }}" },
+      "request": { "path": "/products/{{ slice.parent.id }}/variations", "query": { "status": "any" } },
+      "columns": {
+        "id": "integer",
+        "product_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "sku": "string",
+        "status": "string",
+        "price": { "type": "number", "value": "{{ record.price | number }}" },
+        "regular_price": { "type": "number", "value": "{{ record.regular_price | number }}" },
+        "sale_price": { "type": "number", "value": "{{ record.sale_price | number }}" },
+        "on_sale": "boolean",
+        "manage_stock": "boolean",
+        "stock_quantity": "integer",
+        "stock_status": "string",
+        "weight": "string",
+        "attributes": "json",
+        "meta_data": "json",
+        "date_created": { "type": "timestamp", "value": "{{ if(record.date_created_gmt, record.date_created_gmt + 'Z', null) }}" },
+        "date_modified": { "type": "timestamp", "value": "{{ if(record.date_modified_gmt, record.date_modified_gmt + 'Z', null) }}" }
+      }
+    },
+    {
+      "name": "product_categories",
+      "request": { "path": "/products/categories", "query": { "orderby": "id", "order": "asc" } },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "parent": "integer",
+        "description": "string",
+        "display": "string",
+        "menu_order": "integer",
+        "count": "integer",
+        "image_src": { "type": "string", "from": "image.src" }
+      }
+    },
+    {
+      "name": "customers",
+      "request": { "path": "/customers", "query": { "orderby": "id", "order": "asc", "role": "{{ config.customer_role or 'customer' }}" } },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "username": "string",
+        "role": "string",
+        "is_paying_customer": "boolean",
+        "billing_country": { "type": "string", "from": "billing.country" },
+        "billing_city": { "type": "string", "from": "billing.city" },
+        "billing_company": { "type": "string", "from": "billing.company" },
+        "billing": "json",
+        "shipping": "json",
+        "meta_data": "json",
+        "date_created": { "type": "timestamp", "value": "{{ if(record.date_created_gmt, record.date_created_gmt + 'Z', null) }}" },
+        "date_modified": { "type": "timestamp", "value": "{{ if(record.date_modified_gmt, record.date_modified_gmt + 'Z', null) }}" }
+      }
+    },
+    {
+      "name": "coupons",
+      "use": "modified",
+      "request": { "path": "/coupons" },
+      "columns": {
+        "id": "integer",
+        "code": "string",
+        "amount": { "type": "number", "value": "{{ record.amount | number }}" },
+        "discount_type": "string",
+        "description": "string",
+        "usage_count": "integer",
+        "usage_limit": "integer",
+        "usage_limit_per_user": "integer",
+        "individual_use": "boolean",
+        "free_shipping": "boolean",
+        "exclude_sale_items": "boolean",
+        "minimum_amount": { "type": "number", "value": "{{ record.minimum_amount | number }}" },
+        "maximum_amount": { "type": "number", "value": "{{ record.maximum_amount | number }}" },
+        "product_ids": "json",
+        "product_categories": "json",
+        "email_restrictions": "json",
+        "date_expires": { "type": "timestamp", "value": "{{ if(record.date_expires_gmt, record.date_expires_gmt + 'Z', null) }}" },
+        "date_created": { "type": "timestamp", "value": "{{ if(record.date_created_gmt, record.date_created_gmt + 'Z', null) }}" },
+        "date_modified": { "type": "timestamp", "value": "{{ if(record.date_modified_gmt, record.date_modified_gmt + 'Z', null) }}" }
+      }
+    },
+    {
+      "name": "refunds",
+      "request": { "path": "/refunds", "query": { "orderby": "date", "order": "asc", "dates_are_gmt": true, "after": "{{ start | iso | match('^(.{19})', 1) }}" } },
+      "incremental": { "cursor": "date_created", "start": "{{ config.start_date }}", "lookback": "1d", "sorted": true },
+      "columns": {
+        "id": "integer",
+        "order_id": { "type": "integer", "from": "parent_id" },
+        "amount": { "type": "number", "value": "{{ record.amount | number }}" },
+        "reason": "string",
+        "refunded_by": "integer",
+        "refunded_payment": "boolean",
+        "line_items": "json",
+        "meta_data": "json",
+        "date_created": { "type": "timestamp", "value": "{{ if(record.date_created_gmt, record.date_created_gmt + 'Z', null) }}" }
+      }
+    }
+  ]
+}

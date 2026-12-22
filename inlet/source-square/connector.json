@@ -1,0 +1,362 @@
+{
+  "inlet": 1,
+  "type": "source-square",
+  "displayName": "Square",
+  "description": "Reads locations, payments, refunds, orders, customers, catalog, team members, invoices and inventory counts of a Square seller account.",
+  "icon": { "badge": "SQ", "color": "#1a1a1a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-square",
+  "spec": {
+    "type": "object",
+    "title": "Square",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A personal access token from the Square Developer Console (developer.squareup.com/apps → your application → Credentials → Production, or Sandbox, access token).",
+        "secret": true,
+        "order": 0
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production reads your real seller account (connect.squareup.com); sandbox reads a sandbox test account (connect.squareupsandbox.com). The token must be from the same environment.",
+        "enum": ["production", "sandbox"],
+        "default": "production",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Payments, refunds, orders and customers changed on or after this day, and payments and refunds created on or after it (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "The Square-Version sent with each request. Change it only to try a newer version.",
+        "default": "2026-11-18",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.environment == 'sandbox', 'https://connect.squareupsandbox.com', 'https://connect.squareup.com') }}",
+    "since": "{{ (config.start_date or '2010-01-01') | iso }}"
+  },
+  "requester": {
+    "base": "{{ vars.host }}/v2",
+    "headers": { "Square-Version": "{{ config.api_version or '2026-11-18' }}" },
+    "auth": { "type": "bearer", "token": "{{ config.access_token | trim }}" },
+    "error": [
+      "{{ if(response.errors[0].code, response.errors[0].code + ': ' + (response.errors[0].detail ?? response.errors[0].category), null) }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/locations" },
+    "errors": [
+      { "status": 401, "message": "Square refused the access token (it must be from the {{ config.environment }} environment): {{ error ?? 'unauthorized' }}" },
+      { "status": 403, "message": "Square signed in, but the token may not read the seller's locations: {{ error ?? 'forbidden' }}" }
+    ],
+    "success": "Signed in to Square ({{ config.environment }}); the seller has {{ response.locations | length }} locations."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "templates": {
+    "changed": {
+      "incremental": { "cursor": "updated_at", "start": "{{ vars.since }}", "lookback": "5m" },
+      "paginate": { "type": "token", "token": "{{ response.cursor }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "locations",
+      "request": { "path": "/locations" },
+      "records": "locations",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "business_name": "string",
+        "type": "string",
+        "status": "string",
+        "merchant_id": "string",
+        "country": "string",
+        "currency": "string",
+        "language_code": "string",
+        "timezone": "string",
+        "mcc": "string",
+        "website_url": "string",
+        "address": "json",
+        "capabilities": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "payments",
+      "use": "changed",
+      "slices": { "type": "parent", "stream": "locations" },
+      "request": {
+        "path": "/payments",
+        "query": {
+          "location_id": "{{ slice.parent.id }}",
+          "begin_time": "{{ vars.since }}",
+          "updated_at_begin_time": "{{ start | iso }}",
+          "sort_field": "UPDATED_AT",
+          "sort_order": "ASC",
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "records": "payments",
+      "columns": {
+        "id": "string",
+        "location_id": "string",
+        "order_id": "string",
+        "customer_id": "string",
+        "team_member_id": "string",
+        "status": "string",
+        "source_type": "string",
+        "currency": { "type": "string", "from": "amount_money.currency" },
+        "amount": { "type": "integer", "from": "amount_money.amount", "description": "In the currency's smallest unit (cents)" },
+        "tip_amount": { "type": "integer", "from": "tip_money.amount" },
+        "total_amount": { "type": "integer", "from": "total_money.amount" },
+        "approved_amount": { "type": "integer", "from": "approved_money.amount" },
+        "refunded_amount": { "type": "integer", "from": "refunded_money.amount" },
+        "app_fee_amount": { "type": "integer", "from": "app_fee_money.amount" },
+        "processing_fee": "json",
+        "card_brand": { "type": "string", "from": "card_details.card.card_brand" },
+        "card_last_4": { "type": "string", "from": "card_details.card.last_4" },
+        "card_status": { "type": "string", "from": "card_details.status" },
+        "entry_method": { "type": "string", "from": "card_details.entry_method" },
+        "delay_action": "string",
+        "receipt_number": "string",
+        "receipt_url": "string",
+        "reference_id": "string",
+        "note": "string",
+        "refund_ids": "json",
+        "buyer_email_address": "string",
+        "billing_address": "json",
+        "shipping_address": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "refunds",
+      "use": "changed",
+      "request": {
+        "path": "/refunds",
+        "query": {
+          "begin_time": "{{ vars.since }}",
+          "updated_at_begin_time": "{{ start | iso }}",
+          "sort_order": "ASC",
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "records": "refunds",
+      "columns": {
+        "id": "string",
+        "payment_id": "string",
+        "order_id": "string",
+        "location_id": "string",
+        "status": "string",
+        "currency": { "type": "string", "from": "amount_money.currency" },
+        "amount": { "type": "integer", "from": "amount_money.amount" },
+        "processing_fee": "json",
+        "reason": "string",
+        "destination_type": "string",
+        "team_member_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "orders",
+      "use": "changed",
+      "slices": { "type": "parent", "stream": "locations" },
+      "request": {
+        "method": "POST",
+        "path": "/orders/search",
+        "json": {
+          "location_ids": ["{{ slice.parent.id }}"],
+          "query": {
+            "filter": { "date_time_filter": { "updated_at": { "start_at": "{{ start | iso }}" } } },
+            "sort": { "sort_field": "UPDATED_AT", "sort_order": "ASC" }
+          },
+          "limit": 500,
+          "return_entries": false,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "records": "orders",
+      "columns": {
+        "id": "string",
+        "location_id": "string",
+        "reference_id": "string",
+        "customer_id": "string",
+        "state": "string",
+        "source_name": { "type": "string", "from": "source.name" },
+        "ticket_name": "string",
+        "version": "integer",
+        "currency": { "type": "string", "from": "total_money.currency" },
+        "total_amount": { "type": "integer", "from": "total_money.amount" },
+        "total_tax_amount": { "type": "integer", "from": "total_tax_money.amount" },
+        "total_discount_amount": { "type": "integer", "from": "total_discount_money.amount" },
+        "total_tip_amount": { "type": "integer", "from": "total_tip_money.amount" },
+        "total_service_charge_amount": { "type": "integer", "from": "total_service_charge_money.amount" },
+        "line_items": "json",
+        "taxes": "json",
+        "discounts": "json",
+        "fulfillments": "json",
+        "tenders": "json",
+        "refunds": "json",
+        "returns": "json",
+        "net_amounts": "json",
+        "metadata": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "closed_at": "timestamp"
+      }
+    },
+    {
+      "name": "customers",
+      "use": "changed",
+      "request": {
+        "method": "POST",
+        "path": "/customers/search",
+        "json": {
+          "limit": 100,
+          "query": {
+            "filter": { "updated_at": { "start_at": "{{ start | iso }}" } },
+            "sort": { "field": "CREATED_AT", "order": "ASC" }
+          },
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "records": "customers",
+      "columns": {
+        "id": "string",
+        "given_name": "string",
+        "family_name": "string",
+        "company_name": "string",
+        "nickname": "string",
+        "email_address": "string",
+        "phone_number": "string",
+        "reference_id": "string",
+        "note": "string",
+        "birthday": "string",
+        "creation_source": "string",
+        "version": "integer",
+        "address": "json",
+        "preferences": "json",
+        "group_ids": "json",
+        "segment_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "catalog_objects",
+      "use": "changed",
+      "request": {
+        "method": "POST",
+        "path": "/catalog/search",
+        "json": {
+          "object_types": ["ITEM", "ITEM_VARIATION", "CATEGORY", "MODIFIER_LIST", "MODIFIER", "TAX", "DISCOUNT"],
+          "include_deleted_objects": true,
+          "begin_time": "{{ start | iso }}",
+          "limit": 1000,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "records": "objects",
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "name": { "type": "string", "value": "{{ record[(record.type | lower) + '_data'].name }}" },
+        "version": "integer",
+        "is_deleted": "boolean",
+        "present_at_all_locations": "boolean",
+        "present_at_location_ids": "json",
+        "absent_at_location_ids": "json",
+        "data": { "type": "json", "value": "{{ record[(record.type | lower) + '_data'] }}", "description": "The object's type-specific data, such as item_data for an ITEM" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "team_members",
+      "request": { "method": "POST", "path": "/team-members/search", "json": { "limit": 200, "cursor": "{{ page.token }}" } },
+      "records": "team_members",
+      "paginate": { "type": "token", "token": "{{ response.cursor }}" },
+      "columns": {
+        "id": "string",
+        "reference_id": "string",
+        "is_owner": "boolean",
+        "status": "string",
+        "given_name": "string",
+        "family_name": "string",
+        "email_address": "string",
+        "phone_number": "string",
+        "assigned_locations": "json",
+        "wage_setting": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "slices": { "type": "parent", "stream": "locations" },
+      "request": { "path": "/invoices", "query": { "location_id": "{{ slice.parent.id }}", "limit": 200, "cursor": "{{ page.token }}" } },
+      "records": "invoices",
+      "paginate": { "type": "token", "token": "{{ response.cursor }}" },
+      "columns": {
+        "id": "string",
+        "version": "integer",
+        "location_id": "string",
+        "order_id": "string",
+        "invoice_number": "string",
+        "title": "string",
+        "description": "string",
+        "status": "string",
+        "delivery_method": "string",
+        "timezone": "string",
+        "customer_id": { "type": "string", "from": "primary_recipient.customer_id" },
+        "recipient_email": { "type": "string", "from": "primary_recipient.email_address" },
+        "currency": { "type": "string", "from": "next_payment_amount_money.currency" },
+        "next_payment_amount": { "type": "integer", "from": "next_payment_amount_money.amount" },
+        "payment_requests": "json",
+        "accepted_payment_methods": "json",
+        "custom_fields": "json",
+        "public_url": "string",
+        "sale_or_service_date": "date",
+        "scheduled_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "inventory_counts",
+      "request": { "method": "POST", "path": "/inventory/counts/batch-retrieve", "json": { "updated_after": "{{ start | iso }}", "limit": 1000, "cursor": "{{ page.token }}" } },
+      "records": "counts",
+      "paginate": { "type": "token", "token": "{{ response.cursor }}" },
+      "primaryKey": ["catalog_object_id", "location_id", "state"],
+      "incremental": { "cursor": "calculated_at", "start": "1970-01-01T00:00:00Z", "lookback": "5m" },
+      "columns": {
+        "catalog_object_id": "string",
+        "catalog_object_type": "string",
+        "state": "string",
+        "location_id": "string",
+        "quantity": "number",
+        "calculated_at": "timestamp",
+        "is_estimated": "boolean"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-gitlab",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: GitLab",
+  "description": "A GitLab source for Rosetta Inlet: reads projects, groups, issues, merge requests, pipelines, commits, releases, milestones and project members from GitLab.com or a self-managed GitLab, issues, merge requests, pipelines and commits incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
