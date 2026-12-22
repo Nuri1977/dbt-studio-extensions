@@ -1,0 +1,46 @@
+name: Release
+
+# Push a version tag (for example v2026.12.22-beta.1) to publish a GitHub
+# pre-release with every extension as an install zip. Releases are always
+# marked as pre-releases (beta), never as the latest full release. Run it by hand (Actions → Release →
+# Run workflow) to build the zips as a download without making a release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm run validate
+      - run: npm test
+      - run: node scripts/pack-all.mjs release-zips
+      - name: Keep the zips as a download (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-zips
+          path: release-zips/*.zip
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" release-zips/*.zip \
+            --title "Extensions $TAG (pre-release)" \
+            --prerelease \
+            --latest=false \
+            --notes "Pre-release (beta). Install zips for every extension in this repository at $TAG. In dbt Studio: Settings → Extensions → Install from file. Inlet sources need Rosetta Inlet (dbt-studio.inlet) installed first." \
+            --verify-tag

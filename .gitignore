@@ -5,3 +5,4 @@ __pycache__/
 scripts/live/neon-tls/
 scripts/live/cloudpostgres/certs/
 scripts/live/cloudmysql/certs/
+release-zips/
