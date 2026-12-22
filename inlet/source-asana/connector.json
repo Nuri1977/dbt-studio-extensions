@@ -1,0 +1,171 @@
+{
+  "inlet": 1,
+  "type": "source-asana",
+  "displayName": "Asana",
+  "description": "Reads workspaces, users, teams, projects, sections, tasks and tags from Asana.",
+  "icon": { "badge": "AS", "color": "#f06a6a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-asana",
+  "spec": {
+    "type": "object",
+    "title": "Asana",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "From the Asana developer console (app.asana.com/0/my-apps → Create new token). It reads what your Asana user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "workspace_ids": {
+        "type": "string",
+        "title": "Workspaces",
+        "description": "Only these workspaces, by their number (gid), separated by commas. Empty for every workspace you belong to.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Tasks changed on or after this day (YYYY-MM-DD). Empty for all tasks.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "workspace_ids": "{{ config.workspace_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://app.asana.com/api/1.0",
+    "auth": { "type": "bearer", "token": "{{ config.access_token }}" },
+    "error": "{{ response.errors | map('message') | join('; ') }}"
+  },
+  "check": {
+    "request": { "path": "/users/me", "query": { "opt_fields": "name,email,workspaces.name" } },
+    "errors": [{ "status": 401, "message": "Asana refused the token: {{ error ?? 'Not Authorized' }}." }],
+    "success": "Signed in to Asana as {{ response.data.name }}, in {{ response.data.workspaces | length }} {{ if((response.data.workspaces | length) == 1, 'workspace', 'workspaces') }}."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "gid",
+    "paginate": { "type": "token", "token": "{{ response.next_page.offset }}" },
+    "request": { "query": { "limit": 100, "offset": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "workspaces",
+      "request": { "path": "/workspaces", "query": { "opt_fields": "name,is_organization,email_domains" } },
+      "records": { "path": "data", "where": "{{ not vars.workspace_ids or record.gid in vars.workspace_ids }}" },
+      "columns": {
+        "gid": "string",
+        "name": "string",
+        "is_organization": "boolean",
+        "email_domains": "json"
+      }
+    },
+    {
+      "name": "users",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/users", "query": { "workspace": "{{ slice.parent.gid }}", "opt_fields": "name,email" } },
+      "primaryKey": ["workspace_gid", "gid"],
+      "columns": {
+        "gid": "string",
+        "workspace_gid": { "type": "string", "value": "{{ slice.parent.gid }}" },
+        "name": "string",
+        "email": "string"
+      }
+    },
+    {
+      "name": "teams",
+      "slices": { "type": "parent", "stream": "workspaces", "where": "{{ record.is_organization }}" },
+      "request": { "path": "/organizations/{{ slice.parent.gid }}/teams", "query": { "opt_fields": "name,description,permalink_url,visibility" } },
+      "columns": {
+        "gid": "string",
+        "workspace_gid": { "type": "string", "value": "{{ slice.parent.gid }}" },
+        "name": "string",
+        "description": "string",
+        "visibility": "string",
+        "permalink_url": "string"
+      }
+    },
+    {
+      "name": "projects",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/projects", "query": { "workspace": "{{ slice.parent.gid }}", "opt_fields": "name,archived,color,notes,owner,team,public,privacy_setting,default_view,permalink_url,start_on,due_on,current_status_update.title,current_status_update.status_type,created_at,modified_at" } },
+      "columns": {
+        "gid": "string",
+        "workspace_gid": { "type": "string", "value": "{{ slice.parent.gid }}" },
+        "name": "string",
+        "archived": "boolean",
+        "color": "string",
+        "notes": "string",
+        "owner_gid": { "type": "string", "from": "owner.gid" },
+        "team_gid": { "type": "string", "from": "team.gid" },
+        "privacy_setting": "string",
+        "default_view": "string",
+        "status": { "type": "string", "from": "current_status_update.status_type" },
+        "status_title": { "type": "string", "from": "current_status_update.title" },
+        "permalink_url": "string",
+        "start_on": "date",
+        "due_on": "date",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "sections",
+      "slices": { "type": "parent", "stream": "projects" },
+      "request": { "path": "/projects/{{ slice.parent.gid }}/sections", "query": { "opt_fields": "name,created_at" } },
+      "columns": {
+        "gid": "string",
+        "project_gid": { "type": "string", "value": "{{ slice.parent.gid }}" },
+        "name": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "slices": { "type": "parent", "stream": "projects" },
+      "request": { "path": "/tasks", "query": { "project": "{{ slice.parent.gid }}", "modified_since": "{{ start | iso }}", "opt_fields": "name,resource_subtype,completed,completed_at,assignee.name,notes,parent,num_subtasks,due_on,due_at,start_on,tags.name,memberships.section.name,custom_fields.name,custom_fields.display_value,permalink_url,created_at,modified_at" } },
+      "primaryKey": ["project_gid", "gid"],
+      "incremental": { "cursor": "modified_at", "start": "{{ config.start_date }}" },
+      "columns": {
+        "gid": "string",
+        "project_gid": { "type": "string", "value": "{{ slice.parent.gid }}" },
+        "name": "string",
+        "resource_subtype": "string",
+        "completed": "boolean",
+        "completed_at": "timestamp",
+        "assignee_gid": { "type": "string", "from": "assignee.gid" },
+        "assignee_name": { "type": "string", "from": "assignee.name" },
+        "notes": "string",
+        "parent_gid": { "type": "string", "from": "parent.gid" },
+        "num_subtasks": "integer",
+        "section": { "type": "string", "value": "{{ (record.memberships | map('section') | map('name') | compact | first) ?? null }}" },
+        "tags": { "type": "json", "value": "{{ record.tags | map('name') }}" },
+        "custom_fields": "json",
+        "permalink_url": "string",
+        "start_on": "date",
+        "due_on": "date",
+        "due_at": "timestamp",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/workspaces/{{ slice.parent.gid }}/tags", "query": { "opt_fields": "name,color,notes,permalink_url,created_at" } },
+      "columns": {
+        "gid": "string",
+        "workspace_gid": { "type": "string", "value": "{{ slice.parent.gid }}" },
+        "name": "string",
+        "color": "string",
+        "notes": "string",
+        "permalink_url": "string",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

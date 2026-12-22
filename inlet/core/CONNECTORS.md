@@ -1,6 +1,6 @@
 # Writing an Inlet source as a config
 
-Most web APIs are read the same way: sign in, send a request, find the list of records in the answer, ask for the next page, and next time ask only for what changed. The Inlet core has a **connector engine** that does all of that from a config file, so a source for such an API is one `connector.json` and no code. The Zendesk Support and Stripe sources are built this way.
+Most web APIs are read the same way: sign in, send a request, find the list of records in the answer, ask for the next page, and next time ask only for what changed. The Inlet core has a **connector engine** that does all of that from a config file, so a source for such an API is one `connector.json` and no code. The Zendesk Support, Stripe, GitHub, Airtable, Freshdesk, Pipedrive, Mailchimp, Klaviyo and Asana sources are built this way. Notion and Intercom use a template hook to build a search body, and QuickBooks Online an auth hook that keeps a refresh token that the provider replaces.
 
 The format was designed for Inlet. It is JSON, so it needs no parser beyond Node's own, and it never runs JavaScript: values that depend on the settings or on an answer are small templates in `{{ }}`. When an API does something the format cannot say, a connector adds code in named [hooks](#hooks), and a connector that is mostly code can still use the kit directly (see [../README.md](../README.md#writing-a-source-connector)).
 

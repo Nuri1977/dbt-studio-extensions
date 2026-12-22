@@ -1,0 +1,792 @@
+{
+  "inlet": 1,
+  "type": "source-quickbooks",
+  "displayName": "QuickBooks Online",
+  "description": "Reads customers, vendors, items, accounts, invoices, payments, bills and purchases from a QuickBooks Online company.",
+  "icon": {
+    "badge": "QB",
+    "color": "#2ca01c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-quickbooks",
+  "spec": {
+    "type": "object",
+    "title": "QuickBooks Online",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token",
+      "realm_id"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From your app on developer.intuit.com → Keys and credentials, with the com.intuit.quickbooks.accounting scope.",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "From connecting the app to the company (for example in Intuit's OAuth 2.0 Playground). Intuit replaces it about once a day; Inlet keeps the newest one in Studio's keystore, so this field does not need to change.",
+        "secret": true,
+        "order": 2
+      },
+      "realm_id": {
+        "type": "string",
+        "title": "Company ID",
+        "description": "The realm ID of the company, shown with the refresh token, or in QuickBooks under Settings → Account and settings → Billing & subscription.",
+        "pattern": "^\\s*\\d+\\s*$",
+        "order": 3
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production for a real company, sandbox for a developer sandbox company.",
+        "enum": [
+          "production",
+          "sandbox"
+        ],
+        "default": "production",
+        "order": 4
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Records changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      },
+      "minor_version": {
+        "type": "integer",
+        "title": "Minor version",
+        "description": "Sent as minorversion. Intuit accepts 75 or later.",
+        "default": 75,
+        "minimum": 75,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "realm": "{{ config.realm_id | string | trim }}",
+    "host": "{{ if(config.environment == 'sandbox', 'sandbox-quickbooks.api.intuit.com', 'quickbooks.api.intuit.com') }}"
+  },
+  "requester": {
+    "base": "https://{{ vars.host }}/v3/company/{{ vars.realm }}",
+    "headers": {
+      "accept": "application/json"
+    },
+    "auth": {
+      "type": "hook",
+      "name": "quickbooksAuth"
+    },
+    "error": [
+      "{{ response.Fault.Error[0].Detail ?? response.Fault.Error[0].Message }}",
+      "{{ response.fault.error[0].detail ?? response.fault.error[0].message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/companyinfo/{{ vars.realm }}",
+      "query": {
+        "minorversion": "{{ config.minor_version or 75 }}"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "QuickBooks refused the access to company {{ vars.realm }}: {{ error ?? 'authentication failed' }}."
+      }
+    ],
+    "success": "Connected to {{ response.CompanyInfo.CompanyName }} ({{ if(config.environment == 'sandbox', 'sandbox', 'production') }}, company {{ vars.realm }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": {
+      "path": "/query",
+      "query": {
+        "minorversion": "{{ config.minor_version or 75 }}"
+      }
+    }
+  },
+  "templates": {
+    "query": {
+      "paginate": {
+        "type": "offset",
+        "size": 1000
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}",
+        "sorted": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Customer where Active in (true, false) and MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Customer",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "DisplayName"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "CompanyName"
+        },
+        "given_name": {
+          "type": "string",
+          "from": "GivenName"
+        },
+        "family_name": {
+          "type": "string",
+          "from": "FamilyName"
+        },
+        "email": {
+          "type": "string",
+          "from": "PrimaryEmailAddr.Address"
+        },
+        "phone": {
+          "type": "string",
+          "from": "PrimaryPhone.FreeFormNumber"
+        },
+        "active": {
+          "type": "boolean",
+          "from": "Active"
+        },
+        "balance": {
+          "type": "number",
+          "from": "Balance"
+        },
+        "balance_with_jobs": {
+          "type": "number",
+          "from": "BalanceWithJobs"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "taxable": {
+          "type": "boolean",
+          "from": "Taxable"
+        },
+        "is_job": {
+          "type": "boolean",
+          "from": "Job"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "ParentRef.value"
+        },
+        "notes": {
+          "type": "string",
+          "from": "Notes"
+        },
+        "bill_addr": {
+          "type": "json",
+          "from": "BillAddr"
+        },
+        "ship_addr": {
+          "type": "json",
+          "from": "ShipAddr"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "vendors",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Vendor where Active in (true, false) and MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Vendor",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "DisplayName"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "CompanyName"
+        },
+        "email": {
+          "type": "string",
+          "from": "PrimaryEmailAddr.Address"
+        },
+        "phone": {
+          "type": "string",
+          "from": "PrimaryPhone.FreeFormNumber"
+        },
+        "active": {
+          "type": "boolean",
+          "from": "Active"
+        },
+        "balance": {
+          "type": "number",
+          "from": "Balance"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "vendor_1099": {
+          "type": "boolean",
+          "from": "Vendor1099"
+        },
+        "account_number": {
+          "type": "string",
+          "from": "AcctNum"
+        },
+        "bill_addr": {
+          "type": "json",
+          "from": "BillAddr"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "items",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Item where Active in (true, false) and MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Item",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "fully_qualified_name": {
+          "type": "string",
+          "from": "FullyQualifiedName"
+        },
+        "sku": {
+          "type": "string",
+          "from": "Sku"
+        },
+        "type": {
+          "type": "string",
+          "from": "Type"
+        },
+        "active": {
+          "type": "boolean",
+          "from": "Active"
+        },
+        "description": {
+          "type": "string",
+          "from": "Description"
+        },
+        "unit_price": {
+          "type": "number",
+          "from": "UnitPrice"
+        },
+        "purchase_cost": {
+          "type": "number",
+          "from": "PurchaseCost"
+        },
+        "track_qty_on_hand": {
+          "type": "boolean",
+          "from": "TrackQtyOnHand"
+        },
+        "qty_on_hand": {
+          "type": "number",
+          "from": "QtyOnHand"
+        },
+        "taxable": {
+          "type": "boolean",
+          "from": "Taxable"
+        },
+        "income_account_id": {
+          "type": "string",
+          "from": "IncomeAccountRef.value"
+        },
+        "expense_account_id": {
+          "type": "string",
+          "from": "ExpenseAccountRef.value"
+        },
+        "asset_account_id": {
+          "type": "string",
+          "from": "AssetAccountRef.value"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Account where Active in (true, false) and MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Account",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "fully_qualified_name": {
+          "type": "string",
+          "from": "FullyQualifiedName"
+        },
+        "account_type": {
+          "type": "string",
+          "from": "AccountType"
+        },
+        "account_sub_type": {
+          "type": "string",
+          "from": "AccountSubType"
+        },
+        "classification": {
+          "type": "string",
+          "from": "Classification"
+        },
+        "account_number": {
+          "type": "string",
+          "from": "AcctNum"
+        },
+        "current_balance": {
+          "type": "number",
+          "from": "CurrentBalance"
+        },
+        "current_balance_with_sub_accounts": {
+          "type": "number",
+          "from": "CurrentBalanceWithSubAccounts"
+        },
+        "active": {
+          "type": "boolean",
+          "from": "Active"
+        },
+        "sub_account": {
+          "type": "boolean",
+          "from": "SubAccount"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "ParentRef.value"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "invoices",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Invoice where MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Invoice",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "doc_number": {
+          "type": "string",
+          "from": "DocNumber"
+        },
+        "txn_date": {
+          "type": "date",
+          "from": "TxnDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "DueDate"
+        },
+        "total_amt": {
+          "type": "number",
+          "from": "TotalAmt"
+        },
+        "balance": {
+          "type": "number",
+          "from": "Balance"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "exchange_rate": {
+          "type": "number",
+          "from": "ExchangeRate"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "CustomerRef.value"
+        },
+        "customer_name": {
+          "type": "string",
+          "from": "CustomerRef.name"
+        },
+        "email_status": {
+          "type": "string",
+          "from": "EmailStatus"
+        },
+        "print_status": {
+          "type": "string",
+          "from": "PrintStatus"
+        },
+        "bill_email": {
+          "type": "string",
+          "from": "BillEmail.Address"
+        },
+        "customer_memo": {
+          "type": "string",
+          "from": "CustomerMemo.value"
+        },
+        "private_note": {
+          "type": "string",
+          "from": "PrivateNote"
+        },
+        "lines": {
+          "type": "json",
+          "from": "Line"
+        },
+        "linked_txn": {
+          "type": "json",
+          "from": "LinkedTxn"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CustomField"
+        },
+        "txn_tax_detail": {
+          "type": "json",
+          "from": "TxnTaxDetail"
+        },
+        "bill_addr": {
+          "type": "json",
+          "from": "BillAddr"
+        },
+        "ship_addr": {
+          "type": "json",
+          "from": "ShipAddr"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "payments",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Payment where MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Payment",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "txn_date": {
+          "type": "date",
+          "from": "TxnDate"
+        },
+        "total_amt": {
+          "type": "number",
+          "from": "TotalAmt"
+        },
+        "unapplied_amt": {
+          "type": "number",
+          "from": "UnappliedAmt"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "CustomerRef.value"
+        },
+        "customer_name": {
+          "type": "string",
+          "from": "CustomerRef.name"
+        },
+        "deposit_account_id": {
+          "type": "string",
+          "from": "DepositToAccountRef.value"
+        },
+        "payment_method_id": {
+          "type": "string",
+          "from": "PaymentMethodRef.value"
+        },
+        "payment_ref_num": {
+          "type": "string",
+          "from": "PaymentRefNum"
+        },
+        "private_note": {
+          "type": "string",
+          "from": "PrivateNote"
+        },
+        "lines": {
+          "type": "json",
+          "from": "Line"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "bills",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Bill where MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Bill",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "doc_number": {
+          "type": "string",
+          "from": "DocNumber"
+        },
+        "txn_date": {
+          "type": "date",
+          "from": "TxnDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "DueDate"
+        },
+        "total_amt": {
+          "type": "number",
+          "from": "TotalAmt"
+        },
+        "balance": {
+          "type": "number",
+          "from": "Balance"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "vendor_id": {
+          "type": "string",
+          "from": "VendorRef.value"
+        },
+        "vendor_name": {
+          "type": "string",
+          "from": "VendorRef.name"
+        },
+        "ap_account_id": {
+          "type": "string",
+          "from": "APAccountRef.value"
+        },
+        "private_note": {
+          "type": "string",
+          "from": "PrivateNote"
+        },
+        "lines": {
+          "type": "json",
+          "from": "Line"
+        },
+        "linked_txn": {
+          "type": "json",
+          "from": "LinkedTxn"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    },
+    {
+      "name": "purchases",
+      "use": "query",
+      "request": {
+        "query": {
+          "query": "select * from Purchase where MetaData.LastUpdatedTime >= '{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}' order by MetaData.LastUpdatedTime startposition {{ page.offset + 1 }} maxresults 1000"
+        }
+      },
+      "records": "QueryResponse.Purchase",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "Id"
+        },
+        "doc_number": {
+          "type": "string",
+          "from": "DocNumber"
+        },
+        "txn_date": {
+          "type": "date",
+          "from": "TxnDate"
+        },
+        "total_amt": {
+          "type": "number",
+          "from": "TotalAmt"
+        },
+        "currency": {
+          "type": "string",
+          "from": "CurrencyRef.value"
+        },
+        "payment_type": {
+          "type": "string",
+          "from": "PaymentType"
+        },
+        "account_id": {
+          "type": "string",
+          "from": "AccountRef.value"
+        },
+        "account_name": {
+          "type": "string",
+          "from": "AccountRef.name"
+        },
+        "entity_type": {
+          "type": "string",
+          "from": "EntityRef.type"
+        },
+        "entity_id": {
+          "type": "string",
+          "from": "EntityRef.value"
+        },
+        "entity_name": {
+          "type": "string",
+          "from": "EntityRef.name"
+        },
+        "credit": {
+          "type": "boolean",
+          "from": "Credit"
+        },
+        "private_note": {
+          "type": "string",
+          "from": "PrivateNote"
+        },
+        "lines": {
+          "type": "json",
+          "from": "Line"
+        },
+        "sync_token": {
+          "type": "string",
+          "from": "SyncToken"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "MetaData.CreateTime"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "MetaData.LastUpdatedTime"
+        }
+      }
+    }
+  ]
+}

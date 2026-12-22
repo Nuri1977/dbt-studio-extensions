@@ -1,0 +1,118 @@
+{
+  "inlet": 1,
+  "type": "source-notion",
+  "displayName": "Notion",
+  "description": "Reads users, pages and data sources (the tables inside databases) from a Notion workspace.",
+  "icon": { "badge": "N", "color": "#191919" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-notion",
+  "spec": {
+    "type": "object",
+    "title": "Notion",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Integration secret",
+        "description": "The secret of an internal integration (notion.so/profile/integrations), with Read content and Read user information. Share the pages and databases to read with the integration (••• → Connections).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Pages and data sources edited on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "Sent as Notion-Version. Version 2026-12-01 returns only the title of each page in search results, so this connector stays on 2026-03-11.",
+        "default": "2026-03-11",
+        "order": 2
+      }
+    }
+  },
+  "requester": {
+    "base": "https://api.notion.com/v1",
+    "headers": { "notion-version": "{{ config.api_version or '2026-03-11' }}" },
+    "auth": { "type": "bearer", "token": "{{ config.access_token }}" },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [{ "status": 401, "message": "Notion refused the integration secret: {{ error ?? 'API token is invalid.' }}" }],
+    "success": "Signed in to {{ response.bot.workspace_name ?? 'the workspace' }} as the integration {{ response.name }}."
+  },
+  "defaults": {
+    "records": "results",
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.next_cursor }}", "stop": "{{ not response.has_more }}" }
+  },
+  "templates": {
+    "search": {
+      "request": { "method": "POST", "path": "/search" },
+      "incremental": { "cursor": "last_edited_time", "start": "{{ config.start_date }}", "filter": true },
+      "paginate": { "stop": "{{ not response.has_more or (start and page.lastRecord and (page.lastRecord.last_edited_time | unix) < (start | unix)) }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/users", "query": { "page_size": 100, "start_cursor": "{{ page.token }}" } },
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "name": "string",
+        "avatar_url": "string",
+        "email": { "type": "string", "from": "person.email" },
+        "bot_owner_type": { "type": "string", "from": "bot.owner.type" },
+        "bot_workspace_name": { "type": "string", "from": "bot.workspace_name" }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "search",
+      "request": { "json": "{{ searchBody('page', page.token) }}" },
+      "columns": {
+        "id": "string",
+        "title": { "type": "string", "value": "{{ pageTitle(record.properties) }}" },
+        "url": "string",
+        "public_url": "string",
+        "parent_type": { "type": "string", "from": "parent.type" },
+        "parent_id": { "type": "string", "value": "{{ parentId(record.parent) }}" },
+        "parent": "json",
+        "properties": "json",
+        "icon": "json",
+        "cover": "json",
+        "in_trash": "boolean",
+        "is_locked": "boolean",
+        "created_by": { "type": "string", "from": "created_by.id" },
+        "last_edited_by": { "type": "string", "from": "last_edited_by.id" },
+        "created_time": "timestamp",
+        "last_edited_time": "timestamp"
+      }
+    },
+    {
+      "name": "data_sources",
+      "use": "search",
+      "request": { "json": "{{ searchBody('data_source', page.token) }}" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "value": "{{ plainText(record.title) }}" },
+        "description": { "type": "string", "value": "{{ plainText(record.description) }}" },
+        "database_id": { "type": "string", "from": "parent.database_id" },
+        "url": "string",
+        "properties": "json",
+        "parent": "json",
+        "icon": "json",
+        "in_trash": "boolean",
+        "created_by": { "type": "string", "from": "created_by.id" },
+        "last_edited_by": { "type": "string", "from": "last_edited_by.id" },
+        "created_time": "timestamp",
+        "last_edited_time": "timestamp"
+      }
+    }
+  ]
+}

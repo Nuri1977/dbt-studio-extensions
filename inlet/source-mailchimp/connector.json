@@ -1,0 +1,181 @@
+{
+  "inlet": 1,
+  "type": "source-mailchimp",
+  "displayName": "Mailchimp",
+  "description": "Reads audiences, audience members, campaigns, campaign reports and automations from a Mailchimp account.",
+  "icon": { "badge": "MC", "color": "#241c15" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mailchimp",
+  "spec": {
+    "type": "object",
+    "title": "Mailchimp",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Profile → Extras → API keys → Create A Key. It ends with your data center, like -us21.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Members changed, campaigns created and reports sent on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "dc": "{{ config.api_key | trim | match('-([a-z]+[0-9]+)$', 1) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.dc }}", "message": "A Mailchimp API key ends with its data center, like -us21; copy the whole key." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.dc }}.api.mailchimp.com/3.0",
+    "auth": { "type": "basic", "username": "rosetta-inlet", "password": "{{ config.api_key | trim }}" },
+    "error": ["{{ response.detail }}", "{{ response.title }}"]
+  },
+  "check": {
+    "request": { "path": "/" },
+    "errors": [{ "status": 401, "message": "Mailchimp refused the API key: {{ error ?? 'API Key Invalid' }}" }],
+    "success": "Signed in to the Mailchimp account {{ response.account_name }} ({{ vars.dc }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "offset", "size": 1000 },
+    "request": { "query": { "count": 1000, "offset": "{{ page.offset }}" } }
+  },
+  "streams": [
+    {
+      "name": "lists",
+      "request": { "path": "/lists" },
+      "records": "lists",
+      "columns": {
+        "id": "string",
+        "web_id": "integer",
+        "name": "string",
+        "permission_reminder": "string",
+        "visibility": "string",
+        "double_optin": "boolean",
+        "email_type_option": "boolean",
+        "list_rating": "integer",
+        "subscribe_url_short": "string",
+        "contact": "json",
+        "campaign_defaults": "json",
+        "member_count": { "type": "integer", "from": "stats.member_count" },
+        "unsubscribe_count": { "type": "integer", "from": "stats.unsubscribe_count" },
+        "open_rate": { "type": "number", "from": "stats.open_rate" },
+        "click_rate": { "type": "number", "from": "stats.click_rate" },
+        "stats": "json",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "list_members",
+      "slices": { "type": "parent", "stream": "lists" },
+      "request": { "path": "/lists/{{ slice.parent.id }}/members", "query": { "since_last_changed": "{{ start | iso | replace('.000Z', '+00:00') }}", "sort_field": "last_changed", "sort_dir": "ASC" } },
+      "records": "members",
+      "primaryKey": ["list_id", "id"],
+      "incremental": { "cursor": "last_changed", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "string",
+        "list_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "email_address": "string",
+        "unique_email_id": "string",
+        "contact_id": "string",
+        "full_name": "string",
+        "web_id": "integer",
+        "email_type": "string",
+        "status": "string",
+        "merge_fields": "json",
+        "interests": "json",
+        "stats": "json",
+        "member_rating": "integer",
+        "language": "string",
+        "vip": "boolean",
+        "email_client": "string",
+        "location": "json",
+        "source": "string",
+        "tags": { "type": "json", "value": "{{ record.tags | map('name') }}" },
+        "ip_signup": "string",
+        "timestamp_signup": "timestamp",
+        "ip_opt": "string",
+        "timestamp_opt": "timestamp",
+        "last_changed": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": { "path": "/campaigns", "query": { "since_create_time": "{{ start | iso | replace('.000Z', '+00:00') }}", "sort_field": "create_time", "sort_dir": "ASC" } },
+      "records": "campaigns",
+      "incremental": { "cursor": "create_time", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": {
+        "id": "string",
+        "web_id": "integer",
+        "type": "string",
+        "status": "string",
+        "title": { "type": "string", "from": "settings.title" },
+        "subject_line": { "type": "string", "from": "settings.subject_line" },
+        "from_name": { "type": "string", "from": "settings.from_name" },
+        "list_id": { "type": "string", "from": "recipients.list_id" },
+        "recipient_count": { "type": "integer", "from": "recipients.recipient_count" },
+        "emails_sent": "integer",
+        "content_type": "string",
+        "archive_url": "string",
+        "recipients": "json",
+        "settings": "json",
+        "tracking": "json",
+        "report_summary": "json",
+        "create_time": "timestamp",
+        "send_time": "timestamp"
+      }
+    },
+    {
+      "name": "reports",
+      "request": { "path": "/reports", "query": { "since_send_time": "{{ start | iso | replace('.000Z', '+00:00') }}" } },
+      "records": "reports",
+      "incremental": { "cursor": "send_time", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "string",
+        "campaign_title": "string",
+        "type": "string",
+        "list_id": "string",
+        "list_name": "string",
+        "subject_line": "string",
+        "emails_sent": "integer",
+        "abuse_reports": "integer",
+        "unsubscribed": "integer",
+        "opens_total": { "type": "integer", "from": "opens.opens_total" },
+        "unique_opens": { "type": "integer", "from": "opens.unique_opens" },
+        "open_rate": { "type": "number", "from": "opens.open_rate" },
+        "clicks_total": { "type": "integer", "from": "clicks.clicks_total" },
+        "click_rate": { "type": "number", "from": "clicks.click_rate" },
+        "hard_bounces": { "type": "integer", "from": "bounces.hard_bounces" },
+        "soft_bounces": { "type": "integer", "from": "bounces.soft_bounces" },
+        "ecommerce": "json",
+        "send_time": "timestamp"
+      }
+    },
+    {
+      "name": "automations",
+      "request": { "path": "/automations" },
+      "records": "automations",
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "title": { "type": "string", "from": "settings.title" },
+        "list_id": { "type": "string", "from": "recipients.list_id" },
+        "emails_sent": "integer",
+        "recipients": "json",
+        "settings": "json",
+        "tracking": "json",
+        "report_summary": "json",
+        "create_time": "timestamp",
+        "start_time": "timestamp"
+      }
+    }
+  ]
+}

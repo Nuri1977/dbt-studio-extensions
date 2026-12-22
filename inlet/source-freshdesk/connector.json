@@ -1,0 +1,195 @@
+{
+  "inlet": 1,
+  "type": "source-freshdesk",
+  "displayName": "Freshdesk",
+  "description": "Reads tickets, contacts, companies, agents, groups and satisfaction ratings from a Freshdesk help desk.",
+  "icon": { "badge": "FD", "color": "#25c16f" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freshdesk",
+  "spec": {
+    "type": "object",
+    "title": "Freshdesk",
+    "required": ["domain", "api_key"],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Domain",
+        "description": "The first part of your Freshdesk address: rosetta for rosetta.freshdesk.com.",
+        "examples": ["rosetta"],
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your profile picture → Profile settings → View API key. The agent needs to see all tickets.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Tickets, contacts and ratings changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ config.domain | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.freshdesk\\.com)?$', 1) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.domain }}", "message": "The domain is the first part of your Freshdesk address, for example rosetta for rosetta.freshdesk.com." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}.freshdesk.com/api/v2",
+    "auth": { "type": "basic", "username": "{{ config.api_key }}", "password": "X" },
+    "error": [
+      "{{ if(response.errors, response.description + ': ' + (response.errors | map('message') | join('; ')), null) }}",
+      "{{ response.message }}",
+      "{{ response.description }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/agents/me" },
+    "errors": [
+      { "status": 401, "message": "Freshdesk refused the API key for {{ vars.domain }}.freshdesk.com: {{ error ?? 'check the key' }}" },
+      { "status": 404, "message": "There is no Freshdesk help desk at {{ vars.domain }}.freshdesk.com." }
+    ],
+    "success": "Signed in to {{ vars.domain }}.freshdesk.com as {{ response.contact.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": { "type": "link_header" },
+    "request": { "query": { "per_page": 100 } }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "request": { "path": "/tickets", "query": { "updated_since": "{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}", "order_by": "updated_at", "order_type": "asc", "include": "stats" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "type": "string",
+        "status": "integer",
+        "priority": "integer",
+        "source": "integer",
+        "requester_id": "integer",
+        "responder_id": "integer",
+        "group_id": "integer",
+        "company_id": "integer",
+        "product_id": "integer",
+        "email_config_id": "integer",
+        "support_email": "string",
+        "spam": "boolean",
+        "is_escalated": "boolean",
+        "fr_escalated": "boolean",
+        "tags": "json",
+        "cc_emails": "json",
+        "custom_fields": "json",
+        "stats": "json",
+        "due_by": "timestamp",
+        "fr_due_by": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": { "path": "/contacts", "query": { "_updated_since": "{{ start | iso | replace('.000Z', 'Z') }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "mobile": "string",
+        "job_title": "string",
+        "company_id": "integer",
+        "active": "boolean",
+        "deleted": "boolean",
+        "language": "string",
+        "time_zone": "string",
+        "address": "string",
+        "unique_external_id": "string",
+        "view_all_tickets": "boolean",
+        "other_emails": "json",
+        "tags": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "companies",
+      "request": { "path": "/companies" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "note": "string",
+        "domains": "json",
+        "health_score": "string",
+        "account_tier": "string",
+        "industry": "string",
+        "renewal_date": "timestamp",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "agents",
+      "request": { "path": "/agents" },
+      "columns": {
+        "id": "integer",
+        "name": { "type": "string", "from": "contact.name" },
+        "email": { "type": "string", "from": "contact.email" },
+        "type": "string",
+        "available": "boolean",
+        "occasional": "boolean",
+        "ticket_scope": "integer",
+        "group_ids": "json",
+        "role_ids": "json",
+        "skill_ids": "json",
+        "last_active_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "request": { "path": "/groups" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "escalate_to": "integer",
+        "unassigned_for": "string",
+        "business_hour_id": "integer",
+        "group_type": "string",
+        "auto_ticket_assign": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "satisfaction_ratings",
+      "request": { "path": "/surveys/satisfaction_ratings", "query": { "created_since": "{{ (start ?? '2000-01-01') | iso | replace('.000Z', 'Z') }}" } },
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "integer",
+        "survey_id": "integer",
+        "ticket_id": "integer",
+        "user_id": "integer",
+        "agent_id": "integer",
+        "group_id": "integer",
+        "feedback": "string",
+        "ratings": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

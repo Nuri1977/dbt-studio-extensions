@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-github",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: GitHub",
+  "description": "A GitHub source for Rosetta Inlet: reads repositories, issues, pull requests, issue comments, commits and releases of the repositories you name through GitHub's REST API, full refresh or incremental by last change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

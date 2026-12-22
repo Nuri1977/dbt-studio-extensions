@@ -1,0 +1,191 @@
+{
+  "inlet": 1,
+  "type": "source-intercom",
+  "displayName": "Intercom",
+  "description": "Reads contacts, companies, conversations, admins, teams and tags from an Intercom workspace.",
+  "icon": { "badge": "IC", "color": "#1f8ded" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-intercom",
+  "spec": {
+    "type": "object",
+    "title": "Intercom",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "The access token of an app in your workspace (Developer Hub → your app → Authentication), with permission to read users, companies, conversations, admins and tags.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your workspace is hosted.",
+        "enum": ["us", "eu", "au"],
+        "default": "us",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Contacts and conversations changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "Sent as Intercom-Version.",
+        "default": "2.19",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "base": "{{ if(config.region == 'eu', 'https://api.eu.intercom.io', if(config.region == 'au', 'https://api.au.intercom.io', 'https://api.intercom.io')) }}"
+  },
+  "requester": {
+    "base": "{{ vars.base }}",
+    "headers": { "accept": "application/json", "intercom-version": "{{ config.api_version or '2.19' }}" },
+    "auth": { "type": "bearer", "token": "{{ config.access_token }}" },
+    "error": ["{{ response.errors[0].message }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/me" },
+    "errors": [{ "status": 401, "message": "Intercom refused the access token: {{ error ?? 'Access Token Invalid' }}." }],
+    "success": "Signed in to {{ response.app.name ?? 'the workspace' }} as {{ response.name }}."
+  },
+  "defaults": { "primaryKey": "id" },
+  "templates": {
+    "search": {
+      "request": { "method": "POST", "json": "{{ searchBody(start | unix, page.token) }}" },
+      "records": "data",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "sorted": true },
+      "paginate": { "type": "token", "token": "{{ response.pages.next.starting_after }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "admins",
+      "request": { "path": "/admins" },
+      "records": "admins",
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "name": "string",
+        "email": "string",
+        "job_title": "string",
+        "away_mode_enabled": "boolean",
+        "away_mode_reassign": "boolean",
+        "has_inbox_seat": "boolean",
+        "team_ids": "json"
+      }
+    },
+    {
+      "name": "teams",
+      "request": { "path": "/teams" },
+      "records": "teams",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "admin_ids": "json",
+        "admin_priority_level": "json"
+      }
+    },
+    {
+      "name": "tags",
+      "request": { "path": "/tags" },
+      "records": "data",
+      "columns": {
+        "id": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "companies",
+      "request": { "path": "/companies/scroll", "query": { "scroll_param": "{{ page.token }}" } },
+      "records": "data",
+      "paginate": { "type": "token", "token": "{{ response.scroll_param }}" },
+      "columns": {
+        "id": "string",
+        "company_id": "string",
+        "name": "string",
+        "website": "string",
+        "industry": "string",
+        "size": "integer",
+        "monthly_spend": "number",
+        "session_count": "integer",
+        "user_count": "integer",
+        "plan": { "type": "string", "from": "plan.name" },
+        "tags": { "type": "json", "value": "{{ record.tags.tags | map('name') }}" },
+        "segments": { "type": "json", "value": "{{ record.segments.segments | map('name') }}" },
+        "custom_attributes": "json",
+        "remote_created_at": "timestamp",
+        "last_request_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "use": "search",
+      "request": { "path": "/contacts/search" },
+      "columns": {
+        "id": "string",
+        "workspace_id": "string",
+        "external_id": "string",
+        "role": "string",
+        "email": "string",
+        "phone": "string",
+        "name": "string",
+        "owner_id": "integer",
+        "has_hard_bounced": "boolean",
+        "marked_email_as_spam": "boolean",
+        "unsubscribed_from_emails": "boolean",
+        "browser": "string",
+        "os": "string",
+        "location": "json",
+        "custom_attributes": "json",
+        "tags": { "type": "json", "value": "{{ record.tags.data | map('id') }}" },
+        "companies": { "type": "json", "value": "{{ record.companies.data | map('id') }}" },
+        "signed_up_at": "timestamp",
+        "last_seen_at": "timestamp",
+        "last_replied_at": "timestamp",
+        "last_contacted_at": "timestamp",
+        "last_email_opened_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "conversations",
+      "use": "search",
+      "request": { "path": "/conversations/search" },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "state": "string",
+        "open": "boolean",
+        "read": "boolean",
+        "priority": "string",
+        "admin_assignee_id": "integer",
+        "team_assignee_id": "string",
+        "source_type": { "type": "string", "from": "source.type" },
+        "source_subject": { "type": "string", "from": "source.subject" },
+        "source_author_id": { "type": "string", "from": "source.author.id" },
+        "contacts": { "type": "json", "value": "{{ record.contacts.contacts | map('id') }}" },
+        "tags": { "type": "json", "value": "{{ record.tags.tags | map('name') }}" },
+        "custom_attributes": "json",
+        "statistics": "json",
+        "conversation_rating": "json",
+        "sla_applied": "json",
+        "ai_agent_participated": "boolean",
+        "waiting_since": "timestamp",
+        "snoozed_until": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

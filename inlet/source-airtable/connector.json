@@ -1,0 +1,91 @@
+{
+  "inlet": 1,
+  "type": "source-airtable",
+  "displayName": "Airtable",
+  "description": "Reads bases, tables with their fields, and the records of every table from Airtable.",
+  "icon": { "badge": "AT", "color": "#2d7ff9" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-airtable",
+  "spec": {
+    "type": "object",
+    "title": "Airtable",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A token from airtable.com/create/tokens with the scopes data.records:read and schema.bases:read, and access to the bases to read. It starts with pat.",
+        "secret": true,
+        "order": 0
+      },
+      "base_ids": {
+        "type": "string",
+        "title": "Bases",
+        "description": "Only these bases, by ID (the app… part of a base's address), separated by commas. Empty for every base the token can see.",
+        "examples": ["appA1b2C3d4E5f6G7, appH8i9J0k1L2m3N4"],
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "base_ids": "{{ config.base_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://api.airtable.com/v0",
+    "auth": { "type": "bearer", "token": "{{ config.access_token }}" },
+    "error": ["{{ response.error.message }}", "{{ response.errors[0].message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/meta/whoami" },
+    "errors": [{ "status": 401, "message": "Airtable refused the token: {{ error ?? 'Authentication required' }}." }],
+    "fail": [{ "when": "{{ response.scopes and not ('schema.bases:read' in response.scopes) }}", "message": "The token needs the schema.bases:read scope to list bases and tables." }],
+    "success": "Signed in to Airtable as {{ response.email ?? response.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.offset }}" },
+    "request": { "query": { "offset": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "bases",
+      "request": { "path": "/meta/bases" },
+      "records": { "path": "bases", "where": "{{ not vars.base_ids or record.id in vars.base_ids }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "permission_level": { "type": "string", "from": "permissionLevel" }
+      }
+    },
+    {
+      "name": "tables",
+      "slices": { "type": "parent", "stream": "bases" },
+      "request": { "path": "/meta/bases/{{ slice.parent.id }}/tables" },
+      "records": "tables",
+      "columns": {
+        "id": "string",
+        "base_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "base_name": { "type": "string", "value": "{{ slice.parent.name }}" },
+        "name": "string",
+        "description": "string",
+        "primary_field_id": { "type": "string", "from": "primaryFieldId" },
+        "field_names": { "type": "json", "value": "{{ record.fields | map('name') }}" },
+        "fields": "json",
+        "views": "json"
+      }
+    },
+    {
+      "name": "records",
+      "slices": { "type": "parent", "stream": "tables" },
+      "request": { "path": "/{{ slice.parent.base_id }}/{{ slice.parent.id }}", "query": { "pageSize": 100 } },
+      "records": "records",
+      "columns": {
+        "id": "string",
+        "base_id": { "type": "string", "value": "{{ slice.parent.base_id }}" },
+        "table_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "table_name": { "type": "string", "value": "{{ slice.parent.name }}" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "fields": "json"
+      }
+    }
+  ]
+}

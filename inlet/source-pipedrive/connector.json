@@ -1,0 +1,238 @@
+{
+  "inlet": 1,
+  "type": "source-pipedrive",
+  "displayName": "Pipedrive",
+  "description": "Reads deals, persons, organizations, activities, products, pipelines, stages and users from a Pipedrive company.",
+  "icon": { "badge": "PD", "color": "#017737" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pipedrive",
+  "spec": {
+    "type": "object",
+    "title": "Pipedrive",
+    "required": ["company_domain", "api_token"],
+    "properties": {
+      "company_domain": {
+        "type": "string",
+        "title": "Company domain",
+        "description": "The first part of your Pipedrive address: rosetta for rosetta.pipedrive.com.",
+        "examples": ["rosetta"],
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Your name → Personal preferences → API. The data you can see in Pipedrive is the data that is read.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Deals, persons, organizations and activities changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ config.company_domain | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.pipedrive\\.com)?$', 1) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.domain }}", "message": "The company domain is the first part of your Pipedrive address, for example rosetta for rosetta.pipedrive.com." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}.pipedrive.com",
+    "auth": { "type": "header", "name": "x-api-token", "value": "{{ config.api_token }}" },
+    "error": ["{{ response.error }}", "{{ response.error_info }}"]
+  },
+  "check": {
+    "request": { "path": "/api/v1/users/me" },
+    "errors": [
+      { "status": 401, "message": "Pipedrive refused the API token for {{ vars.domain }}.pipedrive.com: {{ error ?? 'unauthorized access' }}." },
+      { "status": 404, "message": "There is no Pipedrive company at {{ vars.domain }}.pipedrive.com." }
+    ],
+    "success": "Signed in to {{ response.data.company_name ?? vars.domain }} as {{ response.data.name }}."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.additional_data.next_cursor }}" },
+    "request": { "query": { "limit": 500, "cursor": "{{ page.token }}" } }
+  },
+  "templates": {
+    "changed": {
+      "request": { "query": { "updated_since": "{{ start | iso | replace('.000Z', 'Z') }}", "sort_by": "update_time", "sort_direction": "asc" } },
+      "incremental": { "cursor": "update_time", "start": "{{ config.start_date }}", "sorted": true }
+    }
+  },
+  "streams": [
+    {
+      "name": "deals",
+      "use": "changed",
+      "request": { "path": "/api/v2/deals", "query": { "status": "open,won,lost,deleted" } },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "value": "number",
+        "currency": "string",
+        "status": "string",
+        "is_deleted": "boolean",
+        "probability": "number",
+        "pipeline_id": "integer",
+        "stage_id": "integer",
+        "owner_id": "integer",
+        "creator_user_id": "integer",
+        "person_id": "integer",
+        "org_id": "integer",
+        "lost_reason": "string",
+        "visible_to": "integer",
+        "label_ids": "json",
+        "origin": "string",
+        "channel": "integer",
+        "expected_close_date": "date",
+        "custom_fields": "json",
+        "stage_change_time": "timestamp",
+        "close_time": "timestamp",
+        "won_time": "timestamp",
+        "lost_time": "timestamp",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "persons",
+      "use": "changed",
+      "request": { "path": "/api/v2/persons" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "owner_id": "integer",
+        "org_id": "integer",
+        "emails": "json",
+        "phones": "json",
+        "is_deleted": "boolean",
+        "visible_to": "integer",
+        "label_ids": "json",
+        "custom_fields": "json",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "organizations",
+      "use": "changed",
+      "request": { "path": "/api/v2/organizations" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "owner_id": "integer",
+        "is_deleted": "boolean",
+        "visible_to": "integer",
+        "label_ids": "json",
+        "address": "json",
+        "custom_fields": "json",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "activities",
+      "use": "changed",
+      "request": { "path": "/api/v2/activities" },
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "type": "string",
+        "owner_id": "integer",
+        "done": "boolean",
+        "busy": "boolean",
+        "is_deleted": "boolean",
+        "deal_id": "integer",
+        "lead_id": "string",
+        "person_id": "integer",
+        "org_id": "integer",
+        "project_id": "integer",
+        "due_date": "date",
+        "due_time": "string",
+        "duration": "string",
+        "priority": "integer",
+        "note": "string",
+        "location": "json",
+        "participants": "json",
+        "marked_as_done_time": "timestamp",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": { "path": "/api/v2/products", "query": { "sort_by": "id" } },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "code": "string",
+        "description": "string",
+        "unit": "string",
+        "tax": "number",
+        "category": "string",
+        "owner_id": "integer",
+        "is_linkable": "boolean",
+        "is_deleted": "boolean",
+        "visible_to": "integer",
+        "prices": "json",
+        "custom_fields": "json",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "pipelines",
+      "request": { "path": "/api/v2/pipelines" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "order_nr": "integer",
+        "is_deleted": "boolean",
+        "is_deal_probability_enabled": "boolean",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "stages",
+      "request": { "path": "/api/v2/stages" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "order_nr": "integer",
+        "pipeline_id": "integer",
+        "deal_probability": "integer",
+        "is_deleted": "boolean",
+        "is_deal_rot_enabled": "boolean",
+        "days_to_rotten": "integer",
+        "add_time": "timestamp",
+        "update_time": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/api/v1/users", "query": { "limit": null, "cursor": null } },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "active_flag": "boolean",
+        "is_admin": "integer",
+        "role_id": "integer",
+        "lang": "integer",
+        "locale": "string",
+        "timezone_name": "string",
+        "last_login": "string",
+        "created": "string",
+        "modified": "string"
+      }
+    }
+  ]
+}

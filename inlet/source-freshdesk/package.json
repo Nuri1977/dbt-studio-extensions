@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-freshdesk",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Freshdesk",
+  "description": "A Freshdesk source for Rosetta Inlet: reads tickets (with their stats), contacts, companies, agents, groups and satisfaction ratings through the Freshdesk API v2, tickets, contacts and ratings incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

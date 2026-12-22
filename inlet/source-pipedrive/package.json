@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-pipedrive",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Pipedrive",
+  "description": "A Pipedrive source for Rosetta Inlet: reads deals, persons, organizations, activities, products, pipelines, stages and users through Pipedrive's API v2, deals, persons, organizations and activities incremental by last change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

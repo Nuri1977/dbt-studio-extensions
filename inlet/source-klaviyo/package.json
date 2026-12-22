@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-klaviyo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Klaviyo",
+  "description": "A Klaviyo source for Rosetta Inlet: reads profiles, events, lists, segments, campaigns, flows and metrics through Klaviyo's API (revision 2026-10-15), profiles and events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
