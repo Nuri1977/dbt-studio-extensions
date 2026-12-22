@@ -1,0 +1,301 @@
+{
+  "inlet": 1,
+  "type": "source-microsoft-ads",
+  "displayName": "Microsoft Advertising",
+  "description": "Reads accounts, campaigns, ad groups, ads, keywords and daily campaign, ad group, ad and keyword performance reports from the Microsoft Advertising API.",
+  "icon": { "badge": "MS", "color": "#00809d" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-microsoft-ads",
+  "spec": {
+    "type": "object",
+    "title": "Microsoft Advertising",
+    "required": ["client_id", "refresh_token", "developer_token", "customer_id"],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The application (client) ID of your app in the Azure portal (App registrations), the app the user authorized.",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "Only for a web app: a client secret of the same app registration. Leave empty for a desktop or mobile app.",
+        "secret": true,
+        "order": 1
+      },
+      "tenant": {
+        "type": "string",
+        "title": "Tenant",
+        "description": "The Microsoft identity platform tenant for the sign-in. Microsoft suggests common.",
+        "default": "common",
+        "order": 2
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "The refresh token you got when a Microsoft Advertising user authorized the app with the scopes https://ads.microsoft.com/msads.manage and offline_access. Microsoft may replace it on use; the source keeps the newest one.",
+        "secret": true,
+        "order": 3
+      },
+      "developer_token": {
+        "type": "string",
+        "title": "Developer token",
+        "description": "Your Microsoft Advertising developer token (Microsoft Advertising Developer Portal → Account).",
+        "secret": true,
+        "order": 4
+      },
+      "customer_id": {
+        "type": "string",
+        "title": "Customer ID",
+        "description": "The manager account (customer) ID that holds the ad accounts: the cid number in the address of the Microsoft Advertising web app.",
+        "order": 5
+      },
+      "account_ids": {
+        "type": "string",
+        "title": "Account IDs",
+        "description": "Only these ad accounts, by their account ID (the aid number in the web app's address, not the account number), separated by commas. Empty for every account of the customer.",
+        "order": 6
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Reports from this day (YYYY-MM-DD). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 7
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of reports again, because conversions keep being added to a day for as long as the conversion window (30 days by default).",
+        "default": 30,
+        "minimum": 0,
+        "order": 8
+      }
+    }
+  },
+  "vars": {
+    "account_ids": "{{ (config.account_ids ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    { "when": "{{ not ((config.customer_id ?? '') | trim | matches('^\\d+$')) }}", "message": "The customer ID is a number: the cid in the address of the Microsoft Advertising web app." }
+  ],
+  "requester": {
+    "base": "https://campaign.api.bingads.microsoft.com/CampaignManagement/v13",
+    "headers": {
+      "DeveloperToken": "{{ config.developer_token | trim }}",
+      "CustomerId": "{{ config.customer_id | trim }}"
+    },
+    "auth": { "type": "hook", "name": "msAuth" },
+    "error": "{{ msError(response) }}",
+    "retry": { "when": "{{ status == 400 and msThrottled(response) }}", "max": 6 },
+    "timeoutSeconds": 120
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "url": "https://clientcenter.api.bingads.microsoft.com/CustomerManagement/v13/AccountsInfo/Query",
+      "json": { "CustomerId": "{{ config.customer_id | trim }}", "OnlyParentAccounts": false }
+    },
+    "errors": [{ "status": [400, 401, 403], "message": "Microsoft Advertising refused the request: {{ error ?? 'unauthorized' }}. Check the developer token, the customer ID and that the user who authorized the app can reach that customer." }],
+    "fail": [
+      { "when": "{{ not (response.AccountsInfo | length) }}", "message": "Customer {{ config.customer_id | trim }} has no ad accounts this user can see." },
+      { "when": "{{ missingAccounts(response, vars.account_ids) | length }}", "message": "These account IDs are not accounts of customer {{ config.customer_id | trim }}: {{ missingAccounts(response, vars.account_ids) | join(', ') }}. Use the account ID (aid), not the account number." }
+    ],
+    "success": "Signed in to Microsoft Advertising: {{ response.AccountsInfo | length }} accounts under customer {{ config.customer_id | trim }} ({{ response.AccountsInfo | map('Name') | join(', ') }})."
+  },
+  "templates": {
+    "entity": {
+      "slices": { "type": "parent", "stream": "accounts" },
+      "primaryKey": "id"
+    },
+    "report": {
+      "slices": { "type": "parent", "stream": "accounts" },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date or (now | minus_days(90) | date) }}", "floor": "{{ config.start_date or null }}", "lookback": "{{ config.lookback_days ?? 30 }}d" },
+      "columns": {
+        "date": "date",
+        "account_id": { "type": "string", "from": "AccountId" },
+        "campaign_id": { "type": "string", "from": "CampaignId" },
+        "currency_code": { "type": "string", "from": "CurrencyCode" },
+        "impressions": { "type": "integer", "from": "Impressions" },
+        "clicks": { "type": "integer", "from": "Clicks" },
+        "ctr": { "type": "number", "from": "Ctr", "description": "Click-through rate, in percent." },
+        "average_cpc": { "type": "number", "from": "AverageCpc" },
+        "average_cpm": { "type": "number", "from": "AverageCpm" },
+        "spend": { "type": "number", "from": "Spend" },
+        "conversions": { "type": "number", "from": "ConversionsQualified" },
+        "conversion_rate": { "type": "number", "from": "ConversionRate", "description": "In percent." },
+        "cost_per_conversion": { "type": "number", "from": "CostPerConversion" },
+        "revenue": { "type": "number", "from": "Revenue" },
+        "return_on_ad_spend": { "type": "number", "from": "ReturnOnAdSpend" },
+        "all_conversions": { "type": "number", "from": "AllConversionsQualified" },
+        "all_revenue": { "type": "number", "from": "AllRevenue" },
+        "view_through_conversions": { "type": "number", "from": "ViewThroughConversionsQualified" }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "accounts",
+      "read": "readAccounts",
+      "primaryKey": "id",
+      "columns": {
+        "id": { "type": "string", "from": "Id" },
+        "name": { "type": "string", "from": "Name" },
+        "number": { "type": "string", "from": "Number" },
+        "currency_code": { "type": "string", "from": "CurrencyCode" },
+        "time_zone": { "type": "string", "from": "TimeZone" },
+        "language": { "type": "string", "from": "Language" },
+        "account_life_cycle_status": { "type": "string", "from": "AccountLifeCycleStatus" },
+        "account_financial_status": { "type": "string", "from": "AccountFinancialStatus" },
+        "pause_reason": { "type": "integer", "from": "PauseReason" },
+        "account_mode": { "type": "string", "from": "AccountMode" },
+        "payment_method_type": { "type": "string", "from": "PaymentMethodType" },
+        "parent_customer_id": { "type": "string", "from": "ParentCustomerId" },
+        "bill_to_customer_id": { "type": "string", "from": "BillToCustomerId" },
+        "primary_user_id": { "type": "string", "from": "PrimaryUserId" },
+        "auto_tag_type": { "type": "string", "from": "AutoTagType" },
+        "last_modified_time": { "type": "timestamp", "value": "{{ msTime(record.LastModifiedTime) }}" }
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "entity",
+      "read": "readCampaigns",
+      "columns": {
+        "id": { "type": "string", "from": "Id" },
+        "account_id": { "type": "string", "from": "AccountId" },
+        "name": { "type": "string", "from": "Name" },
+        "campaign_type": { "type": "string", "from": "CampaignType" },
+        "sub_type": { "type": "string", "from": "SubType" },
+        "status": { "type": "string", "from": "Status" },
+        "budget_type": { "type": "string", "from": "BudgetType" },
+        "daily_budget": { "type": "number", "from": "DailyBudget" },
+        "budget_id": { "type": "string", "from": "BudgetId" },
+        "time_zone": { "type": "string", "from": "TimeZone" },
+        "languages": { "type": "json", "from": "Languages" },
+        "bidding_scheme_type": { "type": "string", "from": "BiddingScheme.Type" },
+        "bidding_scheme": { "type": "json", "from": "BiddingScheme" },
+        "start_date": { "type": "date", "value": "{{ msDate(record.StartDate) }}" },
+        "end_date": { "type": "date", "value": "{{ msDate(record.EndDate) }}" },
+        "tracking_url_template": { "type": "string", "from": "TrackingUrlTemplate" },
+        "final_url_suffix": { "type": "string", "from": "FinalUrlSuffix" },
+        "settings": { "type": "json", "from": "Settings" }
+      }
+    },
+    {
+      "name": "ad_groups",
+      "use": "entity",
+      "read": "readAdGroups",
+      "columns": {
+        "id": { "type": "string", "from": "Id" },
+        "campaign_id": { "type": "string", "from": "CampaignId" },
+        "account_id": { "type": "string", "from": "AccountId" },
+        "name": { "type": "string", "from": "Name" },
+        "status": { "type": "string", "from": "Status" },
+        "ad_group_type": { "type": "string", "from": "AdGroupType" },
+        "network": { "type": "string", "from": "Network" },
+        "language": { "type": "string", "from": "Language" },
+        "cpc_bid": { "type": "number", "from": "CpcBid.Amount" },
+        "bidding_scheme_type": { "type": "string", "from": "BiddingScheme.Type" },
+        "ad_rotation_type": { "type": "string", "from": "AdRotation.Type" },
+        "start_date": { "type": "date", "value": "{{ msDate(record.StartDate) }}" },
+        "end_date": { "type": "date", "value": "{{ msDate(record.EndDate) }}" },
+        "tracking_url_template": { "type": "string", "from": "TrackingUrlTemplate" },
+        "final_url_suffix": { "type": "string", "from": "FinalUrlSuffix" }
+      }
+    },
+    {
+      "name": "ads",
+      "use": "entity",
+      "read": "readAds",
+      "columns": {
+        "id": { "type": "string", "from": "Id" },
+        "ad_group_id": { "type": "string", "from": "AdGroupId" },
+        "campaign_id": { "type": "string", "from": "CampaignId" },
+        "account_id": { "type": "string", "from": "AccountId" },
+        "type": { "type": "string", "from": "Type" },
+        "status": { "type": "string", "from": "Status" },
+        "editorial_status": { "type": "string", "from": "EditorialStatus" },
+        "device_preference": { "type": "integer", "from": "DevicePreference" },
+        "title": { "type": "string", "from": "Title" },
+        "text": { "type": "string", "from": "Text" },
+        "headlines": { "type": "json", "from": "Headlines" },
+        "descriptions": { "type": "json", "from": "Descriptions" },
+        "path1": { "type": "string", "from": "Path1" },
+        "path2": { "type": "string", "from": "Path2" },
+        "domain": { "type": "string", "from": "Domain" },
+        "final_urls": { "type": "json", "from": "FinalUrls" },
+        "final_mobile_urls": { "type": "json", "from": "FinalMobileUrls" },
+        "tracking_url_template": { "type": "string", "from": "TrackingUrlTemplate" },
+        "final_url_suffix": { "type": "string", "from": "FinalUrlSuffix" }
+      }
+    },
+    {
+      "name": "keywords",
+      "use": "entity",
+      "read": "readKeywords",
+      "columns": {
+        "id": { "type": "string", "from": "Id" },
+        "ad_group_id": { "type": "string", "from": "AdGroupId" },
+        "campaign_id": { "type": "string", "from": "CampaignId" },
+        "account_id": { "type": "string", "from": "AccountId" },
+        "text": { "type": "string", "from": "Text" },
+        "match_type": { "type": "string", "from": "MatchType" },
+        "status": { "type": "string", "from": "Status" },
+        "editorial_status": { "type": "string", "from": "EditorialStatus" },
+        "bid": { "type": "number", "from": "Bid.Amount" },
+        "bidding_scheme_type": { "type": "string", "from": "BiddingScheme.Type" },
+        "final_urls": { "type": "json", "from": "FinalUrls" },
+        "tracking_url_template": { "type": "string", "from": "TrackingUrlTemplate" }
+      }
+    },
+    {
+      "name": "campaign_performance_daily",
+      "use": "report",
+      "read": "readCampaignReport",
+      "primaryKey": ["campaign_id", "date"],
+      "columns": {
+        "campaign_name": { "type": "string", "from": "CampaignName" },
+        "campaign_status": { "type": "string", "from": "CampaignStatus" },
+        "campaign_type": { "type": "string", "from": "CampaignType" }
+      }
+    },
+    {
+      "name": "ad_group_performance_daily",
+      "use": "report",
+      "read": "readAdGroupReport",
+      "primaryKey": ["ad_group_id", "date"],
+      "columns": {
+        "ad_group_id": { "type": "string", "from": "AdGroupId" },
+        "ad_group_name": { "type": "string", "from": "AdGroupName" },
+        "ad_group_status": { "type": "string", "from": "Status" }
+      }
+    },
+    {
+      "name": "ad_performance_daily",
+      "use": "report",
+      "read": "readAdReport",
+      "primaryKey": ["ad_id", "date"],
+      "columns": {
+        "ad_group_id": { "type": "string", "from": "AdGroupId" },
+        "ad_id": { "type": "string", "from": "AdId" },
+        "ad_title": { "type": "string", "from": "AdTitle" },
+        "ad_type": { "type": "string", "from": "AdType" },
+        "ad_status": { "type": "string", "from": "AdStatus" }
+      }
+    },
+    {
+      "name": "keyword_performance_daily",
+      "use": "report",
+      "read": "readKeywordReport",
+      "primaryKey": ["keyword_id", "date"],
+      "columns": {
+        "ad_group_id": { "type": "string", "from": "AdGroupId" },
+        "keyword_id": { "type": "string", "from": "KeywordId" },
+        "keyword": { "type": "string", "from": "Keyword" },
+        "keyword_status": { "type": "string", "from": "KeywordStatus" }
+      }
+    }
+  ]
+}

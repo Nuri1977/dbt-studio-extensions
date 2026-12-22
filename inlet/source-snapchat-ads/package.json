@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-snapchat-ads",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Snapchat Ads",
+  "description": "A Snapchat Ads source for Rosetta Inlet: reads organizations, ad accounts, campaigns, ad squads, ads, creatives and daily campaign and ad stats (impressions, swipes, spend, video views and quartiles, pixel conversions and purchase value) of your Snapchat ad accounts, stats incremental by day in each account's time zone with a lookback for late conversions.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

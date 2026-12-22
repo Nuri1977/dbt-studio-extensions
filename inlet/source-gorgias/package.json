@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-gorgias",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Gorgias",
+  "description": "A Gorgias source for Rosetta Inlet: reads tickets, messages, customers, satisfaction surveys, events, users, teams, tags, views and integrations through the Gorgias REST API, tickets, messages, customers and events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

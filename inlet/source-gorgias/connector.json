@@ -1,0 +1,545 @@
+{
+  "inlet": 1,
+  "type": "source-gorgias",
+  "displayName": "Gorgias",
+  "description": "Reads tickets, messages, customers, satisfaction surveys, events, users, teams, tags, views and integrations from a Gorgias help desk.",
+  "icon": {
+    "badge": "GO",
+    "color": "#161616"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gorgias",
+  "spec": {
+    "type": "object",
+    "title": "Gorgias",
+    "required": [
+      "domain",
+      "email",
+      "api_key"
+    ],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Domain",
+        "description": "The first part of your Gorgias address: rosetta for rosetta.gorgias.com.",
+        "examples": [
+          "rosetta"
+        ],
+        "order": 0
+      },
+      "email": {
+        "type": "string",
+        "title": "Username (email)",
+        "description": "The username shown under Settings → REST API: the email address of the user who made the API key.",
+        "format": "email",
+        "order": 1
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Settings → REST API → Create API key (or copy the existing one). The key acts with that user's permissions, so an admin's key sees every ticket.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Tickets and customers changed, and messages and events created, on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ config.domain | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.gorgias\\.com)?$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.domain }}",
+      "message": "The domain is the first part of your Gorgias address, for example rosetta for rosetta.gorgias.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}.gorgias.com/api",
+    "auth": {
+      "type": "basic",
+      "username": "{{ config.email | trim }}",
+      "password": "{{ config.api_key }}"
+    },
+    "error": [
+      "{{ response.error.msg }}",
+      "{{ if(response.error | type == 'string', response.error, null) }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/account"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Gorgias refused the username and API key for {{ vars.domain }}.gorgias.com: {{ error ?? 'check them under Settings → REST API' }}"
+      },
+      {
+        "status": 403,
+        "message": "The API key for {{ vars.domain }}.gorgias.com may not read the account: {{ error ?? 'use a key of a user with more permissions' }}"
+      },
+      {
+        "status": 404,
+        "message": "There is no Gorgias help desk at {{ vars.domain }}.gorgias.com."
+      }
+    ],
+    "success": "Signed in to {{ response.domain ?? vars.domain }}.gorgias.com as {{ config.email | trim }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.meta.next_cursor }}"
+    },
+    "request": {
+      "query": {
+        "limit": 100,
+        "cursor": "{{ page.token }}"
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "order_by": "updated_datetime:desc"
+        }
+      },
+      "records": {
+        "path": "data",
+        "where": "{{ not start or (utc(record.updated_datetime) | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.next_cursor }}",
+        "stop": "{{ start and ((utc(response.data[-1].updated_datetime) | unix) ?? 0) < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "updated_datetime",
+        "start": "{{ config.start_date }}"
+      }
+    },
+    "created": {
+      "request": {
+        "query": {
+          "order_by": "created_datetime:desc"
+        }
+      },
+      "records": {
+        "path": "data",
+        "where": "{{ not start or (utc(record.created_datetime) | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.next_cursor }}",
+        "stop": "{{ start and ((utc(response.data[-1].created_datetime) | unix) ?? 0) < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "created_datetime",
+        "start": "{{ config.start_date }}"
+      }
+    },
+    "oldest_first": {
+      "request": {
+        "query": {
+          "order_by": "created_datetime:asc"
+        }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "use": "changed",
+      "request": {
+        "path": "/tickets"
+      },
+      "columns": {
+        "id": "integer",
+        "external_id": "string",
+        "subject": "string",
+        "status": "string",
+        "priority": "string",
+        "channel": "string",
+        "via": "string",
+        "language": "string",
+        "from_agent": "boolean",
+        "spam": "boolean",
+        "imported": "boolean",
+        "is_unread": "boolean",
+        "customer_id": {
+          "type": "integer",
+          "from": "customer.id"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customer.email"
+        },
+        "assignee_user_id": {
+          "type": "integer",
+          "from": "assignee_user.id"
+        },
+        "assignee_team_id": {
+          "type": "integer",
+          "from": "assignee_team.id"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.tags or []) | map('name') }}"
+        },
+        "custom_fields": "json",
+        "meta": "json",
+        "summary": {
+          "type": "string",
+          "from": "summary.content"
+        },
+        "satisfaction_score": {
+          "type": "integer",
+          "from": "satisfaction_survey.score"
+        },
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "opened_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.opened_datetime) }}"
+        },
+        "last_received_message_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.last_received_message_datetime) }}"
+        },
+        "last_message_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.last_message_datetime) }}"
+        },
+        "updated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.updated_datetime) }}"
+        },
+        "closed_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.closed_datetime) }}"
+        },
+        "snooze_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.snooze_datetime) }}"
+        },
+        "trashed_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.trashed_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "messages",
+      "use": "created",
+      "request": {
+        "path": "/messages"
+      },
+      "columns": {
+        "id": "integer",
+        "ticket_id": "integer",
+        "message_id": "string",
+        "external_id": "string",
+        "channel": "string",
+        "via": "string",
+        "public": "boolean",
+        "from_agent": "boolean",
+        "sender_id": {
+          "type": "integer",
+          "from": "sender.id"
+        },
+        "sender_email": {
+          "type": "string",
+          "from": "sender.email"
+        },
+        "sender_name": {
+          "type": "string",
+          "from": "sender.name"
+        },
+        "receiver_id": {
+          "type": "integer",
+          "from": "receiver.id"
+        },
+        "receiver_email": {
+          "type": "string",
+          "from": "receiver.email"
+        },
+        "integration_id": "integer",
+        "rule_id": "integer",
+        "subject": "string",
+        "body_text": "string",
+        "body_html": "string",
+        "stripped_text": "string",
+        "source": "json",
+        "attachments": "json",
+        "intents": "json",
+        "meta": "json",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "sent_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.sent_datetime) }}"
+        },
+        "opened_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.opened_datetime) }}"
+        },
+        "failed_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.failed_datetime) }}"
+        },
+        "deleted_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.deleted_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "use": "changed",
+      "request": {
+        "path": "/customers"
+      },
+      "columns": {
+        "id": "integer",
+        "external_id": "string",
+        "email": "string",
+        "name": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "language": "string",
+        "timezone": "string",
+        "note": "string",
+        "channels": "json",
+        "meta": "json",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "updated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.updated_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "satisfaction_surveys",
+      "use": "oldest_first",
+      "request": {
+        "path": "/satisfaction-surveys"
+      },
+      "columns": {
+        "id": "integer",
+        "ticket_id": "integer",
+        "customer_id": "integer",
+        "score": "integer",
+        "body_text": "string",
+        "meta": "json",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "should_send_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.should_send_datetime) }}"
+        },
+        "sent_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.sent_datetime) }}"
+        },
+        "scored_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.scored_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "events",
+      "request": {
+        "path": "/events",
+        "query": {
+          "order_by": "created_datetime:asc",
+          "created_datetime[gte]": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created_datetime",
+        "start": "{{ config.start_date }}",
+        "sorted": true
+      },
+      "columns": {
+        "id": "integer",
+        "type": "string",
+        "object_type": "string",
+        "object_id": "integer",
+        "user_id": "integer",
+        "context": "string",
+        "data": "json",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "use": "oldest_first",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "name": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "role": {
+          "type": "string",
+          "from": "role.name"
+        },
+        "active": "boolean",
+        "bio": "string",
+        "country": "string",
+        "language": "string",
+        "timezone": "string",
+        "external_id": "string",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "updated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.updated_datetime) }}"
+        },
+        "deactivated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.deactivated_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "oldest_first",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "default_email_integration_id": "integer",
+        "member_ids": {
+          "type": "json",
+          "value": "{{ (record.members or []) | map('id') }}"
+        },
+        "decoration": "json",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "use": "oldest_first",
+      "request": {
+        "path": "/tags"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "usage": "integer",
+        "decoration": "json",
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "deleted_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.deleted_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "views",
+      "use": "oldest_first",
+      "request": {
+        "path": "/views"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": "string",
+        "category": "string",
+        "visibility": "string",
+        "search": "string",
+        "filters": "string",
+        "order_by": "string",
+        "order_dir": "string",
+        "fields": "json",
+        "decoration": "json",
+        "shared_with_teams": {
+          "type": "json",
+          "value": "{{ (record.shared_with_teams or []) | map('id') }}"
+        },
+        "shared_with_users": {
+          "type": "json",
+          "value": "{{ (record.shared_with_users or []) | map('id') }}"
+        },
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "deactivated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.deactivated_datetime) }}"
+        }
+      }
+    },
+    {
+      "name": "integrations",
+      "use": "oldest_first",
+      "request": {
+        "path": "/integrations"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": "string",
+        "description": "string",
+        "managed": "boolean",
+        "application_id": "string",
+        "business_hours_id": "integer",
+        "user_id": {
+          "type": "integer",
+          "from": "user.id"
+        },
+        "created_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_datetime) }}"
+        },
+        "updated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.updated_datetime) }}"
+        },
+        "deactivated_datetime": {
+          "type": "timestamp",
+          "value": "{{ utc(record.deactivated_datetime) }}"
+        }
+      }
+    }
+  ]
+}

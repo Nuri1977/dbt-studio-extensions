@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-pinterest-ads",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Pinterest Ads",
+  "description": "A Pinterest Ads source for Rosetta Inlet: reads ad accounts, campaigns, ad groups, ads and daily ad account, campaign, ad group and ad analytics (spend, impressions, clicks, saves, engagements, conversions, video views) of your Pinterest ad accounts, analytics incremental by day with a lookback for late conversions.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,732 @@
+{
+  "inlet": 1,
+  "type": "source-braintree",
+  "displayName": "Braintree",
+  "description": "Reads transactions, refunds, disputes, customers, subscriptions and merchant accounts from a Braintree gateway.",
+  "icon": {
+    "badge": "BT",
+    "color": "#1a1a1a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-braintree",
+  "spec": {
+    "type": "object",
+    "title": "Braintree",
+    "required": [
+      "environment",
+      "public_key",
+      "private_key"
+    ],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "Production for your live gateway, Sandbox for a sandbox account. The keys belong to one of the two.",
+        "enum": [
+          "production",
+          "sandbox"
+        ],
+        "default": "production",
+        "order": 0
+      },
+      "public_key": {
+        "type": "string",
+        "title": "Public key",
+        "description": "An API key's public key (Braintree Control Panel → Settings (gear) → API → API Keys → View). Use the key of a user whose role can see transactions, customers and disputes.",
+        "order": 1
+      },
+      "private_key": {
+        "type": "string",
+        "title": "Private key",
+        "description": "The same API key's private key (API Keys → View). Kept in Studio's keystore.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Transactions, refunds and customers created on or after this day, and disputes whose status changed on or after it (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read transactions and refunds created this many days before the last sync again, because their status keeps changing (submitted, settling, settled) for a few days after they are created.",
+        "default": 7,
+        "minimum": 0,
+        "order": 4
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Search window (days)",
+        "description": "Transactions, refunds and customers are searched this many days at a time, so each search stays small and a long first sync can stop and go on.",
+        "default": 30,
+        "minimum": 1,
+        "order": 5
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "The Braintree-Version header (a date, YYYY-MM-DD) that fixes the GraphQL API's behaviour.",
+        "default": "2026-12-22",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "order": 6
+      }
+    }
+  },
+  "requester": {
+    "base": "{{ if(config.environment == 'sandbox', 'https://payments.sandbox.braintree-api.com', 'https://payments.braintree-api.com') }}",
+    "headers": {
+      "Braintree-Version": "{{ config.api_version or '2026-12-22' }}"
+    },
+    "auth": {
+      "type": "basic",
+      "username": "{{ config.public_key | trim }}",
+      "password": "{{ config.private_key | trim }}"
+    },
+    "error": [
+      "{{ response.errors | map('message') | join('; ') }}",
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/graphql",
+      "json": {
+        "query": "query { ping viewer { merchant { id companyName } user { name email } } }"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Braintree refused the API key: {{ error ?? 'authentication failed' }}. Check the public and private key and that they belong to the environment you picked."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.errors and 'AUTHENTICATION' in (response.errors | map('extensions') | map('errorClass')) }}",
+        "message": "Braintree refused the API key: {{ response.errors | map('message') | join('; ') }}. Check the public and private key and that they belong to the environment you picked."
+      },
+      {
+        "when": "{{ response.errors and not response.data.viewer }}",
+        "message": "Braintree answered: {{ response.errors | map('message') | join('; ') }}."
+      }
+    ],
+    "success": "Signed in to Braintree ({{ config.environment or 'production' }}) for merchant {{ response.data.viewer.merchant.companyName ?? response.data.viewer.merchant.id }}{{ if(response.data.viewer.user.name, ' as ' + response.data.viewer.user.name, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "streams": [
+    {
+      "name": "merchant_accounts",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($after: String) { viewer { merchant { id merchantAccounts (first: 50, after: $after) { edges { node { id currencyCode dbaName status isDefault accountType } } pageInfo { hasNextPage endCursor } } } } }",
+          "variables": {
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ btData(response).viewer.merchant.merchantAccounts.edges | map('node') }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.viewer.merchant.merchantAccounts.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.viewer.merchant.merchantAccounts.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "merchant_id": {
+          "type": "string",
+          "value": "{{ response.data.viewer.merchant.id }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "currencyCode"
+        },
+        "dba_name": {
+          "type": "string",
+          "from": "dbaName"
+        },
+        "status": "string",
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "account_type": {
+          "type": "string",
+          "from": "accountType"
+        }
+      }
+    },
+    {
+      "name": "transactions",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($input: TransactionSearchInput!, $after: String) { transactions (input: $input, first: 50, after: $after) { edges { node { id legacyId createdAt status amount { value currencyCode } orderId purchaseOrderNumber merchantAccountId channel source customer { id legacyId email } paymentMethod { id legacyId } paymentMethodSnapshot { __typename ... on CreditCardDetails { brandCode last4 } ... on CreditCardTransactionDetails { creditCard { brandCode last4 } } ... on PayPalTransactionDetails { payer { email } } } processorAuthorizationResponse { legacyCode message } riskData { decision } descriptor { name } discountAmount surchargeAmount disbursementDetails { date fundsHeld amount { value currencyCode } } refunds { id } disputes { id } statusHistory { status timestamp amount { value currencyCode } } customFields { name value } paymentInitiatedAt } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "input": {
+              "createdAt": {
+                "greaterThanOrEqualTo": "{{ slice.start }}",
+                "lessThanOrEqualTo": "{{ slice.end }}"
+              }
+            },
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ btData(response).transactions.edges | map('node') }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.transactions.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.transactions.pageInfo.hasNextPage }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days ?? 30 }}d"
+      },
+      "dedupe": true,
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date }}",
+        "floor": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_days ?? 7 }}d"
+      },
+      "columns": {
+        "id": "string",
+        "legacy_id": {
+          "type": "string",
+          "from": "legacyId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "status": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.value | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amount.currencyCode"
+        },
+        "order_id": {
+          "type": "string",
+          "from": "orderId"
+        },
+        "purchase_order_number": {
+          "type": "string",
+          "from": "purchaseOrderNumber"
+        },
+        "merchant_account_id": {
+          "type": "string",
+          "from": "merchantAccountId"
+        },
+        "channel": "string",
+        "source": "string",
+        "customer_id": {
+          "type": "string",
+          "from": "customer.id"
+        },
+        "customer_legacy_id": {
+          "type": "string",
+          "from": "customer.legacyId"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customer.email"
+        },
+        "payment_method_id": {
+          "type": "string",
+          "from": "paymentMethod.id"
+        },
+        "payment_method_type": {
+          "type": "string",
+          "from": "paymentMethodSnapshot.__typename"
+        },
+        "card_brand": {
+          "type": "string",
+          "value": "{{ record.paymentMethodSnapshot.creditCard.brandCode ?? record.paymentMethodSnapshot.brandCode }}"
+        },
+        "card_last4": {
+          "type": "string",
+          "value": "{{ record.paymentMethodSnapshot.creditCard.last4 ?? record.paymentMethodSnapshot.last4 }}"
+        },
+        "paypal_payer_email": {
+          "type": "string",
+          "from": "paymentMethodSnapshot.payer.email"
+        },
+        "processor_response_code": {
+          "type": "string",
+          "from": "processorAuthorizationResponse.legacyCode"
+        },
+        "processor_response_text": {
+          "type": "string",
+          "from": "processorAuthorizationResponse.message"
+        },
+        "risk_decision": {
+          "type": "string",
+          "from": "riskData.decision"
+        },
+        "descriptor_name": {
+          "type": "string",
+          "from": "descriptor.name"
+        },
+        "discount_amount": {
+          "type": "number",
+          "value": "{{ record.discountAmount | number }}"
+        },
+        "surcharge_amount": {
+          "type": "number",
+          "value": "{{ record.surchargeAmount | number }}"
+        },
+        "disbursement_date": {
+          "type": "date",
+          "from": "disbursementDetails.date"
+        },
+        "disbursement_funds_held": {
+          "type": "boolean",
+          "from": "disbursementDetails.fundsHeld"
+        },
+        "disbursement_amount": {
+          "type": "number",
+          "value": "{{ record.disbursementDetails.amount.value | number }}"
+        },
+        "refund_ids": {
+          "type": "json",
+          "value": "{{ (record.refunds or []) | map('id') }}"
+        },
+        "dispute_ids": {
+          "type": "json",
+          "value": "{{ (record.disputes or []) | map('id') }}"
+        },
+        "status_history": {
+          "type": "json",
+          "from": "statusHistory"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        },
+        "payment_initiated_at": {
+          "type": "timestamp",
+          "from": "paymentInitiatedAt"
+        }
+      }
+    },
+    {
+      "name": "refunds",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($input: RefundSearchInput!, $after: String) { refunds (input: $input, first: 50, after: $after) { edges { node { id legacyId createdAt status amount { value currencyCode } orderId merchantAccountId source refundedTransaction { id legacyId } customer { id } paymentMethodSnapshot { __typename } processorAuthorizationResponse { legacyCode message } disbursementDetails { date } statusHistory { status timestamp amount { value currencyCode } } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "input": {
+              "createdAt": {
+                "greaterThanOrEqualTo": "{{ slice.start }}",
+                "lessThanOrEqualTo": "{{ slice.end }}"
+              }
+            },
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ btData(response).refunds.edges | map('node') }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.refunds.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.refunds.pageInfo.hasNextPage }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days ?? 30 }}d"
+      },
+      "dedupe": true,
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date }}",
+        "floor": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_days ?? 7 }}d"
+      },
+      "columns": {
+        "id": "string",
+        "legacy_id": {
+          "type": "string",
+          "from": "legacyId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "status": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.value | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amount.currencyCode"
+        },
+        "order_id": {
+          "type": "string",
+          "from": "orderId"
+        },
+        "merchant_account_id": {
+          "type": "string",
+          "from": "merchantAccountId"
+        },
+        "source": "string",
+        "refunded_transaction_id": {
+          "type": "string",
+          "from": "refundedTransaction.id"
+        },
+        "refunded_transaction_legacy_id": {
+          "type": "string",
+          "from": "refundedTransaction.legacyId"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "customer.id"
+        },
+        "payment_method_type": {
+          "type": "string",
+          "from": "paymentMethodSnapshot.__typename"
+        },
+        "processor_response_code": {
+          "type": "string",
+          "from": "processorAuthorizationResponse.legacyCode"
+        },
+        "processor_response_text": {
+          "type": "string",
+          "from": "processorAuthorizationResponse.message"
+        },
+        "disbursement_date": {
+          "type": "date",
+          "from": "disbursementDetails.date"
+        },
+        "status_history": {
+          "type": "json",
+          "from": "statusHistory"
+        }
+      }
+    },
+    {
+      "name": "disputes",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($input: DisputeSearchInput!, $after: String) { disputes (input: $input, first: 50, after: $after) { edges { node { id legacyId type status caseNumber referenceNumber createdAt receivedDate replyByDate responseDeadline amountDisputed { value currencyCode } amountWon { value currencyCode } protectionLevel preDisputeProgram processorResponse { reason reasonCode reasonDescription } transaction { id legacyId } statusHistory { status timestamp effectiveDate disbursementDate } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "input": {
+              "effectiveDate": {
+                "greaterThanOrEqualTo": "{{ start | date }}"
+              }
+            },
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ btData(response).disputes.edges | map('node') }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.disputes.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.disputes.pageInfo.hasNextPage }}"
+      },
+      "incremental": {
+        "cursor": "last_status_date",
+        "start": "{{ config.start_date }}",
+        "floor": "{{ config.start_date }}"
+      },
+      "columns": {
+        "id": "string",
+        "legacy_id": {
+          "type": "string",
+          "from": "legacyId"
+        },
+        "type": "string",
+        "status": "string",
+        "case_number": {
+          "type": "string",
+          "from": "caseNumber"
+        },
+        "reference_number": {
+          "type": "string",
+          "from": "referenceNumber"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "received_date": {
+          "type": "date",
+          "from": "receivedDate"
+        },
+        "reply_by_date": {
+          "type": "date",
+          "from": "replyByDate"
+        },
+        "response_deadline": {
+          "type": "timestamp",
+          "from": "responseDeadline"
+        },
+        "last_status_date": {
+          "type": "date",
+          "value": "{{ latestDate(record.statusHistory, record.receivedDate) }}"
+        },
+        "amount_disputed": {
+          "type": "number",
+          "value": "{{ record.amountDisputed.value | number }}"
+        },
+        "amount_won": {
+          "type": "number",
+          "value": "{{ record.amountWon.value | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amountDisputed.currencyCode"
+        },
+        "protection_level": {
+          "type": "string",
+          "from": "protectionLevel"
+        },
+        "pre_dispute_program": {
+          "type": "string",
+          "from": "preDisputeProgram"
+        },
+        "reason": {
+          "type": "string",
+          "from": "processorResponse.reason"
+        },
+        "reason_code": {
+          "type": "string",
+          "from": "processorResponse.reasonCode"
+        },
+        "reason_description": {
+          "type": "string",
+          "from": "processorResponse.reasonDescription"
+        },
+        "transaction_id": {
+          "type": "string",
+          "from": "transaction.id"
+        },
+        "transaction_legacy_id": {
+          "type": "string",
+          "from": "transaction.legacyId"
+        },
+        "status_history": {
+          "type": "json",
+          "from": "statusHistory"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($input: CustomerSearchInput!, $after: String) { customers (input: $input, first: 50, after: $after) { edges { node { id legacyId firstName lastName company email phoneNumber fax website createdAt defaultPaymentMethod { id legacyId } customFields { name value } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "input": {
+              "createdAt": {
+                "greaterThanOrEqualTo": "{{ slice.start }}",
+                "lessThanOrEqualTo": "{{ slice.end }}"
+              }
+            },
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ btData(response).customers.edges | map('node') }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.customers.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.customers.pageInfo.hasNextPage }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days ?? 30 }}d"
+      },
+      "dedupe": true,
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date }}",
+        "floor": "{{ config.start_date }}"
+      },
+      "columns": {
+        "id": "string",
+        "legacy_id": {
+          "type": "string",
+          "from": "legacyId"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "company": "string",
+        "email": "string",
+        "phone_number": {
+          "type": "string",
+          "from": "phoneNumber"
+        },
+        "fax": "string",
+        "website": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "default_payment_method_id": {
+          "type": "string",
+          "from": "defaultPaymentMethod.id"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        }
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "json": {
+          "query": "query ($input: RecurringBillingSubscriptionSearchInput!, $after: String) { recurringBillingSubscriptions (input: $input, first: 50, after: $after) { edges { node { id legacyId status planId price balance billingDayOfMonth currentBillingCycle numberOfBillingCycles failureCount daysPastDue nextBillingPeriodAmount paymentMethodId merchantAccountId transactionIds trial { duration durationUnit } timeline { firstBillingDate nextBillingDate billingPeriodStartDate billingPeriodEndDate paidThroughDate createdAt updatedAt } } } pageInfo { hasNextPage endCursor } } }",
+          "variables": {
+            "input": {
+              "status": [
+                "ACTIVE",
+                "CANCELED",
+                "EXPIRED",
+                "PAST_DUE",
+                "PENDING"
+              ]
+            },
+            "after": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ btData(response).recurringBillingSubscriptions.edges | map('node') }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.recurringBillingSubscriptions.pageInfo.endCursor }}",
+        "stop": "{{ not response.data.recurringBillingSubscriptions.pageInfo.hasNextPage }}"
+      },
+      "columns": {
+        "id": "string",
+        "legacy_id": {
+          "type": "string",
+          "from": "legacyId"
+        },
+        "status": "string",
+        "plan_id": {
+          "type": "string",
+          "from": "planId"
+        },
+        "price": {
+          "type": "number",
+          "value": "{{ record.price | number }}"
+        },
+        "balance": {
+          "type": "number",
+          "value": "{{ record.balance | number }}"
+        },
+        "next_billing_period_amount": {
+          "type": "number",
+          "value": "{{ record.nextBillingPeriodAmount | number }}"
+        },
+        "billing_day_of_month": {
+          "type": "integer",
+          "from": "billingDayOfMonth"
+        },
+        "current_billing_cycle": {
+          "type": "integer",
+          "from": "currentBillingCycle"
+        },
+        "number_of_billing_cycles": {
+          "type": "integer",
+          "from": "numberOfBillingCycles"
+        },
+        "failure_count": {
+          "type": "integer",
+          "from": "failureCount"
+        },
+        "days_past_due": {
+          "type": "integer",
+          "from": "daysPastDue"
+        },
+        "payment_method_id": {
+          "type": "string",
+          "from": "paymentMethodId"
+        },
+        "merchant_account_id": {
+          "type": "string",
+          "from": "merchantAccountId"
+        },
+        "trial_duration": {
+          "type": "integer",
+          "from": "trial.duration"
+        },
+        "trial_duration_unit": {
+          "type": "string",
+          "from": "trial.durationUnit"
+        },
+        "first_billing_date": {
+          "type": "date",
+          "from": "timeline.firstBillingDate"
+        },
+        "next_billing_date": {
+          "type": "date",
+          "from": "timeline.nextBillingDate"
+        },
+        "billing_period_start_date": {
+          "type": "date",
+          "from": "timeline.billingPeriodStartDate"
+        },
+        "billing_period_end_date": {
+          "type": "date",
+          "from": "timeline.billingPeriodEndDate"
+        },
+        "paid_through_date": {
+          "type": "date",
+          "from": "timeline.paidThroughDate"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "timeline.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "timeline.updatedAt"
+        },
+        "transaction_ids": {
+          "type": "json",
+          "from": "transactionIds"
+        }
+      }
+    }
+  ]
+}

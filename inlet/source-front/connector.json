@@ -1,0 +1,345 @@
+{
+  "inlet": 1,
+  "type": "source-front",
+  "displayName": "Front",
+  "description": "Reads conversations, messages, contacts, accounts, events, inboxes, teammates, teams and tags from a Front company.",
+  "icon": {
+    "badge": "FR",
+    "color": "#a857f1"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-front",
+  "spec": {
+    "type": "object",
+    "title": "Front",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Settings → Developers → API tokens → Create API token (an admin can). Pick the Access resources feature with Read permission, and the Global and Shared (all workspaces) namespaces.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Conversations and contacts changed, and messages and events made, on or after this day (YYYY-MM-DD). Empty for all of them; events from the start can take long, so a start date is a good idea.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "requester": {
+    "base": "https://api2.frontapp.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ config.api_token | trim }}"
+    },
+    "error": [
+      "{{ response._error.message }}",
+      "{{ response._error.title }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Front refused the API token: {{ error ?? 'check it, or make a new one under Settings → Developers → API tokens' }}"
+      },
+      {
+        "status": 403,
+        "message": "The API token may not read this: {{ error ?? 'give it the Access resources feature with Read permission' }}"
+      }
+    ],
+    "success": "Signed in to Front{{ if(response.name, ' as ' + response.name, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "_results",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response._pagination.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "conversations",
+      "request": {
+        "path": "/conversations",
+        "query": {
+          "limit": 100
+        }
+      },
+      "records": {
+        "path": "_results",
+        "where": "{{ not start or ((coalesce(record.updated_at, record.created_at) | unix) ?? 0) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._pagination.next }}",
+        "stop": "{{ start and ((coalesce(response._results[-1].updated_at, response._results[-1].created_at) | unix) ?? 0) < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "subject": "string",
+        "status": "string",
+        "status_id": "string",
+        "status_category": "string",
+        "ticket_ids": "json",
+        "assignee_id": {
+          "type": "string",
+          "from": "assignee.id"
+        },
+        "assignee_email": {
+          "type": "string",
+          "from": "assignee.email"
+        },
+        "recipient_handle": {
+          "type": "string",
+          "from": "recipient.handle"
+        },
+        "recipient_name": {
+          "type": "string",
+          "from": "recipient.name"
+        },
+        "tag_ids": {
+          "type": "json",
+          "value": "{{ (record.tags or []) | map('id') }}"
+        },
+        "link_ids": {
+          "type": "json",
+          "value": "{{ (record.links or []) | map('id') }}"
+        },
+        "custom_fields": "json",
+        "metadata": "json",
+        "is_private": "boolean",
+        "is_closed": "boolean",
+        "scheduled_reminders": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "waiting_since": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "slices": {
+        "type": "parent",
+        "stream": "conversations",
+        "where": "{{ not start or ((coalesce(record.updated_at, record.created_at) | unix) ?? 0) >= (start | unix) }}"
+      },
+      "request": {
+        "path": "/conversations/{{ slice.parent.id }}/messages",
+        "query": {
+          "limit": 100,
+          "sort_by": "created_at",
+          "sort_order": "asc"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date }}",
+        "filter": true
+      },
+      "columns": {
+        "id": "string",
+        "conversation_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "type": "string",
+        "is_inbound": "boolean",
+        "draft_mode": "string",
+        "error_type": "string",
+        "author_id": {
+          "type": "string",
+          "from": "author.id"
+        },
+        "author_email": {
+          "type": "string",
+          "from": "author.email"
+        },
+        "recipients": "json",
+        "subject": "string",
+        "blurb": "string",
+        "text": "string",
+        "body": "string",
+        "attachments": {
+          "type": "json",
+          "value": "{{ (record.attachments or []) | map('filename') }}"
+        },
+        "metadata": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "limit": 100,
+          "sort_by": "updated_at",
+          "sort_order": "asc",
+          "q[updated_after]": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "avatar_url": "string",
+        "is_spammer": "boolean",
+        "is_private": "boolean",
+        "handles": "json",
+        "list_ids": {
+          "type": "json",
+          "value": "{{ (record.lists or record.groups or []) | map('id') }}"
+        },
+        "links": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "request": {
+        "path": "/accounts",
+        "query": {
+          "limit": 100,
+          "sort_by": "created_at",
+          "sort_order": "asc"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "logo_url": "string",
+        "domains": "json",
+        "external_id": "string",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "request": {
+        "path": "/events",
+        "query": {
+          "limit": 15,
+          "sort_by": "created_at",
+          "sort_order": "asc",
+          "q[after]": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "emitted_at",
+        "start": "{{ config.start_date }}",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "emitted_at": "timestamp",
+        "conversation_id": {
+          "type": "string",
+          "from": "conversation.id"
+        },
+        "source_type": {
+          "type": "string",
+          "from": "source._meta.type"
+        },
+        "source_id": {
+          "type": "string",
+          "from": "source.data.id"
+        },
+        "target_type": {
+          "type": "string",
+          "from": "target._meta.type"
+        },
+        "target_id": {
+          "type": "string",
+          "from": "target.data.id"
+        }
+      }
+    },
+    {
+      "name": "inboxes",
+      "request": {
+        "path": "/inboxes"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_private": "boolean",
+        "is_public": "boolean",
+        "custom_fields": "json"
+      }
+    },
+    {
+      "name": "teammates",
+      "request": {
+        "path": "/teammates"
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "username": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "type": "string",
+        "is_admin": "boolean",
+        "is_available": "boolean",
+        "is_blocked": "boolean",
+        "custom_fields": "json"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "highlight": "string",
+        "is_private": "boolean",
+        "is_visible_in_conversation_lists": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

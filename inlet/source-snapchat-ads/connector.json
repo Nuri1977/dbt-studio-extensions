@@ -1,0 +1,290 @@
+{
+  "inlet": 1,
+  "type": "source-snapchat-ads",
+  "displayName": "Snapchat Ads",
+  "description": "Reads organizations, ad accounts, campaigns, ad squads, ads, creatives and daily campaign and ad stats from Snapchat's Marketing API.",
+  "icon": { "badge": "SC", "color": "#e6c800" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-snapchat-ads",
+  "spec": {
+    "type": "object",
+    "title": "Snapchat Ads",
+    "required": ["client_id", "client_secret", "refresh_token"],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The OAuth client ID of your app in Snapchat's Business Manager (Business Details → OAuth apps).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The OAuth client secret of the same app, shown once when the app is made.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "The refresh token you got when a member with access to the ad accounts authorized the app with the scope snapchat-marketing-api.",
+        "secret": true,
+        "order": 2
+      },
+      "ad_account_ids": {
+        "type": "string",
+        "title": "Ad accounts",
+        "description": "Only these ad accounts, by their ID (the UUID in Ads Manager), separated by commas. Empty for every ad account the member can see.",
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Stats from this day (YYYY-MM-DD, in each ad account's time zone). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of stats again, because conversions keep being added to a day for as long as the attribution window (28 days after a swipe by default).",
+        "default": 28,
+        "minimum": 0,
+        "order": 5
+      },
+      "swipe_up_attribution_window": {
+        "type": "string",
+        "title": "Swipe attribution window",
+        "description": "How long after a swipe up a conversion counts for an ad.",
+        "enum": ["1_DAY", "7_DAY", "28_DAY"],
+        "default": "28_DAY",
+        "order": 6
+      },
+      "view_attribution_window": {
+        "type": "string",
+        "title": "View attribution window",
+        "description": "How long after an ad was seen (without a swipe) a conversion counts for it.",
+        "enum": ["none", "1_HOUR", "3_HOUR", "6_HOUR", "1_DAY", "7_DAY"],
+        "default": "1_DAY",
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "account_ids": "{{ (config.ad_account_ids ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://adsapi.snapchat.com/v1",
+    "auth": {
+      "type": "oauth_refresh",
+      "tokenUrl": "https://accounts.snapchat.com/login/oauth2/access_token",
+      "clientId": "{{ config.client_id | trim }}",
+      "clientSecret": "{{ config.client_secret | trim }}",
+      "refreshToken": "{{ config.refresh_token | trim }}"
+    },
+    "error": ["{{ response.debug_message }}", "{{ response.display_message }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/me/organizations", "query": { "with_ad_accounts": "true" } },
+    "errors": [{ "status": [401, 403], "message": "Snapchat refused the access token: {{ error ?? 'unauthorized' }}. Check that the member authorized the app with the scope snapchat-marketing-api." }],
+    "fail": [
+      { "when": "{{ not (snapAccountIds(response) | length) }}", "message": "The member who authorized the app can see no ad accounts. Ask an organization admin to give them a role on the ad accounts." },
+      { "when": "{{ missingAccounts(response, vars.account_ids) | length }}", "message": "These ad accounts are not among the ones the member can see: {{ missingAccounts(response, vars.account_ids) | join(', ') }}. Check the IDs, and the member's role on each." }
+    ],
+    "success": "Signed in to Snapchat: {{ snapAccountIds(response) | length }} ad accounts in {{ response.organizations | map('organization') | map('name') | join(', ') }}."
+  },
+  "defaults": {
+    "paginate": { "type": "next_url", "url": "{{ response.paging.next_link }}" }
+  },
+  "templates": {
+    "entity": {
+      "slices": { "type": "parent", "stream": "ad_accounts" },
+      "primaryKey": "id",
+      "request": { "query": { "limit": 1000 } }
+    },
+    "stats": {
+      "slices": { "type": "parent", "stream": "ad_accounts" },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date or (now | minus_days(90) | date) }}", "floor": "{{ config.start_date or null }}", "lookback": "{{ config.lookback_days ?? 28 }}d" },
+      "columns": {
+        "date": "date",
+        "ad_account_id": "string",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "impressions": "integer",
+        "swipes": "integer",
+        "spend": { "type": "number", "description": "In the ad account's currency (Snapchat sends micro-currency)." },
+        "video_views": "integer",
+        "screen_time_millis": "integer",
+        "quartile_1": "integer",
+        "quartile_2": "integer",
+        "quartile_3": "integer",
+        "view_completion": "integer",
+        "conversion_purchases": "number",
+        "conversion_purchases_value": { "type": "number", "description": "In the ad account's currency (Snapchat sends micro-currency)." },
+        "conversion_add_cart": "number",
+        "conversion_start_checkout": "number",
+        "conversion_sign_ups": "number",
+        "conversion_page_views": "number",
+        "conversion_view_content": "number",
+        "conversion_app_opens": "number",
+        "conversion_searches": "number"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "organizations",
+      "request": { "path": "/me/organizations" },
+      "records": { "path": "organizations", "each": "organization" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": "string",
+        "state": "string",
+        "country": "string",
+        "locality": "string",
+        "is_agency": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ad_accounts",
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "path": "/organizations/{{ slice.parent.id }}/adaccounts" },
+      "records": { "path": "adaccounts", "each": "adaccount", "where": "{{ not vars.account_ids or record.id in vars.account_ids }}" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "string",
+        "organization_id": "string",
+        "name": "string",
+        "type": "string",
+        "status": "string",
+        "currency": "string",
+        "timezone": "string",
+        "advertiser": "string",
+        "advertiser_organization_id": "string",
+        "billing_type": "string",
+        "billing_center_id": "string",
+        "funding_source_ids": "json",
+        "lifetime_spend_cap_micro": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "entity",
+      "request": { "path": "/adaccounts/{{ slice.parent.id }}/campaigns" },
+      "records": { "path": "campaigns", "each": "campaign" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": "string",
+        "name": "string",
+        "status": "string",
+        "objective": "string",
+        "buy_model": "string",
+        "creation_state": "string",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "daily_budget_micro": "integer",
+        "lifetime_spend_cap_micro": "integer",
+        "delivery_status": "json",
+        "objective_v2_properties": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ad_squads",
+      "use": "entity",
+      "request": { "path": "/adaccounts/{{ slice.parent.id }}/adsquads" },
+      "records": { "path": "adsquads", "each": "adsquad" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "campaign_id": "string",
+        "name": "string",
+        "status": "string",
+        "type": "string",
+        "billing_event": "string",
+        "optimization_goal": "string",
+        "bid_strategy": "string",
+        "bid_micro": "integer",
+        "daily_budget_micro": "integer",
+        "lifetime_budget_micro": "integer",
+        "pacing_type": "string",
+        "conversion_window": "string",
+        "delivery_constraint": "string",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "placement_v2": "json",
+        "targeting": "json",
+        "delivery_status": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ads",
+      "use": "entity",
+      "request": { "path": "/adaccounts/{{ slice.parent.id }}/ads" },
+      "records": { "path": "ads", "each": "ad" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "ad_squad_id": "string",
+        "creative_id": "string",
+        "name": "string",
+        "status": "string",
+        "type": "string",
+        "render_type": "string",
+        "review_status": "string",
+        "review_status_reasons": "json",
+        "delivery_status": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "creatives",
+      "use": "entity",
+      "request": { "path": "/adaccounts/{{ slice.parent.id }}/creatives" },
+      "records": { "path": "creatives", "each": "creative" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": "string",
+        "name": "string",
+        "type": "string",
+        "headline": "string",
+        "brand_name": "string",
+        "call_to_action": "string",
+        "shareable": "boolean",
+        "packaging_status": "string",
+        "review_status": "string",
+        "top_snap_media_id": "string",
+        "top_snap_crop_position": "string",
+        "web_view_url": { "type": "string", "from": "web_view_properties.url" },
+        "ad_product": "string",
+        "render_type": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "campaign_stats_daily",
+      "use": "stats",
+      "read": "readCampaignStats",
+      "primaryKey": ["campaign_id", "date"],
+      "columns": { "campaign_id": "string" }
+    },
+    {
+      "name": "ad_stats_daily",
+      "use": "stats",
+      "read": "readAdStats",
+      "primaryKey": ["ad_id", "date"],
+      "columns": { "ad_id": "string" }
+    }
+  ]
+}

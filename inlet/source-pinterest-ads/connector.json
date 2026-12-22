@@ -1,0 +1,356 @@
+{
+  "inlet": 1,
+  "type": "source-pinterest-ads",
+  "displayName": "Pinterest Ads",
+  "description": "Reads ad accounts, campaigns, ad groups, ads and daily ad account, campaign, ad group and ad analytics from the Pinterest API v5.",
+  "icon": { "badge": "PI", "color": "#e60023" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pinterest-ads",
+  "spec": {
+    "type": "object",
+    "title": "Pinterest Ads",
+    "required": ["credentials"],
+    "properties": {
+      "credentials": {
+        "title": "Sign in with",
+        "type": "object",
+        "order": 0,
+        "oneOf": [
+          {
+            "title": "OAuth refresh token",
+            "required": ["auth_type", "client_id", "client_secret", "refresh_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "oauth", "order": 0 },
+              "client_id": {
+                "type": "string",
+                "title": "App ID",
+                "description": "The App ID of your app in Pinterest's developer portal (developers.pinterest.com → My apps).",
+                "order": 1
+              },
+              "client_secret": {
+                "type": "string",
+                "title": "App secret key",
+                "description": "The app's secret key, from the same page.",
+                "secret": true,
+                "order": 2
+              },
+              "refresh_token": {
+                "type": "string",
+                "title": "Refresh token",
+                "description": "The refresh token (it starts with pinr) you got when a user with access to the ad accounts authorized the app with the scopes ads:read and user_accounts:read. Pinterest gives a new refresh token on every refresh; the source keeps the newest one in Studio's keystore. If no sync runs for 60 days, the refresh token runs out: authorize again and paste the new one.",
+                "secret": true,
+                "order": 3
+              }
+            }
+          },
+          {
+            "title": "Access token",
+            "required": ["auth_type", "access_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "access_token", "order": 0 },
+              "access_token": {
+                "type": "string",
+                "title": "Access token",
+                "description": "An access token (it starts with pina) with the scopes ads:read and user_accounts:read. It lasts 30 days; then paste a new one.",
+                "secret": true,
+                "order": 1
+              }
+            }
+          }
+        ]
+      },
+      "account_ids": {
+        "type": "string",
+        "title": "Ad accounts",
+        "description": "Only these ad accounts, by their ID (the number in Ads Manager's address), separated by commas. Empty for every ad account the user can see, shared ones included.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Analytics from this day (YYYY-MM-DD, UTC). Pinterest's analytics endpoints go back at most 90 days, so an earlier day (or an empty field) starts 89 days ago.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of analytics again, because conversions keep being added to the day of the ad action for as long as the attribution window (30 days after a click by default).",
+        "default": 30,
+        "minimum": 0,
+        "maximum": 89,
+        "order": 3
+      },
+      "click_window_days": {
+        "type": "integer",
+        "title": "Click attribution window (days)",
+        "description": "Conversions up to this many days after a Pin click count for the ad (Pinterest Tag conversions).",
+        "default": 30,
+        "enum": [0, 1, 7, 14, 30, 60],
+        "order": 4
+      },
+      "engagement_window_days": {
+        "type": "integer",
+        "title": "Engagement attribution window (days)",
+        "description": "Conversions up to this many days after an engagement (save, closeup, link click, carousel swipe) count for the ad.",
+        "default": 30,
+        "enum": [0, 1, 7, 14, 30, 60],
+        "order": 5
+      },
+      "view_window_days": {
+        "type": "integer",
+        "title": "View attribution window (days)",
+        "description": "Conversions up to this many days after an ad was seen count for the ad.",
+        "default": 1,
+        "enum": [0, 1, 7, 14, 30, 60],
+        "order": 6
+      },
+      "conversion_report_time": {
+        "type": "string",
+        "title": "Report conversions on",
+        "description": "TIME_OF_AD_ACTION puts a conversion on the day of the click or view (what Ads Manager shows by default); TIME_OF_CONVERSION on the day it happened.",
+        "default": "TIME_OF_AD_ACTION",
+        "enum": ["TIME_OF_AD_ACTION", "TIME_OF_CONVERSION"],
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "account_ids": "{{ config.account_ids | replace(' ', '') | split(',') | compact }}",
+    "earliest": "{{ max(config.start_date, now | minus_days(89) | date) }}",
+    "columns": "SPEND_IN_MICRO_DOLLAR,TOTAL_IMPRESSION,IMPRESSION_1,IMPRESSION_2,TOTAL_CLICKTHROUGH,CLICKTHROUGH_1,CLICKTHROUGH_2,OUTBOUND_CLICK_1,CTR,CPC_IN_MICRO_DOLLAR,CPM_IN_MICRO_DOLLAR,TOTAL_ENGAGEMENT,ENGAGEMENT_1,ENGAGEMENT_2,REPIN_1,REPIN_2,TOTAL_CONVERSIONS,TOTAL_CHECKOUT,TOTAL_CHECKOUT_VALUE_IN_MICRO_DOLLAR,TOTAL_PAGE_VISIT,TOTAL_SIGNUP,TOTAL_LEAD,TOTAL_ADD_TO_CART,TOTAL_WEB_SESSIONS,TOTAL_VIDEO_3SEC_VIEWS,TOTAL_VIDEO_MRC_VIEWS,TOTAL_VIDEO_P100_COMPLETE"
+  },
+  "requester": {
+    "base": "https://api.pinterest.com/v5",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.credentials.auth_type }}",
+      "cases": {
+        "oauth": { "type": "hook", "name": "pinterestAuth" },
+        "access_token": { "type": "bearer", "token": "{{ config.credentials.access_token | trim }}" }
+      }
+    },
+    "error": ["{{ response.message }}", "{{ response.code }}"]
+  },
+  "check": {
+    "request": { "path": "/ad_accounts", "query": { "page_size": 250 } },
+    "errors": [
+      { "status": 401, "message": "Pinterest refused the access token: {{ error ?? 'unauthorized' }}." },
+      { "status": 403, "message": "Pinterest refused access: {{ error ?? 'forbidden' }}. The token needs the scope ads:read." }
+    ],
+    "fail": [
+      { "when": "{{ not response.items }}", "message": "The user who authorized the app has no ad account, and none is shared with them (Ads Manager → Business access)." },
+      { "when": "{{ missingAccounts(response.items, vars.account_ids) }}", "message": "These ad accounts are not on the user's first page of ad accounts: {{ missingAccounts(response.items, vars.account_ids) }}. Check the IDs." }
+    ],
+    "success": "Signed in to Pinterest: {{ response.items | map('name') | join(', ') }}."
+  },
+  "defaults": {
+    "records": "items",
+    "primaryKey": "id"
+  },
+  "templates": {
+    "in_account": {
+      "slices": { "type": "parent", "stream": "ad_accounts" },
+      "request": {
+        "query": {
+          "page_size": 250,
+          "order": "ASCENDING",
+          "entity_statuses": ["ACTIVE", "PAUSED", "ARCHIVED", "DRAFT"],
+          "bookmark": "{{ page.token }}"
+        }
+      },
+      "paginate": { "type": "token", "token": "{{ response.bookmark }}" }
+    },
+    "analytics": {
+      "slices": { "type": "parent", "stream": "ad_accounts" },
+      "incremental": { "cursor": "date", "start": "{{ vars.earliest }}", "floor": "{{ vars.earliest }}", "lookback": "{{ config.lookback_days ?? 30 }}d" },
+      "columns": {
+        "date": { "type": "date", "from": "DATE" },
+        "ad_account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "currency": { "type": "string", "value": "{{ slice.parent.currency }}" },
+        "spend": { "type": "number", "value": "{{ micros(record.SPEND_IN_MICRO_DOLLAR) }}", "description": "Spend in the ad account's currency" },
+        "impressions": { "type": "integer", "from": "TOTAL_IMPRESSION" },
+        "paid_impressions": { "type": "integer", "from": "IMPRESSION_1" },
+        "earned_impressions": { "type": "integer", "from": "IMPRESSION_2" },
+        "clicks": { "type": "integer", "from": "TOTAL_CLICKTHROUGH" },
+        "paid_pin_clicks": { "type": "integer", "from": "CLICKTHROUGH_1" },
+        "earned_pin_clicks": { "type": "integer", "from": "CLICKTHROUGH_2" },
+        "outbound_clicks": { "type": "integer", "from": "OUTBOUND_CLICK_1" },
+        "ctr": { "type": "number", "from": "CTR" },
+        "cpc": { "type": "number", "value": "{{ micros(record.CPC_IN_MICRO_DOLLAR) }}" },
+        "cpm": { "type": "number", "value": "{{ micros(record.CPM_IN_MICRO_DOLLAR) }}" },
+        "engagements": { "type": "integer", "from": "TOTAL_ENGAGEMENT" },
+        "paid_engagements": { "type": "integer", "from": "ENGAGEMENT_1" },
+        "earned_engagements": { "type": "integer", "from": "ENGAGEMENT_2" },
+        "paid_saves": { "type": "integer", "from": "REPIN_1" },
+        "earned_saves": { "type": "integer", "from": "REPIN_2" },
+        "conversions": { "type": "number", "from": "TOTAL_CONVERSIONS" },
+        "checkouts": { "type": "number", "from": "TOTAL_CHECKOUT" },
+        "checkout_value": { "type": "number", "value": "{{ micros(record.TOTAL_CHECKOUT_VALUE_IN_MICRO_DOLLAR) }}" },
+        "page_visits": { "type": "number", "from": "TOTAL_PAGE_VISIT" },
+        "signups": { "type": "number", "from": "TOTAL_SIGNUP" },
+        "leads": { "type": "number", "from": "TOTAL_LEAD" },
+        "add_to_carts": { "type": "number", "from": "TOTAL_ADD_TO_CART" },
+        "web_sessions": { "type": "integer", "from": "TOTAL_WEB_SESSIONS" },
+        "video_3s_views": { "type": "integer", "from": "TOTAL_VIDEO_3SEC_VIEWS" },
+        "video_mrc_views": { "type": "integer", "from": "TOTAL_VIDEO_MRC_VIEWS" },
+        "video_completions": { "type": "integer", "from": "TOTAL_VIDEO_P100_COMPLETE" }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "ad_accounts",
+      "request": { "path": "/ad_accounts", "query": { "page_size": 250, "include_shared_accounts": true, "bookmark": "{{ page.token }}" } },
+      "records": { "path": "items", "where": "{{ not vars.account_ids or (record.id | string) in vars.account_ids }}" },
+      "paginate": { "type": "token", "token": "{{ response.bookmark }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "currency": "string",
+        "country": "string",
+        "time_zone": "string",
+        "owner_id": { "type": "string", "from": "owner.id" },
+        "owner_username": { "type": "string", "from": "owner.username" },
+        "permissions": "json",
+        "created_time": "timestamp",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "in_account",
+      "request": { "path": "/ad_accounts/{{ slice.parent.id }}/campaigns" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": "string",
+        "name": "string",
+        "status": "string",
+        "summary_status": "string",
+        "objective_type": "string",
+        "type": "string",
+        "lifetime_spend_cap": { "type": "number", "value": "{{ micros(record.lifetime_spend_cap) }}" },
+        "daily_spend_cap": { "type": "number", "value": "{{ micros(record.daily_spend_cap) }}" },
+        "is_campaign_budget_optimization": "boolean",
+        "is_flexible_daily_budgets": "boolean",
+        "is_automated_campaign": "boolean",
+        "is_performance_plus": "boolean",
+        "order_line_id": "string",
+        "tracking_urls": "json",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "created_time": "timestamp",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "ad_groups",
+      "use": "in_account",
+      "request": { "path": "/ad_accounts/{{ slice.parent.id }}/ad_groups" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": "string",
+        "campaign_id": "string",
+        "name": "string",
+        "status": "string",
+        "summary_status": "string",
+        "type": "string",
+        "budget": { "type": "number", "value": "{{ micros(record.budget_in_micro_currency) }}" },
+        "budget_type": "string",
+        "bid": { "type": "number", "value": "{{ micros(record.bid_in_micro_currency) }}" },
+        "bid_strategy_type": "string",
+        "billable_event": "string",
+        "pacing_delivery_type": "string",
+        "placement_group": "string",
+        "auto_targeting_enabled": "boolean",
+        "lifetime_frequency_cap": "integer",
+        "optimization_goal_metadata": "json",
+        "targeting_spec": "json",
+        "tracking_urls": "json",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "created_time": "timestamp",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "ads",
+      "use": "in_account",
+      "request": { "path": "/ad_accounts/{{ slice.parent.id }}/ads" },
+      "columns": {
+        "id": "string",
+        "ad_account_id": "string",
+        "campaign_id": "string",
+        "ad_group_id": "string",
+        "pin_id": "string",
+        "name": "string",
+        "status": "string",
+        "summary_status": "string",
+        "review_status": "string",
+        "rejected_reasons": "json",
+        "creative_type": "string",
+        "type": "string",
+        "destination_url": "string",
+        "click_tracking_url": "string",
+        "view_tracking_url": "string",
+        "customizable_cta_type": "string",
+        "grid_click_type": "string",
+        "is_pin_deleted": "boolean",
+        "is_removable": "boolean",
+        "lead_form_id": "string",
+        "tracking_urls": "json",
+        "created_time": "timestamp",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "ad_account_analytics_daily",
+      "use": "analytics",
+      "request": {
+        "path": "/ad_accounts/{{ slice.parent.id }}/analytics",
+        "query": {
+          "start_date": "{{ start | date }}",
+          "end_date": "{{ now | date }}",
+          "granularity": "DAY",
+          "columns": "{{ vars.columns }}",
+          "click_window_days": "{{ config.click_window_days ?? 30 }}",
+          "engagement_window_days": "{{ config.engagement_window_days ?? 30 }}",
+          "view_window_days": "{{ config.view_window_days ?? 1 }}",
+          "conversion_report_time": "{{ config.conversion_report_time or 'TIME_OF_AD_ACTION' }}"
+        }
+      },
+      "records": "",
+      "primaryKey": ["ad_account_id", "date"]
+    },
+    {
+      "name": "campaign_analytics_daily",
+      "use": "analytics",
+      "read": "readCampaignAnalytics",
+      "primaryKey": ["campaign_id", "date"],
+      "columns": {
+        "campaign_id": { "type": "string", "from": "CAMPAIGN_ID" }
+      }
+    },
+    {
+      "name": "ad_group_analytics_daily",
+      "use": "analytics",
+      "read": "readAdGroupAnalytics",
+      "primaryKey": ["ad_group_id", "date"],
+      "columns": {
+        "ad_group_id": { "type": "string", "from": "AD_GROUP_ID" },
+        "campaign_id": "string"
+      }
+    },
+    {
+      "name": "ad_analytics_daily",
+      "use": "analytics",
+      "read": "readAdAnalytics",
+      "primaryKey": ["ad_id", "date"],
+      "columns": {
+        "ad_id": { "type": "string", "from": "AD_ID" },
+        "ad_group_id": "string",
+        "campaign_id": "string"
+      }
+    }
+  ]
+}
