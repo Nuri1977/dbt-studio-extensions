@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-stripe",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: Stripe",
+  "description": "A Stripe source for Rosetta Inlet: reads customers, charges, payment intents, refunds, invoices, subscriptions, products, prices, balance transactions, payouts, disputes and events from a Stripe account, full refresh or incremental by creation time.",
+  "version": "0.2.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-duckdb",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: DuckDB",
+  "description": "A DuckDB source for Rosetta Inlet: reads the tables and views of a DuckDB file (a saved Studio DuckDB connection or a file path) into any Inlet destination, full refresh or incremental on a cursor column.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

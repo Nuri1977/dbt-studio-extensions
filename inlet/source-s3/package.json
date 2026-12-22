@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-s3",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: Amazon S3",
+  "description": "An Amazon S3 source for Rosetta Inlet: reads CSV, TSV, JSON lines and JSON files (gzip too) under a prefix of an S3 bucket or an S3-compatible store (MinIO, Cloudflare R2, Wasabi and others), one table per file group, full refresh or incremental by object modified time.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

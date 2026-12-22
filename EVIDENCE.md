@@ -122,3 +122,78 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [YashanDB](extensions/yashandb) | [view](extensions/yashandb/evidence/1-connection.png) | [view](extensions/yashandb/evidence/2-sql-editor.png) | [view](extensions/yashandb/evidence/3-notebook.png) | n/a | No dbt adapter exists. Tested on the personal edition image |
 | [YDB](extensions/ydb) | [view](extensions/ydb/evidence/1-connection.png) | [view](extensions/ydb/evidence/2-sql-editor.png) | [view](extensions/ydb/evidence/3-notebook.png) | [view](extensions/ydb/evidence/4-dbt-debug.png) |  |
 | [YugabyteDB](extensions/yugabytedb) | [view](extensions/yugabytedb/evidence/1-connection.png) | [view](extensions/yugabytedb/evidence/2-sql-editor.png) | [view](extensions/yugabytedb/evidence/3-notebook.png) | [view](extensions/yugabytedb/evidence/4-dbt-debug.png) |  |
+
+## Inlet connections
+
+Rosetta Inlet and its DuckDB source, installed in the dbt Studio 2.0.0 desktop app (built from `rosettadb/dbt-studio` `dev`), syncing a DuckDB file (`Shop`) into another DuckDB connection (`Warehouse`): 5,011 rows on the first sync, then 19 on an incremental one after one customer changed and new rows came in. The screenshots are in [`inlet/source-duckdb/evidence/`](inlet/source-duckdb/evidence).
+
+| Step | Screenshot |
+|---|---|
+| Both extensions installed and on | [view](inlet/source-duckdb/evidence/0-extensions.png) |
+| The Inlet screen | [view](inlet/source-duckdb/evidence/1-inlet-screen.png) |
+| DuckDB source, test passing | [view](inlet/source-duckdb/evidence/2-source.png) |
+| Streams with their sync modes, cursors and keys | [view](inlet/source-duckdb/evidence/3-streams.png) |
+| Destination, test passing | [view](inlet/source-duckdb/evidence/4-destination.png) |
+| First sync | [view](inlet/source-duckdb/evidence/5-first-sync.png) |
+| Incremental sync with its log | [view](inlet/source-duckdb/evidence/6-incremental-sync.png) |
+| The synced tables in the SQL Editor | [view](inlet/source-duckdb/evidence/7-sql-editor.png) |
+
+### PostgreSQL and MySQL sources
+
+Each source was installed with the Inlet core in the same desktop app, read a real server through a saved Studio connection (PostgreSQL 16 and MySQL 8.0 in the cloud test machine), and wrote into the DuckDB `Warehouse` connection. The second sync ran after one row was changed and new rows were added.
+
+| Step | PostgreSQL | MySQL |
+|---|---|---|
+| Source test passing | [view](inlet/source-postgres/evidence/1-source.png) | [view](inlet/source-mysql/evidence/1-source.png) |
+| Streams with sync modes, cursors and keys | [view](inlet/source-postgres/evidence/2-streams.png) | [view](inlet/source-mysql/evidence/2-streams.png) |
+| First sync | [view](inlet/source-postgres/evidence/3-first-sync.png) (8,014 rows) | [view](inlet/source-mysql/evidence/3-first-sync.png) (1,253 rows) |
+| Incremental sync with its log | [view](inlet/source-postgres/evidence/4-incremental-sync.png) (26 rows) | [view](inlet/source-mysql/evidence/4-incremental-sync.png) (255 rows; the view is a full refresh) |
+| The synced table in the SQL Editor | [view](inlet/source-postgres/evidence/5-sql-editor.png) | [view](inlet/source-mysql/evidence/5-sql-editor.png) |
+
+### SQL Server, Oracle, MongoDB, SFTP files and Amazon S3 sources
+
+Each source was installed with the Inlet core in the same desktop app and wrote into the DuckDB `Warehouse` connection. The databases ran in the cloud test machine: SQL Server 2022 and MongoDB 7.0 read through this repository's SQL Server and MongoDB extensions, Oracle Database 23ai Free through Studio's own Oracle connection. The SFTP source read a local OpenSSH server; the S3 source read a local S3-compatible server (moto) with signature checks on, not Amazon S3 itself. The second sync ran after rows were changed and added, or after a new monthly file arrived.
+
+| Step | SQL Server | Oracle | MongoDB | SFTP files | Amazon S3 |
+|---|---|---|---|---|---|
+| Source test passing | [view](inlet/source-sqlserver/evidence/1-source.png) | [view](inlet/source-oracle/evidence/1-source.png) | [view](inlet/source-mongodb/evidence/1-source.png) | [view](inlet/source-sftp/evidence/1-source.png) | [view](inlet/source-s3/evidence/1-source.png) |
+| Streams | [view](inlet/source-sqlserver/evidence/2-streams.png) | [view](inlet/source-oracle/evidence/2-streams.png) | [view](inlet/source-mongodb/evidence/2-streams.png) | [view](inlet/source-sftp/evidence/2-streams.png) | [view](inlet/source-s3/evidence/2-streams.png) |
+| First sync | [view](inlet/source-sqlserver/evidence/3-first-sync.png) (3,009 rows) | [view](inlet/source-oracle/evidence/3-first-sync.png) (1,206 rows) | [view](inlet/source-mongodb/evidence/3-first-sync.png) (4,005 documents) | [view](inlet/source-sftp/evidence/3-first-sync.png) (3,903 rows) | [view](inlet/source-s3/evidence/3-first-sync.png) (3,903 rows) |
+| Incremental sync with its log | [view](inlet/source-sqlserver/evidence/4-incremental-sync.png) (10 rows; two tables are full refresh) | [view](inlet/source-oracle/evidence/4-incremental-sync.png) (9 rows; one table and a view are full refresh) | [view](inlet/source-mongodb/evidence/4-incremental-sync.png) (4,006; events and a view are full refresh) | [view](inlet/source-sftp/evidence/4-incremental-sync.png) (120 rows, the new file only) | [view](inlet/source-s3/evidence/4-incremental-sync.png) (120 rows, the new object only) |
+| The synced tables in the SQL Editor | [view](inlet/source-sqlserver/evidence/5-sql-editor.png) | [view](inlet/source-oracle/evidence/5-sql-editor.png) | [view](inlet/source-mongodb/evidence/5-sql-editor.png) | [view](inlet/source-sftp/evidence/5-sql-editor.png) | [view](inlet/source-s3/evidence/5-sql-editor.png) |
+
+### Stripe, Salesforce, Google Ads, Facebook Ads and Google Analytics 4 sources
+
+Each source was installed with the Inlet core in the same desktop app and wrote into the DuckDB `Warehouse` connection. These five read SaaS APIs, and no account was connected: the app's requests went to local servers that answer with **recorded responses**, sample data in the shape each API's documentation gives (the same recordings as each source's `tests/recorded/`), sent there by `INLET_HTTP_REDIRECT`. Sign-in, paging, filters and errors follow the documentation; none of the five has been run against the real service yet. The second sync ran after the recorded data changed: new objects, changed records, late conversions or a day still being processed.
+
+| Step | Stripe | Salesforce | Google Ads | Facebook Ads | Google Analytics 4 |
+|---|---|---|---|---|---|
+| Source test passing | [view](inlet/source-stripe/evidence/1-source.png) | [view](inlet/source-salesforce/evidence/1-source.png) | [view](inlet/source-google-ads/evidence/1-source.png) | [view](inlet/source-facebook-ads/evidence/1-source.png) | [view](inlet/source-google-analytics/evidence/1-source.png) |
+| Streams | [view](inlet/source-stripe/evidence/2-streams.png) | [view](inlet/source-salesforce/evidence/2-streams.png) | [view](inlet/source-google-ads/evidence/2-streams.png) | [view](inlet/source-facebook-ads/evidence/2-streams.png) | [view](inlet/source-google-analytics/evidence/2-streams.png) |
+| First sync | [view](inlet/source-stripe/evidence/3-first-sync.png) (1,179 rows) | [view](inlet/source-salesforce/evidence/3-first-sync.png) (3,677 records) | [view](inlet/source-google-ads/evidence/3-first-sync.png) (2,282 rows, 14 days) | [view](inlet/source-facebook-ads/evidence/3-first-sync.png) (2,504 rows, 14 days) | [view](inlet/source-google-analytics/evidence/3-first-sync.png) (1,288 rows, 14 days) |
+| Incremental sync with its log | [view](inlet/source-stripe/evidence/4-incremental-sync.png) (48 rows) | [view](inlet/source-salesforce/evidence/4-incremental-sync.png) (11 records; one renamed, one deleted, two new) | [view](inlet/source-google-ads/evidence/4-incremental-sync.png) (800 rows; the last 3 days again, the entities are full refresh) | [view](inlet/source-facebook-ads/evidence/4-incremental-sync.png) (777 rows; the last 3 days again) | [view](inlet/source-google-analytics/evidence/4-incremental-sync.png) (276 rows; the last 2 days again) |
+| The synced tables in the SQL Editor | [view](inlet/source-stripe/evidence/5-sql-editor.png) | [view](inlet/source-salesforce/evidence/5-sql-editor.png) | [view](inlet/source-google-ads/evidence/5-sql-editor.png) | [view](inlet/source-facebook-ads/evidence/5-sql-editor.png) | [view](inlet/source-google-analytics/evidence/5-sql-editor.png) |
+
+### HubSpot, Google Sheets, Shopify, Zendesk Support and Jira sources
+
+Installed with the Inlet core in the same desktop app (dbt Studio 2.0.0 dev build, December 22), writing into the DuckDB `Warehouse` connection. As with the last five, no account was connected: the app's requests went to local servers answering with **recorded responses** in the shape each API's documentation gives (the recordings in each source's `tests/recorded/`), sent there by `INLET_HTTP_REDIRECT`. None of the five has been run against the real service yet. The counts in the app are the same as in the tests. The second sync ran after the recorded data changed (new and edited records, an expired token where the source signs in with one).
+
+| Step | HubSpot | Google Sheets | Shopify | Zendesk Support | Jira |
+|---|---|---|---|---|---|
+| Source test passing | [view](inlet/source-hubspot/evidence/1-source.png) | [view](inlet/source-google-sheets/evidence/1-source.png) | [view](inlet/source-shopify/evidence/1-source.png) | [view](inlet/source-zendesk/evidence/1-source.png) | [view](inlet/source-jira/evidence/1-source.png) |
+| Streams | [view](inlet/source-hubspot/evidence/2-streams.png) | [view](inlet/source-google-sheets/evidence/2-streams.png) (Orders incremental on updated_at with order_id as key, two tabs full refresh) | [view](inlet/source-shopify/evidence/2-streams.png) | [view](inlet/source-zendesk/evidence/2-streams.png) | [view](inlet/source-jira/evidence/2-streams.png) |
+| First sync | [view](inlet/source-hubspot/evidence/3-first-sync.png) (1,094 records) | [view](inlet/source-google-sheets/evidence/3-first-sync.png) (595 rows over three tabs) | [view](inlet/source-shopify/evidence/3-first-sync.png) (4,239 records) | [view](inlet/source-zendesk/evidence/3-first-sync.png) (2,584 records) | [view](inlet/source-jira/evidence/3-first-sync.png) (1,706 records) |
+| Incremental sync with its log | [view](inlet/source-hubspot/evidence/4-incremental-sync.png) (43 records) | [view](inlet/source-google-sheets/evidence/4-incremental-sync.png) (125 rows: 29 Orders rows, the other two tabs whole) | [view](inlet/source-shopify/evidence/4-incremental-sync.png) (115 records) | [view](inlet/source-zendesk/evidence/4-incremental-sync.png) (75 records) | [view](inlet/source-jira/evidence/4-incremental-sync.png) (104 records) |
+| The synced tables in the SQL Editor | [view](inlet/source-hubspot/evidence/5-sql-editor.png) | [view](inlet/source-google-sheets/evidence/5-sql-editor.png) | [view](inlet/source-shopify/evidence/5-sql-editor.png) | [view](inlet/source-zendesk/evidence/5-sql-editor.png) | [view](inlet/source-jira/evidence/5-sql-editor.png) |
+
+### Config connectors (Inlet core 0.2.0)
+
+The Zendesk Support and Stripe sources became config files (`connector.json`) run by the core's connector engine. They were installed with Inlet core 0.2.0 and all sixteen other sources in the same desktop app (dbt Studio 2.0.0 dev build, December 22), against the same recorded responses as before. The app read the same counts as the hand-written versions: Zendesk 2,584 records, then 75; Stripe 1,179, then 48. Outside the app, both configs were also compared with the old code on the recorded API: the same records in the same order, the same saved state and the same requests.
+
+| Step | Zendesk Support | Stripe |
+|---|---|---|
+| All 18 sources listed on the new core | [view](inlet/core/evidence/all-sources.png) | |
+| Source test passing | [view](inlet/source-zendesk/evidence/1-source.png) | [view](inlet/source-stripe/evidence/1-source.png) |
+| Streams | [view](inlet/source-zendesk/evidence/2-streams.png) | [view](inlet/source-stripe/evidence/2-streams.png) |
+| First sync | [view](inlet/source-zendesk/evidence/3-first-sync.png) (2,584 records) | [view](inlet/source-stripe/evidence/3-first-sync.png) (1,179 records) |
+| Incremental sync with its log | [view](inlet/source-zendesk/evidence/4-incremental-sync.png) (75 records) | [view](inlet/source-stripe/evidence/4-incremental-sync.png) (48 records) |

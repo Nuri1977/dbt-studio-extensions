@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-shopify",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: Shopify",
+  "description": "A Shopify source for Rosetta Inlet: reads orders and their line items, products and their variants, customers, collections and locations of a store through the GraphQL Admin API, full refresh or incremental by last update.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

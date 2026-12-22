@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-salesforce",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: Salesforce",
+  "description": "A Salesforce source for Rosetta Inlet: reads standard and custom objects (accounts, contacts, leads, opportunities, cases, your __c objects) through the REST API with the org's own field types, deleted records included, full refresh or incremental by SystemModstamp.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

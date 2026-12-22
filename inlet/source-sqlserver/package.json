@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-sqlserver",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: SQL Server",
+  "description": "A SQL Server source for Rosetta Inlet: reads the tables and views of a SQL Server, Azure SQL Database or Managed Instance database through a SQL Server connection saved in Studio (needs the SQL Server extension), full refresh or incremental on a cursor column.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

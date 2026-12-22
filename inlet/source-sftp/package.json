@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-sftp",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: SFTP files",
+  "description": "An SFTP source for Rosetta Inlet: reads CSV, TSV, JSON lines and JSON files (gzip too) from a folder on an SFTP server, signed in by password or private key with the host key checked, one table per file group, full refresh or incremental by file modified time.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "inlet-source-hubspot",
+  "publisher": "dbt-studio",
+  "displayName": "Inlet source: HubSpot",
+  "description": "A HubSpot source for Rosetta Inlet: reads contacts, companies, deals, tickets, products, line items, quotes, calls, emails, meetings, notes, tasks, custom objects, owners and pipelines from a HubSpot account, with the account's own properties, full refresh or incremental by last change.",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

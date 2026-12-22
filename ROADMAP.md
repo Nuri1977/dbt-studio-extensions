@@ -108,11 +108,30 @@ These need a paid or company account, or have no maintained adapter worth buildi
 - Watch the dbt v2 adapters (ADBC drivers). When one of our databases gets a v2 adapter, add it to that extension's dbt profile.
 - Close the open leftovers above as accounts or images become available.
 
+## Inlet connections
+
+Rosetta Inlet, data ingestion (`inlet/`, category `inlet`). Started December 21, 2026.
+
+**Done (0.1.0):** the core (protocol, connector kit, files kit, sync engine, Studio connection destination, the Inlet screen) and the DuckDB source, tested end to end on DuckDB in the desktop app.
+
+**Sources, in order of popularity, five at a time.** Sources that need no account come first, each tested live in the cloud test machine:
+
+- Done: PostgreSQL, MySQL (December 21); SQL Server, Oracle, MongoDB, SFTP files, Amazon S3 (the S3 source on a local S3-compatible server); Stripe, Salesforce, Google Ads, Facebook Ads, Google Analytics 4, then HubSpot, Google Sheets, Shopify, Zendesk Support, Jira (December 22; built against their public API documentation and tested on recorded responses until an account is connected).
+- Next: NetSuite, Snowflake, LinkedIn Ads, Google Search Console, Klaviyo; then Intercom, GitHub, Microsoft Ads, TikTok Ads, Amazon Ads; then QuickBooks, Mixpanel, Marketo.
+
+**Next, to be agreed:**
+
+- Parquet files in the files kit.
+- Live tests of the destination on PostgreSQL and Snowflake, and bulk loading per database (COPY, Parquet staging) for large tables.
+- Change data capture for databases that have a log (PostgreSQL logical replication, MySQL binlog), on the protocol's global state.
+- An agent toolset so the assistant can set up and run Inlet connections, and a Run menu entry that syncs before `dbt build`.
+
 ## Future sections
 
 When other kinds of extensions start, each gets its own section here, matching the `category` field in `registry.json`:
 
 - **Database extensions** (`connection`): this plan.
+- **Inlet connections** (`inlet`): above.
 - **Screens** (`screen`)
 - **Agent tools** (`agent`)
 - **File views** (`file-view`)
