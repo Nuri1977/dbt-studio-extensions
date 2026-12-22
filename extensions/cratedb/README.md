@@ -1,4 +1,4 @@
-# CrateDB for Rosetta DBT Studio
+# CrateDB for Rosetta Studio
 
 Adds **CrateDB** as a database connection: CrateDB Cloud, a self-hosted CrateDB, or the `crate` Docker image. CrateDB speaks the PostgreSQL wire protocol on port 5432.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cratedb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cratedb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-cratedb2`.
 3. **Connections → Add**, pick CrateDB, fill in the form and press **Test Connection**.
 
@@ -69,7 +69,7 @@ Not tested yet: CrateDB Cloud and TLS, a multi-node cluster, the Rosetta CLI its
 ```
 npm test                       # from this folder: node --test tests/*.test.js
 npm run build:vendor           # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- cratedb   # from the repository root: builds dist/dbt-studio.cratedb-<version>.zip
+npm run pack -- cratedb   # from the repository root: builds dist/rosetta-studio.cratedb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

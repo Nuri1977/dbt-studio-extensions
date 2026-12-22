@@ -1,8 +1,9 @@
 {
   "name": "databend",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Databend",
   "description": "Adds Databend as a database connection (Databend Cloud or self-hosted Databend) over Databend's HTTP query API, with a database picker, Stop for running queries, dbt profiles (dbt-databend-cloud) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

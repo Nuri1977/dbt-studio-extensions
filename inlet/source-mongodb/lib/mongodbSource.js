@@ -90,7 +90,7 @@ const parseField = (value, kind) => {
 };
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-mongodb',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mongodb',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

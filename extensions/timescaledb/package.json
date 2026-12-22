@@ -1,8 +1,9 @@
 {
   "name": "timescaledb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "TimescaleDB",
   "description": "Adds TimescaleDB as a database connection (Tiger Cloud, self-hosted or Docker), with hypertables and continuous aggregates in the Data tree, a schema picker, Stop for running queries, dbt profiles (dbt-timescaledb) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

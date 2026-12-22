@@ -1,7 +1,7 @@
 # Contributing an extension
 
 1. Fork the repository and add your extension under `extensions/<name>/`, with a `package.json` manifest (see Studio's [extension guide](https://github.com/rosettadb/dbt-studio/blob/dev/docs/extensions/GUIDE.md)) and a `README.md` that says what it adds and what the user must install.
-2. Add an entry for it to `registry.json`, with `tier: "community"`. Only the core team sets `official`.
+2. Set its category in `package.json` and add an entry for it to `registry.json` with the same `category` and `tier: "community"`. Only the core team sets `official`. The category is `database` for a database connection in `extensions/` and `ingestion` for an Inlet source in `inlet/`.
 3. Run `npm run pack -- <name>` to build its `.zip` into `dist/`, and `npm run validate`.
 4. Open a pull request. The core team reviews the code, since an extension runs with Studio's full access, and merges it.
 

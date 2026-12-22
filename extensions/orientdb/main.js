@@ -39,7 +39,7 @@ const MAX_ROWS = 10000;
 const SAMPLE_SIZE = 50;
 const MAX_CLASSES = 300;
 const CONNECT_TIMEOUT_MS = 15000;
-const USER_AGENT = 'rosetta-dbt-studio-orientdb/0.1.0';
+const USER_AGENT = 'rosetta-studio-orientdb/0.1.0';
 const MARKER = 'rosetta-studio';
 
 // The same facts are given to `api.connections.register` in renderer.js.

@@ -36,7 +36,7 @@ test('the connector registers with the core and lists its streams', async () => 
   const coreApi = fakeApi();
   const inlet = core.activate(coreApi);
   const api = fakeApi();
-  api.exportsById.set('dbt-studio.inlet', inlet);
+  api.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(api);
   const listed = inlet.listConnectors().find((s) => s.type === 'source-stripe');
   assert.ok(listed, 'listed');
@@ -50,6 +50,6 @@ test('the connector registers with the core and lists its streams', async () => 
 
 test('without core 0.2.0 the connector says what to install', () => {
   const api = fakeApi();
-  api.exportsById.set('dbt-studio.inlet', { apiVersion: 1, registerSource() {} });
+  api.exportsById.set('rosetta-studio.inlet', { apiVersion: 1, registerSource() {} });
   assert.throws(() => connector.activate(api), /0\.2\.0 or later/);
 });

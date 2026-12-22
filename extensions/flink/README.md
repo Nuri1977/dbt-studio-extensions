@@ -1,4 +1,4 @@
-# Apache Flink for Rosetta DBT Studio
+# Apache Flink for Rosetta Studio
 
 Adds **Apache Flink SQL** as a database connection, through the **Flink SQL Gateway** (`bin/sql-gateway.sh`), Flink's REST endpoint for SQL clients.
 
@@ -12,7 +12,7 @@ Flink is a stream and batch processing engine, not a database. A Flink table is 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.flink-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.flink-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 2. Start the SQL Gateway next to your Flink cluster, listening on an address Studio can reach:
    `bin/sql-gateway.sh start -Dsql-gateway.endpoint.rest.address=0.0.0.0 -Drest.address=<jobmanager host>`
 3. **Connections → Add**, pick Apache Flink, fill in the form and press **Test Connection**.
@@ -86,7 +86,7 @@ The Rosetta CLI gets `jdbc:flink://<host>:<port>/<catalog>/<database>`. It needs
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- flink             # from the repository root: builds dist/dbt-studio.flink-<version>.zip
+npm run pack -- flink             # from the repository root: builds dist/rosetta-studio.flink-<version>.zip
 ```
 
 A dbt 1.3 wrapper for the live harness (which passes `--no-use-colors` after the subcommand):

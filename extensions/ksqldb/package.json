@@ -1,8 +1,9 @@
 {
   "name": "ksqldb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "ksqlDB",
   "description": "Adds ksqlDB as a database connection to browse and query streams and tables on Apache Kafka over its REST API: ksqlDB SQL pull queries, push queries (EMIT CHANGES) stopped after a row or time limit, PRINT for topics, the Data tree of streams, tables and topics with key columns marked, and Stop for running queries.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

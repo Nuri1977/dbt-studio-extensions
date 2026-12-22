@@ -1,8 +1,9 @@
 {
   "name": "ignite",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache Ignite",
   "description": "Adds Apache Ignite 2.x as a database connection over its thin client binary protocol (written in plain JavaScript, no driver; optional user and password, TLS): Ignite SQL in the SQL Editor and notebooks with cursor paging, Stop with KILL QUERY, schema and cache pickers, SQL tables and their columns in the Data tree, and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for Ignite.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -36,7 +36,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows. A SELECT without LIMIT is sent with
 // LIMIT 10000, so Parseable does not send a whole log stream.
 const MAX_ROWS = 10000;
-const USER_AGENT = 'rosetta-dbt-studio-parseable/0.1.0';
+const USER_AGENT = 'rosetta-studio-parseable/0.1.0';
 // The schema the log streams sit in: DataFusion's default schema, so the
 // Data tree's `SELECT * FROM public.<stream>` runs as it is.
 const SCHEMA = 'public';

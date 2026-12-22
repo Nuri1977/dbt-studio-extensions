@@ -1,14 +1,15 @@
 {
   "name": "inlet-source-google-analytics",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Inlet source: Google Analytics 4",
   "description": "A Google Analytics 4 source for Rosetta Inlet: reads daily reports of one or more GA4 properties through the Data API (overview, traffic sources, pages, devices, locations, events) and reports you define from any dimensions and metrics, custom ones included; service account or OAuth; incremental by day.",
+  "category": "ingestion",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": ["rosetta-studio.inlet"],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

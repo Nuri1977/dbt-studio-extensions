@@ -1,4 +1,4 @@
-"""Runs Apache DataFusion for the DataFusion extension of Rosetta DBT Studio.
+"""Runs Apache DataFusion for the DataFusion extension of Rosetta Studio.
 
 DataFusion is a query engine that runs inside a process, not a server. The
 extension's main half starts this script with a Python that has the

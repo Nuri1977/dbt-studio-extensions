@@ -1,8 +1,9 @@
 {
   "name": "couchbase",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Couchbase",
   "description": "Adds Couchbase Server (self-managed or Docker) as a database connection over its REST APIs: SQL++ (N1QL) through the Query service in the SQL Editor and notebooks, Stop for running queries, bucket and scope pickers, and buckets, scopes and collections in the Data tree with fields inferred from documents. No dbt profile: there is no dbt adapter for Couchbase Server.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

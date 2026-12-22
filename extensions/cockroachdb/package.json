@@ -1,8 +1,9 @@
 {
   "name": "cockroachdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "CockroachDB",
   "description": "Adds CockroachDB as a database connection (CockroachDB Cloud, self-hosted or a local node), with a schema picker, Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

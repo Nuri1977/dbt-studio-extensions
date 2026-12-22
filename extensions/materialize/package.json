@@ -1,8 +1,9 @@
 {
   "name": "materialize",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Materialize",
   "description": "Adds Materialize as a database connection (Materialize Cloud, self-managed or the emulator), with a cluster picker, Stop for running queries, dbt profiles (dbt-materialize) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

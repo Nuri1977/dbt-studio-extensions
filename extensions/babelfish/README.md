@@ -1,4 +1,4 @@
-# Babelfish for PostgreSQL for Rosetta DBT Studio
+# Babelfish for PostgreSQL for Rosetta Studio
 
 Adds **Babelfish for PostgreSQL** as a database connection: a PostgreSQL server that also speaks SQL Server's wire protocol (TDS) and T-SQL. Self-built, the community Docker images, or Babelfish on Amazon Aurora PostgreSQL.
 
@@ -15,7 +15,7 @@ A Babelfish server has two doors, and this extension uses both:
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.babelfish-<version>.zip` from `dist/`, and switch it on. Both drivers are inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.babelfish-<version>.zip` from `dist/`, and switch it on. Both drivers are inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then `dbt-postgres`.
 3. **Connections → Add**, pick Babelfish for PostgreSQL, fill in the form, press **Check server**, then **Test Connection**.
 

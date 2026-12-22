@@ -1,4 +1,4 @@
-# YashanDB for Rosetta DBT Studio
+# YashanDB for Rosetta Studio
 
 Adds **YashanDB** as a database connection (port 1688 by default).
 
@@ -30,7 +30,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.yashandb-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.yashandb-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick YashanDB, fill in the form and press **Test Connection**.
 
@@ -124,7 +124,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/yasha
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- yashandb          # from the repository root: builds dist/dbt-studio.yashandb-<version>.zip
+npm run pack -- yashandb          # from the repository root: builds dist/rosetta-studio.yashandb-<version>.zip
 YASHANDB_HOST=127.0.0.1 YASHANDB_PORT=21688 YASHANDB_PASSWORD=... node scripts/test-live.mjs yashandb   # from the repository root: live tests
 ```
 

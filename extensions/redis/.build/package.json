@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-redis-vendor-build",
+  "name": "rosetta-studio-redis-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

@@ -30,7 +30,7 @@ test('spec: the key is a secret; the connector registers with the core', () => {
   const coreApi = fakeApi();
   const inlet = core.activate(coreApi);
   const api = fakeApi();
-  api.exportsById.set('dbt-studio.inlet', inlet);
+  api.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(api);
   assert.ok(inlet.listConnectors().some((s) => s.type === 'source-google-sheets'));
   api.dispose();

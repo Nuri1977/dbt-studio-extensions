@@ -58,9 +58,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.hive with Studio's shared libraries", () => {
+test("defines rosetta-studio.hive with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.hive');
+  assert.equal(defined.id, 'rosetta-studio.hive');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

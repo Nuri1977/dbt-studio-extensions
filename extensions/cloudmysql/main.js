@@ -599,7 +599,7 @@ const toConfig = (conn, password) => ({
   bigNumberStrings: true,
   decimalNumbers: false,
   connectTimeout: 30000,
-  connectAttributes: { program_name: 'Rosetta DBT Studio' },
+  connectAttributes: { program_name: 'Rosetta Studio' },
 });
 
 const passwordOf = (conn) => (authOf(conn) === 'password' ? Promise.resolve(conn.password || '') : fetchToken(conn, tokenDeps));

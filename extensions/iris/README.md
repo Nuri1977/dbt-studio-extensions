@@ -1,4 +1,4 @@
-# InterSystems IRIS for Rosetta DBT Studio
+# InterSystems IRIS for Rosetta Studio
 
 Adds **InterSystems IRIS** as a database connection: IRIS Data Platform, IRIS for Health, or IRIS Community Edition such as the `intersystemsdc/iris-community` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.iris-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle and no native code: it talks to the superserver with Node's own `net` and `tls`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.iris-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle and no native code: it talks to the superserver with Node's own `net` and `tls`.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-iris` (it pulls in `intersystems-irispython`).
 3. **Connections → Add**, pick InterSystems IRIS, fill in the form and press **Test Connection**.
 
@@ -77,5 +77,5 @@ The Rosetta CLI gets `jdbc:IRIS://<host>:<port>/<NAMESPACE>`, with the user and 
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- iris              # from the repository root: builds dist/dbt-studio.iris-<version>.zip
+npm run pack -- iris              # from the repository root: builds dist/rosetta-studio.iris-<version>.zip
 ```

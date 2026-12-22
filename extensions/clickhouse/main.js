@@ -4,7 +4,7 @@
 //
 // It talks to ClickHouse's HTTP interface with Node's built-in http and
 // https modules, so the extension has no dependencies and installs as it
-// is. It started from the ClickHouse example in dbt Studio's extension
+// is. It started from the ClickHouse example in Rosetta Studio's extension
 // guide (docs/extensions/examples/clickhouse) and adds TLS options, Stop
 // on the server, several statements per run, exact numbers, a database
 // picker, the Rosetta CLI and its own tests.
@@ -216,7 +216,7 @@ const runStatement = async (conn, sql, { signal, queryId, sessionId, exact = tru
   const headers = {
     'X-ClickHouse-User': userOf(conn),
     'Content-Type': 'text/plain; charset=utf-8',
-    'User-Agent': 'rosetta-dbt-studio-clickhouse/0.1.0',
+    'User-Agent': 'rosetta-studio-clickhouse/0.1.0',
   };
   if (conn.password) headers['X-ClickHouse-Key'] = String(conn.password);
   const options = {

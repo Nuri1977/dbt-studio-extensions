@@ -10,7 +10,7 @@ Real account means: **not yet**, **passed** or **failed**. When it failed, say w
 
 ### An Inlet source
 
-Install Rosetta Inlet (`dbt-studio.inlet`) and the source from the latest pre-release, in the dbt Studio desktop app. Take a screenshot at each step:
+Install Rosetta Inlet (`rosetta-studio.inlet`) and the source from the latest pre-release, in the Rosetta Studio desktop app. Take a screenshot at each step:
 
 1. **Source**: in the Inlet screen, set up the source with a real account and press **Test source**.
 2. **Streams**: pick at least two streams.
@@ -20,7 +20,7 @@ Install Rosetta Inlet (`dbt-studio.inlet`) and the source from the latest pre-re
 
 ### A database connection extension
 
-Install the extension from the latest pre-release, in the dbt Studio desktop app. Take a screenshot at each step:
+Install the extension from the latest pre-release, in the Rosetta Studio desktop app. Take a screenshot at each step:
 
 1. **Connection**: add a connection to the real database and press **Test connection**.
 2. **SQL editor**: run a SELECT in the SQL editor, with the schema in the Data tree.

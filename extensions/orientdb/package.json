@@ -1,8 +1,9 @@
 {
   "name": "orientdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "OrientDB",
   "description": "Adds OrientDB 3.x (Docker or self-hosted) as a database connection over its HTTP REST API with no driver: OrientDB SQL (SELECT, MATCH, TRAVERSE, graph functions) in the SQL Editor and Notebooks, several statements as one SQL script, Stop that interrupts the command on the server, a Server info line, and vertex, edge and document classes with their properties and edge links in the Data tree. No dbt profile: there is no dbt adapter for OrientDB.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

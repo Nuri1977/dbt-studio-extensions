@@ -18,6 +18,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// vertica-nodejs 1.1.4 bundled for the dbt-studio Vertica extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// vertica-nodejs 1.1.4 bundled for the Rosetta Studio Vertica extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

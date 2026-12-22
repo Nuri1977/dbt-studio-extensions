@@ -1,8 +1,9 @@
 {
   "name": "neon",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Neon",
   "description": "Adds Neon (serverless PostgreSQL) as a database connection: paste the Neon connection string, switch between the direct and the pooled (-pooler) endpoint, TLS with SNI (or the endpoint id in options), a longer connect timeout with one retry while a suspended compute wakes, an optional branch picker through the Neon API, Stop for running queries, dbt profiles (dbt-postgres, on the direct host) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

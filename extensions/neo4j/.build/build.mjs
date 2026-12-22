@@ -20,6 +20,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// neo4j-driver 6.3.2 bundled for the dbt-studio Neo4j extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// neo4j-driver 6.3.2 bundled for the Rosetta Studio Neo4j extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

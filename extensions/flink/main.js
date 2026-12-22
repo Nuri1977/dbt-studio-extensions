@@ -45,8 +45,8 @@ const DEFAULT_STREAM_SECONDS = 30;
 const MODES = ['batch', 'streaming'];
 const CONNECT_TIMEOUT_MS = 30000;
 const HEARTBEAT_MS = 60000;
-const USER_AGENT = 'rosetta-dbt-studio-flink/0.1.0';
-const SESSION_NAME = 'rosetta-dbt-studio';
+const USER_AGENT = 'rosetta-studio-flink/0.1.0';
+const SESSION_NAME = 'rosetta-studio';
 // The oldest API with rowFormat=JSON (Flink 1.17).
 const MIN_API_VERSION = 2;
 

@@ -1,4 +1,4 @@
-# Machbase Neo for Rosetta DBT Studio
+# Machbase Neo for Rosetta Studio
 
 Adds **Machbase Neo**, the time-series database, as a database connection: a self-managed server, an edge device or the `machbase/machbase-neo` Docker image, signed in with a user name and password or with an API token.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.machbase-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Machbase Neo with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.machbase-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Machbase Neo with Node's own `http` and `https`.
 2. **Connections → Add**, pick Machbase Neo, fill in the form and press **Test Connection**. It signs in, runs `SELECT 1` and shows the engine's version (`V$VERSION`).
 
 To try it locally:
@@ -86,7 +86,7 @@ No free public Machbase Neo server that needs no sign-up was found.
 
 ```
 npm test                   # from this folder: node --test tests/*.test.js
-npm run pack -- machbase   # from the repository root: builds dist/dbt-studio.machbase-<version>.zip
+npm run pack -- machbase   # from the repository root: builds dist/rosetta-studio.machbase-<version>.zip
 ```
 
 The unit tests use a small fake Machbase Neo HTTP server (`tests/fakeMachbase.js`). The live tests (`tests/live.js`) run with `npm run test:live -- machbase` and the `MACHBASE_*` settings in `scripts/live/local.env`.

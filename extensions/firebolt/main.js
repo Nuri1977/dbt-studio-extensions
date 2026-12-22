@@ -26,7 +26,7 @@ const DEFAULT_SCHEMA = 'public';
 const API_ENDPOINT = 'api.app.firebolt.io';
 const CONNECT_TIMEOUT_MS = 30000;
 const SYSTEM_SCHEMAS = ['information_schema'];
-const USER_AGENT = 'rosetta-dbt-studio-firebolt/0.1.0';
+const USER_AGENT = 'rosetta-studio-firebolt/0.1.0';
 
 // The same facts are given to `api.connections.register` in renderer.js.
 const descriptor = {

@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-sqlserver-vendor-build",
+  "name": "rosetta-studio-sqlserver-vendor-build",
   "private": true,
   "description": "Builds ../vendor/mssql.js: the mssql driver and its dependencies in one file.",
   "license": "MIT",

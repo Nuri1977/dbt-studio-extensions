@@ -1,4 +1,4 @@
-# H2 Database for Rosetta DBT Studio
+# H2 Database for Rosetta Studio
 
 Adds **H2 Database 2.x** in server mode as a database connection. H2 is a Java SQL database that usually runs inside a Java application; this extension reaches an H2 **server** (`org.h2.tools.Server`) through the PostgreSQL-compatible port that the server opens with `-pg`.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.h2-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.h2-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
 2. **Connections → Add**, pick H2 Database, fill in the form and press **Test Connection**.
 
 ## The server
@@ -109,5 +109,5 @@ npm ci --prefix .build && node .build/build.mjs
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- h2                # from the repository root: builds dist/dbt-studio.h2-<version>.zip
+npm run pack -- h2                # from the repository root: builds dist/rosetta-studio.h2-<version>.zip
 ```

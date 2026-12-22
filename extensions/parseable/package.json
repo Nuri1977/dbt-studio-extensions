@@ -1,8 +1,9 @@
 {
   "name": "parseable",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Parseable",
   "description": "Adds Parseable, the open source log analytics database, as a database connection over its HTTP API: SQL on log streams with a time window, requests such as GET /api/v1/logstream in the SQL Editor, log streams and their fields in the Data tree, and Stop for running queries. No dbt profile: there is no dbt adapter for Parseable.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

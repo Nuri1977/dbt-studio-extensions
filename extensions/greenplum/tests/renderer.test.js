@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.greenplum with Studio's shared libraries", () => {
+test("defines rosetta-studio.greenplum with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.greenplum');
+  assert.equal(defined.id, 'rosetta-studio.greenplum');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

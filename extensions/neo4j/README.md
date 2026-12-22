@@ -1,4 +1,4 @@
-# Neo4j for Rosetta DBT Studio
+# Neo4j for Rosetta Studio
 
 Adds **Neo4j** as a database connection: a self-hosted server or cluster (such as the `neo4j` Docker image), or Neo4j AuraDB with its `neo4j+s://` URI. Other servers that speak Bolt work too where they understand the same Cypher; **Memgraph** is tested.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.neo4j-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.neo4j-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
 2. **Connections → Add**, pick Neo4j, fill in the form and press **Test Connection**.
 
 ## The form
@@ -97,5 +97,5 @@ npm ci --prefix .build && node .build/build.mjs
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- neo4j             # from the repository root: builds dist/dbt-studio.neo4j-<version>.zip
+npm run pack -- neo4j             # from the repository root: builds dist/rosetta-studio.neo4j-<version>.zip
 ```

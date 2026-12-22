@@ -59,9 +59,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.datafusion with Studio's shared libraries", () => {
+test("defines rosetta-studio.datafusion with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.datafusion');
+  assert.equal(defined.id, 'rosetta-studio.datafusion');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

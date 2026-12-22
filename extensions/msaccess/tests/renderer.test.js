@@ -61,9 +61,9 @@ const ticks = (tree) => {
   return out;
 };
 
-test("defines dbt-studio.msaccess with Studio's shared libraries", () => {
+test("defines rosetta-studio.msaccess with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.msaccess');
+  assert.equal(defined.id, 'rosetta-studio.msaccess');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

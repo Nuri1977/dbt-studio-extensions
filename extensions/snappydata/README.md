@@ -1,4 +1,4 @@
-# SnappyData for Rosetta DBT Studio
+# SnappyData for Rosetta Studio
 
 Adds **SnappyData** (later sold as **TIBCO ComputeDB**), an in-memory SQL database with Apache Spark inside, as a database connection, through the cluster's **JDBC client port** (1527 by default, on a locator or a data server).
 
@@ -30,7 +30,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.snappydata-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.snappydata-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick SnappyData, fill in the form and press **Test Connection**.
 
@@ -135,7 +135,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/snapp
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- snappydata        # from the repository root: builds dist/dbt-studio.snappydata-<version>.zip
+npm run pack -- snappydata        # from the repository root: builds dist/rosetta-studio.snappydata-<version>.zip
 ```
 
 ## License

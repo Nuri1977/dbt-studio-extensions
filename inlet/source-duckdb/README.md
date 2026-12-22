@@ -2,12 +2,12 @@
 
 A **DuckDB** source for [Rosetta Inlet](../core): reads the tables and views of a DuckDB database file into any Inlet destination, such as another DuckDB file, PostgreSQL or Snowflake connection in Studio.
 
-It reads the file with the DuckDB engine that ships inside dbt Studio itself, so it needs no saved Studio connection and no other extension. DuckDB is a native program built for each operating system, so the extension does not bundle its own copy.
+It reads the file with the DuckDB engine that ships inside Rosetta Studio itself, so it needs no saved Studio connection and no other extension. DuckDB is a native program built for each operating system, so the extension does not bundle its own copy.
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) first.
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-duckdb-<version>.zip` from this repository's `dist/` folder, and switch it on. DuckDB now shows as a source in the Inlet screen.
+1. Install and switch on **Rosetta Inlet** (`rosetta-studio.inlet`) first.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.inlet-source-duckdb-<version>.zip` from this repository's `dist/` folder, and switch it on. DuckDB now shows as a source in the Inlet screen.
 
 ## Settings
 
@@ -44,4 +44,4 @@ It reads the file with the DuckDB engine that ships inside dbt Studio itself, so
 
 ## Tests
 
-`npm test` in this folder runs the end-to-end test: it builds a DuckDB file with tables, a view, nested types and a 128-bit integer, activates Inlet and this connector as extensions, and syncs into another DuckDB database (first sync, incremental, dedup, overwrite, append, nothing new, reset, a failing source, switching the connector off). It needs `@duckdb/node-api`: point `INLET_DUCKDB_NODE_API` at a copy (dbt Studio has one in `release/app/node_modules/@duckdb/node-api`); without it the test is skipped.
+`npm test` in this folder runs the end-to-end test: it builds a DuckDB file with tables, a view, nested types and a 128-bit integer, activates Inlet and this connector as extensions, and syncs into another DuckDB database (first sync, incremental, dedup, overwrite, append, nothing new, reset, a failing source, switching the connector off). It needs `@duckdb/node-api`: point `INLET_DUCKDB_NODE_API` at a copy (Rosetta Studio has one in `release/app/node_modules/@duckdb/node-api`); without it the test is skipped.

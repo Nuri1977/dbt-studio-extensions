@@ -1,4 +1,4 @@
-# Neon for Rosetta DBT Studio
+# Neon for Rosetta Studio
 
 Adds **Neon** (serverless PostgreSQL) as a database connection: a compute endpoint of a Neon project's branch, reached through Neon's proxy over TLS.
 
@@ -18,7 +18,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.neon-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.neon-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick Neon, paste the connection string (or fill in the fields) and press **Test Connection**.
 
@@ -107,7 +107,7 @@ There is no free Neon server without signing up, so the live tests ran against a
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- neon     # from the repository root: builds dist/dbt-studio.neon-<version>.zip
+npm run pack -- neon     # from the repository root: builds dist/rosetta-studio.neon-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

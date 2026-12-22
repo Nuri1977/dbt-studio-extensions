@@ -1,4 +1,4 @@
-# Firebird for Rosetta DBT Studio
+# Firebird for Rosetta Studio
 
 Adds **Firebird** (3.0, 4.0 and 5.0) as a database connection. Queries go through a pure-JavaScript Firebird driver inside the extension, so no Firebird client library is needed for Studio itself.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.firebird-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.firebird-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-firebird`. It uses the Python `firebird-driver`, which needs **Firebird's client library** (`libfbclient.so` / `fbclient.dll` / `libfbclient.dylib`) on the computer. Use the client of Firebird **4.0 or 5.0** for a Firebird 4 or 5 server (see dbt below).
 3. **Connections → Add**, pick Firebird, fill in the form and press **Test Connection**.
 
@@ -76,7 +76,7 @@ The Rosetta CLI gets `jdbc:firebird://<host>:<port>/<database>` with `charSet=<J
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/node-firebird.js from .build/package.json (needs npm)
-npm run pack -- firebird          # from the repository root: builds dist/dbt-studio.firebird-<version>.zip
+npm run pack -- firebird          # from the repository root: builds dist/rosetta-studio.firebird-<version>.zip
 ```
 
 `vendor/node-firebird.js` is `node-firebird` in one file, built with esbuild from the versions pinned in `.build/package-lock.json`, not minified. Its license is listed in `vendor/LICENSES.md`, with the full MPL-2.0 text in `vendor/node-firebird.LICENSE.txt`.

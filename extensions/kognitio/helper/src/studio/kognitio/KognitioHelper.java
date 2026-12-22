@@ -1,4 +1,4 @@
-// The Java half of the Kognitio extension of Rosetta DBT Studio (MIT, like the
+// The Java half of the Kognitio extension of Rosetta Studio (MIT, like the
 // extension).
 //
 // Kognitio's server speaks its own network protocol, which only Kognitio's

@@ -25,7 +25,7 @@ const load = () => {
 
 test('the UI half registers the Opteryx tile with its form', () => {
   const { id, module } = load();
-  assert.equal(id, 'dbt-studio.opteryx');
+  assert.equal(id, 'rosetta-studio.opteryx');
   const registered = [];
   module.activate({ connections: { register: (definition) => registered.push(definition) } });
   assert.equal(registered.length, 1);

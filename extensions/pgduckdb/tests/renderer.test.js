@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.pgduckdb with Studio's shared libraries", () => {
+test("defines rosetta-studio.pgduckdb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.pgduckdb');
+  assert.equal(defined.id, 'rosetta-studio.pgduckdb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

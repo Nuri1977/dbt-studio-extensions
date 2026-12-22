@@ -36,7 +36,7 @@ const TYPED_PER_GROUP = 25;
 const HASHES_PER_GROUP = 5;
 const FIELDS_PER_GROUP = 200;
 const PIPELINE_BATCH = 500;
-const CLIENT_NAME = 'rosetta-dbt-studio';
+const CLIENT_NAME = 'rosetta-studio';
 const NO_PREFIX = '(no prefix)';
 
 // The same facts are given to `api.connections.register` in renderer.js.

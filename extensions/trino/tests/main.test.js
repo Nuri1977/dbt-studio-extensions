@@ -74,7 +74,7 @@ test('runs a statement across pages, with the session headers', async () => {
     assert.equal(post.headers['x-trino-user'], 'nuri');
     assert.equal(post.headers['x-trino-catalog'], 'hive');
     assert.equal(post.headers['x-trino-schema'], 'sales');
-    assert.equal(post.headers['x-trino-source'], 'rosetta-dbt-studio');
+    assert.equal(post.headers['x-trino-source'], 'rosetta-studio');
     assert.equal(post.headers['x-trino-role'], 'system=ROLE{analyst}');
     assert.equal(post.headers['x-trino-session'], 'query_max_run_time=1h,hive.compression_codec=ZSTD');
     assert.equal(post.headers.authorization, undefined);
@@ -524,7 +524,7 @@ test('JDBC URLs for the Rosetta CLI', () => {
   const refs = { ref: (field) => `\${db-${field}-local}` };
   assert.equal(
     rosettaSupport.toJdbcUrl({ host: 'h', port: 8080, catalog: 'hive', schema: 'sales', username: 'u' }, refs),
-    'jdbc:trino://h:8080/hive/sales?source=rosetta-dbt-studio',
+    'jdbc:trino://h:8080/hive/sales?source=rosetta-studio',
   );
   assert.equal(
     rosettaSupport.toJdbcUrl(
@@ -540,11 +540,11 @@ test('JDBC URLs for the Rosetta CLI', () => {
       },
       refs,
     ),
-    'jdbc:trino://h:443/c/s?SSL=true&SSLVerification=NONE&accessToken=${db-token-local}&roles=system:analyst&sessionProperties=a:1;cat.b:2&source=rosetta-dbt-studio',
+    'jdbc:trino://h:443/c/s?SSL=true&SSLVerification=NONE&accessToken=${db-token-local}&roles=system:analyst&sessionProperties=a:1;cat.b:2&source=rosetta-studio',
   );
   assert.equal(
     rosettaSupport.toJdbcUrl({ host: 'h', https: true, catalog: 'c', authType: 'oauth', caCertPath: '/ca.pem' }, refs),
-    'jdbc:trino://h:443/c?SSL=true&SSLTrustStorePath=/ca.pem&externalAuthentication=true&source=rosetta-dbt-studio',
+    'jdbc:trino://h:443/c?SSL=true&SSLTrustStorePath=/ca.pem&externalAuthentication=true&source=rosetta-studio',
   );
   assert.equal(
     rosettaSupport.toJdbcUrl({ server: 'presto', host: 'p', port: 8080, catalog: 'hive', schema: 'x' }, refs),

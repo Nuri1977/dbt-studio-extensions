@@ -37,7 +37,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows; frames are read until then.
 const MAX_ROWS = 10000;
 const FRAME_ROWS = 1000;
-const USER_AGENT = 'rosetta-dbt-studio-phoenix/0.1.0';
+const USER_AGENT = 'rosetta-studio-phoenix/0.1.0';
 const AUTH_TYPES = ['none', 'basic'];
 
 // The same facts are given to `api.connections.register` in renderer.js.

@@ -1,4 +1,4 @@
-# Dameng DM8 for Rosetta DBT Studio
+# Dameng DM8 for Rosetta Studio
 
 Adds **Dameng DM8** (DM Database Server 8) as a database connection (port 5236 by default).
 
@@ -35,7 +35,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.dameng-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.dameng-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above), and have the JDBC driver jar (above).
 3. **Connections → Add**, pick Dameng DM8, fill in the form (with **JDBC driver jar**) and press **Test Connection**.
 
@@ -130,7 +130,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/damen
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 DAMENG_DRIVER_JAR=/path/to/DmJdbcDriver18.jar npm test   # also runs the real helper with the real driver
-npm run pack -- dameng            # from the repository root: builds dist/dbt-studio.dameng-<version>.zip
+npm run pack -- dameng            # from the repository root: builds dist/rosetta-studio.dameng-<version>.zip
 ```
 
 ## License

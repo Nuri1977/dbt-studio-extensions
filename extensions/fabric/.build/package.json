@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-fabric-vendor-build",
+  "name": "rosetta-studio-fabric-vendor-build",
   "private": true,
   "description": "Builds ../vendor/mssql.js: the mssql driver, @azure/identity and @azure/msal-node in one file.",
   "license": "MIT",

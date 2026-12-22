@@ -1,4 +1,4 @@
-# Cloud PostgreSQL for Rosetta DBT Studio
+# Cloud PostgreSQL for Rosetta Studio
 
 Adds **Cloud PostgreSQL** as a database connection: managed PostgreSQL in a cloud, with what the cloud services need on top of plain PostgreSQL.
 
@@ -17,7 +17,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cloudpostgres-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver and the Amazon RDS CA bundle are inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cloudpostgres-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver and the Amazon RDS CA bundle are inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. For token sign-in: the AWS CLI is needed only for SSO profiles; Google IAM needs the Google Cloud CLI (`gcloud auth login`), Microsoft Entra the Azure CLI (`az login`).
 4. **Connections → Add**, pick Cloud PostgreSQL, choose the provider, fill in the form and press **Test Connection**, then **Check server**.
@@ -132,7 +132,7 @@ There are no cloud accounts behind these tests and no free public managed server
 ```
 npm test                         # from this folder: node --test tests/*.test.js
 npm run build:vendor             # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- cloudpostgres    # from the repository root: builds dist/dbt-studio.cloudpostgres-<version>.zip
+npm run pack -- cloudpostgres    # from the repository root: builds dist/rosetta-studio.cloudpostgres-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

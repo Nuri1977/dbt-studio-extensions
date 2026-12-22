@@ -1,8 +1,9 @@
 {
   "name": "memgraph",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Memgraph",
   "description": "Adds Memgraph (Docker, self-hosted, HA cluster or Memgraph Cloud) as a database connection over Bolt with the bundled official Neo4j JavaScript driver: Memgraph's Cypher in the SQL editor and notebooks, Stop with TERMINATE TRANSACTIONS, a Server info line (version, storage mode, isolation, replication role, memory), and node labels, edge types, indexes, constraints, triggers and streams in the Data tree. No dbt profile: there is no dbt adapter for Memgraph.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

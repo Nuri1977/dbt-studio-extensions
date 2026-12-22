@@ -1,4 +1,4 @@
-# Timeplus Proton for Rosetta DBT Studio
+# Timeplus Proton for Rosetta Studio
 
 Adds **Timeplus Proton** (an open source streaming SQL engine built on ClickHouse) as a database connection: the `timeplus/proton` Docker image, the single binary, or a self-managed server. It started from this registry's ClickHouse extension.
 
@@ -16,7 +16,7 @@ A query that asks for streaming on purpose (`SETTINGS query_mode='streaming'`, o
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.proton-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.proton-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-timeplus`. Copy the two macros in `dbt-macros/` into the project's `macros/` folder (see dbt below).
 3. **Connections → Add**, pick Timeplus Proton, fill in the form and press **Test Connection**.
 
@@ -99,5 +99,5 @@ Against Proton 3.0.34-rc.0 (`timeplus/proton:latest`, Docker):
 
 ```
 npm test                  # from this folder: node --test tests/*.test.js
-npm run pack -- proton    # from the repository root: builds dist/dbt-studio.proton-<version>.zip
+npm run pack -- proton    # from the repository root: builds dist/rosetta-studio.proton-<version>.zip
 ```

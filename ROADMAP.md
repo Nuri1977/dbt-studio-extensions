@@ -1,11 +1,11 @@
-# dbt Studio Extensions roadmap
+# Rosetta Studio Extensions roadmap
 
 Long-term plan and work schedule for this registry. Written December 16, 2026.
-The same plan lives as a Google Doc in the rosetta-studio-plan folder: [dbt Studio Extensions roadmap](https://docs.google.com/document/d/17gWBfhqg6wQW8MYObVLV2nYoMTFJZAkF4MtEFdb_Cts/edit).
+The same plan lives as a Google Doc in the rosetta-studio-plan folder: [Rosetta Studio Extensions roadmap](https://docs.google.com/document/d/17gWBfhqg6wQW8MYObVLV2nYoMTFJZAkF4MtEFdb_Cts/edit).
 
-The registry is split into sections, one per kind of extension. Today there is one section, **Database extensions**. Other sections (screens, agent tools, file views, tools) get their own part of this roadmap when work on them starts.
+The registry is split into categories, one per kind of extension. Today there are two: **Database** (`database`, database connections in `extensions/`) and **Ingestion** (`ingestion`, Rosetta Inlet in `inlet/`). Other categories (screens, agent tools, file views, tools) get their own part of this roadmap when work on them starts.
 
-## Database extensions
+## Database (`database`)
 
 ### How the schedule works
 
@@ -18,7 +18,7 @@ The registry is split into sections, one per kind of extension. Today there is o
 
 ### Where things stand
 
-**In dbt Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
+**In Rosetta Studio core (no extension needed):** PostgreSQL, Snowflake, BigQuery, Redshift, Databricks, DuckDB, SQLite, Kinetica, Oracle, MySQL, Spanner. DuckLake and Iceberg are planned as core extensions in Studio itself.
 
 **Already in the registry (109):**
 
@@ -104,13 +104,13 @@ These need a paid or company account, or have no maintained adapter worth buildi
 
 ### Ongoing upkeep, alongside the batches
 
-- Re-run the live tests when a new dbt Studio release comes out, and bump extension versions that need a fix.
+- Re-run the live tests when a new Rosetta Studio release comes out, and bump extension versions that need a fix.
 - Watch the dbt v2 adapters (ADBC drivers). When one of our databases gets a v2 adapter, add it to that extension's dbt profile.
 - Close the open leftovers above as accounts or images become available.
 
-## Inlet connections
+## Ingestion (`ingestion`): Rosetta Inlet
 
-Rosetta Inlet, data ingestion (`inlet/`, category `inlet`). Started December 21, 2026.
+Rosetta Inlet, data ingestion (`inlet/`, category **Ingestion**, `ingestion`). Started December 21, 2026.
 
 **Done (0.1.0):** the core (protocol, connector kit, files kit, sync engine, Studio connection destination, the Inlet screen) and the DuckDB source, tested end to end on DuckDB in the desktop app.
 
@@ -126,12 +126,12 @@ Rosetta Inlet, data ingestion (`inlet/`, category `inlet`). Started December 21,
 - Change data capture for databases that have a log (PostgreSQL logical replication, MySQL binlog), on the protocol's global state.
 - An agent toolset so the assistant can set up and run Inlet connections, and a Run menu entry that syncs before `dbt build`.
 
-## Future sections
+## Future categories
 
-When other kinds of extensions start, each gets its own section here, matching the `category` field in `registry.json`:
+When other kinds of extensions start, each gets its own category and section here, matching the `category` field in `package.json` and `registry.json`:
 
-- **Database extensions** (`connection`): this plan.
-- **Inlet connections** (`inlet`): above.
+- **Database** (`database`): this plan.
+- **Ingestion** (`ingestion`): Rosetta Inlet, above.
 - **Screens** (`screen`)
 - **Agent tools** (`agent`)
 - **File views** (`file-view`)

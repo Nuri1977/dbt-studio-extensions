@@ -1,4 +1,4 @@
-# Apache Hive for Rosetta DBT Studio
+# Apache Hive for Rosetta Studio
 
 Adds **Apache Hive** as a database connection, through HiveServer2 (binary or HTTP transport): a self-managed Hive, the `apache/hive` container, or a distribution such as Cloudera.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.hive-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.hive-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-hive`. On Linux and macOS, `dbt-hive` builds the `kerberos` Python package, which needs the Kerberos headers first (`sudo apt-get install libkrb5-dev` on Debian and Ubuntu, `brew install krb5` on macOS). Without them the install stops with "krb5-config: not found". On Windows it uses `winkerberos`, which installs as is.
 3. **Connections → Add**, pick Apache Hive, fill in the form and press **Test Connection**.
 
@@ -75,7 +75,7 @@ The Rosetta CLI gets `jdbc:hive2://<host>:<port>/<schema>`, with `;ssl=true` for
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/hive-driver.js from .build/package.json (needs npm)
-npm run pack -- hive     # from the repository root: builds dist/dbt-studio.hive-<version>.zip
+npm run pack -- hive     # from the repository root: builds dist/rosetta-studio.hive-<version>.zip
 ```
 
 `vendor/hive-driver.js` is `hive-driver` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`. The tests use a fake driver (`tests/fakeHive.js`) that answers with real Thrift row sets.

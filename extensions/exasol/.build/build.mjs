@@ -22,6 +22,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// ws 8.23.2 bundled for the dbt-studio Exasol extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// ws 8.23.2 bundled for the Rosetta Studio Exasol extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

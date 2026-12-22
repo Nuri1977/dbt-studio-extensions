@@ -64,7 +64,7 @@ const register = (module, ipc) => {
 
 test('defines the UI half with Studio shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.mindsdb');
+  assert.equal(defined.id, 'rosetta-studio.mindsdb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

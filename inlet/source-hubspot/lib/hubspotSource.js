@@ -96,7 +96,7 @@ const toValue = (property, value) => {
 };
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-hubspot',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-hubspot',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

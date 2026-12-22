@@ -115,7 +115,7 @@ const storeDomainOf = (text) => {
 };
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-shopify',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-shopify',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

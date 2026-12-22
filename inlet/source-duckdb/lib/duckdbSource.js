@@ -3,7 +3,7 @@
 // database file into any Inlet destination.
 //
 // The source is given the path of a .duckdb file and reads it with the
-// DuckDB engine that ships inside dbt Studio itself, so it needs no saved
+// DuckDB engine that ships inside Rosetta Studio itself, so it needs no saved
 // Studio connection and no other extension. DuckDB is a native program built
 // for each operating system, so the extension does not bundle a copy of it.
 
@@ -18,7 +18,7 @@ const icon =
   ).toString('base64');
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-duckdb',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-duckdb',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

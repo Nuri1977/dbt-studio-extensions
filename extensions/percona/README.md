@@ -1,4 +1,4 @@
-# Percona Server for MySQL for Rosetta DBT Studio
+# Percona Server for MySQL for Rosetta Studio
 
 Adds **Percona Server for MySQL** as a database connection: a self-managed Percona Server 8.0 or 8.4, the `percona/percona-server` Docker image, or a server run by Percona Operator for MySQL.
 
@@ -16,7 +16,7 @@ What it adds for Percona Server in particular:
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.percona-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.percona-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core **1.7** on Python (the v1 engine), then the adapter `dbt-mysql` (1.7.0). dbt-mysql has no release for newer dbt Core, so it needs its own dbt Core 1.7 environment.
 3. **Connections → Add**, pick Percona Server for MySQL, fill in the form and press **Test Connection**, then **Check server**.
 
@@ -95,7 +95,7 @@ Not tested yet: Percona Server 8.4, Percona Operator for MySQL, the `audit_log_f
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- percona     # from the repository root: builds dist/dbt-studio.percona-<version>.zip
+npm run pack -- percona     # from the repository root: builds dist/rosetta-studio.percona-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

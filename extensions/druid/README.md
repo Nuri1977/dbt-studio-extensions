@@ -1,6 +1,6 @@
 # Apache Druid
 
-Adds [Apache Druid](https://druid.apache.org) as a database connection in Rosetta DBT Studio.
+Adds [Apache Druid](https://druid.apache.org) as a database connection in Rosetta Studio.
 
 - **Connect** to the Router (port 8888) or a Broker (8082), with no sign-in or with a user name and password (the `druid-basic-security` extension), over HTTP or HTTPS.
 - **SQL Editor and Notebooks**: queries go over the Druid SQL API. Stop cancels a running query on the server. `INSERT INTO ... PARTITIONED BY` and `REPLACE INTO ... OVERWRITE ...` run as SQL-based ingestion tasks (they need the `druid-multi-stage-query` extension on the cluster) and are followed until the task ends. `SET` statements, such as `SET sqlTimeZone = 'Europe/Skopje';`, may come before a query.
@@ -19,7 +19,7 @@ There is no maintained dbt adapter for Apache Druid, so this connection has no d
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.druid-<version>.zip` from this repository's `dist/` folder, and switch it on.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.druid-<version>.zip` from this repository's `dist/` folder, and switch it on.
 
 ## Tests
 

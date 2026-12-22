@@ -97,7 +97,7 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// pg 8.23.1 (node-postgres) bundled for the dbt-studio openGauss extension, with openGauss authentication hooks. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// pg 8.23.1 (node-postgres) bundled for the Rosetta Studio openGauss extension, with openGauss authentication hooks. Rebuilt by .build/build.mjs; do not edit.',
   },
 });
 if (applied.size !== Object.keys(patches).length) {

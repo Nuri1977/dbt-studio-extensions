@@ -1,4 +1,4 @@
-# Supabase for Rosetta DBT Studio
+# Supabase for Rosetta Studio
 
 Adds **Supabase** as a database connection: the PostgreSQL database behind a Supabase project, hosted on supabase.com, self-hosted, or the `supabase/postgres` Docker image.
 
@@ -20,7 +20,7 @@ What it adds over a plain PostgreSQL connection:
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.supabase-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.supabase-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick Supabase, paste the connection string (or fill in the fields) and press **Test Connection**.
 
@@ -106,7 +106,7 @@ Not tested yet (no account and no local pooler): a hosted Supabase project, **Su
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- supabase    # from the repository root: builds dist/dbt-studio.supabase-<version>.zip
+npm run pack -- supabase    # from the repository root: builds dist/rosetta-studio.supabase-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

@@ -1,4 +1,4 @@
-# Kognitio for Rosetta DBT Studio
+# Kognitio for Rosetta Studio
 
 Adds **Kognitio** (version 8, the in-memory analytical platform, including the free-to-use edition in the `kognitio/kognitio` Docker image) as a database connection, over Kognitio's own network protocol (TCP port 6550).
 
@@ -35,7 +35,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.kognitio-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.kognitio-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed, and have your `KognitioJDBC.jar` at hand (above).
 3. **Connections → Add**, pick Kognitio, fill in the form (with **JDBC driver jar** under Advanced settings) and press **Test Connection**.
 
@@ -137,7 +137,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/kogni
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- kognitio          # from the repository root: builds dist/dbt-studio.kognitio-<version>.zip
+npm run pack -- kognitio          # from the repository root: builds dist/rosetta-studio.kognitio-<version>.zip
 ```
 
 ## License

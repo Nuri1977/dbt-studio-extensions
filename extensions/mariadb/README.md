@@ -1,4 +1,4 @@
-# MariaDB for Rosetta DBT Studio
+# MariaDB for Rosetta Studio
 
 Adds **MariaDB** as a database connection: MariaDB Server, MariaDB SkySQL or the `mariadb` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.mariadb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.mariadb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core **1.7** on Python (the v1 engine), then the adapter `dbt-mysql` (1.7.0). dbt-mysql has no release for newer dbt Core, so it needs its own dbt Core 1.7 environment.
 3. **Connections → Add**, pick MariaDB, fill in the form and press **Test Connection**.
 
@@ -83,7 +83,7 @@ Not tested yet: SkySQL and TLS, the Rosetta CLI itself (only the JDBC URL's form
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- mariadb    # from the repository root: builds dist/dbt-studio.mariadb-<version>.zip
+npm run pack -- mariadb    # from the repository root: builds dist/rosetta-studio.mariadb-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

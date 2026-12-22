@@ -1,14 +1,15 @@
 {
   "name": "inlet-source-zendesk",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Inlet source: Zendesk Support",
   "description": "A Zendesk Support source for Rosetta Inlet: reads tickets, ticket comments, users, organizations, groups, ticket fields and satisfaction ratings through the incremental exports and REST API, full refresh or incremental by last change.",
+  "category": "ingestion",
   "version": "0.2.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": ["rosetta-studio.inlet"],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

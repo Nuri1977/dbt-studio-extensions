@@ -1,6 +1,6 @@
 # Arc
 
-Adds [Arc](https://github.com/Basekick-Labs/arc), Basekick Labs' open source time-series database (Parquet files queried with DuckDB), as a database connection in Rosetta DBT Studio.
+Adds [Arc](https://github.com/Basekick-Labs/arc), Basekick Labs' open source time-series database (Parquet files queried with DuckDB), as a database connection in Rosetta Studio.
 
 | Tile | Type | Queries run through | dbt adapter | Rosetta JDBC |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ Arc has no JDBC driver of its own, so the extension gives the Rosetta CLI no JDB
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.arc-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.arc-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 
 ## Tests
 

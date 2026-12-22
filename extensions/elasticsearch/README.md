@@ -1,4 +1,4 @@
-# Elasticsearch for Rosetta DBT Studio
+# Elasticsearch for Rosetta Studio
 
 Adds **Elasticsearch** as a database connection: a self-managed cluster, an Elastic Cloud deployment, or the `elasticsearch` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.elasticsearch-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Elasticsearch with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.elasticsearch-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Elasticsearch with Node's own `http` and `https`.
 2. **Connections → Add**, pick Elasticsearch, fill in the form and press **Test Connection** (it runs `SELECT 1` through the SQL API).
 
 ## The form
@@ -108,5 +108,5 @@ OpenSearch is not supported: its SQL plugin answers at `/_plugins/_sql` with oth
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- elasticsearch          # from the repository root: builds dist/dbt-studio.elasticsearch-<version>.zip
+npm run pack -- elasticsearch          # from the repository root: builds dist/rosetta-studio.elasticsearch-<version>.zip
 ```

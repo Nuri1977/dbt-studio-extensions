@@ -43,7 +43,7 @@ const quoteTitle = (title) => `'${String(title).replace(/'/g, "''")}'`;
 const cellText = (value) => (value === undefined || value === null ? '' : typeof value === 'string' ? value : String(value));
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-google-sheets',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-google-sheets',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

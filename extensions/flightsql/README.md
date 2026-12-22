@@ -1,4 +1,4 @@
-# Arrow Flight SQL for Rosetta DBT Studio
+# Arrow Flight SQL for Rosetta Studio
 
 Adds servers that speak **Apache Arrow Flight SQL** (SQL over gRPC, with results as Arrow record batches) as a database connection. It is tested with **GizmoSQL** (DuckDB behind Flight SQL), and works the same way with other Flight SQL servers for queries and the Data tree.
 
@@ -24,7 +24,7 @@ The Arrow Flight SQL JDBC driver was the other way: it is a 45 MB jar that carri
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.flightsql-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.flightsql-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. **Connections → Add**, pick Arrow Flight SQL, fill in the form and press **Test Connection**.
 
 ## A GizmoSQL server
@@ -118,7 +118,7 @@ npm ci --prefix .build && node .build/build.mjs   # writes vendor/flight.js from
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- flightsql         # from the repository root: builds dist/dbt-studio.flightsql-<version>.zip
+npm run pack -- flightsql         # from the repository root: builds dist/rosetta-studio.flightsql-<version>.zip
 ```
 
 ## License

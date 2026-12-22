@@ -1,8 +1,9 @@
 {
   "name": "oceanbase",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "OceanBase",
   "description": "Adds OceanBase as a database connection (OceanBase Community Edition, OceanBase Cloud or a self-managed cluster, MySQL mode) over the MySQL protocol, with a database picker, Stop for running queries, dbt profiles (dbt-oceanbase) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

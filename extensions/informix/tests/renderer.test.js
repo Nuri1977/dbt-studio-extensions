@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.informix with Studio's shared libraries", () => {
+test("defines rosetta-studio.informix with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.informix');
+  assert.equal(defined.id, 'rosetta-studio.informix');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

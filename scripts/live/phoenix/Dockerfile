@@ -1,5 +1,5 @@
 # Apache HBase 2.5.10 standalone + Apache Phoenix 5.2.1 + Phoenix Query
-# Server 6.0.0, for the dbt Studio Phoenix extension's tests.
+# Server 6.0.0, for the Rosetta Studio Phoenix extension's tests.
 #
 # The release files come from archive.apache.org/dist and were checked
 # against their published SHA-512 before they were unpacked here (see

@@ -17,7 +17,7 @@ const fingerprintOf = (key) => `SHA256:${crypto.createHash('sha256').update(key)
 const sameFingerprint = (a, b) => String(a || '').trim().replace(/^SHA256:/i, '').replace(/=+$/, '') === String(b || '').trim().replace(/^SHA256:/i, '').replace(/=+$/, '');
 
 const spec = (files) => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-sftp',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sftp',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

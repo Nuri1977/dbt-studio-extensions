@@ -1,4 +1,4 @@
-# Opteryx for Rosetta DBT Studio
+# Opteryx for Rosetta Studio
 
 Adds **Opteryx** as a database connection. [Opteryx](https://opteryx.dev) is an SQL engine that runs inside a Python process and reads data files where they lie, with no server and no import step. In Studio, an Opteryx connection is a **folder of data files**: each Parquet, CSV, TSV, PSV, JSONL, Avro, ORC, Arrow (IPC) or Excel file in it (and in its subfolders) is a table. Excel files need `pandas` and `openpyxl` in the same Python.
 
@@ -7,7 +7,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 ## Install
 
 1. Have a Python 3.10 or later with the `opteryx` package: `python -m pip install opteryx`. The Python of Studio's dbt install (**Settings → dbt Core**) works, after `pip install opteryx` in it; any other Python can be set in the connection.
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.opteryx-<version>.zip` from this repository's `dist/` folder, and switch it on.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.opteryx-<version>.zip` from this repository's `dist/` folder, and switch it on.
 3. **Connections → Add**, pick **Opteryx**, set the data folder and press **Test Connection**.
 
 ### Why Python?
@@ -51,7 +51,7 @@ There is no dbt profile for this connection (`capabilities.dbt` is false). The o
 ```
 npm test                         # from this folder: node --test tests/*.test.js
 npm run test:live -- opteryx     # from the repository root, with OPTERYX_PYTHON set
-npm run pack -- opteryx          # from the repository root: dist/dbt-studio.opteryx-<version>.zip
+npm run pack -- opteryx          # from the repository root: dist/rosetta-studio.opteryx-<version>.zip
 ```
 
 The unit tests need Node 20+ and `python3` on the PATH; they run the real bridge with a stand-in `opteryx` package (`tests/fakes`). The live tests (`tests/live.js`) need `OPTERYX_PYTHON`, a Python that has `opteryx`; they make their own data folder (CSV, Parquet and JSONL files). `OPTERYX_DATA`, when set, is a further folder whose files must show in the Data tree.

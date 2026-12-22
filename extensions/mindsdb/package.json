@@ -1,8 +1,9 @@
 {
   "name": "mindsdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "MindsDB",
   "description": "Adds MindsDB as a database connection (Docker, pip or self-hosted) over its MySQL API: MindsDB SQL in the SQL Editor and Notebooks, projects and data integrations with their tables, views, models, agents and knowledge bases in the Data tree, Stop for running queries, and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -1,4 +1,4 @@
-// The Java half of the GBase 8s extension of Rosetta DBT Studio
+// The Java half of the GBase 8s extension of Rosetta Studio
 // (Apache-2.0).
 //
 // GBase 8s (a database that grew out of IBM Informix) speaks SQLI, a binary

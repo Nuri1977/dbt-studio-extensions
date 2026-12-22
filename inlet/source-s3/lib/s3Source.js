@@ -88,7 +88,7 @@ const blocks = (xml, name) => {
 // ------------------------------------------------------------------ client
 
 const spec = (files) => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-s3',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-s3',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

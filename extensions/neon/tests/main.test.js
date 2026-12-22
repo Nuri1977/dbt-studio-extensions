@@ -292,7 +292,7 @@ test('client settings: TLS with the SNI name, channel binding, long connect time
   assert.deepEqual(config.ssl, { rejectUnauthorized: false, servername: DIRECT });
   assert.equal(config.enableChannelBinding, true);
   assert.equal(config.connectionTimeoutMillis, 30000);
-  assert.equal(config.application_name, 'Rosetta DBT Studio');
+  assert.equal(config.application_name, 'Rosetta Studio');
   assert.equal(config.options, '-c search_path=marts,public');
   // A pooled connection goes to the -pooler host, with that SNI name.
   const pooled = toConfig(conn({ pooled: true }));

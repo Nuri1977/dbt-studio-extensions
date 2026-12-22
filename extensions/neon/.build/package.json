@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-neon-vendor-build",
+  "name": "rosetta-studio-neon-vendor-build",
   "private": true,
   "description": "Builds ../vendor/pg.js: the node-postgres driver and its dependencies in one file.",
   "license": "MIT",

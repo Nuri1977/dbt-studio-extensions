@@ -177,7 +177,7 @@ test('client settings: defaults, no TLS, the schema set after sign-in', () => {
     password: '',
     database: '~/demo',
     ssl: false,
-    application_name: 'Rosetta DBT Studio',
+    application_name: 'Rosetta Studio',
     connectionTimeoutMillis: 30000,
   });
   const config = toSessionConfig(conn({ schema: ' sales ', port: '15435', username: ' admin ' }));

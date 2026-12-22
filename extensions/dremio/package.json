@@ -1,8 +1,9 @@
 {
   "name": "dremio",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Dremio",
   "description": "Adds Dremio (Dremio Software and Dremio Cloud, over the REST API) as a database connection, with a space and source picker, Stop for running queries, dbt profiles (dbt-dremio) and Rosetta JDBC URLs (Arrow Flight SQL).",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

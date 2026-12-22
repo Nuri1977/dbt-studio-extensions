@@ -8,8 +8,8 @@ The connector is a config file, [connector.json](connector.json), that the Inlet
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) 0.2.0 or later first.
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-stripe-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. Install and switch on **Rosetta Inlet** (`rosetta-studio.inlet`) 0.2.0 or later first.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.inlet-source-stripe-<version>.zip` from this repository's `dist/` folder, and switch it on.
 3. In the Inlet screen, **New connection → Stripe**, and paste a key.
 
 ## Settings

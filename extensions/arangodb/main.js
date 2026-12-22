@@ -40,7 +40,7 @@ const BATCH_SIZE = 1000;
 const SAMPLE_SIZE = 100;
 const MAX_COLLECTIONS = 300;
 const CONNECT_TIMEOUT_MS = 15000;
-const USER_AGENT = 'rosetta-dbt-studio-arangodb/0.1.0';
+const USER_AGENT = 'rosetta-studio-arangodb/0.1.0';
 const GRAPH_SUFFIX = ' (graph)';
 const MARKER = 'rosetta-studio';
 

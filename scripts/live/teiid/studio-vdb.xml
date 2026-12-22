@@ -3,7 +3,7 @@
      physical model "shop" (tables of an H2 database, imported with their
      keys) and the virtual model "reports" (views defined here). -->
 <vdb name="studio" version="1">
-  <description>Rosetta DBT Studio demo VDB</description>
+  <description>Rosetta Studio demo VDB</description>
   <model name="shop">
     <property name="importer.schemaPattern" value="PUBLIC"/>
     <property name="importer.useFullSchemaName" value="false"/>

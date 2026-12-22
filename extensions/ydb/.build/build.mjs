@@ -22,6 +22,6 @@ await build({
   // keys of Yandex Cloud); this extension does not use it.
   external: ['@yandex-cloud/nodejs-sdk'],
   banner: {
-    js: '// ydb-sdk 5.11.1 bundled for the dbt-studio YDB extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// ydb-sdk 5.11.1 bundled for the Rosetta Studio YDB extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

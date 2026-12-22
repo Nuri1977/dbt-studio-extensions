@@ -61,9 +61,9 @@ const formOf = (module) => {
   return Form;
 };
 
-test("defines dbt-studio.datastore with Studio's shared libraries", () => {
+test("defines rosetta-studio.datastore with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.datastore');
+  assert.equal(defined.id, 'rosetta-studio.datastore');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

@@ -37,7 +37,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 const MAX_ROWS = 10000;
 // Documents INFER samples per collection for the Data tree.
 const INFER_SAMPLE = 200;
-const USER_AGENT = 'rosetta-dbt-studio-couchbase/0.1.0';
+const USER_AGENT = 'rosetta-studio-couchbase/0.1.0';
 // Scopes Couchbase keeps for itself.
 const SYSTEM_SCOPES = ['_system'];
 

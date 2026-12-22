@@ -96,7 +96,7 @@ test('activate registers Teradata with dbt and Rosetta support', () => {
 
 test('the UI half registers the same descriptor', () => {
   const { id, registered } = loadRenderer();
-  assert.equal(id, 'dbt-studio.teradata');
+  assert.equal(id, 'rosetta-studio.teradata');
   assert.equal(registered.length, 1);
   const [entry] = registered;
   assert.deepEqual(JSON.parse(JSON.stringify(entry.descriptor)), JSON.parse(JSON.stringify(descriptor)));
@@ -111,7 +111,7 @@ test('the UI half registers the same descriptor', () => {
 
 test('the manifest id matches the UI module id', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  assert.equal(`${manifest.publisher}.${manifest.name}`, 'dbt-studio.teradata');
+  assert.equal(`${manifest.publisher}.${manifest.name}`, 'rosetta-studio.teradata');
 });
 
 // ----------------------------------------------------------------- dbt

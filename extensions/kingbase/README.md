@@ -1,4 +1,4 @@
-# KingbaseES for Rosetta DBT Studio
+# KingbaseES for Rosetta Studio
 
 Adds **KingbaseES** (KingbaseES V8, the database server from Kingbase) as a database connection (port 54321 by default).
 
@@ -12,7 +12,7 @@ Nothing else needs to be installed: the driver is plain JavaScript inside the ex
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.kingbase-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.kingbase-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. **Connections → Add**, pick KingbaseES, fill in the form and press **Test Connection**.
 
 ## The form
@@ -89,7 +89,7 @@ There is no public KingbaseES server to try without signing up. Use the Docker s
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuilds vendor/pg.js from .build/ (needs npm and network)
-npm run pack -- kingbase          # from the repository root: builds dist/dbt-studio.kingbase-<version>.zip
+npm run pack -- kingbase          # from the repository root: builds dist/rosetta-studio.kingbase-<version>.zip
 ```
 
 ## License

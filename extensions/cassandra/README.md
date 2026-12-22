@@ -1,6 +1,6 @@
 # Apache Cassandra
 
-Adds [Apache Cassandra](https://cassandra.apache.org) as a database connection in Rosetta DBT Studio. It speaks CQL over Cassandra's native protocol, so ScyllaDB and DataStax Enterprise clusters work too.
+Adds [Apache Cassandra](https://cassandra.apache.org) as a database connection in Rosetta Studio. It speaks CQL over Cassandra's native protocol, so ScyllaDB and DataStax Enterprise clusters work too.
 
 - **Connect** to one or more contact points on port 9042, in a local data center (`datacenter1` on a default install), with no sign-in or with a user name and password (`PasswordAuthenticator`), optionally over TLS. Pick a keyspace with **List keyspaces**.
 - **SQL Editor and Notebooks**: write CQL. Scripts run statement by statement; the last result is shown, up to 10,000 rows. Stop stops reading rows at once (Cassandra cannot cancel a request already sent).
@@ -19,7 +19,7 @@ There is no maintained dbt adapter for Apache Cassandra (the `dbt-cassandra` pac
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.cassandra-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.cassandra-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
 
 ## Building the bundled driver
 

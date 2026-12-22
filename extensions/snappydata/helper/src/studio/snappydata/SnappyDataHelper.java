@@ -1,4 +1,4 @@
-// The Java half of the SnappyData extension of Rosetta DBT Studio
+// The Java half of the SnappyData extension of Rosetta Studio
 // (Apache-2.0, like the SnappyData client it runs with).
 //
 // SnappyData (later sold as TIBCO ComputeDB) answers JDBC clients on its

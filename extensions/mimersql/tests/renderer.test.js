@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.mimersql with Studio's shared libraries", () => {
+test("defines rosetta-studio.mimersql with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.mimersql');
+  assert.equal(defined.id, 'rosetta-studio.mimersql');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

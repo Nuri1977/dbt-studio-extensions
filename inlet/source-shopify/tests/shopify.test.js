@@ -28,7 +28,7 @@ test('with customer details off, names, emails and addresses are neither asked f
   const coreApi = fakeApi();
   const inlet = core.activate(coreApi);
   const cApi = fakeApi();
-  cApi.exportsById.set('dbt-studio.inlet', inlet);
+  cApi.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(cApi);
   try {
     const config = { store: 'rosetta-shop', credentials: { auth_type: 'access_token', access_token: api.token }, customer_data: false };

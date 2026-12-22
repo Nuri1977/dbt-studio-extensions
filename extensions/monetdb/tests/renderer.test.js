@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.monetdb with Studio's shared libraries", () => {
+test("defines rosetta-studio.monetdb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.monetdb');
+  assert.equal(defined.id, 'rosetta-studio.monetdb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

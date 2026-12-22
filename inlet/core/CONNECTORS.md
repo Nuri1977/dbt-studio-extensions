@@ -14,7 +14,7 @@ makes `inlet/source-acme-crm/` with:
 
 | File | What it is |
 |---|---|
-| `package.json` | The extension manifest; it needs `dbt-studio.inlet` 0.2.0 or later |
+| `package.json` | The extension manifest; it needs `rosetta-studio.inlet` 0.2.0 or later |
 | `main.js` | Ten lines that register `connector.json` with the core; the same in every config connector |
 | `connector.json` | The connector, with one example stream to change |
 | `README.md`, `CHANGELOG.md` | To fill in |

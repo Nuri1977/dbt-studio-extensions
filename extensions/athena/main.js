@@ -27,7 +27,7 @@ const DEFAULT_DATABASE = 'default';
 const SYSTEM_SCHEMAS = ['information_schema'];
 const CONNECT_TIMEOUT_MS = 30000;
 const PAGE_SIZE = 1000;
-const USER_AGENT = 'rosetta-dbt-studio-athena/0.1.0';
+const USER_AGENT = 'rosetta-studio-athena/0.1.0';
 
 // The same facts are given to `api.connections.register` in renderer.js.
 const descriptor = {

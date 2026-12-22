@@ -1,8 +1,9 @@
 {
   "name": "yugabytedb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "YugabyteDB",
   "description": "Adds YugabyteDB (YSQL) as a database connection (YugabyteDB Aeon, self-managed or Docker), with a schema picker, Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

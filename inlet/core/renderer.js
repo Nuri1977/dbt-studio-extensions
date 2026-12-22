@@ -8,7 +8,7 @@
 // their saved cursor, the history of syncs with their logs), and the live
 // progress of a running sync.
 
-window.rosettaStudio.define('dbt-studio.inlet', ['react', '@mui/material', '@rosetta/studio-api'], (React, Mui, studio) => {
+window.rosettaStudio.define('rosetta-studio.inlet', ['react', '@mui/material', '@rosetta/studio-api'], (React, Mui, studio) => {
   const h = React.createElement;
   const { useState, useEffect, useMemo, useCallback, useRef } = React;
   let api;

@@ -60,9 +60,9 @@ const register = (module, ipc) => {
   return item;
 };
 
-test('defines dbt-studio.redis with Studio\'s shared libraries', () => {
+test('defines rosetta-studio.redis with Studio\'s shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.redis');
+  assert.equal(defined.id, 'rosetta-studio.redis');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

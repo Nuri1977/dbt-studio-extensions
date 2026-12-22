@@ -1,6 +1,6 @@
 # HEAVY.AI
 
-Adds [HEAVY.AI](https://www.heavy.ai) (HeavyDB, formerly OmniSci and MapD) as a database connection in Rosetta DBT Studio.
+Adds [HEAVY.AI](https://www.heavy.ai) (HeavyDB, formerly OmniSci and MapD) as a database connection in Rosetta Studio.
 
 - **Connect** to a HeavyDB server on its HTTP port (6278) with a user name and password, over HTTP or HTTPS. A connection works in one database; "List databases" fills it in, and an empty Database means the user's default one (heavyai, or omnisci on older servers).
 - **SQL Editor and Notebooks**: queries go over HeavyDB's own Thrift API (Thrift JSON over HTTP, as HEAVY.AI's JavaScript connector sends it). A script runs statement by statement in one session and shows the last result. **Stop** asks the server to interrupt the query; an optional query timeout does the same.
@@ -24,7 +24,7 @@ There is no dbt adapter for HEAVY.AI, so this connection has no dbt badge and no
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.heavyai-<version>.zip` from this repository's `dist/` folder, and switch it on.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.heavyai-<version>.zip` from this repository's `dist/` folder, and switch it on.
 
 ## Tests
 

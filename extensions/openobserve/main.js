@@ -39,7 +39,7 @@ const DEFAULT_ORG = 'default';
 const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows (the search's `size`).
 const MAX_ROWS = 10000;
-const USER_AGENT = 'rosetta-dbt-studio-openobserve/0.1.0';
+const USER_AGENT = 'rosetta-studio-openobserve/0.1.0';
 // The stream types the Data tree shows; each is a schema there, and
 // OpenObserve SQL takes it as a prefix (FROM metrics.cpu_usage).
 const STREAM_TYPES = ['logs', 'metrics', 'traces'];

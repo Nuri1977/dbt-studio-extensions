@@ -1,4 +1,4 @@
-# Apache Calcite Avatica for Rosetta DBT Studio
+# Apache Calcite Avatica for Rosetta Studio
 
 Adds any database served by an **Apache Calcite Avatica** server as a connection. Avatica is the HTTP protocol of Calcite's remote JDBC driver: an Avatica server wraps a JDBC database (its standalone server, a server built on Avatica's `HttpServer`, or a product that speaks it) and answers JSON or Protobuf requests over HTTP or HTTPS.
 
@@ -24,7 +24,7 @@ java -cp avatica-standalone-server-1.30.0-shadow.jar:hsqldb-2.7.4.jar \
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.avatica-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.avatica-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 2. **Connections → Add**, pick Apache Calcite Avatica, fill in the form and press **Test Connection**. It opens an Avatica connection and reads `databaseProperties`, so it runs no SQL and works whatever the database.
 
 ## The form
@@ -93,5 +93,5 @@ Avatica has no cancel request. **Stop** drops the running HTTP request at once (
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- avatica                # from the repository root: builds dist/dbt-studio.avatica-<version>.zip
+npm run pack -- avatica                # from the repository root: builds dist/rosetta-studio.avatica-<version>.zip
 ```

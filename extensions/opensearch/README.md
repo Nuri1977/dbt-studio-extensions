@@ -1,4 +1,4 @@
-# OpenSearch for Rosetta DBT Studio
+# OpenSearch for Rosetta Studio
 
 Adds **OpenSearch** as a database connection: a self-managed cluster, the `opensearchproject/opensearch` Docker image, or a managed domain that signs in with a user name and password.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.opensearch-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to OpenSearch with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.opensearch-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to OpenSearch with Node's own `http` and `https`.
 2. **Connections → Add**, pick OpenSearch, fill in the form and press **Test Connection**. It asks `GET /` that the server is OpenSearch, then runs `SELECT 1` through the SQL plugin.
 
 ## The form
@@ -130,5 +130,5 @@ An Elasticsearch server is told apart at Test Connection (`GET /` names no `open
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- opensearch             # from the repository root: builds dist/dbt-studio.opensearch-<version>.zip
+npm run pack -- opensearch             # from the repository root: builds dist/rosetta-studio.opensearch-<version>.zip
 ```

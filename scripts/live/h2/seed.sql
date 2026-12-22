@@ -1,4 +1,4 @@
--- Demo data for the H2 extension of Rosetta DBT Studio (batch 13).
+-- Demo data for the H2 extension of Rosetta Studio (batch 13).
 CREATE TABLE IF NOT EXISTS FLIGHTS (
   FLIGHT_ID INTEGER PRIMARY KEY,
   CARRIER VARCHAR(3) NOT NULL,

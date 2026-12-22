@@ -1,4 +1,4 @@
-"""Talks to Teradata Vantage for the Teradata extension of Rosetta DBT Studio.
+"""Talks to Teradata Vantage for the Teradata extension of Rosetta Studio.
 
 The extension's main half starts this script with the Python of the user's
 dbt environment, writes one JSON request to its stdin and reads one JSON

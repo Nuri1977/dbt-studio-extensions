@@ -23,7 +23,7 @@ const DEFAULT_DATABASE = 'default';
 const CONNECT_TIMEOUT_MS = 30000;
 // How long one request waits for rows before Databend answers with a page.
 const WAIT_SECONDS = 10;
-const USER_AGENT = 'rosetta-dbt-studio-databend/0.1.0';
+const USER_AGENT = 'rosetta-studio-databend/0.1.0';
 // Databases Databend keeps for itself; not shown in the Data tree or the
 // database picker.
 const SYSTEM_DATABASE_NAMES = ['system', 'information_schema', 'system_history'];

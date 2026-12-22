@@ -1,4 +1,4 @@
-# CockroachDB for Rosetta DBT Studio
+# CockroachDB for Rosetta Studio
 
 Adds **CockroachDB** as a database connection: CockroachDB Cloud, a self-hosted cluster, or a local `cockroach start-single-node`.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cockroachdb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cockroachdb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick CockroachDB, fill in the form and press **Test Connection**.
 
@@ -86,7 +86,7 @@ Not tested yet: CockroachDB Cloud and TLS, the Rosetta CLI itself (only the JDBC
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- cockroachdb # from the repository root: builds dist/dbt-studio.cockroachdb-<version>.zip
+npm run pack -- cockroachdb # from the repository root: builds dist/rosetta-studio.cockroachdb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

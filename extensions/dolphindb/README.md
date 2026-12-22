@@ -1,4 +1,4 @@
-# DolphinDB for Rosetta DBT Studio
+# DolphinDB for Rosetta Studio
 
 Adds **DolphinDB**, the time-series database, as a database connection: a single node or a data node of a cluster, on its API port (8848 by default).
 
@@ -37,7 +37,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.dolphindb-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.dolphindb-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick DolphinDB, fill in the form and press **Test Connection**.
 
@@ -134,7 +134,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/dolph
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- dolphindb         # from the repository root: builds dist/dbt-studio.dolphindb-<version>.zip
+npm run pack -- dolphindb         # from the repository root: builds dist/rosetta-studio.dolphindb-<version>.zip
 ```
 
 ## License

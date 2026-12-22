@@ -49,7 +49,7 @@ const TIME_FORMAT = '2006-01-02 15:04:05.999999999';
 // a little before that.
 const LOGIN_TTL_MS = 4 * 60 * 1000;
 const MARKER_PREFIX = 'rosetta-studio:';
-const USER_AGENT = 'rosetta-dbt-studio-machbase/0.1.0';
+const USER_AGENT = 'rosetta-studio-machbase/0.1.0';
 // The database every server has; tables of a mounted (backup) database get
 // that database's name in front of their schema.
 const DEFAULT_DATABASE = 'MACHBASEDB';

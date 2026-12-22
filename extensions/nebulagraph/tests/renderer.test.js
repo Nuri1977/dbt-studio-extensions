@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.nebulagraph with Studio's shared libraries", () => {
+test("defines rosetta-studio.nebulagraph with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.nebulagraph');
+  assert.equal(defined.id, 'rosetta-studio.nebulagraph');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

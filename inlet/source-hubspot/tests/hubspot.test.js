@@ -36,7 +36,7 @@ const withSource = async (fn) => {
   const coreApi = fakeApi();
   const inlet = core.activate(coreApi);
   const cApi = fakeApi();
-  cApi.exportsById.set('dbt-studio.inlet', inlet);
+  cApi.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(cApi);
   try {
     await fn({ inlet, api, server });

@@ -6,8 +6,8 @@ It talks to the Salesforce REST API with Node's own `fetch`, so it bundles no Sa
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) first.
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-salesforce-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. Install and switch on **Rosetta Inlet** (`rosetta-studio.inlet`) first.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.inlet-source-salesforce-<version>.zip` from this repository's `dist/` folder, and switch it on.
 3. In the Inlet screen, **New connection → Salesforce**.
 
 ## Signing in

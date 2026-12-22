@@ -106,7 +106,7 @@ const exchange = (conn, method, url, headers, body, signal) =>
         method,
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'rosetta-dbt-studio-pinot/0.1.0',
+          'User-Agent': 'rosetta-studio-pinot/0.1.0',
           ...(payload == null ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
           ...headers,
         },

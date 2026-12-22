@@ -1,14 +1,15 @@
 {
   "name": "inlet-source-google-sheets",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Inlet source: Google Sheets",
   "description": "A Google Sheets source for Rosetta Inlet: reads the tabs of a spreadsheet, one table per tab, with the header row as column names and column types worked out from the data, full refresh or incremental on a column you pick.",
+  "category": "ingestion",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": ["rosetta-studio.inlet"],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

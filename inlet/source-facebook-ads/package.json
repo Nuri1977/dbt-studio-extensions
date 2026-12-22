@@ -1,14 +1,15 @@
 {
   "name": "inlet-source-facebook-ads",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Inlet source: Facebook Ads",
   "description": "A Facebook Ads (Meta Marketing API) source for Rosetta Inlet: reads ad accounts, campaigns, ad sets, ads, creatives and daily insights (impressions, reach, clicks, spend, actions), with breakdowns by country, age and gender or your own, incremental with an attribution lookback.",
+  "category": "ingestion",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": ["rosetta-studio.inlet"],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

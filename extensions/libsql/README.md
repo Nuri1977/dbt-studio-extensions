@@ -1,4 +1,4 @@
-# libSQL and Turso for Rosetta DBT Studio
+# libSQL and Turso for Rosetta Studio
 
 Adds **libSQL** as a database connection: a database on Turso (`libsql://<db>-<org>.turso.io`) or a self-hosted libSQL server (`sqld`, built from the libSQL repository; tested with a Docker image of `sqld` 0.24.33).
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.libsql-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install: the extension speaks the server's HTTP protocol itself.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.libsql-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install: the extension speaks the server's HTTP protocol itself.
 2. **Connections → Add**, pick libSQL and Turso, fill in the form and press **Test Connection**. It runs `SELECT 1` on the server.
 
 ## The form
@@ -71,5 +71,5 @@ From `PRAGMA database_list` (the `main` database, and any attached), `sqlite_mas
 
 ```
 npm test                         # from this folder: node --test tests/*.test.js
-npm run pack -- libsql           # from the repository root: builds dist/dbt-studio.libsql-<version>.zip
+npm run pack -- libsql           # from the repository root: builds dist/rosetta-studio.libsql-<version>.zip
 ```

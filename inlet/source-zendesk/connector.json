@@ -4,7 +4,7 @@
   "displayName": "Zendesk Support",
   "description": "Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings from a Zendesk Support account.",
   "icon": { "badge": "ZD", "color": "#03363d" },
-  "documentationUrl": "https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-zendesk",
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zendesk",
   "spec": {
     "type": "object",
     "title": "Zendesk Support",

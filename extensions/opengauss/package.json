@@ -1,8 +1,9 @@
 {
   "name": "opengauss",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "openGauss",
   "description": "Adds openGauss (self-managed or Docker) as a database connection, with its own SHA256, SM3 and MD5_SHA256 password logins built into the bundled driver, a schema picker, column-store and partitioned tables in the Data tree, Stop for running queries, dbt profiles (dbt-postgres) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

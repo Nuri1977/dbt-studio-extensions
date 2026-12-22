@@ -1,8 +1,9 @@
 {
   "name": "kusto",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Azure Data Explorer (Kusto)",
   "description": "Adds Azure Data Explorer (Kusto) as a database connection, a cluster in Azure or the Kusto emulator in Docker, over the Kusto REST API (no driver to install): KQL, Kusto's T-SQL subset and management commands in the SQL Editor and notebooks, Stop for running queries (.cancel query), an optional query timeout, a database picker, and databases, tables, materialized views and functions with their columns in the Data tree. Sign-in with an access token, an app registration or the Azure CLI. No dbt profile: there is no dbt adapter for Kusto.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

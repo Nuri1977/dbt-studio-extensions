@@ -1,8 +1,9 @@
 {
   "name": "drill",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache Drill",
   "description": "Adds Apache Drill (embedded or distributed Drillbits, or Docker) as a database connection over its REST API: Drill SQL in the SQL Editor and notebooks with Drill's own row cap, storage plugin schemas, views and the files of writable workspaces in the Data tree, a default schema picker, form or basic sign-in, Stop for running queries, and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for Drill.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

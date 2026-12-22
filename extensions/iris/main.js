@@ -26,7 +26,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 let stopGraceMs = 3000;
 // A stream column (LONGVARCHAR) shows at most this many bytes in a grid.
 const STREAM_PREVIEW_BYTES = 65536;
-const APP_NAME = 'rosetta-dbt-studio';
+const APP_NAME = 'rosetta-studio';
 
 // Schemas IRIS keeps for itself (its class library, interoperability,
 // the SQL catalog); left out of the Data tree and the schema picker unless

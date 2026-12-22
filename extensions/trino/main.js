@@ -31,7 +31,7 @@ const https = require('node:https');
 
 const SERVERS = ['trino', 'starburst-enterprise', 'starburst-galaxy', 'presto'];
 const AUTH_TYPES = ['none', 'password', 'jwt', 'oauth'];
-const SOURCE = 'rosetta-dbt-studio';
+const SOURCE = 'rosetta-studio';
 const DEFAULT_SCHEMA_EXCLUDES = ['information_schema'];
 // How long Studio waits for the browser sign-in of OAuth 2.0.
 const OAUTH_TIMEOUT_MS = 5 * 60 * 1000;
@@ -311,10 +311,10 @@ const statementHeaders = (conn, session) => {
   const p = engineOf(conn) === 'presto' ? 'X-Presto-' : 'X-Trino-';
   const headers = {
     [`${p}Source`]: SOURCE,
-    [`${p}Client-Info`]: 'Rosetta DBT Studio (dbt-studio.trino extension)',
+    [`${p}Client-Info`]: 'Rosetta Studio (rosetta-studio.trino extension)',
     'Content-Type': 'text/plain; charset=utf-8',
     Accept: 'application/json',
-    'User-Agent': 'rosetta-dbt-studio-trino/0.1.0',
+    'User-Agent': 'rosetta-studio-trino/0.1.0',
   };
   const user = trimmed(conn.username);
   if (user) headers[`${p}User`] = user;

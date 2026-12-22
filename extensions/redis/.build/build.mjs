@@ -22,6 +22,6 @@ await build({
   logLevel: 'info',
   external: ['@opentelemetry/api', '@node-rs/xxhash'],
   banner: {
-    js: '// @redis/client 6.4.0 (node-redis, the official redis package) bundled for the dbt-studio Redis extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// @redis/client 6.4.0 (node-redis, the official redis package) bundled for the Rosetta Studio Redis extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

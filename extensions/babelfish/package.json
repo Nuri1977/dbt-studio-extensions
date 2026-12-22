@@ -1,8 +1,9 @@
 {
   "name": "babelfish",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Babelfish for PostgreSQL",
   "description": "Adds Babelfish for PostgreSQL (Docker, self-built or Amazon Aurora) as a database connection on both of its ports: T-SQL over TDS for the SQL Editor and Notebooks, PostgreSQL for dbt (dbt-postgres) and PostgreSQL queries. Database and schema pickers with the T-SQL to PostgreSQL schema map, a Data tree that also shows tables made on the PostgreSQL port, hints for T-SQL that Babelfish does not support, Stop that really ends the statement, and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

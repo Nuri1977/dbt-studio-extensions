@@ -1,4 +1,4 @@
-# Amazon Athena for Rosetta DBT Studio
+# Amazon Athena for Rosetta Studio
 
 Adds **Amazon Athena** as a database connection: SQL over data in S3, described by the AWS Glue Data Catalog.
 
@@ -12,7 +12,7 @@ Every Athena query is billed by the data it scans.
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.athena-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.athena-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-athena-community`.
 3. **Connections → Add**, pick Amazon Athena, fill in the form and press **Test Connection**.
 
@@ -68,5 +68,5 @@ What the stand-in does **not** cover, and needs a real AWS account to check: whe
 
 ```
 npm test                  # from this folder: node --test tests/*.test.js
-npm run pack -- athena    # from the repository root: builds dist/dbt-studio.athena-<version>.zip
+npm run pack -- athena    # from the repository root: builds dist/rosetta-studio.athena-<version>.zip
 ```

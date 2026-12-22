@@ -37,7 +37,7 @@ const MAX_ROWS = 10000;
 // Requests for the Data tree's columns that run at once.
 const SCHEMA_CONCURRENCY = 8;
 const MAX_RETRIES = 5;
-const USER_AGENT = 'rosetta-dbt-studio-arc/0.1.0';
+const USER_AGENT = 'rosetta-studio-arc/0.1.0';
 
 // The same facts are given to `api.connections.register` in renderer.js.
 const descriptor = {

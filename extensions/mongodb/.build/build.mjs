@@ -31,6 +31,6 @@ await build({
     'gcp-metadata',
   ],
   banner: {
-    js: '// mongodb 6.22.0 bundled for the dbt-studio MongoDB extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// mongodb 6.22.0 bundled for the Rosetta Studio MongoDB extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

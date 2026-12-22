@@ -1,4 +1,4 @@
-# Couchbase for Rosetta DBT Studio
+# Couchbase for Rosetta Studio
 
 Adds **Couchbase Server** as a database connection: a self-managed cluster or the `couchbase/server` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.couchbase-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no SDK to bundle: it talks to Couchbase with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.couchbase-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no SDK to bundle: it talks to Couchbase with Node's own `http` and `https`.
 2. **Connections → Add**, pick Couchbase, fill in the form and press **Test Connection** (it runs `SELECT 1` on the Query service).
 
 ## The form
@@ -67,5 +67,5 @@ Every statement carries a `client_context_id` of its own. **Stop** runs `DELETE 
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- couchbase              # from the repository root: builds dist/dbt-studio.couchbase-<version>.zip
+npm run pack -- couchbase              # from the repository root: builds dist/rosetta-studio.couchbase-<version>.zip
 ```

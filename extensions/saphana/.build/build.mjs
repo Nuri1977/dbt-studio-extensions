@@ -22,6 +22,6 @@ await build({
   logLevel: 'info',
   external: ['lz4-wasm-nodejs'],
   banner: {
-    js: '// hdb 2.30.1 (Copyright SAP SE, Apache License 2.0) with iconv-lite 0.7.0 and safer-buffer 2.1.2 (MIT), bundled for the dbt-studio SAP HANA extension. Rebuilt by .build/build.mjs; do not edit. See LICENSES.md.',
+    js: '// hdb 2.30.1 (Copyright SAP SE, Apache License 2.0) with iconv-lite 0.7.0 and safer-buffer 2.1.2 (MIT), bundled for the Rosetta Studio SAP HANA extension. Rebuilt by .build/build.mjs; do not edit. See LICENSES.md.',
   },
 });

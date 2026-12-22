@@ -1,8 +1,9 @@
 {
   "name": "questdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "QuestDB",
   "description": "Adds QuestDB as a database connection (open source, Enterprise or Docker) over the PostgreSQL wire protocol, with QuestDB's own type names in the Data tree, Stop for running queries, dbt profiles (dbt-questdb) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

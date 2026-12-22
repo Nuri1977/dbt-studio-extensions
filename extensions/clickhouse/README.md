@@ -1,6 +1,6 @@
-# ClickHouse for Rosetta DBT Studio
+# ClickHouse for Rosetta Studio
 
-Adds **ClickHouse** as a database connection: ClickHouse Cloud, a self-managed server, the `clickhouse/clickhouse-server` Docker image, or the public playground at `play.clickhouse.com`. It started from the ClickHouse example in dbt Studio's extension guide (`docs/extensions/examples/clickhouse`).
+Adds **ClickHouse** as a database connection: ClickHouse Cloud, a self-managed server, the `clickhouse/clickhouse-server` Docker image, or the public playground at `play.clickhouse.com`. It started from the ClickHouse example in Rosetta Studio's extension guide (`docs/extensions/examples/clickhouse`).
 
 | Tile | Type | Queries run through | dbt adapter (`type:`) | Rosetta JDBC |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.clickhouse-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: it talks to ClickHouse over HTTP, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.clickhouse-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: it talks to ClickHouse over HTTP, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-clickhouse`.
 3. **Connections → Add**, pick ClickHouse, fill in the form and press **Test Connection**.
 
@@ -85,6 +85,6 @@ Not tested yet: the public playground and ClickHouse Cloud (this test machine ca
 
 ```
 npm test                    # from this folder: node --test tests/*.test.js
-npm run pack -- clickhouse # from the repository root: builds dist/dbt-studio.clickhouse-<version>.zip
+npm run pack -- clickhouse # from the repository root: builds dist/rosetta-studio.clickhouse-<version>.zip
 ```
 

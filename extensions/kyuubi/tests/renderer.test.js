@@ -61,9 +61,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.kyuubi with Studio's shared libraries", () => {
+test("defines rosetta-studio.kyuubi with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.kyuubi');
+  assert.equal(defined.id, 'rosetta-studio.kyuubi');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

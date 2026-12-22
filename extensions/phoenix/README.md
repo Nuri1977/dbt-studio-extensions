@@ -1,4 +1,4 @@
-# Apache Phoenix for Rosetta DBT Studio
+# Apache Phoenix for Rosetta Studio
 
 Adds **Apache Phoenix** (SQL on Apache HBase) as a database connection, through the **Phoenix Query Server** (PQS): a self-managed cluster or a local Docker image, with no sign-in or behind a proxy that asks for a user and password, over HTTP or HTTPS.
 
@@ -20,7 +20,7 @@ PQS answers in protobuf by default; then Test Connection says so and names this 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.phoenix-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.phoenix-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 2. **Connections → Add**, pick Apache Phoenix, fill in the form and press **Test Connection**. It opens an Avatica connection and runs `SELECT 1 FROM SYSTEM.CATALOG LIMIT 1`.
 
 ## The form
@@ -94,5 +94,5 @@ Seen on Phoenix 5.2.1 with HBase 2.5.10 and PQS 6.0.0: a self-join that runs 78 
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- phoenix                # from the repository root: builds dist/dbt-studio.phoenix-<version>.zip
+npm run pack -- phoenix                # from the repository root: builds dist/rosetta-studio.phoenix-<version>.zip
 ```

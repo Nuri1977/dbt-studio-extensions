@@ -37,7 +37,7 @@ const DEFAULT_AUTH_SOURCE = 'admin';
 const MAX_ROWS = 10000;
 const SAMPLE_SIZE = 100;
 const CONNECT_TIMEOUT_MS = 10000;
-const APP_NAME = 'rosetta-dbt-studio';
+const APP_NAME = 'rosetta-studio';
 // Databases MongoDB keeps for itself; not shown in the Data tree or the
 // database picker.
 const SYSTEM_DATABASES = ['admin', 'config', 'local'];

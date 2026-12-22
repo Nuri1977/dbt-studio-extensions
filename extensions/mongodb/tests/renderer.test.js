@@ -61,9 +61,9 @@ const register = (module, ipc) => {
   return item;
 };
 
-test('defines dbt-studio.mongodb with Studio\'s shared libraries', () => {
+test('defines rosetta-studio.mongodb with Studio\'s shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.mongodb');
+  assert.equal(defined.id, 'rosetta-studio.mongodb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

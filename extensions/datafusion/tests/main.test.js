@@ -113,11 +113,11 @@ test('activate registers the connection without dbt, and the two form channels',
 
 test('the manifest id matches the UI module id, and the manifest is version 0.1.0 for Studio 1.8.1+', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  assert.equal(`${manifest.publisher}.${manifest.name}`, 'dbt-studio.datafusion');
+  assert.equal(`${manifest.publisher}.${manifest.name}`, 'rosetta-studio.datafusion');
   assert.equal(manifest.version, '0.1.0');
   assert.equal(manifest.engines.rosettaStudio, '>=1.8.1');
   const renderer = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8');
-  assert.match(renderer, /'dbt-studio\.datafusion'/);
+  assert.match(renderer, /'rosetta-studio\.datafusion'/);
 });
 
 // -------------------------------------------------------- the settings

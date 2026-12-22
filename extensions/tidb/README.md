@@ -1,4 +1,4 @@
-# TiDB for Rosetta DBT Studio
+# TiDB for Rosetta Studio
 
 Adds **TiDB** (PingCAP's distributed SQL database) as a database connection: TiDB Cloud, a self-managed TiDB cluster, or the `pingcap/tidb` Docker image. TiDB speaks the MySQL protocol.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.tidb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.tidb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-tidb`.
 3. **Connections → Add**, pick TiDB, fill in the form and press **Test Connection**.
 
@@ -59,7 +59,7 @@ The Rosetta CLI gets `jdbc:mysql://<host>:<port>/<database>?sslMode=<mode>` (`DI
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- tidb              # from the repository root: builds dist/dbt-studio.tidb-<version>.zip
+npm run pack -- tidb              # from the repository root: builds dist/rosetta-studio.tidb-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

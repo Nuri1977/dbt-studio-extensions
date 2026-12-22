@@ -6,7 +6,7 @@
 // (RECORD, STATE, LOG, TRACE), and a catalog of streams with the sync mode
 // the user picked for each. Written for Inlet from scratch. A message is a
 // plain object with camelCase fields, because Inlet connectors run inside
-// dbt Studio's main process.
+// Rosetta Studio's main process.
 
 const PROTOCOL_VERSION = '1.0.0';
 

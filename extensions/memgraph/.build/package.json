@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-memgraph-vendor-build",
+  "name": "rosetta-studio-memgraph-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

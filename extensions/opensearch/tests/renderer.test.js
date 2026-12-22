@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.opensearch with Studio's shared libraries", () => {
+test("defines rosetta-studio.opensearch with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.opensearch');
+  assert.equal(defined.id, 'rosetta-studio.opensearch');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

@@ -1,4 +1,4 @@
-# Apache Solr for Rosetta DBT Studio
+# Apache Solr for Rosetta Studio
 
 Adds **Apache Solr** as a database connection: a SolrCloud cluster or a standalone server, self-managed or the `solr` Docker image, with no sign-in or with the Basic Authentication plugin.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.solr-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Solr with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.solr-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Solr with Node's own `http` and `https`.
 2. **Connections → Add**, pick Apache Solr, fill in the form and press **Test Connection**. It asks `GET /solr/admin/info/system` that the server is Solr, and in SolrCloud runs `SELECT 1` through Solr SQL on the default collection (or the first one).
 
 ## The form
@@ -103,5 +103,5 @@ Studio caps a notebook cell with `SELECT * FROM (<cell>) AS rs_result LIMIT n`. 
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- solr                   # from the repository root: builds dist/dbt-studio.solr-<version>.zip
+npm run pack -- solr                   # from the repository root: builds dist/rosetta-studio.solr-<version>.zip
 ```

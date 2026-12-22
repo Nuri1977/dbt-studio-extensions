@@ -57,7 +57,7 @@ test('setup: the source database and both extensions', { skip }, async () => {
   coreApi = fakeApi({ studio: kit.studio });
   inlet = core.activate(coreApi);
   sourceApi = fakeApi({ studio: kit.studio });
-  sourceApi.exportsById.set('dbt-studio.inlet', inlet);
+  sourceApi.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(sourceApi);
 
   const connectors = await coreApi.invoke('inlet:connectors');

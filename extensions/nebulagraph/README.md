@@ -1,4 +1,4 @@
-# NebulaGraph for Rosetta DBT Studio
+# NebulaGraph for Rosetta Studio
 
 Adds **NebulaGraph** 3.x as a database connection: a self-hosted cluster, the Docker images (`vesoft/nebula-metad`, `nebula-storaged`, `nebula-graphd`), or a managed cluster that gives you the graph service's host and port.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.nebulagraph-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed: the extension talks to graphd with its own small Thrift client (`thrift.js`), written with Node's `net` and `tls` modules.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.nebulagraph-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed: the extension talks to graphd with its own small Thrift client (`thrift.js`), written with Node's `net` and `tls` modules.
 2. **Connections → Add**, pick NebulaGraph, fill in the form and press **Test Connection**.
 
 ## The form
@@ -93,7 +93,7 @@ No free public NebulaGraph server that needs no sign-up was found. The vendor's 
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- nebulagraph       # from the repository root: builds dist/dbt-studio.nebulagraph-<version>.zip
+npm run pack -- nebulagraph       # from the repository root: builds dist/rosetta-studio.nebulagraph-<version>.zip
 ```
 
 The Thrift structures come from NebulaGraph's interface files (`src/interface/graph.thrift` and `common.thrift` in vesoft-inc/nebula, Apache License 2.0); `thrift.js` is written for this extension and reads only what Studio uses.

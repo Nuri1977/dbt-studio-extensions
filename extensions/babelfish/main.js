@@ -172,7 +172,7 @@ const toTdsConfig = (conn, database) => ({
   options: {
     encrypt: conn.encrypt === true,
     trustServerCertificate: conn.trustServerCertificate !== false,
-    appName: 'Rosetta DBT Studio',
+    appName: 'Rosetta Studio',
     enableArithAbort: true,
   },
   // One session per connection settings: Stop needs to know which server
@@ -199,7 +199,7 @@ const toPgConfig = (conn, timeoutMs = 30000) => ({
   database: pgDatabaseOf(conn),
   ssl: pgSslOf(conn),
   options: `-c search_path=${pgSchemaOf(conn)},public`,
-  application_name: 'Rosetta DBT Studio',
+  application_name: 'Rosetta Studio',
   connectionTimeoutMillis: timeoutMs,
 });
 

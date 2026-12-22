@@ -1,8 +1,9 @@
 {
   "name": "libsql",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "libSQL and Turso",
   "description": "Adds libSQL as a database connection: a Turso database or a self-hosted libSQL server (sqld), over Hrana over HTTP (no driver to install): SQLite SQL in the SQL editor and notebooks with several statements in one run, Stop for running queries, an auth token for Turso, a table list, and tables and views with their columns, keys and foreign keys in the Data tree. No dbt profile: there is no dbt adapter for a libSQL server.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -1,4 +1,4 @@
-# OpenLink Virtuoso for Rosetta DBT Studio
+# OpenLink Virtuoso for Rosetta Studio
 
 Adds **OpenLink Virtuoso** (the SQL and SPARQL database; tested with Virtuoso Open Source 7.2) as a database connection, through the server's **SQL port** (`ServerPort` in `virtuoso.ini`, 1111 by default).
 
@@ -32,7 +32,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.virtuoso-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.virtuoso-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick OpenLink Virtuoso, fill in the form and press **Test Connection**.
 
@@ -148,7 +148,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/virtu
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- virtuoso          # from the repository root: builds dist/dbt-studio.virtuoso-<version>.zip
+npm run pack -- virtuoso          # from the repository root: builds dist/rosetta-studio.virtuoso-<version>.zip
 ```
 
 ## License

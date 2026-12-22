@@ -18,6 +18,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// mssql 12.8.4 (tedious, @azure/identity) bundled for the dbt-studio SQL Server extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// mssql 12.8.4 (tedious, @azure/identity) bundled for the Rosetta Studio SQL Server extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

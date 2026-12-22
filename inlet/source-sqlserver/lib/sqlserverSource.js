@@ -131,7 +131,7 @@ const createSqlServerSource = (inlet) =>
     displayName: 'SQL Server',
     description: 'Reads the tables and views of a SQL Server or Azure SQL database.',
     icon: inlet.kit.badgeIcon('SQL', '#A91D22'),
-    documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-sqlserver',
+    documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sqlserver',
     connection,
     quote,
     typeInfo,

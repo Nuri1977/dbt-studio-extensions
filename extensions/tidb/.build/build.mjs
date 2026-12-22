@@ -18,6 +18,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// mysql2 3.27.0 bundled for the dbt-studio TiDB extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// mysql2 3.27.0 bundled for the Rosetta Studio TiDB extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

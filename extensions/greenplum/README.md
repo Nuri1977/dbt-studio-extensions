@@ -1,4 +1,4 @@
-# Greenplum for Rosetta DBT Studio
+# Greenplum for Rosetta Studio
 
 Adds **Greenplum** as a database connection: a Greenplum 6 or 7 cluster (or its open-source successor Apache Cloudberry), or a Greenplum Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.greenplum-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.greenplum-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-greenplum`.
 3. **Connections → Add**, pick Greenplum, fill in the form and press **Test Connection**.
 
@@ -69,7 +69,7 @@ Not tested yet: a multi-segment cluster, TLS, Greenplum 7 and Apache Cloudberry,
 ```
 npm test                       # from this folder: node --test tests/*.test.js
 npm run build:vendor           # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- greenplum   # from the repository root: builds dist/dbt-studio.greenplum-<version>.zip
+npm run pack -- greenplum   # from the repository root: builds dist/rosetta-studio.greenplum-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

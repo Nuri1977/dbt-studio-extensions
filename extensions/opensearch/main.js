@@ -38,7 +38,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows. The SQL and PPL plugins answer at most
 // plugins.query.size_limit rows (10,000 by default) to a query anyway.
 const MAX_ROWS = 10000;
-const USER_AGENT = 'rosetta-dbt-studio-opensearch/0.1.0';
+const USER_AGENT = 'rosetta-studio-opensearch/0.1.0';
 const AUTH_TYPES = ['none', 'basic'];
 const OPAQUE_HEADER = 'X-Opaque-Id';
 const SQL_PATH = '/_plugins/_sql';

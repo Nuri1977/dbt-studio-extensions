@@ -1,8 +1,9 @@
 {
   "name": "influxdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "InfluxDB",
   "description": "Adds InfluxDB as a database connection to browse and query time series: InfluxDB 3 Core and Enterprise over the v3 HTTP API (SQL and InfluxQL), and InfluxDB 1.x, 2.x and Cloud over the v1 API (InfluxQL), with a database picker, measurements with tags and fields in the Data tree, and Stop for running queries.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -1,8 +1,9 @@
 {
   "name": "doris",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache Doris",
   "description": "Adds Apache Doris as a database connection (internal and external catalogs, over the MySQL protocol), with a database picker, Stop for running queries, dbt profiles (dbt-doris) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -1,4 +1,4 @@
-# MonetDB for Rosetta DBT Studio
+# MonetDB for Rosetta Studio
 
 Adds **MonetDB** (tested with 11.55, Dec2025-SP5) as a database connection: a server run by `monetdbd` (the usual setup and the `monetdb/monetdb` Docker image) or an `mserver5` of its own, with MonetDB's user and password sign-in.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.monetdb-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install: the MAPI protocol is written in the extension itself.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.monetdb-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install: the MAPI protocol is written in the extension itself.
 2. **Connections → Add**, pick MonetDB, fill in the form and press **Test Connection**. It signs in to the database and runs `SELECT 1`.
 
 ## The form
@@ -79,5 +79,5 @@ Each connection names itself to the server with MAPI's client info (`Xclientinfo
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- monetdb                # from the repository root: builds dist/dbt-studio.monetdb-<version>.zip
+npm run pack -- monetdb                # from the repository root: builds dist/rosetta-studio.monetdb-<version>.zip
 ```

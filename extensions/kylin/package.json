@@ -1,8 +1,9 @@
 {
   "name": "kylin",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache Kylin",
   "description": "Adds Apache Kylin (over the Kylin REST API) as a database connection, with a project picker, the Data tree as Kylin's JDBC driver reads it and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for Kylin.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

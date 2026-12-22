@@ -1,8 +1,9 @@
 {
   "name": "cloudmysql",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Cloud MySQL",
   "description": "Adds managed MySQL in the cloud (Amazon RDS for MySQL and Aurora MySQL, Google Cloud SQL for MySQL, Azure Database for MySQL Flexible Server) as a database connection: provider TLS defaults with the Amazon RDS CA bundle included, VERIFY_IDENTITY or VERIFY_CA with your own CA file, sign-in with AWS IAM, Google IAM or Microsoft Entra tokens (sent over TLS with the mysql_clear_password plugin), a server check (TLS, service, read-only replica, sign-in plugin), Stop for running queries, dbt profiles (dbt-mysql) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

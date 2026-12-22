@@ -237,7 +237,7 @@ test('client settings carry the TLS mode, a label and the search path', () => {
   assert.equal(config.user, 'analyst');
   assert.equal(config.database, 'shop');
   assert.equal(config.tls_mode, 'require');
-  assert.equal(config.client_label, 'Rosetta DBT Studio');
+  assert.equal(config.client_label, 'Rosetta Studio');
   assert.equal(config.searchPath, 'marts');
   assert.equal(config.tls_host, undefined);
   assert.equal(toConfig(conn({ sslmode: 'verify-full' })).tls_host, 'db.example.com');

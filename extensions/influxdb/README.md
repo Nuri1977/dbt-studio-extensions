@@ -1,4 +1,4 @@
-# InfluxDB for Rosetta DBT Studio
+# InfluxDB for Rosetta Studio
 
 Adds **InfluxDB** (a time-series database) as a connection to browse and query: InfluxDB 3 Core and Enterprise (such as the `influxdb:3-core` Docker image), and, through the v1 API, InfluxDB 1.x, 2.x, InfluxDB Cloud Serverless and Cloud Dedicated.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.influxdb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.influxdb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 2. **Connections → Add**, pick InfluxDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -91,5 +91,5 @@ No JDBC URL is offered: the Rosetta CLI does not list InfluxDB among its databas
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- influxdb          # from the repository root: builds dist/dbt-studio.influxdb-<version>.zip
+npm run pack -- influxdb          # from the repository root: builds dist/rosetta-studio.influxdb-<version>.zip
 ```

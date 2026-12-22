@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-greenplum-vendor-build",
+  "name": "rosetta-studio-greenplum-vendor-build",
   "private": true,
   "description": "Builds ../vendor/pg.js: the node-postgres driver and its dependencies in one file.",
   "license": "MIT",

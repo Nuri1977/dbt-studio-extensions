@@ -1,4 +1,4 @@
-# Teiid for Rosetta DBT Studio
+# Teiid for Rosetta Studio
 
 Adds **Teiid**, the open-source data virtualization server, as a database connection. A connection opens one **VDB** (virtual database) on a Teiid server through its ODBC port (35432 by default), and Studio browses and queries the VDB's models as schemas.
 
@@ -12,7 +12,7 @@ Nothing else needs to be installed: the driver is plain JavaScript inside the ex
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.teiid-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.teiid-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. **Connections → Add**, pick Teiid, fill in the form and press **Test Connection**.
 
 ## The form
@@ -96,7 +96,7 @@ There is no public Teiid server to try. Use the Docker setup in `scripts/live/co
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuilds vendor/pg.js from .build/ (needs npm and network)
-npm run pack -- teiid             # from the repository root: builds dist/dbt-studio.teiid-<version>.zip
+npm run pack -- teiid             # from the repository root: builds dist/rosetta-studio.teiid-<version>.zip
 ```
 
 ## License

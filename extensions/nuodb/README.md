@@ -1,4 +1,4 @@
-# NuoDB for Rosetta DBT Studio
+# NuoDB for Rosetta Studio
 
 Adds **NuoDB** (the distributed SQL database) as a database connection, through NuoDB's **admin process** (`nuoadmin`, SQL client port 48004), which hands each connection to one of the database's **transaction engines** (TEs), or straight to a transaction engine.
 
@@ -30,7 +30,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.nuodb-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.nuodb-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick NuoDB, fill in the form and press **Test Connection**.
 
@@ -126,7 +126,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/nuodb
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- nuodb             # from the repository root: builds dist/dbt-studio.nuodb-<version>.zip
+npm run pack -- nuodb             # from the repository root: builds dist/rosetta-studio.nuodb-<version>.zip
 ```
 
 ## License

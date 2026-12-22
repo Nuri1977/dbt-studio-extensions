@@ -133,7 +133,7 @@ test('requests carry the sign-in, the base path and the TLS choice', () => {
   assert.equal(plain.port, 8000);
   assert.equal(plain.path, '/api/v1/about');
   assert.equal(plain.headers.Authorization, `Basic ${Buffer.from('admin:admin').toString('base64')}`);
-  assert.match(plain.headers['User-Agent'], /^rosetta-dbt-studio-parseable\//);
+  assert.match(plain.headers['User-Agent'], /^rosetta-studio-parseable\//);
   const secure = requestOptions(conn({ ssl: true, trustServerCertificate: true, basePath: '/logs/' }), 'GET', '/api/v1/about');
   assert.equal(secure.protocol, 'https:');
   assert.equal(secure.path, '/logs/api/v1/about');

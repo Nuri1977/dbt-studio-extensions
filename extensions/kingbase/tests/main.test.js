@@ -180,7 +180,7 @@ test('client settings carry the login, database and TLS mode, with defaults', ()
   assert.equal(config.user, 'ANALYST');
   assert.equal(config.password, 'secret');
   assert.equal(config.database, 'SHOP');
-  assert.equal(config.application_name, 'Rosetta DBT Studio');
+  assert.equal(config.application_name, 'Rosetta Studio');
   assert.equal(config.options, undefined);
   assert.deepEqual(config.ssl, { rejectUnauthorized: false });
   assert.equal(toConfig(conn({ sslmode: 'disable' })).ssl, false);

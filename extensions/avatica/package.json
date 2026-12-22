@@ -1,8 +1,9 @@
 {
   "name": "avatica",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache Calcite Avatica",
   "description": "Adds any database served by an Apache Calcite Avatica server as a connection, over HTTP with Avatica's JSON or Protobuf serialization (written with Node's own http and https and a small built-in Protobuf codec, no driver; database user and password, optional HTTP Basic or Digest sign-in, HTTPS): the database's own SQL in the SQL Editor and notebooks with frame paging, Stop, a schema list with the database's product and version, schemas, tables, views and their columns in the Data tree from Avatica's metadata calls, and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for Avatica.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

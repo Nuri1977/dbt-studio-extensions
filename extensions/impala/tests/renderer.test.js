@@ -58,9 +58,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.impala with Studio's shared libraries", () => {
+test("defines rosetta-studio.impala with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.impala');
+  assert.equal(defined.id, 'rosetta-studio.impala');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

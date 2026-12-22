@@ -1,8 +1,9 @@
 {
   "name": "greenplum",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Greenplum",
   "description": "Adds Greenplum as a database connection (Greenplum 6 or 7, Apache Cloudberry or Docker) over the PostgreSQL protocol, with a schema picker, Stop for running queries, dbt profiles (dbt-greenplum) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

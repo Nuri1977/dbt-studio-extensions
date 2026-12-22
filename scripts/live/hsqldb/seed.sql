@@ -1,4 +1,4 @@
--- Demo data for the HyperSQL (HSQLDB) extension of Rosetta DBT Studio.
+-- Demo data for the HyperSQL (HSQLDB) extension of Rosetta Studio.
 CREATE SCHEMA STUDIO_DEMO AUTHORIZATION DBA;
 SET SCHEMA STUDIO_DEMO;
 CREATE TABLE CARRIERS (

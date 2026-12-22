@@ -1,4 +1,4 @@
-# Mimer SQL for Rosetta DBT Studio
+# Mimer SQL for Rosetta Studio
 
 Adds **Mimer SQL** (version 11, including the free Mimer SQL Experience edition) as a database connection, over Mimer's own network protocol (TCP port 1360).
 
@@ -34,7 +34,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.mimersql-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.mimersql-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed, and download the Mimer JDBC driver (above).
 3. **Connections → Add**, pick Mimer SQL, fill in the form (with **JDBC driver jar** under Advanced settings) and press **Test Connection**.
 
@@ -134,7 +134,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/mimer
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- mimersql          # from the repository root: builds dist/dbt-studio.mimersql-<version>.zip
+npm run pack -- mimersql          # from the repository root: builds dist/rosetta-studio.mimersql-<version>.zip
 ```
 
 ## License

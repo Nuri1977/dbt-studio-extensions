@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.cedardb with Studio's shared libraries", () => {
+test("defines rosetta-studio.cedardb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.cedardb');
+  assert.equal(defined.id, 'rosetta-studio.cedardb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

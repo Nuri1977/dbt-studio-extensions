@@ -257,7 +257,7 @@ test('query: statements run in order in one session with the query id; the last 
   assert.equal(first.session, second.session);
   assert.equal(first.database, 'movies');
   assert.equal(first.mode, 'WRITE');
-  assert.equal(first.config.metadata.app, 'rosetta-dbt-studio');
+  assert.equal(first.config.metadata.app, 'rosetta-studio');
   assert.match(first.config.metadata.studioQueryId, /^rosetta-studio-/);
   assert.equal(first.config.metadata.studioQueryId, second.config.metadata.studioQueryId);
   assert.equal(second.session.closed, true);

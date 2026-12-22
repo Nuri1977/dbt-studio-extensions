@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-saphana-vendor-build",
+  "name": "rosetta-studio-saphana-vendor-build",
   "private": true,
   "description": "Builds ../vendor/hdb.js: SAP's hdb driver and its dependencies in one file.",
   "license": "MIT",

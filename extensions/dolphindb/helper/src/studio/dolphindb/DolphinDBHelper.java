@@ -1,4 +1,4 @@
-// The Java half of the DolphinDB extension of Rosetta DBT Studio (Apache-2.0,
+// The Java half of the DolphinDB extension of Rosetta Studio (Apache-2.0,
 // like the DolphinDB Java API it runs with).
 //
 // DolphinDB answers scripts and SQL over its own binary API protocol (port

@@ -33,7 +33,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // Rows asked for per SQL page, and the most rows a result shows.
 const FETCH_SIZE = 1000;
 const MAX_ROWS = 10000;
-const USER_AGENT = 'rosetta-dbt-studio-elasticsearch/0.1.0';
+const USER_AGENT = 'rosetta-studio-elasticsearch/0.1.0';
 const AUTH_TYPES = ['none', 'basic', 'apikey'];
 const OPAQUE_HEADER = 'X-Opaque-Id';
 

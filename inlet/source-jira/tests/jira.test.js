@@ -35,7 +35,7 @@ test('only the projects asked for: issues by JQL, worklogs by their issue', asyn
   const coreApi = fakeApi();
   const inlet = core.activate(coreApi);
   const cApi = fakeApi();
-  cApi.exportsById.set('dbt-studio.inlet', inlet);
+  cApi.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(cApi);
   try {
     const { createJiraSource } = require('../lib/jiraSource'); // eslint-disable-line global-require

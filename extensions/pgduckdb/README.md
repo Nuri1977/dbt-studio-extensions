@@ -1,4 +1,4 @@
-# pg_duckdb for Rosetta DBT Studio
+# pg_duckdb for Rosetta Studio
 
 Adds **pg_duckdb** as a database connection: PostgreSQL with the `pg_duckdb` extension, which embeds DuckDB's columnar engine in Postgres. It reads Parquet, CSV and JSON files with DuckDB, runs analytical queries on Postgres tables in DuckDB, and keeps DuckDB tables. Use it with the `pgduckdb/pgduckdb` Docker image or any PostgreSQL server that loads pg_duckdb.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.pgduckdb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.pgduckdb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick pg_duckdb, fill in the form and press **Test Connection**, then **Check pg_duckdb**.
 
@@ -154,7 +154,7 @@ Not tested: **MotherDuck** (needs an account and a token: MotherDuck tables and 
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- pgduckdb    # from the repository root: builds dist/dbt-studio.pgduckdb-<version>.zip
+npm run pack -- pgduckdb    # from the repository root: builds dist/rosetta-studio.pgduckdb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

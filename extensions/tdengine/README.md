@@ -1,4 +1,4 @@
-# TDengine for Rosetta DBT Studio
+# TDengine for Rosetta Studio
 
 Adds **TDengine** 3.x as a database connection: TDengine OSS self-hosted or in Docker (the `tdengine/tdengine` image), or TDengine Cloud with its REST URL and token.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.tdengine-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed: there is no driver and no native client library; the extension speaks HTTP to taosAdapter, the REST service that runs beside `taosd` (it is part of the server package and of the Docker image).
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.tdengine-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed: there is no driver and no native client library; the extension speaks HTTP to taosAdapter, the REST service that runs beside `taosd` (it is part of the server package and of the Docker image).
 2. **Connections → Add**, pick TDengine, fill in the form and press **Test Connection**.
 
 ## The form
@@ -90,5 +90,5 @@ No free public TDengine server that needs no sign-up was found. TDengine Cloud a
 
 ```
 npm test                       # from this folder: node --test tests/*.test.js
-npm run pack -- tdengine       # from the repository root: builds dist/dbt-studio.tdengine-<version>.zip
+npm run pack -- tdengine       # from the repository root: builds dist/rosetta-studio.tdengine-<version>.zip
 ```

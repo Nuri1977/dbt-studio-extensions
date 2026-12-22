@@ -4,9 +4,9 @@
 // streams + schedule), the sync jobs, and the channels the Inlet screen uses.
 //
 // A connector is its own extension. Its manifest lists
-// "extensionDependencies": ["dbt-studio.inlet"], and its main half does:
+// "extensionDependencies": ["rosetta-studio.inlet"], and its main half does:
 //
-//   const inlet = api.extensions.getExports('dbt-studio.inlet');
+//   const inlet = api.extensions.getExports('rosetta-studio.inlet');
 //   api.subscriptions.push(inlet.registerSource(mySource));
 //
 // so the connector is listed while it is switched on and gone when it is off.

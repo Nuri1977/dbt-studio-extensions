@@ -1,8 +1,9 @@
 {
   "name": "firebird",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Firebird",
   "description": "Adds Firebird (3.0, 4.0 and 5.0) as a database connection through the bundled pure-JavaScript driver node-firebird (no Firebird client library needed), with Stop for running queries, dbt profiles (dbt-firebird) and Rosetta JDBC URLs (Jaybird).",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

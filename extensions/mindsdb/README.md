@@ -1,4 +1,4 @@
-# MindsDB for Rosetta DBT Studio
+# MindsDB for Rosetta Studio
 
 Adds **MindsDB** as a database connection: MindsDB in Docker (`mindsdb/mindsdb`), a `pip install mindsdb` server, or any self-hosted MindsDB whose MySQL API you can reach.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.mindsdb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.mindsdb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. **Connections → Add**, pick MindsDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -58,7 +58,7 @@ No dbt profile is written. The adapter [`dbt-mindsdb`](https://pypi.org/project/
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- mindsdb           # from the repository root: builds dist/dbt-studio.mindsdb-<version>.zip
+npm run pack -- mindsdb           # from the repository root: builds dist/rosetta-studio.mindsdb-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

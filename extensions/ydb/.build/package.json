@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-ydb-vendor-build",
+  "name": "rosetta-studio-ydb-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

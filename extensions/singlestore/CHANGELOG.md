@@ -3,7 +3,7 @@
 ## 0.1.1
 
 - The note under the form now names the right dbt adapter, dbt-singlestore.
-- Checked in the dbt Studio 1.8.2 desktop app.
+- Checked in the Rosetta Studio 1.8.2 desktop app.
 
 ## 0.1.0
 

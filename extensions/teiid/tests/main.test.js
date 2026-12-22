@@ -171,7 +171,7 @@ test('client settings carry the login, the VDB with its version and the TLS mode
   assert.equal(config.user, 'analyst');
   assert.equal(config.password, 'secret');
   assert.equal(config.database, 'sales');
-  assert.equal(config.application_name, 'Rosetta DBT Studio');
+  assert.equal(config.application_name, 'Rosetta Studio');
   assert.equal(config.ssl, false);
   assert.equal(toConfig(conn({ vdbVersion: '2' })).database, 'sales.2');
   assert.equal(toConfig(conn({ vdbVersion: 3 })).database, 'sales.3');

@@ -250,7 +250,7 @@ const runStatement = async (conn, sql, { signal, queryId, sessionId, exact = tru
   const headers = {
     Authorization: `Basic ${Buffer.from(`${userOf(conn)}:${conn.password == null ? '' : String(conn.password)}`).toString('base64')}`,
     'Content-Type': 'text/plain; charset=utf-8',
-    'User-Agent': 'rosetta-dbt-studio-proton/0.1.0',
+    'User-Agent': 'rosetta-studio-proton/0.1.0',
   };
   const options = {
     protocol: isSecure(conn) ? 'https:' : 'http:',

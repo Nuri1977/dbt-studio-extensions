@@ -1,4 +1,4 @@
-// The Java half of the Mimer SQL extension of Rosetta DBT Studio (MIT, like
+// The Java half of the Mimer SQL extension of Rosetta Studio (MIT, like
 // the extension).
 //
 // Mimer SQL's server speaks its own network protocol, which only Mimer's own

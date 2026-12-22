@@ -69,7 +69,7 @@ test('MongoDB: the server answers and the test database is made', { skip: why },
   coreApi = fakeApi({ studio: kit.studio });
   inlet = core.activate(coreApi);
   const connectorApi = fakeApi({ studio: kit.studio });
-  connectorApi.exportsById.set('dbt-studio.inlet', inlet);
+  connectorApi.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(connectorApi);
 });
 

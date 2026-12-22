@@ -1,6 +1,6 @@
 # ScyllaDB
 
-Adds [ScyllaDB](https://www.scylladb.com) as a database connection in Rosetta DBT Studio: self-managed clusters, ScyllaDB Cloud or the Docker image. It speaks **CQL** (ScyllaDB's own query language, the Cassandra Query Language) over the native protocol, with the DataStax Node.js driver bundled in the extension.
+Adds [ScyllaDB](https://www.scylladb.com) as a database connection in Rosetta Studio: self-managed clusters, ScyllaDB Cloud or the Docker image. It speaks **CQL** (ScyllaDB's own query language, the Cassandra Query Language) over the native protocol, with the DataStax Node.js driver bundled in the extension.
 
 - **Connect** to one or more contact points on port 9042 (9142 with TLS), in a local data center (`datacenter1` on a default install), with no sign-in or with a user name and password (`PasswordAuthenticator`). TLS is optional: check the server certificate against the system CAs or a CA file you name, or trust a self-signed one. Pick a keyspace with **List keyspaces**.
 - **Server info**: Test Connection, and the **Server info** button, show what the cluster is: the ScyllaDB version and build (`system.versions`), the nodes and their shards (`system.topology`, ScyllaDB 6 and later; older versions show the nodes from `system.peers` and the shards this connection landed on, from `system.clients`), whether tablets are on (`system.config`), and the CQL and protocol versions.
@@ -23,7 +23,7 @@ There is no maintained dbt adapter for ScyllaDB, so this connection has no dbt b
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.scylladb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.scylladb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
 
 ## Building the bundled driver
 
