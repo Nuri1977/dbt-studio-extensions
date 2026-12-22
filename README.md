@@ -187,6 +187,12 @@ Each database extension was tested in the dbt Studio desktop app against a real 
 
 An extension runs with the same access as Studio itself. Install only what you trust.
 
+## Releases
+
+Every extension's zip is also attached to the repository's [GitHub releases](https://github.com/Nuri1977/dbt-studio-extensions/releases). Pushing a version tag such as `v0.0.1-beta.1` runs the Release workflow (`.github/workflows/release.yml`): it checks the registry, runs the tests, builds a zip for every extension (`node scripts/pack-all.mjs`) and publishes them as a **pre-release**.
+
+**These releases are an early beta. Use them at your own risk.** The extensions have been tested only by an AI agent, not yet by people. The zip names keep each extension's own version; the tag names the release as a whole.
+
 ## Tiers
 
 - **official**: built or adopted by the Studio core team, reviewed and kept working with new Studio releases.
@@ -222,4 +228,5 @@ npm run validate        check registry.json against every extension's package.js
 npm run pack -- db2     build dist/<id>-<version>.zip from extensions/db2
 npm run pack -- inlet/core   the same for an Inlet extension, by its path
 npm test                run every extension's tests
+node scripts/pack-all.mjs    build every extension's zip into release-zips/
 ```
