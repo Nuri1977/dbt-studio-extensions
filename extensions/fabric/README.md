@@ -1,4 +1,4 @@
-# Microsoft Fabric for Rosetta DBT Studio
+# Microsoft Fabric for Rosetta Studio
 
 Adds **Microsoft Fabric** as a database connection: a Fabric **Warehouse**, or the read-only **SQL analytics endpoint** of a Lakehouse.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.fabric-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver and the sign-in libraries are inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.fabric-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver and the sign-in libraries are inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-fabric`. dbt-fabric 1.10 and later bring `mssql-python`, so no ODBC driver is needed on the computer.
 3. **Connections → Add**, pick Microsoft Fabric, fill in the form and press **Test Connection**.
 
@@ -54,7 +54,7 @@ The Rosetta CLI gets `jdbc:sqlserver://<endpoint>:1433;databaseName=<warehouse>;
 ## Tested
 
 - 28 unit tests (`npm test`) with a fake driver, fake sign-in and a fake Fabric REST API: profiles for every sign-in method and back, the JDBC URL, queries, errors, Stop, the catalog, warehouse listing with paging and throttling, the notebook row cap and the form's keystore writes.
-- Installed from the zip in Rosetta DBT Studio 1.8.1 on Linux: tile, form, Test Connection, Find warehouses (Microsoft's sign-in service answered), Save, keystore entries, a new dbt project with its `profiles.yml` and Rosetta `main.conf`, and `dbt debug` with dbt-fabric 1.12.0 reading the profile.
+- Installed from the zip in Rosetta Studio 1.8.1 on Linux: tile, form, Test Connection, Find warehouses (Microsoft's sign-in service answered), Save, keystore entries, a new dbt project with its `profiles.yml` and Rosetta `main.conf`, and `dbt debug` with dbt-fabric 1.12.0 reading the profile.
 - **Not yet tested against a real Fabric warehouse**: that needs a Fabric workspace and a Microsoft Entra sign-in.
 
 The tile shows Microsoft Fabric's own product icon, from Microsoft's `@fabric-msft/svg-icons` package. Third-party licenses of the bundled packages and the icon are listed in `vendor/LICENSES.md`.

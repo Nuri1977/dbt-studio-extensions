@@ -91,7 +91,7 @@ test('the UI half registers the same descriptors', () => {
     encodeURIComponent,
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8'), sandbox);
-  assert.equal(sandbox.defined.id, 'dbt-studio.db2');
+  assert.equal(sandbox.defined.id, 'rosetta-studio.db2');
   sandbox.defined.module.activate({
     connections: { register: (entry) => registered.push(entry) },
   });
@@ -109,7 +109,7 @@ test('the UI half registers the same descriptors', () => {
 
 test('the manifest id matches the UI module id', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  assert.equal(`${manifest.publisher}.${manifest.name}`, 'dbt-studio.db2');
+  assert.equal(`${manifest.publisher}.${manifest.name}`, 'rosetta-studio.db2');
 });
 
 // ----------------------------------------------------------------- dbt

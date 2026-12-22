@@ -92,7 +92,7 @@ const createPostgresSource = (inlet) =>
     displayName: 'PostgreSQL',
     description: 'Reads the tables and views of a PostgreSQL database.',
     icon: inlet.kit.badgeIcon('PG', '#336791'),
-    documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-postgres',
+    documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-postgres',
     connection,
     quote,
     typeInfo,

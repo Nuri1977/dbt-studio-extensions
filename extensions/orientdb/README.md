@@ -1,4 +1,4 @@
-# OrientDB for Rosetta DBT Studio
+# OrientDB for Rosetta Studio
 
 Adds **OrientDB** 3.x as a database connection: the `orientdb` Docker image or a self-hosted server.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.orientdb-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.orientdb-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed.
 2. **Connections → Add**, pick OrientDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -96,5 +96,5 @@ No JDBC URL is offered: this extension connects over the HTTP REST API only.
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- orientdb          # from the repository root: builds dist/dbt-studio.orientdb-<version>.zip
+npm run pack -- orientdb          # from the repository root: builds dist/rosetta-studio.orientdb-<version>.zip
 ```

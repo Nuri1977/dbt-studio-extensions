@@ -1,15 +1,15 @@
 <img src="assets/inlet-mark.svg" alt="Rosetta Inlet" width="72">
 
-# Rosetta Inlet for Rosetta DBT Studio
+# Rosetta Inlet for Rosetta Studio
 
-The core of **Rosetta Inlet**, dbt Studio's data ingestion: an **Inlet** screen where you set up connections that move data from a source into one of your Studio connections, the sync engine that runs them, and the kit that source connectors are built with. How Inlet works and how to write a connector: [`inlet/README.md`](../README.md).
+The core of **Rosetta Inlet**, Rosetta Studio's data ingestion: an **Inlet** screen where you set up connections that move data from a source into one of your Studio connections, the sync engine that runs them, and the kit that source connectors are built with. How Inlet works and how to write a connector: [`inlet/README.md`](../README.md).
 
 On its own it has no sources. Install at least one source connector too, such as [Inlet source: DuckDB](../source-duckdb).
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-<version>.zip` from this repository's `dist/` folder, and switch it on.
-2. Install a source connector the same way (for example `dbt-studio.inlet-source-duckdb-<version>.zip`) and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.inlet-<version>.zip` from this repository's `dist/` folder, and switch it on.
+2. Install a source connector the same way (for example `rosetta-studio.inlet-source-duckdb-<version>.zip`) and switch it on.
 3. Open **Inlet** in the sidebar (or the Inlet card on Home).
 
 Nothing else to install: Inlet writes through Studio's own connections.
@@ -40,7 +40,7 @@ Rows are written with `INSERT ... VALUES` in batches (500 by default), through t
 
 ## Where things are kept
 
-- Connections, saved cursors and the last 50 syncs of each connection: JSON files in the extension's data folder (`<userData>/extension-data/dbt-studio.inlet/`).
+- Connections, saved cursors and the last 50 syncs of each connection: JSON files in the extension's data folder (`<userData>/extension-data/rosetta-studio.inlet/`).
 - Secret fields of a source or destination (passwords, tokens): Studio's keystore, as `inlet-<connection id>-<source|destination>-<field>`.
 
 ## The mark
@@ -51,7 +51,7 @@ Streams flowing through the mouth of a bay into the data it holds. [`assets/inle
 
 A source can be a config file instead of code: see [CONNECTORS.md](CONNECTORS.md) for the format, and `npm run new:inlet-source -- <name> "<Display name>"` at the repository root to start one.
 
-`api.extensions.getExports('dbt-studio.inlet')` returns `{ apiVersion: 1, configFormat: 1, registerSource, registerConfigSource, registerDestination, listConnectors, sync, protocol, spec, kit, sql, runSync, studio }`; `kit.files` reads folders of files for file sources; `kit.http` has requests with retries, OAuth and Google service account tokens, and day windows for web API sources; `kit.config` makes, loads and checks config sources. See [`inlet/README.md`](../README.md#writing-a-source-connector).
+`api.extensions.getExports('rosetta-studio.inlet')` returns `{ apiVersion: 1, configFormat: 1, registerSource, registerConfigSource, registerDestination, listConnectors, sync, protocol, spec, kit, sql, runSync, studio }`; `kit.files` reads folders of files for file sources; `kit.http` has requests with retries, OAuth and Google service account tokens, and day windows for web API sources; `kit.config` makes, loads and checks config sources. See [`inlet/README.md`](../README.md#writing-a-source-connector).
 
 ## Tests
 

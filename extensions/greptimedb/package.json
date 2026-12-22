@@ -1,8 +1,9 @@
 {
   "name": "greptimedb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "GreptimeDB",
   "description": "Adds GreptimeDB (the time-series database) as a connection over its MySQL protocol: SQL, range queries and PromQL through TQL in the SQL Editor and Notebooks, Stop through the process list, and a Data tree that marks each table's time index and tags. Browse and query only (no dbt profile).",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

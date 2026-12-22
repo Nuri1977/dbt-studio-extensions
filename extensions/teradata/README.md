@@ -1,4 +1,4 @@
-# Teradata for Rosetta DBT Studio
+# Teradata for Rosetta Studio
 
 Adds **Teradata** (Teradata Vantage) as a database connection, with TD2 and LDAP sign-in.
 
@@ -11,7 +11,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 ## Install
 
 1. In Studio, **Settings → dbt Core**: install dbt Core on Python (the v1 engine), then the `dbt-teradata` adapter (it needs Python 3.10 to 3.14). It brings `teradatasql`, whose wheel holds Teradata's driver for Windows, macOS and Linux, so nothing else is needed.
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.teradata-<version>.zip` from this repository's `dist/` folder, and switch it on.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.teradata-<version>.zip` from this repository's `dist/` folder, and switch it on.
 3. **Connections → Add**, pick Teradata, fill in the form and press **Test Connection**.
 
 ### Why Python?
@@ -57,7 +57,7 @@ There was no Teradata system where this was built. The tests run the real bridge
 
 ```
 npm test                    # from this folder: node --test
-npm run pack -- teradata    # from the repository root: builds dist/dbt-studio.teradata-<version>.zip
+npm run pack -- teradata    # from the repository root: builds dist/rosetta-studio.teradata-<version>.zip
 ```
 
 The tests need Node 20+ and `python3` on the PATH.

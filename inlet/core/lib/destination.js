@@ -23,7 +23,7 @@ const RAW_ID = '_inlet_raw_id';
 const EXTRACTED_AT = '_inlet_extracted_at';
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/core',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/core',
   supportedDestinationSyncModes: Object.values(DestinationSyncMode),
   connectionSpecification: {
     type: 'object',

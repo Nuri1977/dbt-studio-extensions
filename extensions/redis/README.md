@@ -1,4 +1,4 @@
-# Redis for Rosetta DBT Studio
+# Redis for Rosetta Studio
 
 Adds **Redis** as a database connection: a self-hosted server (such as the `redis` Docker image), Redis Cloud, Amazon ElastiCache and MemoryDB, and the servers that speak the Redis protocol (Valkey, Redis Stack, KeyDB).
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.redis-<version>.zip` from this repository's `dist/` folder, and switch it on. The client is bundled; nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.redis-<version>.zip` from this repository's `dist/` folder, and switch it on. The client is bundled; nothing else is installed.
 2. **Connections → Add**, pick Redis, fill in the form and press **Test Connection** (it sends `PING`).
 
 ## The form
@@ -110,5 +110,5 @@ npm ci --prefix .build && node .build/build.mjs
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- redis             # from the repository root: builds dist/dbt-studio.redis-<version>.zip
+npm run pack -- redis             # from the repository root: builds dist/rosetta-studio.redis-<version>.zip
 ```

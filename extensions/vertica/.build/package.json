@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-vertica-vendor-build",
+  "name": "rosetta-studio-vertica-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

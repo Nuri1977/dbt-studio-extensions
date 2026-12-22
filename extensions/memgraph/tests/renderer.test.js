@@ -61,9 +61,9 @@ const register = (module, ipc) => {
   return item;
 };
 
-test('defines dbt-studio.memgraph with Studio\'s shared libraries', () => {
+test('defines rosetta-studio.memgraph with Studio\'s shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.memgraph');
+  assert.equal(defined.id, 'rosetta-studio.memgraph');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

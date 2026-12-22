@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.clickhouse with Studio's shared libraries", () => {
+test("defines rosetta-studio.clickhouse with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.clickhouse');
+  assert.equal(defined.id, 'rosetta-studio.clickhouse');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

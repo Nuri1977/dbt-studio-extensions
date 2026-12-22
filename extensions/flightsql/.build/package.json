@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-flightsql-vendor-build",
+  "name": "rosetta-studio-flightsql-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

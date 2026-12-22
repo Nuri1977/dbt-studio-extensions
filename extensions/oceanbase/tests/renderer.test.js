@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.oceanbase with Studio's shared libraries", () => {
+test("defines rosetta-studio.oceanbase with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.oceanbase');
+  assert.equal(defined.id, 'rosetta-studio.oceanbase');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

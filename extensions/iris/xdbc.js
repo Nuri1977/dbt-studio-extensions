@@ -422,7 +422,7 @@ class Connection {
       encodeItem(scramble(String(password || ''))),
       encodeItem(safeUser()),
       encodeItem(os.hostname()),
-      encodeItem(appName || 'rosetta-dbt-studio'),
+      encodeItem(appName || 'rosetta-studio'),
       encodeItem(Buffer.alloc(12)),
       encodeItem(hostIp),
       encodeItem(''),

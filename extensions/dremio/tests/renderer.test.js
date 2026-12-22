@@ -58,9 +58,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.dremio with Studio's shared libraries", () => {
+test("defines rosetta-studio.dremio with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.dremio');
+  assert.equal(defined.id, 'rosetta-studio.dremio');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

@@ -160,7 +160,7 @@ const toConfig = (conn) => ({
   database: databaseOf(conn),
   ssl: sslOf(conn),
   options: optionsOf(conn),
-  application_name: 'Rosetta DBT Studio',
+  application_name: 'Rosetta Studio',
   connectionTimeoutMillis: 30000,
 });
 

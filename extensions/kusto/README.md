@@ -1,4 +1,4 @@
-# Azure Data Explorer (Kusto) for Rosetta DBT Studio
+# Azure Data Explorer (Kusto) for Rosetta Studio
 
 Adds **Azure Data Explorer (Kusto)** as a database connection: a cluster in Azure (`https://<cluster>.<region>.kusto.windows.net`) or the Kusto emulator (`mcr.microsoft.com/azuredataexplorer/kustainer-linux`) in Docker.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.kusto-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install: the extension talks to the REST API itself.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.kusto-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install: the extension talks to the REST API itself.
 2. **Connections → Add**, pick Azure Data Explorer (Kusto), fill in the form and press **Test Connection**. It signs in and runs `print ok=1` in the database.
 
 ## The form
@@ -63,7 +63,7 @@ Studio caps a notebook cell with `SELECT * FROM (<cell>) AS rs_result LIMIT n`, 
 
 ### Stop
 
-Every request carries a client request id of its own (`x-ms-client-request-id: RosettaDbtStudio;<uuid>`). **Stop** sends `.cancel query "<id>"` to the cluster and drops the request; the grid reads `Query cancelled`. Seen on the emulator: the cluster answers `RunningQueryCanceled: true` and `.show queries` lists the query as `Cancelled` with `E_QUERY_CANCELLED`. A management command cannot be cancelled this way; Stop only drops its request.
+Every request carries a client request id of its own (`x-ms-client-request-id: RosettaStudio;<uuid>`). **Stop** sends `.cancel query "<id>"` to the cluster and drops the request; the grid reads `Query cancelled`. Seen on the emulator: the cluster answers `RunningQueryCanceled: true` and `.show queries` lists the query as `Cancelled` with `E_QUERY_CANCELLED`. A management command cannot be cancelled this way; Stop only drops its request.
 
 ### Data tree
 
@@ -87,5 +87,5 @@ From `.show databases schema as json` (one command; on a cluster that refuses it
 
 ```
 npm test                         # from this folder: node --test tests/*.test.js
-npm run pack -- kusto            # from the repository root: builds dist/dbt-studio.kusto-<version>.zip
+npm run pack -- kusto            # from the repository root: builds dist/rosetta-studio.kusto-<version>.zip
 ```

@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.libsql with Studio's shared libraries", () => {
+test("defines rosetta-studio.libsql with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.libsql');
+  assert.equal(defined.id, 'rosetta-studio.libsql');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

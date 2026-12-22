@@ -1,4 +1,4 @@
-"""Runs SQL with Opteryx for the Opteryx extension of Rosetta DBT Studio.
+"""Runs SQL with Opteryx for the Opteryx extension of Rosetta Studio.
 
 Opteryx is an SQL engine that runs inside a Python process and reads files
 where they are. The extension's main half starts this script with a Python

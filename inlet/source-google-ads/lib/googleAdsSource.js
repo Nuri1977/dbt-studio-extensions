@@ -103,7 +103,7 @@ const parseGaql = (query) => {
 const digits = (id) => String(id || '').replace(/-/g, '').trim();
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-google-ads',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-google-ads',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

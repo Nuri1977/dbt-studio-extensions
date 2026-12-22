@@ -198,7 +198,7 @@ const toConfig = (conn) => ({
   options: optionsOf(conn),
   // SCRAM-SHA-256-PLUS when the server offers it (Neon's channel_binding=require).
   enableChannelBinding: conn.channelBinding !== false && sslModeOf(conn) !== 'disable',
-  application_name: 'Rosetta DBT Studio',
+  application_name: 'Rosetta Studio',
   connectionTimeoutMillis: connectTimeoutOf(conn) * 1000,
   keepAlive: true,
 });

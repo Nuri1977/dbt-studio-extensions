@@ -2,7 +2,7 @@
 <?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
 <!-- HBase 2.5 standalone (master, region server and ZooKeeper in one JVM)
      on the local file system, with Apache Phoenix 5.2 and the Phoenix
-     Query Server for the dbt Studio extension's tests. -->
+     Query Server for the Rosetta Studio extension's tests. -->
 <configuration>
   <property><name>hbase.cluster.distributed</name><value>false</value></property>
   <property><name>hbase.rootdir</name><value>file:///data/hbase</value></property>

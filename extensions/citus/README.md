@@ -1,4 +1,4 @@
-# Citus for Rosetta DBT Studio
+# Citus for Rosetta Studio
 
 Adds **Citus** as a database connection: distributed PostgreSQL, reached through the coordinator of a self-managed Citus cluster, Azure Cosmos DB for PostgreSQL (managed Citus), or the `citusdata/citus` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.citus-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.citus-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick Citus, fill in the form and press **Test Connection**.
 
@@ -96,7 +96,7 @@ Not tested yet: a cluster with separate worker nodes, Azure Cosmos DB for Postgr
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- citus       # from the repository root: builds dist/dbt-studio.citus-<version>.zip
+npm run pack -- citus       # from the repository root: builds dist/rosetta-studio.citus-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

@@ -1,4 +1,4 @@
-# Microsoft SQL Server for Rosetta DBT Studio
+# Microsoft SQL Server for Rosetta Studio
 
 Adds **SQL Server** as a database connection: SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed Instance.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.sqlserver-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.sqlserver-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-sqlserver`. The plain `dbt-sqlserver` package cannot connect by itself: it also needs the Python package **`mssql-python`** in the same environment (`pip install mssql-python`). That package brings Microsoft's ODBC library with it, so nothing else goes on the computer. Studio's dbt settings only install plain package names, so today this step is done by hand (see "Known gap" below).
 3. **Connections → Add**, pick SQL Server, fill in the form and press **Test Connection**.
 
@@ -73,7 +73,7 @@ Not tested yet:
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/mssql.js from .build/package.json (needs npm)
-npm run pack -- sqlserver   # from the repository root: builds dist/dbt-studio.sqlserver-<version>.zip
+npm run pack -- sqlserver   # from the repository root: builds dist/rosetta-studio.sqlserver-<version>.zip
 ```
 
 `vendor/mssql.js` is `mssql` and its dependencies (`tedious`, `@azure/identity`, ...) in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

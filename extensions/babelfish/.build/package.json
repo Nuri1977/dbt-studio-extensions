@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-babelfish-vendor-build",
+  "name": "rosetta-studio-babelfish-vendor-build",
   "private": true,
   "description": "Builds ../vendor/pg.js (node-postgres) and ../vendor/mssql.js (mssql + tedious): the two drivers of the Babelfish extension.",
   "license": "MIT",

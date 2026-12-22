@@ -61,9 +61,9 @@ const register = (module, ipc) => {
   return item;
 };
 
-test('defines dbt-studio.neo4j with Studio\'s shared libraries', () => {
+test('defines rosetta-studio.neo4j with Studio\'s shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.neo4j');
+  assert.equal(defined.id, 'rosetta-studio.neo4j');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

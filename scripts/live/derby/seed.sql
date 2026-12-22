@@ -1,4 +1,4 @@
--- Demo data for the Derby extension of Rosetta DBT Studio (batch 13), run
+-- Demo data for the Derby extension of Rosetta Studio (batch 13), run
 -- once with ij (embedded) by start.sh.
 CONNECT 'jdbc:derby:demo;create=true;user=app;password=studiolive';
 CREATE TABLE FLIGHTS (

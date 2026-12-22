@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-scylladb-vendor-build",
+  "name": "rosetta-studio-scylladb-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

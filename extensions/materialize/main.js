@@ -124,7 +124,7 @@ const toConfig = (conn) => ({
   database: databaseOf(conn),
   ssl: sslOf(conn),
   options: `--cluster=${clusterOf(conn)} --search_path=${schemaOf(conn)}`,
-  application_name: 'Rosetta DBT Studio',
+  application_name: 'Rosetta Studio',
   connectionTimeoutMillis: 30000,
 });
 

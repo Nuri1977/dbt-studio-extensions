@@ -1,4 +1,4 @@
-// The Java half of the Dameng DM8 extension of Rosetta DBT Studio
+// The Java half of the Dameng DM8 extension of Rosetta Studio
 // (Apache-2.0).
 //
 // DM8 servers speak Dameng's own binary protocol, with no client for Node

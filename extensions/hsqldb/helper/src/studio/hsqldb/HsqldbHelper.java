@@ -1,4 +1,4 @@
-// The Java half of the HyperSQL (HSQLDB) extension of Rosetta DBT Studio
+// The Java half of the HyperSQL (HSQLDB) extension of Rosetta Studio
 // (MIT, like the extension).
 //
 // A HyperSQL server (org.hsqldb.server.Server, or WebServer for HTTP) speaks

@@ -1,8 +1,9 @@
 {
   "name": "singlestore",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "SingleStore",
   "description": "Adds SingleStore as a database connection (Helios, self-managed or the Dev Image) over the MySQL protocol, with a database picker, Stop for running queries, dbt profiles (dbt-singlestore) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.1",
   "engines": {
     "rosettaStudio": ">=1.8.1"

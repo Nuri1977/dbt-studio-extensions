@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-datastore-vendor-build",
+  "name": "rosetta-studio-datastore-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

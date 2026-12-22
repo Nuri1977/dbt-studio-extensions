@@ -1,4 +1,4 @@
-# Google Cloud Datastore for Rosetta DBT Studio
+# Google Cloud Datastore for Rosetta Studio
 
 Adds **Google Cloud Datastore** as a database connection: Firestore in Datastore mode in a Google Cloud project, or the Datastore emulator of the Google Cloud CLI (`gcloud beta emulators datastore start`, or the `google/cloud-sdk:emulators` Docker image).
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.datastore-<version>.zip` from this repository's `dist/` folder, and switch it on. The Datastore client is bundled (plain JavaScript, no native parts), so nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.datastore-<version>.zip` from this repository's `dist/` folder, and switch it on. The Datastore client is bundled (plain JavaScript, no native parts), so nothing else is installed.
 2. **Connections → Add**, pick Google Cloud Datastore, fill in the form and press **Test Connection** (it reads one kind name from `__kind__`).
 
 ## The form
@@ -68,7 +68,7 @@ Studio caps a notebook cell with `SELECT * FROM (<cell>) AS rs_result LIMIT n`. 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
 npm run build:vendor                   # rebuilds vendor/datastore.js from .build/ (pinned versions)
-npm run pack -- datastore              # from the repository root: builds dist/dbt-studio.datastore-<version>.zip
+npm run pack -- datastore              # from the repository root: builds dist/rosetta-studio.datastore-<version>.zip
 ```
 
 `vendor/LICENSES.md` lists the bundled packages and their licenses.

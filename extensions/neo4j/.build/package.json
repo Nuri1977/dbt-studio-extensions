@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-neo4j-vendor-build",
+  "name": "rosetta-studio-neo4j-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

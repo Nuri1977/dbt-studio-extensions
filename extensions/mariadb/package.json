@@ -1,8 +1,9 @@
 {
   "name": "mariadb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "MariaDB",
   "description": "Adds MariaDB as a database connection (MariaDB Server, SkySQL or Docker), with a database picker, Stop for running queries, dbt profiles (dbt-mysql, type mariadb) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

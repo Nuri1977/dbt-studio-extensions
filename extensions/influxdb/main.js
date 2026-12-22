@@ -36,7 +36,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows. The v3 API answers one JSON line a row; the
 // answer is read up to this many rows and the request then dropped.
 const MAX_ROWS = 100000;
-const USER_AGENT = 'rosetta-dbt-studio-influxdb/0.1.0';
+const USER_AGENT = 'rosetta-studio-influxdb/0.1.0';
 const API_VERSIONS = ['v3', 'v1'];
 const LANGUAGES = ['sql', 'influxql'];
 // Databases InfluxDB keeps for itself; not shown in the Data tree or the

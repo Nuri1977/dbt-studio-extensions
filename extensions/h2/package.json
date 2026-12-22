@@ -1,8 +1,9 @@
 {
   "name": "h2",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "H2 Database",
   "description": "Adds H2 Database 2.x (server mode, through H2's PostgreSQL-compatible server) as a database connection with the bundled node-postgres driver: H2 SQL in the SQL editor and notebooks, Stop for running queries, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No Java needed on the computer. No dbt profile: there is no dbt adapter for H2.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

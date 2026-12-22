@@ -1,8 +1,9 @@
 {
   "name": "proton",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Timeplus Proton",
   "description": "Adds Timeplus Proton (the open source streaming SQL engine) as a database connection over its HTTP port, with historical queries on streams, a time window for streaming queries, Stop on the server, a database picker, dbt profiles (dbt-timeplus) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

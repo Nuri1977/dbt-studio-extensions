@@ -261,7 +261,7 @@ test('the mode follows the setting, else the host and port; SSL defaults by host
 test('only a direct connection sets the search path as a startup option (with extensions)', () => {
   const direct = toConfig(conn());
   assert.equal(direct.options, '-c search_path=marts,public,extensions');
-  assert.equal(direct.application_name, 'Rosetta DBT Studio');
+  assert.equal(direct.application_name, 'Rosetta Studio');
   assert.deepEqual(direct.ssl, { rejectUnauthorized: false });
   assert.equal(toConfig(conn({ schema: '' })).options, '-c search_path=public,extensions');
   assert.equal(toConfig(pooler()).options, undefined);

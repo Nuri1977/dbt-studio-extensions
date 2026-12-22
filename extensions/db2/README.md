@@ -1,4 +1,4 @@
-# IBM Db2 for Rosetta DBT Studio
+# IBM Db2 for Rosetta Studio
 
 Adds two database connections to Studio:
 
@@ -14,7 +14,7 @@ Each gets a tile on the add-connection screen, can be saved, tested and edited, 
 1. In Studio, **Settings → dbt Core**: install dbt Core on Python (the v1 engine), then the adapter:
    - Db2 LUW / z/OS: `ibm-dbt-db2` (it needs dbt Core 1.11 and Python 3.10 to 3.12). It brings `ibm_db` with IBM's CLI driver, so nothing else is needed.
    - Db2 for i: `dbt-db2fori`. It brings `pyodbc`; install the **IBM i Access ODBC Driver** from IBM (IBM i Access Client Solutions) on the computer as well.
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.db2-<version>.zip` from this repository's `dist/` folder, and switch it on.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.db2-<version>.zip` from this repository's `dist/` folder, and switch it on.
 3. **Connections → Add**, pick IBM Db2 or IBM Db2 for i, fill in the form and press **Test Connection**.
 
 ### Why Python?
@@ -54,7 +54,7 @@ There was no Db2 server where this was built. The tests run the real bridge agai
 
 ```
 npm test          # from this folder: node --test
-npm run pack -- db2   # from the repository root: builds dist/dbt-studio.db2-<version>.zip
+npm run pack -- db2   # from the repository root: builds dist/rosetta-studio.db2-<version>.zip
 ```
 
 The tests need Node 20+ and `python3` on the PATH.

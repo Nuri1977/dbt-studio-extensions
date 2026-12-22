@@ -60,9 +60,9 @@ const register = (module, ipc) => {
   return item;
 };
 
-test("defines dbt-studio.dynamodb with Studio's shared libraries", () => {
+test("defines rosetta-studio.dynamodb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.dynamodb');
+  assert.equal(defined.id, 'rosetta-studio.dynamodb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

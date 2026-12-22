@@ -1,8 +1,9 @@
 {
   "name": "pinot",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache Pinot",
   "description": "Adds Apache Pinot (over the Broker and Controller REST APIs) as a database connection, with the multi-stage engine for joins, Stop for running queries, the Data tree from the Controller's schemas and Rosetta JDBC URLs. No dbt profile: there is no maintained dbt adapter for Pinot.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

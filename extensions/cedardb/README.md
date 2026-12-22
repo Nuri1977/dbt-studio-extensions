@@ -1,4 +1,4 @@
-# CedarDB for Rosetta DBT Studio
+# CedarDB for Rosetta Studio
 
 Adds **CedarDB** as a database connection: a PostgreSQL-compatible database with its own engine (compiled queries, built for mixed transactional and analytical work), from the `cedardb/cedardb` Docker image (Community edition) or a self-managed server.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cedardb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cedardb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick CedarDB, fill in the form and press **Test Connection**.
 
@@ -102,7 +102,7 @@ Not tested yet: CedarDB's Enterprise edition, a server over the internet with a 
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- cedardb     # from the repository root: builds dist/dbt-studio.cedardb-<version>.zip
+npm run pack -- cedardb     # from the repository root: builds dist/rosetta-studio.cedardb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

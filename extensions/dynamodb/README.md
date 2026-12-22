@@ -1,6 +1,6 @@
 # Amazon DynamoDB
 
-Adds [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) as a database connection in Rosetta DBT Studio: a table store in an AWS region, or DynamoDB Local in Docker. Studio talks to DynamoDB's JSON API directly with Node's own `fetch`, signing each request with AWS Signature Version 4 (written with `node:crypto`), so there is no AWS SDK and nothing to install. Queries are **PartiQL**, DynamoDB's own SQL-compatible query language.
+Adds [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) as a database connection in Rosetta Studio: a table store in an AWS region, or DynamoDB Local in Docker. Studio talks to DynamoDB's JSON API directly with Node's own `fetch`, signing each request with AWS Signature Version 4 (written with `node:crypto`), so there is no AWS SDK and nothing to install. Queries are **PartiQL**, DynamoDB's own SQL-compatible query language.
 
 > **Tested on DynamoDB Local only.** Real AWS regions are untested: the regional endpoints, Signature V4 and the error messages follow AWS's documentation (the signer passes AWS's published test vectors, and a request with a made-up key to `dynamodb.us-east-1.amazonaws.com` got AWS's "unknown key" answer), but no query was run against a real AWS account. DynamoDB Local does not check signatures or IAM permissions.
 
@@ -28,7 +28,7 @@ There is no dbt adapter for DynamoDB, so this connection has no dbt badge and no
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.dynamodb-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.dynamodb-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed.
 
 ## Tests
 

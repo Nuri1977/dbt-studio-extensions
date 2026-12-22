@@ -1,8 +1,9 @@
 {
   "name": "flightsql",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Arrow Flight SQL",
   "description": "Adds Apache Arrow Flight SQL servers as a database connection, with GizmoSQL (DuckDB or SQLite over Flight SQL) as the tested server: SQL in the SQL editor and notebooks with Arrow results, Stop for running queries, TLS with optional certificate checks, a user and password or a bearer token, catalog and schema pickers, and catalogs, schemas, tables, views and columns with keys in the Data tree. dbt projects use the dbt-gizmosql adapter. Pure JavaScript (gRPC and Arrow bundled): no Java and no native parts.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

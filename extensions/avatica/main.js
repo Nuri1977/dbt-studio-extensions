@@ -43,7 +43,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows; frames are read until then.
 const MAX_ROWS = 10000;
 const FRAME_ROWS = 1000;
-const USER_AGENT = 'rosetta-dbt-studio-avatica/0.1.0';
+const USER_AGENT = 'rosetta-studio-avatica/0.1.0';
 const AUTH_TYPES = ['none', 'basic', 'digest'];
 const SERIALIZATIONS = ['json', 'protobuf'];
 

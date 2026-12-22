@@ -1,4 +1,4 @@
-// The Java half of the Derby extension of Rosetta DBT Studio (Apache-2.0,
+// The Java half of the Derby extension of Rosetta Studio (Apache-2.0,
 // like the Derby client it runs with).
 //
 // Apache Derby's network server speaks DRDA, which only Derby's own JDBC

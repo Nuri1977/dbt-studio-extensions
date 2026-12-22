@@ -1,8 +1,9 @@
 {
   "name": "arc",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Arc",
   "description": "Adds Arc (Basekick Labs' open source time-series database on DuckDB and Parquet) as a database connection over its HTTP SQL API with token sign-in: SQL Editor and Notebooks, Stop for running queries, and the Data tree of databases, measurements and columns. No dbt profile: there is no dbt adapter for Arc.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -24,7 +24,7 @@ const https = require('node:https');
 
 const CONNECT_TIMEOUT_MS = 30000;
 const MAX_ROWS = 10000;
-const USER_AGENT = 'rosetta-dbt-studio-libsql/0.1.0';
+const USER_AGENT = 'rosetta-studio-libsql/0.1.0';
 
 // The same facts are given to `api.connections.register` in renderer.js.
 const descriptor = {

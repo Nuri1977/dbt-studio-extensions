@@ -1,10 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "dbt Studio extension registry",
+  "title": "Rosetta Studio extension registry",
   "type": "object",
-  "required": ["schemaVersion", "extensions"],
+  "required": ["schemaVersion", "categories", "extensions"],
+  "$defs": {
+    "category": { "enum": ["database", "ingestion", "screen", "agent", "file-view", "tool", "other"] }
+  },
   "properties": {
     "schemaVersion": { "const": 1 },
+    "categories": {
+      "description": "The sections of the registry, in the order Studio shows them. Every category an extension uses is listed here with its display name.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "displayName"],
+        "properties": {
+          "id": { "$ref": "#/$defs/category" },
+          "displayName": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
     "extensions": {
       "type": "array",
       "items": {
@@ -17,7 +34,7 @@
           "description": { "type": "string" },
           "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
           "tier": { "enum": ["official", "community"] },
-          "category": { "enum": ["connection", "inlet", "screen", "agent", "file-view", "tool", "other"] },
+          "category": { "$ref": "#/$defs/category" },
           "path": { "type": "string" },
           "download": { "type": "string" },
           "studio": { "type": "string" },

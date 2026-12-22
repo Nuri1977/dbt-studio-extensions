@@ -1,4 +1,4 @@
-# ArangoDB for Rosetta DBT Studio
+# ArangoDB for Rosetta Studio
 
 Adds **ArangoDB** as a database connection: the `arangodb` Docker image, a self-hosted single server, a cluster through one of its coordinators, or ArangoGraph.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.arangodb-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.arangodb-<version>.zip` from this repository's `dist/` folder, and switch it on. Nothing else is installed.
 2. **Connections → Add**, pick ArangoDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -92,5 +92,5 @@ No JDBC URL is offered: this extension connects over the HTTP API only.
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- arangodb          # from the repository root: builds dist/dbt-studio.arangodb-<version>.zip
+npm run pack -- arangodb          # from the repository root: builds dist/rosetta-studio.arangodb-<version>.zip
 ```

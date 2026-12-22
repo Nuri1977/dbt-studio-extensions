@@ -74,7 +74,7 @@ await build({
   },
   banner: {
     js: [
-      '// HeavyDB Thrift client (@heavyai/connector 7.0.0, thrift/) and Apache Thrift 0.23.0 bundled for the dbt-studio HEAVY.AI extension. Rebuilt by .build/build.mjs; do not edit.',
+      '// HeavyDB Thrift client (@heavyai/connector 7.0.0, thrift/) and Apache Thrift 0.23.0 bundled for the Rosetta Studio HEAVY.AI extension. Rebuilt by .build/build.mjs; do not edit.',
       'var __studioBuffer=function(a,b){return typeof a==="number"?Buffer.alloc(a):Buffer.from(a,b)};',
     ].join('\n'),
   },

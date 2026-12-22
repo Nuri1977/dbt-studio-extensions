@@ -129,7 +129,7 @@ const toConfig = (conn) => ({
   database: databaseOf(conn),
   ssl: sslOf(conn),
   searchPath: schemaOf(conn) === DEFAULT_SCHEMA ? [DEFAULT_SCHEMA] : [schemaOf(conn), DEFAULT_SCHEMA],
-  application_name: 'Rosetta DBT Studio',
+  application_name: 'Rosetta Studio',
   connectionTimeoutMillis: 30000,
 });
 

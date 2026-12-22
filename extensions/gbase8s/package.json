@@ -1,8 +1,9 @@
 {
   "name": "gbase8s",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "GBase 8s",
   "description": "Adds GBase 8s (a database that grew out of IBM Informix) as a database connection through a small bundled Java helper with the GBase 8s JDBC driver you download (not included because of its licence), run with your Java 11 or later: GBase 8s SQL in the GBase, Oracle or MySQL SQL mode in the SQL editor and notebooks, Stop that ends the statement on the server, an optional query timeout, a database picker, and owners, tables, views, synonyms and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for GBase 8s.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

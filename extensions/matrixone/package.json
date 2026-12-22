@@ -1,8 +1,9 @@
 {
   "name": "matrixone",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "MatrixOne",
   "description": "Adds MatrixOne as a database connection (MatrixOne Cloud, a self-managed cluster or the MatrixOne Docker image) over the MySQL protocol, with account, user and role sign-in, a Check account button (version, snapshots, stages), external tables and vector columns in the Data tree, Stop for running queries, dbt profiles (dbt-mysql with two MatrixOne macros) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

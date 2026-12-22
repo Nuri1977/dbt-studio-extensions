@@ -20,6 +20,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// pg 8.23.1 (node-postgres) bundled for the dbt-studio Citus extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// pg 8.23.1 (node-postgres) bundled for the Rosetta Studio Citus extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

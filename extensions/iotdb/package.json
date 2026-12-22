@@ -1,8 +1,9 @@
 {
   "name": "iotdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Apache IoTDB",
   "description": "Adds Apache IoTDB as a database connection to browse and query time series over its REST service: IoTDB SQL on the tree model (databases, devices and timeseries, REST API v2) or the table model of IoTDB 2.x, with a database picker, the Data tree, and Stop for running queries.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

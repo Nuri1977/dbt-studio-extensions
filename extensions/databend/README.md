@@ -1,4 +1,4 @@
-# Databend for Rosetta DBT Studio
+# Databend for Rosetta Studio
 
 Adds **Databend** (an open source cloud data warehouse) as a database connection: Databend Cloud, or a self-hosted Databend such as the `datafuselabs/databend` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.databend-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Databend with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.databend-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Databend with Node's own `http` and `https`.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-databend-cloud`.
 3. **Connections → Add**, pick Databend, fill in the form and press **Test Connection**.
 
@@ -59,5 +59,5 @@ The Rosetta CLI gets `jdbc:databend://<host>:<port>/<database>?ssl=<true|false>`
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- databend          # from the repository root: builds dist/dbt-studio.databend-<version>.zip
+npm run pack -- databend          # from the repository root: builds dist/rosetta-studio.databend-<version>.zip
 ```

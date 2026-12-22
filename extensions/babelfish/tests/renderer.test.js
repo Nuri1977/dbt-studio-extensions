@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.babelfish with Studio's shared libraries", () => {
+test("defines rosetta-studio.babelfish with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.babelfish');
+  assert.equal(defined.id, 'rosetta-studio.babelfish');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

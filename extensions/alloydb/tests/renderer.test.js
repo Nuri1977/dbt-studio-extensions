@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.alloydb with Studio's shared libraries", () => {
+test("defines rosetta-studio.alloydb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.alloydb');
+  assert.equal(defined.id, 'rosetta-studio.alloydb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

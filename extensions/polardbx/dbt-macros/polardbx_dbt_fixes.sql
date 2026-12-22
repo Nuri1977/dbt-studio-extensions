@@ -1,5 +1,5 @@
 {#
-  Written by the PolarDB-X extension of Rosetta DBT Studio for dbt-mysql on
+  Written by the PolarDB-X extension of Rosetta Studio for dbt-mysql on
   PolarDB-X. Two fixes:
   1. PolarDB-X cannot RENAME TABLE a view ("Unknown table"), and dbt-mysql
      builds a view as <model>__dbt_tmp and renames it. The view

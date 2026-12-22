@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-starrocks-vendor-build",
+  "name": "rosetta-studio-starrocks-vendor-build",
   "private": true,
   "description": "Builds ../vendor/mysql2.js: the mysql2 driver and its dependencies in one file.",
   "license": "MIT",

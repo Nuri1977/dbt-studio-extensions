@@ -1,4 +1,4 @@
-// The Java half of the NuoDB extension of Rosetta DBT Studio (Apache-2.0).
+// The Java half of the NuoDB extension of Rosetta Studio (Apache-2.0).
 //
 // NuoDB's SQL clients speak NuoDB's own wire protocol, through the admin
 // process (nuoadmin, port 48004), which hands each connection to a

@@ -1,4 +1,4 @@
-# Exasol for Rosetta DBT Studio
+# Exasol for Rosetta Studio
 
 Adds **Exasol** as a database connection: an on-premises cluster, the `exasol/docker-db` container, or Exasol SaaS.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.exasol-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.exasol-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-exasol`.
 3. **Connections → Add**, pick Exasol, fill in the form and press **Test Connection**.
 
@@ -59,7 +59,7 @@ The Rosetta CLI gets `jdbc:exa:<host>:<port>;schema=<SCHEMA>`, with `;validatese
 ## How queries run
 
 - One session per connection setting, reused between statements and closed after five idle minutes or when the extension is switched off. **Test Connection** always opens a fresh session. A session the server drops is replaced on the next statement.
-- The password is sent RSA-encrypted with the key the server hands out at login, as the protocol asks; the client names itself `Rosetta DBT Studio`. Autocommit is on.
+- The password is sent RSA-encrypted with the key the server hands out at login, as the protocol asks; the client names itself `Rosetta Studio`. Autocommit is on.
 - Several statements in one run (separated by `;`) go as one batch and show the last result. `CREATE SCRIPT` and `CREATE FUNCTION` runs go as they are, without the EXAplus `/` line. A statement without rows shows the number of rows it changed.
 - At most 10,000 rows of a result reach the grid. Exasol keeps a larger result on the server and hands it out in pieces; the pieces past 10,000 rows are not fetched and the result is closed.
 - `DECIMAL` with a scale, and integers beyond 2^53, come back as the text Exasol sends (`10.5`, `9007199254740993`): nothing is rounded. Exasol sends decimals without trailing zeros. `DATE` and `TIMESTAMP` come back as Exasol's text in the session time zone, not shifted into the computer's.
@@ -96,7 +96,7 @@ Not tested yet:
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/ws.js from .build/package.json (needs npm)
-npm run pack -- exasol   # from the repository root: builds dist/dbt-studio.exasol-<version>.zip
+npm run pack -- exasol   # from the repository root: builds dist/rosetta-studio.exasol-<version>.zip
 ```
 
 The tests run the extension against a stand-in Exasol server (the WebSocket API's login, execute, executeBatch, fetch, closeResultSet and abortQuery) served with the bundled `ws`. `vendor/ws.js` is `ws` in one file, built with esbuild from the versions pinned in `.build/package-lock.json`; its license is in `vendor/LICENSES.md`.

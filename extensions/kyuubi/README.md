@@ -1,4 +1,4 @@
-# Apache Kyuubi for Rosetta DBT Studio
+# Apache Kyuubi for Rosetta Studio
 
 Adds **Apache Kyuubi** as a database connection. Kyuubi is a multi-tenant SQL gateway: it takes HiveServer2 (Thrift) connections and runs each session's statements on a compute engine it starts or shares. This extension works with Kyuubi's default engine, **Spark SQL**: queries are written in Spark SQL.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.kyuubi-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.kyuubi-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-spark`. **Then install the PyHive extra by hand** in the same Python environment:
 
    ```
@@ -108,7 +108,7 @@ No free public Kyuubi server was found to test against.
 
 ```
 npm test                  # from this folder: node --test tests/*.test.js
-npm run pack -- kyuubi    # from the repository root: builds dist/dbt-studio.kyuubi-<version>.zip
+npm run pack -- kyuubi    # from the repository root: builds dist/rosetta-studio.kyuubi-<version>.zip
 ```
 
 `vendor/hive-driver.js` is an unchanged copy of the Apache Spark extension's bundle (`hive-driver` and its dependencies in one file, built by `extensions/spark/.build`). Their licenses are listed in `vendor/LICENSES.md`. The tests use a fake driver (`tests/fakeHive.js`) that answers with real Thrift row sets.

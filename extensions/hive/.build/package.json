@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-hive-vendor-build",
+  "name": "rosetta-studio-hive-vendor-build",
   "private": true,
   "description": "Builds ../vendor/hive-driver.js: the hive-driver package (HiveServer2 over Thrift) and its dependencies in one file.",
   "license": "MIT",

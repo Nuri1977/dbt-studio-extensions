@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.heavyai with Studio's shared libraries", () => {
+test("defines rosetta-studio.heavyai with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.heavyai');
+  assert.equal(defined.id, 'rosetta-studio.heavyai');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

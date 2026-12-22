@@ -1,4 +1,4 @@
-# Apache Spark for Rosetta DBT Studio
+# Apache Spark for Rosetta Studio
 
 Adds **Apache Spark** as a database connection, through the Spark Thrift Server (HiveServer2 protocol): a self-managed Spark cluster, the `apache/spark` container, or a Thrift-compatible gateway such as Apache Kyuubi.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.spark-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.spark-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-spark`. **Then install the PyHive extra by hand** in the same Python environment:
 
    ```
@@ -104,7 +104,7 @@ Not tested yet:
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/hive-driver.js from .build/package.json (needs npm)
-npm run pack -- spark    # from the repository root: builds dist/dbt-studio.spark-<version>.zip
+npm run pack -- spark    # from the repository root: builds dist/rosetta-studio.spark-<version>.zip
 ```
 
 `vendor/hive-driver.js` is `hive-driver` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`. The tests use a fake driver (`tests/fakeHive.js`) that answers with real Thrift row sets.

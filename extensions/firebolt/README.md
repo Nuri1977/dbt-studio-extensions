@@ -1,4 +1,4 @@
-# Firebolt for Rosetta DBT Studio
+# Firebolt for Rosetta Studio
 
 Adds **Firebolt** as a database connection, in two ways:
 
@@ -13,7 +13,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.firebolt-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.firebolt-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-firebolt`.
 3. **Connections → Add**, pick Firebolt, choose Core or Cloud, fill in the form and press **Test Connection**.
 
@@ -65,5 +65,5 @@ Not tested yet against a real Firebolt. Firebolt Core is published only on ghcr.
 
 ```
 npm test                    # from this folder: node --test tests/*.test.js
-npm run pack -- firebolt    # from the repository root: builds dist/dbt-studio.firebolt-<version>.zip
+npm run pack -- firebolt    # from the repository root: builds dist/rosetta-studio.firebolt-<version>.zip
 ```

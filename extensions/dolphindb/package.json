@@ -1,8 +1,9 @@
 {
   "name": "dolphindb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "DolphinDB",
   "description": "Adds DolphinDB (the time-series database) as a database connection through a small bundled Java helper with DolphinDB's own Java API, run with your Java 11 or later: DolphinDB script and SQL in the SQL editor and notebooks, Stop that cancels the job on the server, an optional query timeout, and DFS databases, their tables and columns plus shared in-memory tables in the Data tree. No dbt profile: there is no dbt adapter for DolphinDB.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

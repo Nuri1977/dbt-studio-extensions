@@ -1,4 +1,4 @@
-# CUBRID for Rosetta DBT Studio
+# CUBRID for Rosetta Studio
 
 Adds **CUBRID** (tested with 11.4) as a database connection: a self-managed server or the `cubrid/cubrid` Docker image, through its broker.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cubrid-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install and no Java: the broker protocol is written in the extension itself.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cubrid-<version>.zip` from this repository's `dist/` folder, and switch it on. There is no driver to install and no Java: the broker protocol is written in the extension itself.
 2. **Connections → Add**, pick CUBRID, fill in the form and press **Test Connection**. It opens the database through the broker and runs `SELECT 1 FROM db_root`.
 
 ## The form
@@ -78,5 +78,5 @@ Studio caps a notebook cell with `SELECT * FROM (<cell>) AS rs_result LIMIT n`. 
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- cubrid                 # from the repository root: builds dist/dbt-studio.cubrid-<version>.zip
+npm run pack -- cubrid                 # from the repository root: builds dist/rosetta-studio.cubrid-<version>.zip
 ```

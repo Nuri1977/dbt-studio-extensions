@@ -18,6 +18,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// mssql 12.8.4 (tedious), @azure/identity 4.14.1 and @azure/msal-node 7.2.4 bundled for the dbt-studio Microsoft Fabric extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// mssql 12.8.4 (tedious), @azure/identity 4.14.1 and @azure/msal-node 7.2.4 bundled for the Rosetta Studio Microsoft Fabric extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

@@ -60,9 +60,9 @@ const texts = (node) => {
 const DIRECT = 'ep-cool-darkness-123456.us-east-2.aws.neon.tech';
 const POOLED = 'ep-cool-darkness-123456-pooler.us-east-2.aws.neon.tech';
 
-test("defines dbt-studio.neon with Studio's shared libraries", () => {
+test("defines rosetta-studio.neon with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.neon');
+  assert.equal(defined.id, 'rosetta-studio.neon');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

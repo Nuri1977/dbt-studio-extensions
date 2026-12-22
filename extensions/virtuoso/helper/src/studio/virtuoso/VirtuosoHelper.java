@@ -1,4 +1,4 @@
-// The Java half of the OpenLink Virtuoso extension of Rosetta DBT Studio
+// The Java half of the OpenLink Virtuoso extension of Rosetta Studio
 // (Apache-2.0).
 //
 // Virtuoso's SQL port (1111 by default) speaks OpenLink's own binary

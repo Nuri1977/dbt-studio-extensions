@@ -51,9 +51,9 @@ const labels = (node, out = []) => {
   return out;
 };
 
-test('defines dbt-studio.trino with Studio\'s shared libraries', () => {
+test('defines rosetta-studio.trino with Studio\'s shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.trino');
+  assert.equal(defined.id, 'rosetta-studio.trino');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

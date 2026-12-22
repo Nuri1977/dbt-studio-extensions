@@ -1,8 +1,9 @@
 {
   "name": "trino",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Trino, Starburst and Presto",
   "description": "Adds Trino, Starburst Enterprise, Starburst Galaxy and Presto as a database connection over their HTTP API (no driver to install), with password, JWT and OAuth 2.0 sign-in, catalog and schema pickers, dbt profiles (dbt-trino) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.3",
   "engines": {
     "rosettaStudio": ">=1.8.1"

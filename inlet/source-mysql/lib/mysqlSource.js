@@ -84,7 +84,7 @@ const createMySqlSource = (inlet) =>
     displayName: 'MySQL',
     description: 'Reads the tables and views of a MySQL or MariaDB server.',
     icon: inlet.kit.badgeIcon('My', '#00758F'),
-    documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-mysql',
+    documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mysql',
     connection,
     schemaLabel: 'Databases',
     quote,

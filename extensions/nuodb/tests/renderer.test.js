@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.nuodb with Studio's shared libraries", () => {
+test("defines rosetta-studio.nuodb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.nuodb');
+  assert.equal(defined.id, 'rosetta-studio.nuodb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

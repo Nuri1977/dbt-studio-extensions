@@ -1,4 +1,4 @@
-// The Java half of the IBM Informix extension of Rosetta DBT Studio
+// The Java half of the IBM Informix extension of Rosetta Studio
 // (Apache-2.0).
 //
 // Informix servers speak SQLI (and DRDA), binary protocols with no client

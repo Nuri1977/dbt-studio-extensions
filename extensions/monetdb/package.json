@@ -1,8 +1,9 @@
 {
   "name": "monetdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "MonetDB",
   "description": "Adds MonetDB as a database connection through monetdbd or mserver5, with MonetDB's MAPI protocol written in plain JavaScript (no driver to install): MonetDB SQL in the SQL editor and notebooks, Stop for running queries (the server stops the query), an optional query timeout, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for MonetDB.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

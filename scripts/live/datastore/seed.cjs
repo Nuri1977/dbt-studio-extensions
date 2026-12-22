@@ -3,7 +3,7 @@
 // The emulator runs with --no-store-on-disk: run this again after the
 // container restarts.
 //   node /home/claude/b19/datastore/seed.cjs [host] [port]
-const lib = require('/home/claude/dbt-studio-extensions/extensions/datastore/vendor/datastore.js');
+const lib = require('/home/claude/rosetta-studio-extensions/extensions/datastore/vendor/datastore.js');
 const host = process.argv[2] || '127.0.0.1';
 const port = Number(process.argv[3] || 18081);
 const projectId = 'studio-demo';

@@ -1,4 +1,4 @@
-# OpenObserve for Rosetta DBT Studio
+# OpenObserve for Rosetta Studio
 
 Adds **OpenObserve** as a database connection: the open source observability store for logs, metrics and traces, as the single binary, the `openobserve/openobserve` Docker image or a cluster, signed in with a user's e-mail and password or a service account and its token.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.openobserve-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to OpenObserve with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.openobserve-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to OpenObserve with Node's own `http` and `https`.
 2. **Connections → Add**, pick OpenObserve, fill in the form and press **Test Connection**. It signs in and reads the organization's logs streams (`GET /api/<org>/streams?type=logs`).
 
 ## The form

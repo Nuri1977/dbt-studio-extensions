@@ -1,4 +1,4 @@
--- Demo data for the OpenLink Virtuoso extension of Rosetta DBT Studio:
+-- Demo data for the OpenLink Virtuoso extension of Rosetta Studio:
 -- catalog Demo, owner demo (tables customers and orders, view
 -- customer_totals) and a small RDF graph <urn:studio:demo> for SPARQL.
 -- Run by the image on the first start (initdb.d), or by hand:

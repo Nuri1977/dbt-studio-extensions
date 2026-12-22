@@ -145,14 +145,14 @@ test('a T-SQL run goes to the one database its two-part names point to', () => {
 });
 
 test('Test Connection runs print ok=1 in the database with Kusto\'s headers', async () => {
-  hooks.newId = () => 'RosettaDbtStudio;fixed';
+  hooks.newId = () => 'RosettaStudio;fixed';
   const requests = server(() => v2([['ok', 'int']], [[1]]));
   assert.equal(await testConnection(conn({ clusterUrl: 'http://localhost:28084/' })), true);
   assert.equal(requests[0].url, 'http://localhost:28084/v2/rest/query');
   assert.equal(requests[0].body.db, 'demo');
   assert.equal(requests[0].body.csl, 'print ok=1');
-  assert.equal(requests[0].headers['x-ms-client-request-id'], 'RosettaDbtStudio;fixed');
-  assert.equal(requests[0].headers['x-ms-app'], 'RosettaDbtStudio');
+  assert.equal(requests[0].headers['x-ms-client-request-id'], 'RosettaStudio;fixed');
+  assert.equal(requests[0].headers['x-ms-app'], 'RosettaStudio');
   assert.equal(requests[0].headers.Accept, 'application/json');
   assert.equal(requests[0].headers.Authorization, undefined);
 });
@@ -272,10 +272,10 @@ test('errors show Kusto\'s own words, with hints for the database and the sign-i
 
 test('Stop cancels the query on the cluster by its client request id and frees the grid', async () => {
   let n = 0;
-  hooks.newId = () => `RosettaDbtStudio;id-${(n += 1)}`;
+  hooks.newId = () => `RosettaStudio;id-${(n += 1)}`;
   const requests = server((request) =>
     request.body.csl.startsWith('.cancel query')
-      ? v1([['RunningQueryCanceled', 'bool'], ['ClientRequestId', 'string']], [[true, 'RosettaDbtStudio;id-1']])
+      ? v1([['RunningQueryCanceled', 'bool'], ['ClientRequestId', 'string']], [[true, 'RosettaStudio;id-1']])
       : v2([['a', 'int']], [[1]]),
   );
   let cancel = null;
@@ -286,8 +286,8 @@ test('Stop cancels the query on the cluster by its client request id and frees t
   assert.deepEqual(await running, { success: false, error: 'Query cancelled' });
   const cancelRequest = requests.find((r) => r.body.csl.startsWith('.cancel'));
   assert.equal(cancelRequest.path, '/v1/rest/mgmt');
-  assert.equal(cancelRequest.body.csl, '.cancel query "RosettaDbtStudio;id-1"');
-  assert.equal(requests[0].headers['x-ms-client-request-id'], 'RosettaDbtStudio;id-1');
+  assert.equal(cancelRequest.body.csl, '.cancel query "RosettaStudio;id-1"');
+  assert.equal(requests[0].headers['x-ms-client-request-id'], 'RosettaStudio;id-1');
 });
 
 test('a query the cluster reports as cancelled reads Query cancelled', async () => {

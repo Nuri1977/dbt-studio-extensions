@@ -1,8 +1,9 @@
 {
   "name": "starrocks",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "StarRocks",
   "description": "Adds StarRocks as a database connection (default and external catalogs, over the MySQL protocol), with a database picker, Stop for running queries, dbt profiles (dbt-starrocks) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

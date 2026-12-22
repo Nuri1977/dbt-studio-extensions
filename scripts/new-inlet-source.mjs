@@ -20,7 +20,7 @@ if (fs.existsSync(folder)) {
   console.error(`inlet/source-${name} already exists`);
   process.exit(1);
 }
-const id = `dbt-studio.inlet-source-${name}`;
+const id = `rosetta-studio.inlet-source-${name}`;
 const badge = displayName.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || name.slice(0, 2).toUpperCase();
 
 const write = (relative, text) => {
@@ -31,13 +31,14 @@ const write = (relative, text) => {
 
 write('package.json', `${JSON.stringify({
   name: `inlet-source-${name}`,
-  publisher: 'dbt-studio',
+  publisher: 'rosetta-studio',
   displayName: `Inlet source: ${displayName}`,
   description: `Reads ${displayName} data into Rosetta Inlet.`,
+  category: 'ingestion',
   version: '0.1.0',
   engines: { rosettaStudio: '>=2.0.0' },
   main: 'main.js',
-  extensionDependencies: ['dbt-studio.inlet'],
+  extensionDependencies: ['rosetta-studio.inlet'],
   requiresRestart: false,
   license: 'MIT',
   scripts: { test: 'node --test tests/*.test.js' },
@@ -46,13 +47,13 @@ write('package.json', `${JSON.stringify({
 write('main.js', `'use strict';
 // Main half of the ${displayName} source for Rosetta Inlet. The connector is
 // a config file (connector.json) that the Inlet core's connector engine runs;
-// the core (dbt-studio.inlet) 0.2.0 or later must be installed and switched
+// the core (rosetta-studio.inlet) 0.2.0 or later must be installed and switched
 // on first.
 
 exports.activate = (api) => {
-  const inlet = api.extensions.getExports('dbt-studio.inlet');
+  const inlet = api.extensions.getExports('rosetta-studio.inlet');
   if (!inlet || typeof inlet.registerConfigSource !== 'function') {
-    throw new Error('Rosetta Inlet (dbt-studio.inlet) 0.2.0 or later is not running. Install or update it and switch it on, then switch this extension on again.');
+    throw new Error('Rosetta Inlet (rosetta-studio.inlet) 0.2.0 or later is not running. Install or update it and switch it on, then switch this extension on again.');
   }
   api.subscriptions.push(inlet.registerConfigSource(require('./connector.json'), { baseDir: __dirname }));
 };
@@ -66,7 +67,7 @@ write('connector.json', `${JSON.stringify({
   displayName,
   description: `Reads data from ${displayName}.`,
   icon: { badge, color: '#475569' },
-  documentationUrl: `https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-${name}`,
+  documentationUrl: `https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-${name}`,
   spec: {
     type: 'object',
     title: displayName,
@@ -103,7 +104,7 @@ The **${displayName}** source for [Rosetta Inlet](../core), written as a config 
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (\`dbt-studio.inlet\`) 0.2.0 or later first.
+1. Install and switch on **Rosetta Inlet** (\`rosetta-studio.inlet\`) 0.2.0 or later first.
 2. **Settings → Extensions → Install from file**, pick \`${id}-<version>.zip\` from this repository's \`dist/\` folder, and switch it on.
 3. In the Inlet screen, **New connection → ${displayName}**.
 
@@ -143,7 +144,7 @@ test('the core lists the connector and its streams', async () => {
   const coreApi = fakeApi();
   const inlet = core.activate(coreApi);
   const api = fakeApi();
-  api.exportsById.set('dbt-studio.inlet', inlet);
+  api.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(api);
   assert.ok(inlet.listConnectors().some((c) => c.type === definition.type));
   const catalog = await coreApi.invoke('inlet:discover', definition.type, { api_key: 'x' });
@@ -164,15 +165,15 @@ const entry = {
   description: `Reads ${displayName} data into Rosetta Inlet.`,
   version: '0.1.0',
   tier: 'official',
-  category: 'inlet',
+  category: 'ingestion',
   path: `inlet/source-${name}`,
   download: `dist/${id}-0.1.0.zip`,
   studio: '>=2.0.0',
-  author: 'Rosetta DBT Studio core team',
-  repository: 'https://github.com/Nuri1977/dbt-studio-extensions',
+  author: 'Rosetta Studio core team',
+  repository: 'https://github.com/Nuri1977/rosetta-studio-extensions',
 };
 let at = list.length;
-list.forEach((e, i) => { if (e.category === 'inlet') at = i + 1; });
+list.forEach((e, i) => { if (e.category === 'ingestion') at = i + 1; });
 list.splice(at, 0, entry);
 fs.writeFileSync(registryFile, `${JSON.stringify(registry, null, 2)}\n`);
 

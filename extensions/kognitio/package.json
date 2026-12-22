@@ -1,8 +1,9 @@
 {
   "name": "kognitio",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Kognitio",
   "description": "Adds Kognitio as a database connection through a small bundled Java helper with Kognitio's JDBC driver (your own KognitioJDBC.jar: its licence does not allow bundling), run with your Java 11 or later: Kognitio SQL in the SQL editor and notebooks, Stop that cancels the statement on the server, an optional query timeout, encrypted sessions with the server's certificate, a schema picker, and schemas, tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for Kognitio.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

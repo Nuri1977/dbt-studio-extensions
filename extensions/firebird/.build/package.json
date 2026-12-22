@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-firebird-vendor-build",
+  "name": "rosetta-studio-firebird-vendor-build",
   "private": true,
   "description": "Builds ../vendor/node-firebird.js: the pure-JavaScript Firebird driver node-firebird in one file.",
   "license": "MIT",

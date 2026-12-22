@@ -88,7 +88,7 @@ const exchange = (conn, method, url, headers, body, signal) =>
         method,
         headers: {
           Accept: ACCEPT,
-          'User-Agent': 'rosetta-dbt-studio-kylin/0.1.0',
+          'User-Agent': 'rosetta-studio-kylin/0.1.0',
           ...(payload == null ? {} : { 'Content-Type': 'application/json;charset=utf-8', 'Content-Length': Buffer.byteLength(payload) }),
           ...headers,
         },

@@ -1,5 +1,5 @@
 'use strict';
-// Stand-ins for what Inlet gets from dbt Studio, for the tests.
+// Stand-ins for what Inlet gets from Rosetta Studio, for the tests.
 //
 // fakeApi() is an extension `api` with ipc, storage, log and subscriptions.
 // duckdbStudio() gives api.studio pieces that run real DuckDB through
@@ -7,7 +7,7 @@
 // instance per statement, object values turned into their text, bigints
 // passed through), so a sync can be tested end to end without the app. It
 // returns null when @duckdb/node-api cannot be loaded: point
-// INLET_DUCKDB_NODE_API at a folder that has it (dbt Studio's
+// INLET_DUCKDB_NODE_API at a folder that has it (Rosetta Studio's
 // release/app/node_modules/@duckdb/node-api, for example).
 
 const fs = require('node:fs');
@@ -120,7 +120,7 @@ const fakeApi = ({ studio, storagePath } = {}) => {
 
 // Runs SQL the way Studio's PostgreSQL and MySQL connection types do: a new
 // client per statement, the driver's own rows and fields. The drivers come
-// from INLET_NODE_MODULES (dbt Studio's release/app/node_modules has both).
+// from INLET_NODE_MODULES (Rosetta Studio's release/app/node_modules has both).
 const loadDriver = (name) => {
   const base = process.env.INLET_NODE_MODULES;
   if (!base) return null;
@@ -134,7 +134,7 @@ const loadDriver = (name) => {
 // Oracle the way Studio's Oracle connection type reads it: thin mode, rows as
 // objects, NUMBER beyond 15 digits and every date type fetched as text,
 // bigints and LOBs turned into text. oracledb comes from INLET_ORACLE_NODE_MODULES
-// (dbt Studio's release/app/node_modules has it), else INLET_NODE_MODULES.
+// (Rosetta Studio's release/app/node_modules has it), else INLET_NODE_MODULES.
 const oracleRunner = () => {
   let driver = null;
   for (const base of [process.env.INLET_ORACLE_NODE_MODULES, process.env.INLET_NODE_MODULES].filter(Boolean)) {

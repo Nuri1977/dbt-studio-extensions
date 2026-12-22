@@ -93,7 +93,7 @@ test('SFTP: the server answers and the test files are written', { skip: why }, a
   coreApi = fakeApi({ studio: kit.studio });
   inlet = core.activate(coreApi);
   const connectorApi = fakeApi({ studio: kit.studio });
-  connectorApi.exportsById.set('dbt-studio.inlet', inlet);
+  connectorApi.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(connectorApi);
 });
 

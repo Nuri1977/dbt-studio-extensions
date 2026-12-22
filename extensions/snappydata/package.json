@@ -1,8 +1,9 @@
 {
   "name": "snappydata",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "SnappyData",
   "description": "Adds SnappyData (TIBCO ComputeDB) as a database connection through a small bundled Java helper with SnappyData's own JDBC client, run with your Java 11 or later: SnappyData SQL (Spark SQL) in the SQL editor and notebooks, Stop for running queries, an optional query timeout, a schema picker, optional load balancing, and schemas, row and column tables, views and columns with keys in the Data tree. No dbt profile: there is no dbt adapter for SnappyData.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

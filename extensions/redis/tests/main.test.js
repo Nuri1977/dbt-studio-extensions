@@ -86,7 +86,7 @@ test('client options: host or connection string, TLS, login, database, RESP3 and
   assert.equal(plain.password, undefined);
   assert.equal(plain.commandOptions.timeout, 0);
   assert.equal(plain.commandOptions.typeMapping, m.TYPE_MAPPING);
-  assert.equal(plain.name, 'rosetta-dbt-studio');
+  assert.equal(plain.name, 'rosetta-studio');
   const tls = m.clientOptions({ host: 'cache.example.com', ssl: true, trustServerCertificate: true, username: ' ada ', password: 'pw' });
   assert.equal(tls.socket.tls, true);
   assert.equal(tls.socket.servername, 'cache.example.com');

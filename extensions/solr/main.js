@@ -38,7 +38,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 // The most rows a result shows. A SQL SELECT without LIMIT is sent with
 // LIMIT 10000, so Solr does not stream a whole collection.
 const MAX_ROWS = 10000;
-const USER_AGENT = 'rosetta-dbt-studio-solr/0.1.0';
+const USER_AGENT = 'rosetta-studio-solr/0.1.0';
 const AUTH_TYPES = ['none', 'basic'];
 
 // The same facts are given to `api.connections.register` in renderer.js.

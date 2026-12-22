@@ -51,9 +51,9 @@ const labels = (node, out = []) => {
   return out;
 };
 
-test('defines dbt-studio.sqlserver with Studio\'s shared libraries', () => {
+test('defines rosetta-studio.sqlserver with Studio\'s shared libraries', () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.sqlserver');
+  assert.equal(defined.id, 'rosetta-studio.sqlserver');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

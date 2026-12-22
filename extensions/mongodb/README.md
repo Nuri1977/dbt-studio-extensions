@@ -1,4 +1,4 @@
-# MongoDB for Rosetta DBT Studio
+# MongoDB for Rosetta Studio
 
 Adds **MongoDB** as a database connection: a self-hosted server or replica set (such as the `mongo` Docker image), or MongoDB Atlas with its `mongodb+srv://` connection string.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.mongodb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.mongodb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
 2. **Connections → Add**, pick MongoDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -87,5 +87,5 @@ npm ci --prefix .build && node .build/build.mjs
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- mongodb           # from the repository root: builds dist/dbt-studio.mongodb-<version>.zip
+npm run pack -- mongodb           # from the repository root: builds dist/rosetta-studio.mongodb-<version>.zip
 ```

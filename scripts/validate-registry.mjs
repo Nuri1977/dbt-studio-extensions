@@ -9,7 +9,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NAME = /^[a-z0-9-]+$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const TIERS = ['official', 'community'];
-const CATEGORIES = ['connection', 'inlet', 'screen', 'agent', 'file-view', 'tool', 'other'];
+// Database: database connections (extensions/). Ingestion: Rosetta Inlet and
+// its sources (inlet/). The rest are kept for kinds of extension still to come.
+const CATEGORIES = ['database', 'ingestion', 'screen', 'agent', 'file-view', 'tool', 'other'];
+// Which folder each category's extensions live in.
+const FOLDER_OF = { database: 'extensions', ingestion: 'inlet' };
 const REQUIRED = ['id', 'name', 'displayName', 'description', 'version', 'tier', 'category', 'path', 'download', 'studio'];
 
 const problems = [];
@@ -18,6 +22,17 @@ const problem = (where, text) => problems.push(`${where}: ${text}`);
 const registry = JSON.parse(fs.readFileSync(path.join(root, 'registry.json'), 'utf8'));
 if (registry.schemaVersion !== 1) problem('registry.json', 'schemaVersion must be 1');
 const entries = Array.isArray(registry.extensions) ? registry.extensions : [];
+
+// The categories list: the sections Studio shows, each with a display name.
+const categories = Array.isArray(registry.categories) ? registry.categories : [];
+if (!categories.length) problem('registry.json', 'needs a "categories" list');
+const listedCategories = new Set();
+for (const category of categories) {
+  if (!CATEGORIES.includes(category.id)) problem('registry.json categories', `${category.id} must be one of ${CATEGORIES.join(', ')}`);
+  if (!category.displayName) problem('registry.json categories', `${category.id} needs a displayName`);
+  if (listedCategories.has(category.id)) problem('registry.json categories', `${category.id} is listed twice`);
+  listedCategories.add(category.id);
+}
 
 const seenIds = new Set();
 const listedPaths = new Set();
@@ -29,6 +44,9 @@ for (const entry of entries) {
   seenIds.add(entry.id);
   if (entry.tier && !TIERS.includes(entry.tier)) problem(where, `tier must be one of ${TIERS.join(', ')}`);
   if (entry.category && !CATEGORIES.includes(entry.category)) problem(where, `category must be one of ${CATEGORIES.join(', ')}`);
+  else if (entry.category && !listedCategories.has(entry.category)) problem(where, `category ${entry.category} is not in the registry's categories list`);
+  const folder = FOLDER_OF[entry.category];
+  if (folder && entry.path && path.normalize(entry.path).split(path.sep)[0] !== folder) problem(where, `a ${entry.category} extension lives in ${folder}/`);
   if (entry.version && !VERSION.test(entry.version)) problem(where, 'version must be major.minor.patch');
   if (!entry.path) continue;
   listedPaths.add(path.normalize(entry.path));
@@ -47,6 +65,7 @@ for (const entry of entries) {
   if (manifest.name !== entry.name) problem(where, `name does not match package.json (${manifest.name})`);
   if (manifest.version !== entry.version) problem(where, `version does not match package.json (${manifest.version})`);
   if (manifest.displayName !== entry.displayName) problem(where, `displayName does not match package.json (${manifest.displayName})`);
+  if (manifest.category !== entry.category) problem(where, `category does not match package.json (${manifest.category})`);
   const studio = manifest.engines && manifest.engines.rosettaStudio;
   if (studio !== entry.studio) problem(where, `studio does not match engines.rosettaStudio (${studio})`);
   if (!manifest.main && !manifest.renderer) problem(where, 'package.json needs "main" or "renderer"');
@@ -72,14 +91,14 @@ for (const parent of ['extensions', 'inlet']) {
     }
   }
 }
-// An Inlet connector extension needs the Inlet core.
+// An Inlet source (category ingestion) needs the Inlet core.
 for (const entry of entries) {
-  if (entry.category !== 'inlet' || !entry.path) continue;
+  if (entry.category !== 'ingestion' || !entry.path) continue;
   const manifestPath = path.join(root, entry.path, 'package.json');
   if (!fs.existsSync(manifestPath)) continue;
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  if (`${manifest.publisher}.${manifest.name}` !== 'dbt-studio.inlet' && !(manifest.extensionDependencies || []).includes('dbt-studio.inlet')) {
-    problem(`registry entry ${entry.id}`, 'an Inlet connector must list dbt-studio.inlet in extensionDependencies');
+  if (`${manifest.publisher}.${manifest.name}` !== 'rosetta-studio.inlet' && !(manifest.extensionDependencies || []).includes('rosetta-studio.inlet')) {
+    problem(`registry entry ${entry.id}`, 'an Inlet connector must list rosetta-studio.inlet in extensionDependencies');
   }
 }
 

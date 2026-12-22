@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.virtuoso with Studio's shared libraries", () => {
+test("defines rosetta-studio.virtuoso with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.virtuoso');
+  assert.equal(defined.id, 'rosetta-studio.virtuoso');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

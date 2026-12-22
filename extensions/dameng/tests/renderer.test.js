@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.dameng with Studio's shared libraries", () => {
+test("defines rosetta-studio.dameng with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.dameng');
+  assert.equal(defined.id, 'rosetta-studio.dameng');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

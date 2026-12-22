@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-- Reads the file with the DuckDB engine inside dbt Studio, by its path only: the choice of a saved Studio DuckDB connection is gone, so the source needs no Studio connection. Tested live again with the same counts.
+- Reads the file with the DuckDB engine inside Rosetta Studio, by its path only: the choice of a saved Studio DuckDB connection is gone, so the source needs no Studio connection. Tested live again with the same counts.
 
 ## 0.1.0
 

@@ -1,4 +1,4 @@
-# Trino, Starburst and Presto for Rosetta DBT Studio
+# Trino, Starburst and Presto for Rosetta Studio
 
 Adds **Trino** as a database connection, with one form for open source Trino, Starburst Enterprise, Starburst Galaxy and Presto.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.trino-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the extension speaks Trino's HTTP protocol itself, so nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.trino-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the extension speaks Trino's HTTP protocol itself, so nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-trino`. For OAuth 2.0 with dbt, also `pip install 'trino[external-authentication-token-cache]'` next to it, so dbt keeps the token between commands.
 3. **Connections → Add**, pick Trino, fill in the form and press **Test Connection**.
 
@@ -73,5 +73,5 @@ There was no Trino cluster where this was built. The tests run the extension aga
 
 ```
 npm test                  # from this folder: node --test tests/*.test.js
-npm run pack -- trino     # from the repository root: builds dist/dbt-studio.trino-<version>.zip
+npm run pack -- trino     # from the repository root: builds dist/rosetta-studio.trino-<version>.zip
 ```

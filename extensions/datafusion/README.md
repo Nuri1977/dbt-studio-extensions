@@ -1,4 +1,4 @@
-# Apache DataFusion for Rosetta DBT Studio
+# Apache DataFusion for Rosetta Studio
 
 Adds **Apache DataFusion** as a database connection. DataFusion is a query engine that runs inside a process, not a server: a connection here is a **folder of data files**, and each file in it is a table you can query with SQL.
 
@@ -13,7 +13,7 @@ This extension runs DataFusion itself over local files. To query a DataFusion-ba
 ## Install
 
 1. Install DataFusion into a Python 3.10 or later: `python3 -m pip install datafusion` (or into the Python of your dbt install, or a virtual environment of its own).
-2. **Settings → Extensions → Install from file**, pick `dbt-studio.datafusion-<version>.zip` from this repository's `dist/` folder, and switch it on.
+2. **Settings → Extensions → Install from file**, pick `rosetta-studio.datafusion-<version>.zip` from this repository's `dist/` folder, and switch it on.
 3. **Connections → Add**, pick Apache DataFusion, choose the data folder and press **Test Connection**.
 
 ### Which Python
@@ -102,7 +102,7 @@ There is no maintained dbt adapter for DataFusion: `dbt-datafusion` on PyPI had 
 
 ```
 npm test                  # from this folder: node --test
-npm run pack -- datafusion   # from the repository root: builds dist/dbt-studio.datafusion-<version>.zip
+npm run pack -- datafusion   # from the repository root: builds dist/rosetta-studio.datafusion-<version>.zip
 DATAFUSION_PYTHON=/path/to/python-with-datafusion npm run test:live -- datafusion   # from the repository root
 ```
 

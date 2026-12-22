@@ -177,7 +177,7 @@ const toConfig = (conn) => {
     options: {
       encrypt: conn.encrypt !== false,
       trustServerCertificate: conn.trustServerCertificate === true,
-      appName: 'Rosetta DBT Studio',
+      appName: 'Rosetta Studio',
       enableArithAbort: true,
     },
     pool: { max: 4, min: 0, idleTimeoutMillis: 60000 },

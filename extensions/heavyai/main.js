@@ -91,7 +91,7 @@ const exchange = (conn, payload, { signal, timeoutMs } = {}) =>
             'Content-Type': CONTENT_TYPE,
             Accept: CONTENT_TYPE,
             'Content-Length': payload.length,
-            'User-Agent': 'rosetta-dbt-studio-heavyai/0.1.0',
+            'User-Agent': 'rosetta-studio-heavyai/0.1.0',
           },
           ...(secure ? { rejectUnauthorized: !conn.trustServerCertificate } : {}),
         },

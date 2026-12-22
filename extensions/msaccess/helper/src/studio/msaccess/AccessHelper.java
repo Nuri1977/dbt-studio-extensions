@@ -1,4 +1,4 @@
-// The Java half of the Microsoft Access extension of Rosetta DBT Studio
+// The Java half of the Microsoft Access extension of Rosetta Studio
 // (Apache-2.0, like UCanAccess, Jackcess and HSQLDB it runs with).
 //
 // An Access file (.accdb, .mdb) is read and written by UCanAccess, a pure

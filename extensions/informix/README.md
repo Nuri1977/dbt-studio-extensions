@@ -1,4 +1,4 @@
-# IBM Informix for Rosetta DBT Studio
+# IBM Informix for Rosetta Studio
 
 Adds **IBM Informix** (Informix Dynamic Server) as a database connection, through the server's **SQLI listener** (`onsoctcp` in `sqlhosts`, port 9088 by default).
 
@@ -37,7 +37,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.informix-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.informix-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above), and download the JDBC driver jar (above).
 3. **Connections → Add**, pick IBM Informix, fill in the form (with **JDBC driver jar**) and press **Test Connection**.
 
@@ -131,7 +131,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/infor
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 INFORMIX_DRIVER_JAR=/path/to/jdbc-15.0.1.4.jar npm test   # also runs the real helper with the real driver
-npm run pack -- informix          # from the repository root: builds dist/dbt-studio.informix-<version>.zip
+npm run pack -- informix          # from the repository root: builds dist/rosetta-studio.informix-<version>.zip
 ```
 
 ## License

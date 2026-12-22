@@ -1,4 +1,4 @@
-# Parseable for Rosetta DBT Studio
+# Parseable for Rosetta Studio
 
 Adds **Parseable**, the open source log analytics database, as a database connection: a standalone server or the query node of a cluster, self-managed or the `parseable/parseable` Docker image, signed in with a Parseable user and password.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.parseable-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Parseable with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.parseable-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Parseable with Node's own `http` and `https`.
 2. **Connections → Add**, pick Parseable, fill in the form and press **Test Connection**. It asks `GET /api/v1/about` (with the sign-in) that the server is Parseable, then lists the log streams. Parseable runs no SQL without a log stream, so there is no `SELECT 1`.
 
 ## The form
@@ -120,5 +120,5 @@ The log streams the user can read (`GET /api/v1/logstream`) are tables under the
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- parseable              # from the repository root: builds dist/dbt-studio.parseable-<version>.zip
+npm run pack -- parseable              # from the repository root: builds dist/rosetta-studio.parseable-<version>.zip
 ```

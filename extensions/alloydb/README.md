@@ -1,4 +1,4 @@
-# AlloyDB Omni for Rosetta DBT Studio
+# AlloyDB Omni for Rosetta Studio
 
 Adds **AlloyDB** as a database connection: AlloyDB Omni (Google's downloadable AlloyDB, for example the `google/alloydbomni` Docker image) and AlloyDB for PostgreSQL on Google Cloud, over the instance's public IP or through the AlloyDB Auth Proxy.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.alloydb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.alloydb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick AlloyDB Omni, fill in the form and press **Test Connection**.
 
@@ -90,7 +90,7 @@ Not tested yet: AlloyDB for PostgreSQL on Google Cloud (public IP, TLS, Auth Pro
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- alloydb     # from the repository root: builds dist/dbt-studio.alloydb-<version>.zip
+npm run pack -- alloydb     # from the repository root: builds dist/rosetta-studio.alloydb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

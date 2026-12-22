@@ -40,7 +40,7 @@ const CONNECT_TIMEOUT_MS = 30000;
 const MAX_ROWS = 50000;
 // Rows asked for when the Data tree lists timeseries.
 const SCHEMA_ROWS = 200000;
-const USER_AGENT = 'rosetta-dbt-studio-iotdb/0.1.0';
+const USER_AGENT = 'rosetta-studio-iotdb/0.1.0';
 const MODELS = ['tree', 'table'];
 // Statements answered with rows: they go to /query; any other to /nonQuery.
 const QUERY_WORDS = ['SELECT', 'WITH', 'SHOW', 'COUNT', 'LIST', 'EXPLAIN', 'DESCRIBE', 'DESC', 'VALUES'];

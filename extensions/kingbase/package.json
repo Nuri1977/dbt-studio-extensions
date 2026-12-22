@@ -1,8 +1,9 @@
 {
   "name": "kingbase",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "KingbaseES",
   "description": "Adds KingbaseES (self-managed or Docker) as a database connection for browsing and queries, with the PostgreSQL-protocol driver bundled, a schema picker, English server messages, the sys_* catalog in the Data tree and Stop for running queries.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

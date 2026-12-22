@@ -1,8 +1,9 @@
 {
   "name": "neo4j",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Neo4j",
   "description": "Adds Neo4j (self-hosted, Docker or AuraDB; also Memgraph over Bolt) as a database connection with the bundled official Neo4j JavaScript driver: Cypher in the SQL editor and notebooks, Stop for running queries, a database picker, and node labels and relationship types with their properties in the Data tree. No dbt profile: there is no dbt adapter for Neo4j.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -36,7 +36,7 @@ const PAGE_SIZE = 1000;
 const SAMPLE_SIZE = 100;
 // How long the list of databases and containers is kept for routing queries.
 const CATALOG_TTL_MS = 30000;
-const USER_AGENT = 'rosetta-dbt-studio-cosmosdb/0.1.0';
+const USER_AGENT = 'rosetta-studio-cosmosdb/0.1.0';
 // Properties Cosmos DB adds to every document; left out of results unless
 // the query names them.
 const SYSTEM_PROPERTIES = ['_rid', '_self', '_etag', '_attachments'];

@@ -1,8 +1,9 @@
 {
   "name": "redis",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Redis",
   "description": "Adds Redis (self-hosted, Redis Cloud, Amazon ElastiCache and MemoryDB, Valkey, Redis Stack, KeyDB, with the bundled official node-redis client) as a database connection: Redis commands as in redis-cli in the SQL editor and notebooks, Stop for running commands, a database picker and keys grouped by prefix in the Data tree. No dbt profile: there is no dbt adapter for Redis.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

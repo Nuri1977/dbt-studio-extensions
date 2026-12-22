@@ -3,7 +3,7 @@
 // without a build step so the extension installs as it is.
 
 window.rosettaStudio.define(
-  'dbt-studio.cubrid',
+  'rosetta-studio.cubrid',
   ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api'],
   (React, Mui, Router, studio) => {
     const h = React.createElement;

@@ -3,7 +3,7 @@
 // step so the extension installs as it is.
 
 window.rosettaStudio.define(
-  'dbt-studio.db2',
+  'rosetta-studio.db2',
   ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api'],
   (React, Mui, Router, studio) => {
     const h = React.createElement;

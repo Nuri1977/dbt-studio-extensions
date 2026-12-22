@@ -23,6 +23,6 @@ await build({
   logLevel: 'info',
   external: ['node-firebird-driver-native', 'firebird-wasm'],
   banner: {
-    js: '// node-firebird 2.28.0 (Copyright Henri Gourvest and contributors, Mozilla Public License 2.0), bundled for the dbt-studio Firebird extension. Source: https://github.com/hgourvest/node-firebird and the npm package node-firebird@2.28.0. Rebuilt by .build/build.mjs; do not edit. See LICENSES.md.',
+    js: '// node-firebird 2.28.0 (Copyright Henri Gourvest and contributors, Mozilla Public License 2.0), bundled for the Rosetta Studio Firebird extension. Source: https://github.com/hgourvest/node-firebird and the npm package node-firebird@2.28.0. Rebuilt by .build/build.mjs; do not edit. See LICENSES.md.',
   },
 });

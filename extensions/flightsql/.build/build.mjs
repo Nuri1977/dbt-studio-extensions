@@ -19,6 +19,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// @grpc/grpc-js 1.14.7 and apache-arrow 21.2.0 bundled for the dbt-studio Arrow Flight SQL extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// @grpc/grpc-js 1.14.7 and apache-arrow 21.2.0 bundled for the Rosetta Studio Arrow Flight SQL extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

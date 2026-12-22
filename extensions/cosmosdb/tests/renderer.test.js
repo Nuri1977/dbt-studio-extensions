@@ -61,9 +61,9 @@ const formOf = (module) => {
   return Form;
 };
 
-test("defines dbt-studio.cosmosdb with Studio's shared libraries", () => {
+test("defines rosetta-studio.cosmosdb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.cosmosdb');
+  assert.equal(defined.id, 'rosetta-studio.cosmosdb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

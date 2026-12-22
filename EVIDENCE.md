@@ -1,6 +1,6 @@
 # Test evidence
 
-Every database extension was installed in the dbt Studio desktop app and tested against a real database (local Docker, or a free public one where it exists). Each extension folder has an `evidence/` folder with up to four screenshots from the app:
+Every database extension was installed in the Rosetta Studio desktop app and tested against a real database (local Docker, or a free public one where it exists). Each extension folder has an `evidence/` folder with up to four screenshots from the app:
 
 1. `1-connection.png`: the connection screen, with the connection test passing
 2. `2-sql-editor.png`: the SQL Editor, with the schema in the Data tree and a successful SELECT
@@ -125,7 +125,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 
 ## Inlet connections
 
-Rosetta Inlet and its DuckDB source, installed in the dbt Studio 2.0.0 desktop app (built from `rosettadb/dbt-studio` `dev`), syncing a DuckDB file (`Shop`) into another DuckDB connection (`Warehouse`): 5,011 rows on the first sync, then 19 on an incremental one after one customer changed and new rows came in. The screenshots are in [`inlet/source-duckdb/evidence/`](inlet/source-duckdb/evidence).
+Rosetta Inlet and its DuckDB source, installed in the Rosetta Studio 2.0.0 desktop app (built from `rosettadb/dbt-studio` `dev`), syncing a DuckDB file (`Shop`) into another DuckDB connection (`Warehouse`): 5,011 rows on the first sync, then 19 on an incremental one after one customer changed and new rows came in. The screenshots are in [`inlet/source-duckdb/evidence/`](inlet/source-duckdb/evidence).
 
 | Step | Screenshot |
 |---|---|
@@ -180,7 +180,7 @@ Each source was installed with the Inlet core in the same desktop app and wrote 
 
 ### HubSpot, Google Sheets, Shopify, Zendesk Support and Jira sources
 
-Installed with the Inlet core in the same desktop app (dbt Studio 2.0.0 dev build, December 22), writing into the DuckDB `Warehouse` connection. As with the last five, no account was connected: the app's requests went to local servers answering with **recorded responses** in the shape each API's documentation gives (the recordings in each source's `tests/recorded/`), sent there by `INLET_HTTP_REDIRECT`. None of the five has been run against the real service yet. The counts in the app are the same as in the tests. The second sync ran after the recorded data changed (new and edited records, an expired token where the source signs in with one).
+Installed with the Inlet core in the same desktop app (Rosetta Studio 2.0.0 dev build, December 22), writing into the DuckDB `Warehouse` connection. As with the last five, no account was connected: the app's requests went to local servers answering with **recorded responses** in the shape each API's documentation gives (the recordings in each source's `tests/recorded/`), sent there by `INLET_HTTP_REDIRECT`. None of the five has been run against the real service yet. The counts in the app are the same as in the tests. The second sync ran after the recorded data changed (new and edited records, an expired token where the source signs in with one).
 
 | Step | HubSpot | Google Sheets | Shopify | Zendesk Support | Jira |
 |---|---|---|---|---|---|
@@ -192,7 +192,7 @@ Installed with the Inlet core in the same desktop app (dbt Studio 2.0.0 dev buil
 
 ### Config connectors (Inlet core 0.2.0)
 
-The Zendesk Support and Stripe sources became config files (`connector.json`) run by the core's connector engine. They were installed with Inlet core 0.2.0 and all sixteen other sources in the same desktop app (dbt Studio 2.0.0 dev build, December 22), against the same recorded responses as before. The app read the same counts as the hand-written versions: Zendesk 2,584 records, then 75; Stripe 1,179, then 48. Outside the app, both configs were also compared with the old code on the recorded API: the same records in the same order, the same saved state and the same requests.
+The Zendesk Support and Stripe sources became config files (`connector.json`) run by the core's connector engine. They were installed with Inlet core 0.2.0 and all sixteen other sources in the same desktop app (Rosetta Studio 2.0.0 dev build, December 22), against the same recorded responses as before. The app read the same counts as the hand-written versions: Zendesk 2,584 records, then 75; Stripe 1,179, then 48. Outside the app, both configs were also compared with the old code on the recorded API: the same records in the same order, the same saved state and the same requests.
 
 | Step | Zendesk Support | Stripe |
 |---|---|---|

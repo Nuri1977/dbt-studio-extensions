@@ -1,14 +1,15 @@
 {
   "name": "inlet-source-jira",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Inlet source: Jira",
   "description": "A Jira Cloud source for Rosetta Inlet: reads issues, issue comments, worklogs, projects, users and sprints through the REST API with an API token, full refresh or incremental by last update.",
+  "category": "ingestion",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"],
+  "extensionDependencies": ["rosetta-studio.inlet"],
   "requiresRestart": false,
   "license": "MIT",
   "scripts": {

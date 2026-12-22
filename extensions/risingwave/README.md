@@ -1,4 +1,4 @@
-# RisingWave for Rosetta DBT Studio
+# RisingWave for Rosetta Studio
 
 Adds **RisingWave** as a database connection: RisingWave Cloud, a self-hosted RisingWave, or the `risingwavelabs/risingwave` Docker image (single node). RisingWave is a streaming database that speaks the PostgreSQL protocol.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.risingwave-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.risingwave-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-risingwave`.
 3. **Connections → Add**, pick RisingWave, fill in the form and press **Test Connection**.
 
@@ -68,7 +68,7 @@ Not tested yet: RisingWave Cloud and TLS, sources and sinks, the Rosetta CLI its
 ```
 npm test                       # from this folder: node --test tests/*.test.js
 npm run build:vendor           # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- risingwave   # from the repository root: builds dist/dbt-studio.risingwave-<version>.zip
+npm run pack -- risingwave   # from the repository root: builds dist/rosetta-studio.risingwave-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

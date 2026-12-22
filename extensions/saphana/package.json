@@ -1,8 +1,9 @@
 {
   "name": "saphana",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "SAP HANA",
   "description": "Adds SAP HANA as a database connection (SAP HANA Cloud, SAP HANA 2.0 or SAP HANA Express) through SAP's hdb driver, with a schema picker, Stop for running queries, dbt profiles (dbt-saphanacloud) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

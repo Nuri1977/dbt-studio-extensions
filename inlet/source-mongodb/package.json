@@ -1,15 +1,16 @@
 {
   "name": "inlet-source-mongodb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Inlet source: MongoDB",
   "description": "A MongoDB source for Rosetta Inlet: reads the collections of a MongoDB database or MongoDB Atlas cluster with its own bundled driver and a connection string, full refresh by _id or incremental on a field. Needs no Studio connection and no other extension.",
+  "category": "ingestion",
   "version": "0.2.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
   "main": "main.js",
   "extensionDependencies": [
-    "dbt-studio.inlet"
+    "rosetta-studio.inlet"
   ],
   "requiresRestart": false,
   "license": "MIT",

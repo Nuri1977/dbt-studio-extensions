@@ -1,4 +1,4 @@
-# Microsoft Access for Rosetta DBT Studio
+# Microsoft Access for Rosetta Studio
 
 Adds **Microsoft Access** database files (`.accdb`, `.mdb`) as a database connection, on Windows, macOS and Linux, without Microsoft Access, the Access database engine or an ODBC driver.
 
@@ -30,7 +30,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.msaccess-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.msaccess-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick Microsoft Access, choose the file with **Browse...** and press **Test Connection**.
 
@@ -124,7 +124,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/msacc
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- msaccess          # from the repository root: builds dist/dbt-studio.msaccess-<version>.zip
+npm run pack -- msaccess          # from the repository root: builds dist/rosetta-studio.msaccess-<version>.zip
 MSACCESS_JAVA=java npm run test:live -- msaccess    # from the repository root: the live tests
 ```
 

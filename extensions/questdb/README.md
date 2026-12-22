@@ -1,4 +1,4 @@
-# QuestDB for Rosetta DBT Studio
+# QuestDB for Rosetta Studio
 
 Adds **QuestDB** as a database connection: open source QuestDB, QuestDB Enterprise, or the `questdb/questdb` Docker image. QuestDB speaks the PostgreSQL wire protocol on port 8812.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.questdb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.questdb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the `dbt-questdb` wheel. QuestDB gives it to QuestDB Enterprise customers; it is not on PyPI (see [dbt](#dbt)).
 3. **Connections → Add**, pick QuestDB, fill in the form and press **Test Connection**.
 
@@ -69,7 +69,7 @@ Not tested yet: QuestDB Enterprise, TLS (and Stop over TLS), the dbt adapter (no
 ```
 npm test                       # from this folder: node --test tests/*.test.js
 npm run build:vendor           # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- questdb        # from the repository root: builds dist/dbt-studio.questdb-<version>.zip
+npm run pack -- questdb        # from the repository root: builds dist/rosetta-studio.questdb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

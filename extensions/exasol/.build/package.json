@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-exasol-vendor-build",
+  "name": "rosetta-studio-exasol-vendor-build",
   "private": true,
   "description": "Builds ../vendor/ws.js: the ws WebSocket client in one file.",
   "license": "MIT",

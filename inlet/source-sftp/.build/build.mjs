@@ -2,7 +2,7 @@
 //   npm ci --prefix .build && node .build/build.mjs
 // ssh2 is plain JavaScript. Its optional native add-ons (cpu-features, and
 // the sshcrypto binding it builds with nan) stay out: without them ssh2
-// uses Node's own crypto, which is what runs inside dbt Studio.
+// uses Node's own crypto, which is what runs inside Rosetta Studio.
 // The license texts of the bundled packages are appended at the end of the file.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -18,6 +18,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// cassandra-driver 4.10.0 bundled for the dbt-studio Apache Cassandra extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// cassandra-driver 4.10.0 bundled for the Rosetta Studio Apache Cassandra extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

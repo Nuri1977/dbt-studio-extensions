@@ -1,4 +1,4 @@
-# Apache Ignite for Rosetta DBT Studio
+# Apache Ignite for Rosetta Studio
 
 Adds **Apache Ignite 2.x** as a database connection: a self-managed cluster or the `apacheignite/ignite` Docker image, with no sign-in or with Ignite's own authentication, over plain TCP or TLS.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.ignite-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: the thin client protocol is written in the extension itself.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.ignite-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: the thin client protocol is written in the extension itself.
 2. **Connections → Add**, pick Apache Ignite, fill in the form and press **Test Connection**. It does the thin client handshake (with the user and password when chosen) and runs `SELECT 1`.
 
 ## The form
@@ -91,5 +91,5 @@ Seen on 2.17.0: `KILL QUERY` ends a running query, and its request answers "The 
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- ignite                 # from the repository root: builds dist/dbt-studio.ignite-<version>.zip
+npm run pack -- ignite                 # from the repository root: builds dist/rosetta-studio.ignite-<version>.zip
 ```

@@ -3,7 +3,7 @@
 // shape, written without a build step so the extension installs as it is.
 
 window.rosettaStudio.define(
-  'dbt-studio.nebulagraph',
+  'rosetta-studio.nebulagraph',
   ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api'],
   (React, Mui, Router, studio) => {
     const h = React.createElement;

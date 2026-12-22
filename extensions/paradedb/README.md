@@ -1,4 +1,4 @@
-# ParadeDB for Rosetta DBT Studio
+# ParadeDB for Rosetta Studio
 
 Adds **ParadeDB** as a database connection: PostgreSQL with the `pg_search` extension (BM25 full-text search built on Tantivy) and `pgvector`, from the `paradedb/paradedb` Docker image, a self-managed ParadeDB, or any PostgreSQL server with `pg_search` installed.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.paradedb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.paradedb-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`.
 3. **Connections → Add**, pick ParadeDB, fill in the form and press **Test Connection**.
 
@@ -121,7 +121,7 @@ Not tested yet: ParadeDB over TLS, the Rosetta CLI itself (only the JDBC URL's f
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- paradedb    # from the repository root: builds dist/dbt-studio.paradedb-<version>.zip
+npm run pack -- paradedb    # from the repository root: builds dist/rosetta-studio.paradedb-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

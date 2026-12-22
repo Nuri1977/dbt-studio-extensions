@@ -5,7 +5,7 @@ Every extension has two kinds of tests:
 - **Unit tests** (`tests/*.test.js`), run by `npm test` and in CI. They need no database.
 - **Live tests** (`tests/live.js`), run by `npm run test:live`. They talk to a real server.
 
-A live test does what a person does in DBT Studio with that connection:
+A live test does what a person does in Rosetta Studio with that connection:
 
 1. creates a small check table (`live_orders`, two rows, one of them a 64-bit id that must come back exact),
 2. presses **Test Connection**,

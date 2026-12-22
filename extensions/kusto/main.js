@@ -38,8 +38,8 @@ const CONNECT_TIMEOUT_MS = 30000;
 const CANCEL_TIMEOUT_MS = 10000;
 const TOKEN_COMMAND_TIMEOUT_MS = 60000;
 const AUTH_TYPES = ['none', 'token', 'app', 'azcli'];
-const APP_NAME = 'RosettaDbtStudio';
-const CLIENT_VERSION = 'rosetta-dbt-studio-kusto/0.1.0';
+const APP_NAME = 'RosettaStudio';
+const CLIENT_VERSION = 'rosetta-studio-kusto/0.1.0';
 // Functions with no parameters show as views; their columns come from one
 // `getschema` query each, for at most this many of them.
 const MAX_FUNCTION_SCHEMAS = 100;

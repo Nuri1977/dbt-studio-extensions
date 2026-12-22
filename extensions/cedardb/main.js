@@ -137,7 +137,7 @@ const toConfig = (conn) => ({
   database: databaseOf(conn),
   ssl: sslOf(conn),
   options: `-c search_path=${schemaOf(conn) === DEFAULT_SCHEMA ? DEFAULT_SCHEMA : `${schemaOf(conn)},${DEFAULT_SCHEMA}`}`,
-  application_name: 'Rosetta DBT Studio',
+  application_name: 'Rosetta Studio',
   connectionTimeoutMillis: 30000,
 });
 
@@ -546,7 +546,7 @@ const agentHint = () =>
 // tests do not need it.
 const RENAME_MACRO_PATH = path.join('macros', 'cedardb_rename_relation.sql');
 const RENAME_MACRO = `{#
-  Written by the CedarDB extension of Rosetta DBT Studio for dbt-postgres on
+  Written by the CedarDB extension of Rosetta Studio for dbt-postgres on
   CedarDB, which refuses ALTER TABLE in a transaction after a statement in
   it has accessed data. Rebuilding a table model renames the old table in
   the transaction that created the new one, so the rename commits first.

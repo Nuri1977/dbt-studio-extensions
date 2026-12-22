@@ -259,7 +259,7 @@ test('the clear-text plugin is on only for a token sign-in', () => {
   assert.equal(config.dateStrings, true);
   assert.equal(config.bigNumberStrings, true);
   assert.equal(config.multipleStatements, true);
-  assert.deepEqual(config.connectAttributes, { program_name: 'Rosetta DBT Studio' });
+  assert.deepEqual(config.connectAttributes, { program_name: 'Rosetta Studio' });
 });
 
 test('validate names the field that is wrong, and what TLS a sign-in needs', async () => {

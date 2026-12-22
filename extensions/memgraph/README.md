@@ -1,4 +1,4 @@
-# Memgraph for Rosetta DBT Studio
+# Memgraph for Rosetta Studio
 
 Adds **Memgraph** as a database connection: the `memgraph/memgraph` or `memgraph/memgraph-mage` Docker image, a self-hosted server, an HA cluster through its coordinators, or Memgraph Cloud.
 
@@ -12,7 +12,7 @@ The Neo4j extension also reaches Memgraph over Bolt. This one is made for Memgra
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.memgraph-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.memgraph-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is bundled; nothing else is installed.
 2. **Connections → Add**, pick Memgraph, fill in the form and press **Test Connection**.
 
 ## The form
@@ -109,5 +109,5 @@ npm ci --prefix .build && node .build/build.mjs
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- memgraph          # from the repository root: builds dist/dbt-studio.memgraph-<version>.zip
+npm run pack -- memgraph          # from the repository root: builds dist/rosetta-studio.memgraph-<version>.zip
 ```

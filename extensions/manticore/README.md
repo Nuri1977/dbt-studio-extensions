@@ -1,4 +1,4 @@
-# Manticore Search for Rosetta DBT Studio
+# Manticore Search for Rosetta Studio
 
 Adds **Manticore Search**, the open-source search database (full-text search, faceting, vector search), as a database connection: a `searchd` server, a node of a replication cluster, or the `manticoresearch/manticore` Docker image. Studio talks to Manticore's **MySQL protocol** port.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.manticore-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.manticore-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. **Connections → Add**, pick Manticore Search, fill in the form and press **Test Connection**.
 
 ## The form
@@ -81,7 +81,7 @@ There is no dbt profile for this connection, and the tile does not offer dbt. No
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- manticore         # from the repository root: builds dist/dbt-studio.manticore-<version>.zip
+npm run pack -- manticore         # from the repository root: builds dist/rosetta-studio.manticore-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

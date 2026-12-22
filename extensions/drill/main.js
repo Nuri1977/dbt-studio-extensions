@@ -44,7 +44,7 @@ const HIDDEN_SCHEMAS = ['information_schema', 'sys'];
 const MAX_FILE_TABLES = 50;
 const DATA_FILE = /\.(parquet|json|csv|csvh|tsv|psv|avro|orc|seq|xlsx|xls|txt|log|pcap|pcapng|shp|h5|sas7bdat|spss|sav|xml)(\.(gz|bz2|zip|snappy|zst))?$/i;
 const MARKER_PREFIX = 'rosetta-studio:';
-const USER_AGENT = 'rosetta-dbt-studio-drill/0.1.0';
+const USER_AGENT = 'rosetta-studio-drill/0.1.0';
 
 // The same facts are given to `api.connections.register` in renderer.js.
 const descriptor = {

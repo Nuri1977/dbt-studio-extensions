@@ -1,4 +1,4 @@
-# YDB for Rosetta DBT Studio
+# YDB for Rosetta Studio
 
 Adds **YDB** ([ydb.tech](https://ydb.tech)), the open-source distributed SQL database, as a database connection: local-ydb in Docker, a self-managed YDB cluster, or a managed YDB service. Queries are written in YQL, YDB's SQL dialect.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.ydb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.ydb-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-ydb`.
 3. **Connections → Add**, pick YDB, fill in the form and press **Test Connection**.
 
@@ -67,7 +67,7 @@ The Rosetta CLI gets `jdbc:ydb:grpc://<host>:<port><database>` (`grpcs://` with 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/ydb.js from .build/package.json (needs npm)
-npm run pack -- ydb               # from the repository root: builds dist/dbt-studio.ydb-<version>.zip
+npm run pack -- ydb               # from the repository root: builds dist/rosetta-studio.ydb-<version>.zip
 ```
 
 `vendor/ydb.js` is `ydb-sdk` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

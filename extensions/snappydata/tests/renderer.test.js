@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.snappydata with Studio's shared libraries", () => {
+test("defines rosetta-studio.snappydata with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.snappydata');
+  assert.equal(defined.id, 'rosetta-studio.snappydata');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

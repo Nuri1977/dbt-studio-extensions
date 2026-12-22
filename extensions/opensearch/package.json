@@ -1,8 +1,9 @@
 {
   "name": "opensearch",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "OpenSearch",
   "description": "Adds OpenSearch as a database connection (self-managed, Docker, or a managed domain with a user and password) over its REST API: OpenSearch SQL, PPL and Dev Tools requests in the SQL Editor, indices, aliases and data streams in the Data tree, Stop for running queries, and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

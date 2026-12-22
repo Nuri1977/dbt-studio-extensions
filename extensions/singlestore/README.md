@@ -1,4 +1,4 @@
-# SingleStore for Rosetta DBT Studio
+# SingleStore for Rosetta Studio
 
 Adds **SingleStore** (formerly MemSQL) as a database connection: SingleStore Helios (the cloud service), a self-managed SingleStore cluster, or the SingleStore Dev Image for Docker. SingleStore speaks the MySQL protocol.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.singlestore-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.singlestore-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-singlestore`.
 3. **Connections → Add**, pick SingleStore, fill in the form and press **Test Connection**.
 
@@ -59,7 +59,7 @@ Not tested yet against a real SingleStore server. The free SingleStore Dev Image
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- singlestore       # from the repository root: builds dist/dbt-studio.singlestore-<version>.zip
+npm run pack -- singlestore       # from the repository root: builds dist/rosetta-studio.singlestore-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

@@ -1,4 +1,4 @@
-# HyperSQL (HSQLDB) for Rosetta DBT Studio
+# HyperSQL (HSQLDB) for Rosetta Studio
 
 Adds **HyperSQL** (HSQLDB) 2.x as a database connection, through a HyperSQL **server**: its `Server` (HSQL protocol, `hsql://`, port 9001) or its `WebServer` (the same protocol tunnelled in HTTP, `http://`, port 80), each optionally with TLS (`hsqls://`, `https://`).
 
@@ -32,7 +32,7 @@ When none is Java 11 or later, Test Connection says so, with what it found (for 
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.hsqldb-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.hsqldb-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above).
 3. **Connections → Add**, pick HyperSQL (HSQLDB), fill in the form and press **Test Connection**.
 
@@ -135,7 +135,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/hsqld
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- hsqldb            # from the repository root: builds dist/dbt-studio.hsqldb-<version>.zip
+npm run pack -- hsqldb            # from the repository root: builds dist/rosetta-studio.hsqldb-<version>.zip
 ```
 
 ## License

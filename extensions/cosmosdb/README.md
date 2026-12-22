@@ -1,4 +1,4 @@
-# Azure Cosmos DB for Rosetta DBT Studio
+# Azure Cosmos DB for Rosetta Studio
 
 Adds **Azure Cosmos DB for NoSQL** as a database connection: an Azure Cosmos DB account (NoSQL API), or the Cosmos DB Linux emulator.
 
@@ -12,7 +12,7 @@ Only the **NoSQL API** is covered. The MongoDB, Cassandra, Gremlin and Table API
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cosmosdb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no SDK to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cosmosdb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no SDK to bundle.
 2. **Connections → Add**, pick Azure Cosmos DB, fill in the form and press **Test Connection** (it lists the account's databases with a signed request, and checks the database on the connection when there is one).
 
 ## The form
@@ -68,5 +68,5 @@ Cosmos DB has no request that ends a running query. **Stop** drops the HTTP requ
 
 ```
 npm test                               # from this folder: node --test tests/*.test.js
-npm run pack -- cosmosdb               # from the repository root: builds dist/dbt-studio.cosmosdb-<version>.zip
+npm run pack -- cosmosdb               # from the repository root: builds dist/rosetta-studio.cosmosdb-<version>.zip
 ```

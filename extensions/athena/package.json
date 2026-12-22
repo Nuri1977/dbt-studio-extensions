@@ -1,8 +1,9 @@
 {
   "name": "athena",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Amazon Athena",
   "description": "Adds Amazon Athena as a database connection over the Athena API (signed with AWS Signature V4, no AWS SDK), with access keys, an AWS profile or environment credentials, catalog and database pickers, Stop for running queries, dbt profiles (dbt-athena-community) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

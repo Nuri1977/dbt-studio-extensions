@@ -23,7 +23,7 @@ test('the source registers with Inlet and asks for its own login, with no Studio
   const coreApi = fakeApi({ studio: { ConnectorsService: { loadConnections: async () => [], getConnectionById: async () => undefined } } });
   const inlet = core.activate(coreApi);
   const api = fakeApi();
-  api.exportsById.set('dbt-studio.inlet', inlet);
+  api.exportsById.set('rosetta-studio.inlet', inlet);
   connector.activate(api);
   const listed = (await coreApi.invoke('inlet:connectors')).find((c) => c.type === 'source-sqlserver');
   assert.ok(listed);

@@ -1,4 +1,4 @@
-# GBase 8s for Rosetta DBT Studio
+# GBase 8s for Rosetta Studio
 
 Adds **GBase 8s** as a database connection, through the server's **SQLI listener** (`onsoctcp` in `sqlhosts`, port 9088 by default).
 
@@ -41,7 +41,7 @@ IBM's Informix JDBC driver (used by the Informix extension) was tried against GB
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.gbase8s-<version>.zip` from this repository's `dist/` folder, and switch it on.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.gbase8s-<version>.zip` from this repository's `dist/` folder, and switch it on.
 2. Make sure a Java 11+ is installed (above), and download the JDBC driver jar (above).
 3. **Connections → Add**, pick GBase 8s, fill in the form (with **JDBC driver jar**) and press **Test Connection**.
 
@@ -134,7 +134,7 @@ sh helper/build.sh                # needs a JDK 17 or later; writes helper/gbase
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 GBASE8S_DRIVER_JAR=/path/to/jdbc-3.6.5.218_nobson.jar npm test   # also runs the real helper with the real driver
-npm run pack -- gbase8s           # from the repository root: builds dist/dbt-studio.gbase8s-<version>.zip
+npm run pack -- gbase8s           # from the repository root: builds dist/rosetta-studio.gbase8s-<version>.zip
 ```
 
 ## License

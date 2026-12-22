@@ -65,9 +65,9 @@ const formOf = (module) => {
   return Form;
 };
 
-test("defines dbt-studio.vitess with Studio's shared libraries", () => {
+test("defines rosetta-studio.vitess with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.vitess');
+  assert.equal(defined.id, 'rosetta-studio.vitess');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

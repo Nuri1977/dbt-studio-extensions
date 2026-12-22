@@ -56,7 +56,7 @@ const MAX_PUSH_SECONDS = 600;
 const CLOSE_QUERY_MS = 3000;
 // How long Stop waits for a push query's header before dropping it anyway.
 const HEADER_WAIT_MS = 5000;
-const USER_AGENT = 'rosetta-dbt-studio-ksqldb/0.1.0';
+const USER_AGENT = 'rosetta-studio-ksqldb/0.1.0';
 const OFFSETS = ['earliest', 'latest'];
 // The Data tree's schemas.
 const STREAMS = 'STREAMS';

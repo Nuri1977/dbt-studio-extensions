@@ -56,9 +56,9 @@ const texts = (node) => {
   return out;
 };
 
-test("defines dbt-studio.opengauss with Studio's shared libraries", () => {
+test("defines rosetta-studio.opengauss with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.opengauss');
+  assert.equal(defined.id, 'rosetta-studio.opengauss');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

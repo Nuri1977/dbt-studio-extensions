@@ -1,8 +1,9 @@
 {
   "name": "datastore",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Google Cloud Datastore",
   "description": "Adds Google Cloud Datastore (Firestore in Datastore mode, or the Datastore emulator) as a database connection over the Datastore API, signed in with Application Default Credentials or a service-account key file: GQL in the SQL Editor and notebooks with batch paging, Stop for running queries, a namespace picker, and namespaces and kinds in the Data tree with properties from the metadata. No dbt profile: there is no maintained dbt adapter for Datastore.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

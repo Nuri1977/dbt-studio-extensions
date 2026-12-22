@@ -1,4 +1,4 @@
-# Apache Drill for Rosetta DBT Studio
+# Apache Drill for Rosetta Studio
 
 Adds **Apache Drill** as a database connection: an embedded or distributed Drillbit, self-managed or the `apache/drill` Docker image, with no sign-in or with user authentication (the web login or HTTP basic).
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.drill-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Drill with Node's own `http` and `https`.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.drill-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle: it talks to Drill with Node's own `http` and `https`.
 2. **Connections → Add**, pick Apache Drill, fill in the form and press **Test Connection**. It runs `SELECT 1` and shows the Drillbit's version (`sys.version`).
 
 To try it locally: `docker run -dit --name drill -p 8047:8047 apache/drill` (embedded mode needs `-it`: its entry point is Drill's shell, and the Drillbit stops when the shell ends).
@@ -75,7 +75,7 @@ No free public Drill server that needs no sign-up was found.
 
 ```
 npm test                 # from this folder: node --test tests/*.test.js
-npm run pack -- drill    # from the repository root: builds dist/dbt-studio.drill-<version>.zip
+npm run pack -- drill    # from the repository root: builds dist/rosetta-studio.drill-<version>.zip
 ```
 
 The unit tests use a small fake Drill REST server (`tests/fakeDrill.js`). The live tests (`tests/live.js`) run with `npm run test:live -- drill` and the `DRILL_*` settings in `scripts/live/local.env`.

@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-singlestore-vendor-build",
+  "name": "rosetta-studio-singlestore-vendor-build",
   "private": true,
   "description": "Builds ../vendor/mysql2.js: the mysql2 driver and its dependencies in one file.",
   "license": "MIT",

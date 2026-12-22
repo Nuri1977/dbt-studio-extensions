@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-cassandra-vendor-build",
+  "name": "rosetta-studio-cassandra-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

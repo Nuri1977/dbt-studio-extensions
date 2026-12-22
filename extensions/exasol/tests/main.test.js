@@ -355,8 +355,8 @@ test('the login sends the password RSA-encrypted, names the client and opens the
     assert.equal(login.username, 'analyst');
     assert.notEqual(login.password, 'secret');
     assert.equal(login.decrypted, 'secret');
-    assert.equal(login.clientName, 'Rosetta DBT Studio');
-    assert.match(login.driverName, /^dbt-studio-exasol /);
+    assert.equal(login.clientName, 'Rosetta Studio');
+    assert.match(login.driverName, /^rosetta-studio-exasol /);
     assert.equal(login.useCompression, false);
     assert.equal(login.attributes.autocommit, true);
     // A simple name is folded to upper case, as dbt-exasol writes it.

@@ -1,8 +1,9 @@
 {
   "name": "tidb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "TiDB",
   "description": "Adds TiDB as a database connection (TiDB Cloud, a self-managed cluster or the TiDB Docker image) over the MySQL protocol, with a database picker, Stop for running queries, dbt profiles (dbt-tidb) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -1,4 +1,4 @@
-# Cloud MySQL for Rosetta DBT Studio
+# Cloud MySQL for Rosetta Studio
 
 Adds **Cloud MySQL** as a database connection: managed MySQL in a cloud, with what the cloud services need on top of plain MySQL.
 
@@ -17,7 +17,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.cloudmysql-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver and the Amazon RDS CA bundle are inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.cloudmysql-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver and the Amazon RDS CA bundle are inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-mysql` (1.7.0 needs dbt-core 1.7 and Python 3.8 to 3.11).
 3. For token sign-in: the AWS CLI is needed only for SSO profiles; Google IAM needs the Google Cloud CLI (`gcloud auth login`), Microsoft Entra the Azure CLI (`az login`).
 4. **Connections → Add**, pick Cloud MySQL, choose the provider, fill in the form and press **Test Connection**, then **Check server**.
@@ -109,7 +109,7 @@ Token sign-in is not passed to the Rosetta CLI: use a password user for it.
 - **Stop** sends `KILL QUERY <thread>` from a second connection (which signs in with its own token). Any user may stop its own statements, on the cloud services too.
 - Notebooks: the row cap is put on the query itself, so an `ORDER BY` keeps its order.
 - The Data tree reads `information_schema`: tables and views of every user database, primary keys, foreign keys and `AUTO_INCREMENT` columns. `mysql`, `sys`, `information_schema` and `performance_schema` are left out, also in the database picker.
-- The connection identifies itself as `program_name=Rosetta DBT Studio` (visible in `performance_schema.session_connect_attrs`).
+- The connection identifies itself as `program_name=Rosetta Studio` (visible in `performance_schema.session_connect_attrs`).
 
 ## Tested
 
@@ -135,7 +135,7 @@ There are no cloud accounts behind these tests and no free public managed MySQL 
 ```
 npm test                         # from this folder: node --test tests/*.test.js
 npm run build:vendor             # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- cloudmysql       # from the repository root: builds dist/dbt-studio.cloudmysql-<version>.zip
+npm run pack -- cloudmysql       # from the repository root: builds dist/rosetta-studio.cloudmysql-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json` (the same build as the MariaDB and TiDB extensions). Their licenses are listed in `vendor/LICENSES.md`.

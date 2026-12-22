@@ -1,6 +1,6 @@
 # Apache Kylin
 
-Adds [Apache Kylin](https://kylin.apache.org) as a database connection in Rosetta DBT Studio.
+Adds [Apache Kylin](https://kylin.apache.org) as a database connection in Rosetta Studio.
 
 - **Connect** to a Kylin server (port 7070) with a user name and password (Kylin's own users or LDAP), over HTTP or HTTPS. Every query runs in a project; "List projects" fills it in.
 - **SQL Editor and Notebooks**: queries go over the Kylin REST API (`POST /kylin/api/query`). Queries that match a built model answer from its indexes; others go to query push-down. A script runs statement by statement and shows the last result.
@@ -20,7 +20,7 @@ There is no maintained dbt adapter for Apache Kylin, so this connection has no d
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.kylin-<version>.zip` from this repository's `dist/` folder, and switch it on.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.kylin-<version>.zip` from this repository's `dist/` folder, and switch it on.
 
 ## Tests
 

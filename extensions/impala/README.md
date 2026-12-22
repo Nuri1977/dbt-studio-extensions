@@ -1,4 +1,4 @@
-# Apache Impala for Rosetta DBT Studio
+# Apache Impala for Rosetta Studio
 
 Adds **Apache Impala** as a database connection, through the coordinator's (`impalad`) HiveServer2 endpoint (binary or HTTP transport): a self-managed Impala, the Impala quickstart containers, or a distribution such as Cloudera.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.impala-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.impala-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension: nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-impala`.
 3. **Connections → Add**, pick Apache Impala, fill in the form and press **Test Connection**.
 
@@ -72,7 +72,7 @@ The Rosetta CLI gets `jdbc:hive2://<host>:<port>/<schema>`, with `;auth=noSasl` 
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/hive-driver.js from .build/package.json (needs npm)
-npm run pack -- impala   # from the repository root: builds dist/dbt-studio.impala-<version>.zip
+npm run pack -- impala   # from the repository root: builds dist/rosetta-studio.impala-<version>.zip
 ```
 
 `vendor/hive-driver.js` is `hive-driver` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`. The tests use a fake driver (`tests/fakeHive.js`) that answers with real Thrift row sets.

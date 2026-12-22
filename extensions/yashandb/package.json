@@ -1,8 +1,9 @@
 {
   "name": "yashandb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "YashanDB",
   "description": "Adds YashanDB as a database connection through a small bundled Java helper with the bundled YashanDB JDBC driver (1.10.19, Apache 2.0), run with your Java 11 or later: Oracle-style SQL in the SQL editor and notebooks, PL/SQL blocks, Stop that cancels the statement on the server, an optional query timeout, a schema picker, and schemas, tables, views, synonyms and columns with keys and identity columns in the Data tree. No dbt profile: there is no dbt adapter for YashanDB.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -4,7 +4,7 @@
   "displayName": "Stripe",
   "description": "Reads customers, charges, payments, invoices, subscriptions, products, payouts and more from a Stripe account.",
   "icon": { "badge": "S", "color": "#635bff" },
-  "documentationUrl": "https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-stripe",
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-stripe",
   "spec": {
     "type": "object",
     "title": "Stripe",

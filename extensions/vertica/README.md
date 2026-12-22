@@ -1,4 +1,4 @@
-# Vertica for Rosetta DBT Studio
+# Vertica for Rosetta Studio
 
 Adds **Vertica** as a database connection: Vertica Enterprise or Eon mode, on premises or in the cloud, or the Vertica Community Edition in Docker.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.vertica-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.vertica-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-vertica`.
 3. **Connections → Add**, pick Vertica, fill in the form and press **Test Connection**.
 
@@ -86,7 +86,7 @@ Not tested yet: TLS, Eon mode, a multi-node cluster, the Rosetta CLI itself (onl
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/vertica.js from .build/package.json (needs npm)
-npm run pack -- vertica    # from the repository root: builds dist/dbt-studio.vertica-<version>.zip
+npm run pack -- vertica    # from the repository root: builds dist/rosetta-studio.vertica-<version>.zip
 ```
 
 `vendor/vertica.js` is `vertica-nodejs` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

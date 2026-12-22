@@ -57,7 +57,7 @@ const isoTime = (value) => {
 };
 
 const spec = () => ({
-  documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-salesforce',
+  documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-salesforce',
   supportsIncremental: true,
   connectionSpecification: {
     type: 'object',

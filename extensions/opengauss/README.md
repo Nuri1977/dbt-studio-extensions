@@ -1,4 +1,4 @@
-# openGauss for Rosetta DBT Studio
+# openGauss for Rosetta Studio
 
 Adds **openGauss** as a database connection: a self-managed openGauss server (Enterprise or Lite edition) or the `opengauss/opengauss` Docker image.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.opengauss-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.opengauss-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core, then the adapter `dbt-postgres`, and see [dbt](#dbt) for the user dbt logs in with.
 3. **Connections → Add**, pick openGauss, fill in the form and press **Test Connection**.
 
@@ -116,7 +116,7 @@ Not tested yet: openGauss Enterprise edition and its primary / standby clusters,
 ```
 npm test                    # from this folder: node --test tests/*.test.js
 npm run build:vendor        # rebuild vendor/pg.js from .build/package.json (needs npm)
-npm run pack -- opengauss   # from the repository root: builds dist/dbt-studio.opengauss-<version>.zip
+npm run pack -- opengauss   # from the repository root: builds dist/rosetta-studio.opengauss-<version>.zip
 ```
 
 `vendor/pg.js` is `pg` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`, with the two openGauss hooks added while bundling (the build stops if they no longer fit). `vendor/opengauss-auth.js` is the extension's own login code, loaded by them at run time. The licenses are listed in `vendor/LICENSES.md`.

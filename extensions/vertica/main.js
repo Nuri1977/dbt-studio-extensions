@@ -121,7 +121,7 @@ const toConfig = (conn) => {
     password: conn.password || '',
     database: databaseOf(conn),
     tls_mode: sslModeOf(conn),
-    client_label: 'Rosetta DBT Studio',
+    client_label: 'Rosetta Studio',
     connectionTimeoutMillis: 30000,
     // Not a driver setting: the search path set once the session is open.
     searchPath: schemaOf(conn),

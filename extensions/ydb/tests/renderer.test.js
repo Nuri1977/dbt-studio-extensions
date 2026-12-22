@@ -68,9 +68,9 @@ const formOf = () => {
   return Form;
 };
 
-test("defines dbt-studio.ydb with Studio's shared libraries", () => {
+test("defines rosetta-studio.ydb with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.ydb');
+  assert.equal(defined.id, 'rosetta-studio.ydb');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

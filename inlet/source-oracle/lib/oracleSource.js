@@ -115,7 +115,7 @@ const createOracleSource = (inlet) =>
     displayName: 'Oracle',
     description: 'Reads the tables and views of an Oracle database.',
     icon: inlet.kit.badgeIcon('ORA', '#C74634'),
-    documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-oracle',
+    documentationUrl: 'https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-oracle',
     connection,
     quote,
     typeInfo,

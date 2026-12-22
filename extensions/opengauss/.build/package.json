@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-opengauss-vendor-build",
+  "name": "rosetta-studio-opengauss-vendor-build",
   "private": true,
   "description": "Builds ../vendor/pg.js: the node-postgres driver and its dependencies in one file, with the openGauss authentication hooks.",
   "license": "MIT",

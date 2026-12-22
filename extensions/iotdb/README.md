@@ -1,4 +1,4 @@
-# Apache IoTDB for Rosetta DBT Studio
+# Apache IoTDB for Rosetta Studio
 
 Adds **Apache IoTDB** (a time-series database for IoT data) as a connection to browse and query, over IoTDB's REST service: the **tree model** of every IoTDB version (databases such as `root.demo`, devices, timeseries) and the **table model** of IoTDB 2.x (databases, tables, TAG / ATTRIBUTE / FIELD columns).
 
@@ -21,7 +21,7 @@ With the `apache/iotdb` Docker image, lower-case environment variables are writt
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.iotdb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.iotdb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 2. **Connections → Add**, pick Apache IoTDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -108,5 +108,5 @@ No JDBC URL is offered: the Rosetta CLI does not list IoTDB among its databases.
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- iotdb             # from the repository root: builds dist/dbt-studio.iotdb-<version>.zip
+npm run pack -- iotdb             # from the repository root: builds dist/rosetta-studio.iotdb-<version>.zip
 ```

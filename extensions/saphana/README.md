@@ -1,4 +1,4 @@
-# SAP HANA for Rosetta DBT Studio
+# SAP HANA for Rosetta Studio
 
 Adds **SAP HANA** as a database connection: SAP HANA Cloud, an SAP HANA 2.0 system, or SAP HANA, express edition (SAP HANA Express) in Docker. Queries go through SAP's own pure-JavaScript driver.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.saphana-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.saphana-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then SAP's adapter `dbt-saphanacloud`. It is not on PyPI (as of December 2026), so install it the way SAP's adapter documentation says, into the same Python.
 3. **Connections → Add**, pick SAP HANA, fill in the form and press **Test Connection**.
 
@@ -69,7 +69,7 @@ Not tested yet against a real SAP HANA server. There is no free public SAP HANA 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/hdb.js from .build/package.json (needs npm)
-npm run pack -- saphana           # from the repository root: builds dist/dbt-studio.saphana-<version>.zip
+npm run pack -- saphana           # from the repository root: builds dist/rosetta-studio.saphana-<version>.zip
 ```
 
 `vendor/hdb.js` is `hdb` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

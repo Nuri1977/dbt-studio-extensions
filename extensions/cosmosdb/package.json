@@ -1,8 +1,9 @@
 {
   "name": "cosmosdb",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Azure Cosmos DB",
   "description": "Adds Azure Cosmos DB for NoSQL (an Azure account or the Cosmos DB emulator) as a database connection over its REST API, signed with the account key: Cosmos DB SQL in the SQL Editor and notebooks with continuation paging, Stop for running queries, a database picker, and databases and containers in the Data tree with the partition key and properties sampled from documents. No dbt profile: there is no maintained dbt adapter for Cosmos DB for NoSQL.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

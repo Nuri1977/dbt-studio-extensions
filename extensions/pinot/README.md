@@ -1,6 +1,6 @@
 # Apache Pinot
 
-Adds [Apache Pinot](https://pinot.apache.org) as a database connection in Rosetta DBT Studio.
+Adds [Apache Pinot](https://pinot.apache.org) as a database connection in Rosetta Studio.
 
 - **Connect** to a Broker (port 8099; 8000 in the quickstart) for queries and to the Controller (port 9000) for tables and schemas, with no sign-in, a user name and password (basic auth) or an access token (Bearer), over HTTP or HTTPS.
 - **SQL Editor and Notebooks**: queries go to the Broker (`POST /query/sql`). The multi-stage engine is on by default, so joins, subqueries and window functions work; it can be switched off in the form. Stop cancels the query on the Broker where the cluster allows it (`pinot.broker.enable.query.cancellation`), and otherwise drops the request. `SET` statements, such as `SET timeoutMs = 5000;`, may come before a query.
@@ -19,7 +19,7 @@ There is no maintained dbt adapter for Apache Pinot, so this connection has no d
 
 ## Install
 
-**Settings → Extensions → Install from file**, pick `dbt-studio.pinot-<version>.zip` from this repository's `dist/` folder, and switch it on.
+**Settings → Extensions → Install from file**, pick `rosetta-studio.pinot-<version>.zip` from this repository's `dist/` folder, and switch it on.
 
 ## Tests
 

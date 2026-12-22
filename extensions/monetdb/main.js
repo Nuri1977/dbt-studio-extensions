@@ -39,8 +39,8 @@ const FETCH_SIZE = 1000;
 const BLOCK_SIZE = 8190;
 // Sign-in rounds (proxy rounds and redirects) before giving up.
 const MAX_REDIRECTS = 10;
-const CLIENT_NAME = 'Rosetta DBT Studio';
-const CLIENT_LIBRARY = 'dbt-studio.monetdb 0.1.0';
+const CLIENT_NAME = 'Rosetta Studio';
+const CLIENT_LIBRARY = 'rosetta-studio.monetdb 0.1.0';
 
 // The same facts are given to `api.connections.register` in renderer.js.
 const descriptor = {

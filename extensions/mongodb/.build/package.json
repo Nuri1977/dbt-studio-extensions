@@ -1,5 +1,5 @@
 {
-  "name": "dbt-studio-mongodb-vendor-build",
+  "name": "rosetta-studio-mongodb-vendor-build",
   "private": true,
   "license": "MIT",
   "dependencies": {

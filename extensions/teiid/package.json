@@ -1,8 +1,9 @@
 {
   "name": "teiid",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Teiid",
   "description": "Adds Teiid (the data virtualization server) as a database connection for browsing and queries of a VDB, with the PostgreSQL-protocol driver bundled, a model picker, the SYS catalog's models, tables, views and columns with keys in the Data tree, and Stop for running queries.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

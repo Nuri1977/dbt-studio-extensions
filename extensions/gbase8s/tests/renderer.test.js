@@ -57,9 +57,9 @@ const texts = (node) => {
 };
 
 
-test("defines dbt-studio.gbase8s with Studio's shared libraries", () => {
+test("defines rosetta-studio.gbase8s with Studio's shared libraries", () => {
   const { defined } = load();
-  assert.equal(defined.id, 'dbt-studio.gbase8s');
+  assert.equal(defined.id, 'rosetta-studio.gbase8s');
   assert.deepEqual([...defined.deps], ['react', '@mui/material', 'react-router-dom', '@rosetta/studio-api']);
 });
 

@@ -1,4 +1,4 @@
-# ksqlDB for Rosetta DBT Studio
+# ksqlDB for Rosetta Studio
 
 Adds **ksqlDB** (streaming SQL on Apache Kafka) as a connection to browse and query, over ksqlDB's REST API: streams, tables and Kafka topics in the Data tree, pull queries and push queries in the SQL Editor and Notebooks.
 
@@ -14,7 +14,7 @@ Studio talks to the ksqlDB server's REST API (`listeners`, port 8088 by default)
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.ksqldb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.ksqldb-<version>.zip` from this repository's `dist/` folder, and switch it on. It has no driver to bundle.
 2. **Connections → Add**, pick ksqlDB, fill in the form and press **Test Connection**.
 
 ## The form
@@ -110,5 +110,5 @@ No JDBC URL is offered: the Rosetta CLI does not list ksqlDB among its databases
 
 ```
 npm test                          # from this folder: node --test tests/*.test.js
-npm run pack -- ksqldb            # from the repository root: builds dist/dbt-studio.ksqldb-<version>.zip
+npm run pack -- ksqldb            # from the repository root: builds dist/rosetta-studio.ksqldb-<version>.zip
 ```

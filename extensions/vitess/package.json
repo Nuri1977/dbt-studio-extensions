@@ -1,8 +1,9 @@
 {
   "name": "vitess",
-  "publisher": "dbt-studio",
+  "publisher": "rosetta-studio",
   "displayName": "Vitess / PlanetScale",
   "description": "Adds Vitess (through vtgate) and PlanetScale as a database connection over the MySQL protocol, with keyspaces and their vindexes in the Data tree, a keyspace, shard and tablet view, tablet type (primary, replica, rdonly), OLTP or OLAP workload and query timeout settings, Stop for running queries, dbt profiles (dbt-mysql with Vitess macros for sharded keyspaces) and Rosetta JDBC URLs.",
+  "category": "database",
   "version": "0.1.0",
   "engines": {
     "rosettaStudio": ">=1.8.1"

@@ -31,7 +31,7 @@ const MAX_ROWS = 10000;
 const MAX_DATABASES = 50;
 const MAX_TABLES = 500;
 const MAX_SUBTABLES = 1000;
-const USER_AGENT = 'rosetta-dbt-studio-tdengine/0.1.0';
+const USER_AGENT = 'rosetta-studio-tdengine/0.1.0';
 const AUTH_TYPES = ['basic', 'token'];
 const SYSTEM_DATABASES = ['information_schema', 'performance_schema'];
 // TDengine's error codes that Studio tells apart.

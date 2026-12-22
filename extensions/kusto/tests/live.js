@@ -163,7 +163,7 @@ suite({
       assert.equal(cancels.length, 1);
       const [row] = cancels[0].Tables[0].Rows;
       assert.equal(row[0], true, JSON.stringify(row));
-      assert.match(row[1], /^RosettaDbtStudio;/);
+      assert.match(row[1], /^RosettaStudio;/);
       // And it answers the next query at once.
       const next = await run('print ok=1');
       assert.equal(next.success, true, next.error);

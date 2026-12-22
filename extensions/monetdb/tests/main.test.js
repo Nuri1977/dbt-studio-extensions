@@ -439,7 +439,7 @@ test('the query timeout, the schema and the client info are set after the sign-i
     assert.equal(result.error, "Query aborted due to timeout (SQLSTATE HYT00)\nThis connection's query timeout (3 s) ended it.");
     assert.ok(fake.sqls().includes('CALL sys.setquerytimeout(3);\nSET SCHEMA "my ""s"""'), JSON.stringify(fake.sqls()));
     const info = fake.commands.find((c) => c.client.info).client.info;
-    assert.equal(info.ApplicationName, 'Rosetta DBT Studio');
+    assert.equal(info.ApplicationName, 'Rosetta Studio');
     assert.match(info.ClientRemark, /^studio-[0-9a-f]{16}$/);
     assert.equal(info.ClientPid, String(process.pid));
   });

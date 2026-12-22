@@ -194,10 +194,10 @@ let openBrowser = async (url) => {
 
 const SIGNED_IN_PAGE =
   '<html><body style="font-family:sans-serif;margin:3em"><h2>Signed in to Microsoft Fabric.</h2>' +
-  '<p>You can close this tab and go back to Rosetta DBT Studio.</p></body></html>';
+  '<p>You can close this tab and go back to Rosetta Studio.</p></body></html>';
 const FAILED_PAGE =
   '<html><body style="font-family:sans-serif;margin:3em"><h2>Sign-in did not finish.</h2>' +
-  '<p>Close this tab and try again in Rosetta DBT Studio.</p></body></html>';
+  '<p>Close this tab and try again in Rosetta Studio.</p></body></html>';
 
 const expiresOf = (result) => {
   const at = result && result.expiresOn;
@@ -310,7 +310,7 @@ const toConfig = (conn) => {
     options: {
       encrypt: true,
       trustServerCertificate: false,
-      appName: 'Rosetta DBT Studio',
+      appName: 'Rosetta Studio',
       enableArithAbort: true,
     },
     pool: { max: 4, min: 0, idleTimeoutMillis: 60000 },

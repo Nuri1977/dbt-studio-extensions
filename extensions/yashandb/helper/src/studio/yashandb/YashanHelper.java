@@ -1,4 +1,4 @@
-// The Java half of the YashanDB extension of Rosetta DBT Studio
+// The Java half of the YashanDB extension of Rosetta Studio
 // (Apache-2.0).
 //
 // YashanDB servers speak YashanDB's own binary protocol, with no client for

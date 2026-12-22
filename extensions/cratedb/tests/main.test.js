@@ -230,7 +230,7 @@ test('client settings carry the search path and TLS mode', () => {
   assert.equal(config.user, 'analyst');
   assert.equal(config.database, 'shop');
   assert.equal(config.options, '-c search_path=marts,doc');
-  assert.equal(config.application_name, 'Rosetta DBT Studio');
+  assert.equal(config.application_name, 'Rosetta Studio');
   assert.equal(toConfig(conn({ schema: '' })).options, '-c search_path=doc');
   assert.deepEqual(config.ssl, { rejectUnauthorized: false });
   assert.equal(toConfig(conn({ sslmode: 'disable' })).ssl, false);

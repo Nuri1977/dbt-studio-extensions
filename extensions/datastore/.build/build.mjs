@@ -20,6 +20,6 @@ await build({
   legalComments: 'eof',
   logLevel: 'info',
   banner: {
-    js: '// @google-cloud/datastore 11.4.2 bundled for the dbt-studio Google Cloud Datastore extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// @google-cloud/datastore 11.4.2 bundled for the Rosetta Studio Google Cloud Datastore extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });

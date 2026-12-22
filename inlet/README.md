@@ -2,41 +2,41 @@
 
 # Rosetta Inlet
 
-Data ingestion for Rosetta DBT Studio. An **Inlet connection** reads data from a **source** (a database file, an API, a SaaS app) and writes it as tables into one of your **Studio connections**, where dbt picks it up. Each connection syncs the streams you pick, full refresh or incremental, when you press **Sync now** or on a schedule.
+Data ingestion for Rosetta Studio. An **Inlet connection** reads data from a **source** (a database file, an API, a SaaS app) and writes it as tables into one of your **Studio connections**, where dbt picks it up. Each connection syncs the streams you pick, full refresh or incremental, when you press **Sync now** or on a schedule.
 
-This folder is the registry's section for Inlet, next to the database extensions in [`extensions/`](../extensions). Its `category` in `registry.json` is `inlet`.
+This folder is the registry's section for Inlet, next to the database extensions in [`extensions/`](../extensions). Its category is **Ingestion** (`ingestion` in each `package.json` and in `registry.json`); the database extensions are **Database** (`database`).
 
 | Extension | Id | Folder | What it is |
 |---|---|---|---|
-| [Rosetta Inlet](core) | `dbt-studio.inlet` | `inlet/core` | The core: the protocol, the connector kit, the sync engine, the Studio connection destination and the Inlet screen |
-| [Inlet source: DuckDB](source-duckdb) | `dbt-studio.inlet-source-duckdb` | `inlet/source-duckdb` | Reads the tables and views of a DuckDB file |
-| [Inlet source: PostgreSQL](source-postgres) | `dbt-studio.inlet-source-postgres` | `inlet/source-postgres` | Reads a PostgreSQL database with its own driver |
-| [Inlet source: MySQL](source-mysql) | `dbt-studio.inlet-source-mysql` | `inlet/source-mysql` | Reads a MySQL or MariaDB server with its own driver |
-| [Inlet source: SQL Server](source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | `inlet/source-sqlserver` | Reads SQL Server, Azure SQL Database or Managed Instance with its own driver |
-| [Inlet source: Oracle](source-oracle) | `dbt-studio.inlet-source-oracle` | `inlet/source-oracle` | Reads an Oracle database with its own driver |
-| [Inlet source: MongoDB](source-mongodb) | `dbt-studio.inlet-source-mongodb` | `inlet/source-mongodb` | Reads MongoDB collections with its own driver |
-| [Inlet source: SFTP files](source-sftp) | `dbt-studio.inlet-source-sftp` | `inlet/source-sftp` | Reads CSV and JSON files from a folder on an SFTP server |
-| [Inlet source: Amazon S3](source-s3) | `dbt-studio.inlet-source-s3` | `inlet/source-s3` | Reads CSV and JSON files from an S3 bucket or an S3-compatible store |
-| [Inlet source: Stripe](source-stripe) | `dbt-studio.inlet-source-stripe` | `inlet/source-stripe` | Reads customers, charges, payments, invoices, subscriptions and more from Stripe (a config file) |
-| [Inlet source: Salesforce](source-salesforce) | `dbt-studio.inlet-source-salesforce` | `inlet/source-salesforce` | Reads standard and custom objects of a Salesforce org |
-| [Inlet source: Google Ads](source-google-ads) | `dbt-studio.inlet-source-google-ads` | `inlet/source-google-ads` | Reads Google Ads accounts, campaigns, ads, keywords and daily performance, and GAQL queries |
-| [Inlet source: Facebook Ads](source-facebook-ads) | `dbt-studio.inlet-source-facebook-ads` | `inlet/source-facebook-ads` | Reads Meta ad accounts, campaigns, ad sets, ads, creatives and daily insights |
-| [Inlet source: Google Analytics 4](source-google-analytics) | `dbt-studio.inlet-source-google-analytics` | `inlet/source-google-analytics` | Reads daily reports of Google Analytics 4 properties |
-| [Inlet source: HubSpot](source-hubspot) | `dbt-studio.inlet-source-hubspot` | `inlet/source-hubspot` | Reads CRM records, engagements, custom objects, owners and pipelines of a HubSpot account |
-| [Inlet source: Google Sheets](source-google-sheets) | `dbt-studio.inlet-source-google-sheets` | `inlet/source-google-sheets` | Reads the tabs of a Google spreadsheet, one table per tab |
-| [Inlet source: Shopify](source-shopify) | `dbt-studio.inlet-source-shopify` | `inlet/source-shopify` | Reads orders, line items, products, variants, customers, collections and locations of a Shopify store |
-| [Inlet source: Zendesk Support](source-zendesk) | `dbt-studio.inlet-source-zendesk` | `inlet/source-zendesk` | Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings (a config file) |
-| [Inlet source: Jira](source-jira) | `dbt-studio.inlet-source-jira` | `inlet/source-jira` | Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site |
+| [Rosetta Inlet](core) | `rosetta-studio.inlet` | `inlet/core` | The core: the protocol, the connector kit, the sync engine, the Studio connection destination and the Inlet screen |
+| [Inlet source: DuckDB](source-duckdb) | `rosetta-studio.inlet-source-duckdb` | `inlet/source-duckdb` | Reads the tables and views of a DuckDB file |
+| [Inlet source: PostgreSQL](source-postgres) | `rosetta-studio.inlet-source-postgres` | `inlet/source-postgres` | Reads a PostgreSQL database with its own driver |
+| [Inlet source: MySQL](source-mysql) | `rosetta-studio.inlet-source-mysql` | `inlet/source-mysql` | Reads a MySQL or MariaDB server with its own driver |
+| [Inlet source: SQL Server](source-sqlserver) | `rosetta-studio.inlet-source-sqlserver` | `inlet/source-sqlserver` | Reads SQL Server, Azure SQL Database or Managed Instance with its own driver |
+| [Inlet source: Oracle](source-oracle) | `rosetta-studio.inlet-source-oracle` | `inlet/source-oracle` | Reads an Oracle database with its own driver |
+| [Inlet source: MongoDB](source-mongodb) | `rosetta-studio.inlet-source-mongodb` | `inlet/source-mongodb` | Reads MongoDB collections with its own driver |
+| [Inlet source: SFTP files](source-sftp) | `rosetta-studio.inlet-source-sftp` | `inlet/source-sftp` | Reads CSV and JSON files from a folder on an SFTP server |
+| [Inlet source: Amazon S3](source-s3) | `rosetta-studio.inlet-source-s3` | `inlet/source-s3` | Reads CSV and JSON files from an S3 bucket or an S3-compatible store |
+| [Inlet source: Stripe](source-stripe) | `rosetta-studio.inlet-source-stripe` | `inlet/source-stripe` | Reads customers, charges, payments, invoices, subscriptions and more from Stripe (a config file) |
+| [Inlet source: Salesforce](source-salesforce) | `rosetta-studio.inlet-source-salesforce` | `inlet/source-salesforce` | Reads standard and custom objects of a Salesforce org |
+| [Inlet source: Google Ads](source-google-ads) | `rosetta-studio.inlet-source-google-ads` | `inlet/source-google-ads` | Reads Google Ads accounts, campaigns, ads, keywords and daily performance, and GAQL queries |
+| [Inlet source: Facebook Ads](source-facebook-ads) | `rosetta-studio.inlet-source-facebook-ads` | `inlet/source-facebook-ads` | Reads Meta ad accounts, campaigns, ad sets, ads, creatives and daily insights |
+| [Inlet source: Google Analytics 4](source-google-analytics) | `rosetta-studio.inlet-source-google-analytics` | `inlet/source-google-analytics` | Reads daily reports of Google Analytics 4 properties |
+| [Inlet source: HubSpot](source-hubspot) | `rosetta-studio.inlet-source-hubspot` | `inlet/source-hubspot` | Reads CRM records, engagements, custom objects, owners and pipelines of a HubSpot account |
+| [Inlet source: Google Sheets](source-google-sheets) | `rosetta-studio.inlet-source-google-sheets` | `inlet/source-google-sheets` | Reads the tabs of a Google spreadsheet, one table per tab |
+| [Inlet source: Shopify](source-shopify) | `rosetta-studio.inlet-source-shopify` | `inlet/source-shopify` | Reads orders, line items, products, variants, customers, collections and locations of a Shopify store |
+| [Inlet source: Zendesk Support](source-zendesk) | `rosetta-studio.inlet-source-zendesk` | `inlet/source-zendesk` | Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings (a config file) |
+| [Inlet source: Jira](source-jira) | `rosetta-studio.inlet-source-jira` | `inlet/source-jira` | Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site |
 
 Each source is its own extension, so a user installs only the connectors they need, and a connector can be released on its own.
 
 ## How it works
 
-Inlet has three parts: a source/destination protocol, connectors that speak it, and a sync engine between them. All of it is written from scratch in JavaScript for dbt Studio's extension system.
+Inlet has three parts: a source/destination protocol, connectors that speak it, and a sync engine between them. All of it is written from scratch in JavaScript for Rosetta Studio's extension system.
 
 ```
  source connector                Inlet core                       destination
- (an extension)                  (dbt-studio.inlet)               (a Studio connection)
+ (an extension)                  (rosetta-studio.inlet)               (a Studio connection)
 
  spec()      ──────────────▶  the form in the Inlet screen
  check(config)  ───────────▶  Test source
@@ -74,7 +74,7 @@ A connector is an extension with a main half only. Its `package.json` lists the 
   "version": "0.1.0",
   "engines": { "rosettaStudio": ">=2.0.0" },
   "main": "main.js",
-  "extensionDependencies": ["dbt-studio.inlet"]
+  "extensionDependencies": ["rosetta-studio.inlet"]
 }
 ```
 
@@ -82,7 +82,7 @@ Its `main.js` gets the core's exports, builds a source from the connector kit an
 
 ```js
 exports.activate = (api) => {
-  const inlet = api.extensions.getExports('dbt-studio.inlet');
+  const inlet = api.extensions.getExports('rosetta-studio.inlet');
   const { Source, Stream } = inlet.kit;
 
   class Users extends Stream {
@@ -140,4 +140,4 @@ Tests: `node --test` in the connector's folder. The core's [`tests/support/studi
 
 ## Where the code comes from
 
-Everything in `inlet/` was written for this repository: the protocol (`core/lib/protocol.js`), the connector kit (`core/lib/kit.js`, `core/lib/sql.js`), the connector engine and its config format and expression language (`core/lib/declarative.js`, `core/lib/expr.js`), the destination (`core/lib/destination.js`), the sync engine, storage, scheduler and screen, and the DuckDB source. No third-party code is copied, and the extensions depend on nothing but dbt Studio's extension API.
+Everything in `inlet/` was written for this repository: the protocol (`core/lib/protocol.js`), the connector kit (`core/lib/kit.js`, `core/lib/sql.js`), the connector engine and its config format and expression language (`core/lib/declarative.js`, `core/lib/expr.js`), the destination (`core/lib/destination.js`), the sync engine, storage, scheduler and screen, and the DuckDB source. No third-party code is copied, and the extensions depend on nothing but Rosetta Studio's extension API.

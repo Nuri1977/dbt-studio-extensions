@@ -1,4 +1,4 @@
-# StarRocks for Rosetta DBT Studio
+# StarRocks for Rosetta Studio
 
 Adds **StarRocks** as a database connection: a self-managed cluster, the `starrocks/allin1` container, or CelerData.
 
@@ -10,7 +10,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.starrocks-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.starrocks-<version>.zip` from this repository's `dist/` folder, and switch it on. Studio can now connect: the driver is inside the extension, nothing else is needed for the SQL Editor, Notebooks and the Data tree.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-starrocks`.
 3. **Connections → Add**, pick StarRocks, fill in the form and press **Test Connection**.
 
@@ -88,7 +88,7 @@ Not tested yet:
 ```
 npm test                 # from this folder: node --test tests/*.test.js
 npm run build:vendor     # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- starrocks   # from the repository root: builds dist/dbt-studio.starrocks-<version>.zip
+npm run pack -- starrocks   # from the repository root: builds dist/rosetta-studio.starrocks-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

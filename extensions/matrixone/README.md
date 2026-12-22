@@ -1,4 +1,4 @@
-# MatrixOne for Rosetta DBT Studio
+# MatrixOne for Rosetta Studio
 
 Adds **MatrixOne** (MatrixOrigin's cloud-native HTAP database) as a database connection: MatrixOne Cloud, a self-managed cluster, or the `matrixorigin/matrixone` Docker image. MatrixOne speaks the MySQL protocol.
 
@@ -17,7 +17,7 @@ The connection gets a tile on the add-connection screen, can be saved, tested an
 
 ## Install
 
-1. **Settings → Extensions → Install from file**, pick `dbt-studio.matrixone-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
+1. **Settings → Extensions → Install from file**, pick `rosetta-studio.matrixone-<version>.zip` from this repository's `dist/` folder, and switch it on. The driver is inside the extension.
 2. For dbt projects: in **Settings → dbt Core**, install dbt Core on Python (the v1 engine), then the adapter `dbt-mysql`. Copy the two files in `dbt-macros/` into the project's `macros/` folder (see dbt below).
 3. **Connections → Add**, pick MatrixOne, fill in the form and press **Test Connection** (and **Check account** if you like).
 
@@ -75,7 +75,7 @@ The Rosetta CLI gets `jdbc:mysql://<host>:<port>/<database>?sslMode=<mode>` (`DI
 ```
 npm test                          # from this folder: node --test tests/*.test.js
 npm run build:vendor              # rebuild vendor/mysql2.js from .build/package.json (needs npm)
-npm run pack -- matrixone         # from the repository root: builds dist/dbt-studio.matrixone-<version>.zip
+npm run pack -- matrixone         # from the repository root: builds dist/rosetta-studio.matrixone-<version>.zip
 ```
 
 `vendor/mysql2.js` is `mysql2` and its dependencies in one file, built with esbuild from the versions pinned in `.build/package-lock.json`. Their licenses are listed in `vendor/LICENSES.md`.

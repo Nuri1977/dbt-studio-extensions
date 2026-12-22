@@ -22,6 +22,6 @@ await build({
   // not ship; hive-driver only loads it when asked to (it is never asked).
   external: ['kerberos'],
   banner: {
-    js: '// hive-driver 1.0.1 bundled for the dbt-studio Apache Impala extension. Rebuilt by .build/build.mjs; do not edit.',
+    js: '// hive-driver 1.0.1 bundled for the Rosetta Studio Apache Impala extension. Rebuilt by .build/build.mjs; do not edit.',
   },
 });
