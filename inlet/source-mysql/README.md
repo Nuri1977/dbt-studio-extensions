@@ -2,19 +2,22 @@
 
 A **MySQL** source for [Rosetta Inlet](../core): reads the tables and views of a MySQL or MariaDB database into any Inlet destination.
 
-It reads through a MySQL connection you saved in dbt Studio (**Connections → Add**), so the login stays in Studio's keystore and this extension bundles no driver.
+It has its own driver (mysql2, bundled in `vendor/`), so it needs no Studio connection and no other extension: the login goes in the Inlet form, and the password into Studio's keystore.
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) first.
+1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) 0.3.0 or later first.
 2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-mysql-<version>.zip` from this repository's `dist/` folder, and switch it on.
-3. In the Inlet screen, **New connection → MySQL**, and pick your saved connection.
+3. In the Inlet screen, **New connection → MySQL**, and fill in the login.
 
 ## Settings
 
 | Field | Default | Notes |
 |---|---|---|
-| Studio MySQL connection | none | Required. Its user needs to read `information_schema` and the tables. |
+| Host, Port | 3306 | The server. |
+| Database to connect to | | Optional; pick the databases to read below. |
+| User, Password | | Its user needs to read `information_schema` and the tables. The password is kept in Studio's keystore. |
+| SSL | disable | `require` encrypts without checking the certificate; `verify-full` also checks it. |
 | Databases | every one | Only these. information_schema, mysql, performance_schema, sys are always left out. |
 | Include views | on | Views are read like tables. |
 | Rows per query | 10000 | Records are read in pages of this many rows. |

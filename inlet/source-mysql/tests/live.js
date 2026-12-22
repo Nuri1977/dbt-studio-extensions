@@ -1,13 +1,14 @@
 // Live test against a real MySQL server, through the Inlet core, into a
 // DuckDB warehouse. Not part of `npm test`: run `npm run test:live` at the
 // repository root. Skipped unless INLET_MYSQL_HOST is set and the server
-// answers. Needs INLET_NODE_MODULES and INLET_DUCKDB_NODE_API (see
+// answers. Needs INLET_DUCKDB_NODE_API (see
 // ../../core/tests/support/studio.js).
 //
 //   INLET_MYSQL_HOST=127.0.0.1 INLET_MYSQL_PORT=3306 INLET_MYSQL_USER=... \
 //   INLET_MYSQL_PASSWORD=... node --test tests/live.js
 const { runLiveSourceSuite } = require('../../core/tests/support/liveSqlSource');
 const connector = require('../main');
+const { connection } = require('../lib/mysqlSource');
 
 const e = process.env;
 const DIGITS = '(SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
@@ -15,16 +16,17 @@ runLiveSourceSuite({
   name: 'MySQL',
   type: 'mysql',
   connector,
+  connection,
   schema: 'inlet_live',
   bigId: '9007199254740993',
-  connection: {
+  login: {
     host: e.INLET_MYSQL_HOST,
     port: Number(e.INLET_MYSQL_PORT || 3306),
     username: e.INLET_MYSQL_USER || 'root',
     password: e.INLET_MYSQL_PASSWORD || '',
     database: e.INLET_MYSQL_DATABASE || 'mysql',
-    schema: '',
   },
+
   setup: (s) => [
     `DROP DATABASE IF EXISTS ${s}`,
     `CREATE DATABASE ${s}`,

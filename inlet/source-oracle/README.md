@@ -2,19 +2,21 @@
 
 An **Oracle Database** source for [Rosetta Inlet](../core): reads the tables and views of the schemas an Oracle user can see into any Inlet destination.
 
-It reads through an Oracle connection saved in dbt Studio (**Connections → Add**), so the login stays in Studio's keystore and this extension bundles no driver.
+It has its own driver (oracledb, in thin mode, so no Oracle Client either, bundled in `vendor/`), so it needs no Studio connection and no other extension: the login goes in the Inlet form, and the password into Studio's keystore.
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) first.
+1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) 0.3.0 or later first.
 2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-oracle-<version>.zip` from this repository's `dist/` folder, and switch it on.
-3. In the Inlet screen, **New connection → Oracle**, and pick your saved connection.
+3. In the Inlet screen, **New connection → Oracle**, and fill in the login.
 
 ## Settings
 
 | Field | Default | Notes |
 |---|---|---|
-| Studio Oracle connection | none | Required. Its user reads `ALL_TAB_COLUMNS` and `ALL_OBJECTS`, so it sees the tables it has been granted. |
+| Host, Port | 1521 | The server. |
+| Service name | | Like `FREEPDB1` or `ORCLPDB1`. |
+| User, Password | | The user reads `ALL_TAB_COLUMNS` and `ALL_OBJECTS`, so it sees the tables it has been granted. The password is kept in Studio's keystore. |
 | Schemas | every one | Only these (Oracle users). SYS, SYSTEM and the other accounts Oracle installs are always left out. |
 | Include views | on | Views are read like tables. |
 | Rows per query | 10000 | Records are read in pages of this many rows (`OFFSET … FETCH NEXT`, Oracle 12c and later). |

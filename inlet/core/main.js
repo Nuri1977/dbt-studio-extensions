@@ -423,7 +423,7 @@ exports.activate = (api) => {
     sync: async (id) => (await inlet.startSync(id, { trigger: 'api' })).wait(),
     protocol,
     spec: specTools,
-    kit: { ...kit, files, http, config: { createSource: declarative.createConfigSource, loadSource: declarative.loadConfigSource, validate: declarative.validateDefinition, expr }, SqlTableStream: sql.SqlTableStream, createStudioSqlSource: (def) => studioSql.createStudioSqlSource({ kit, protocol, studio: exportsStudio }, def) },
+    kit: { ...kit, files, http, config: { createSource: declarative.createConfigSource, loadSource: declarative.loadConfigSource, validate: declarative.validateDefinition, expr }, SqlTableStream: sql.SqlTableStream, createStudioSqlSource: (def) => studioSql.createStudioSqlSource({ kit, protocol, studio: exportsStudio }, def), pooledLogins: studioSql.pooledLogins },
     sql: { ...sql, dialects },
     runSync,
     applyState,

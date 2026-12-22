@@ -2,19 +2,23 @@
 
 A **SQL Server** source for [Rosetta Inlet](../core): reads the tables and views of a SQL Server, Azure SQL Database or Azure SQL Managed Instance database into any Inlet destination.
 
-It reads through a SQL Server connection saved in dbt Studio, so the login stays in Studio's keystore. That connection type comes from this repository's **SQL Server** extension (`dbt-studio.sqlserver`), so install that too.
+It has its own driver (mssql, bundled in `vendor/`), so it needs no Studio connection and no other extension: the login goes in the Inlet form, and the password into Studio's keystore.
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) and the **SQL Server** extension (`dbt-studio.sqlserver`), and save a SQL Server connection in Studio.
+1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) 0.3.0 or later first.
 2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-sqlserver-<version>.zip` from this repository's `dist/` folder, and switch it on.
-3. In the Inlet screen, **New connection → SQL Server**, and pick your saved connection.
+3. In the Inlet screen, **New connection → SQL Server**, and fill in the login.
 
 ## Settings
 
 | Field | Default | Notes |
 |---|---|---|
-| Studio SQL Server connection | none | Required. Its login needs to read `INFORMATION_SCHEMA` and the tables. |
+| Host, Port | 1433 | The server, like `myserver.database.windows.net`. |
+| Database | | The database to read. |
+| User, Password | | A SQL Server login that can read `INFORMATION_SCHEMA` and the tables. The password is kept in Studio's keystore. |
+| Encrypt the connection | on | |
+| Trust the server certificate | off | For a server with a self-signed certificate. |
 | Schemas | every one | Only these. sys, INFORMATION_SCHEMA and the built-in database roles are always left out. |
 | Include views | on | Views are read like tables. |
 | Rows per query | 10000 | Records are read in pages of this many rows (`OFFSET … FETCH NEXT`). |
@@ -29,4 +33,4 @@ It reads through a SQL Server connection saved in dbt Studio, so the login stays
 ## Tests
 
 - `npm test`: type mapping and registration, no server needed.
-- `tests/live.js` (`npm run test:live` at the repository root): a full sync into a DuckDB warehouse through the SQL Server extension's own connector: discover, first sync, incremental with one row changed and one added, dedup on the key, overwrite and append, a sync with nothing new, and a reset. Passed on SQL Server 2022 (16.0). Settings are in the file's header.
+- `tests/live.js` (`npm run test:live` at the repository root): a full sync into a DuckDB warehouse with the source's own driver: discover, first sync, incremental with one row changed and one added, dedup on the key, overwrite and append, a sync with nothing new, and a reset. Passed on SQL Server 2022 (16.0). Settings are in the file's header.

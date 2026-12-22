@@ -2,7 +2,7 @@
 
 A **DuckDB** source for [Rosetta Inlet](../core): reads the tables and views of a DuckDB database file into any Inlet destination, such as another DuckDB file, PostgreSQL or Snowflake connection in Studio.
 
-It runs its queries through dbt Studio's own DuckDB connection type, with the DuckDB engine that ships with Studio, so this extension bundles no driver.
+It reads the file with the DuckDB engine that ships inside dbt Studio itself, so it needs no saved Studio connection and no other extension. DuckDB is a native program built for each operating system, so the extension does not bundle its own copy.
 
 ## Install
 
@@ -13,8 +13,7 @@ It runs its queries through dbt Studio's own DuckDB connection type, with the Du
 
 | Field | Default | Notes |
 |---|---|---|
-| Studio DuckDB connection | none | A DuckDB connection saved in Studio. |
-| Database file | none | The path of a `.duckdb` file, when no Studio connection is picked. A path that does not exist is refused (DuckDB would otherwise create an empty file). |
+| Database file | none | Required: the path of the `.duckdb` file. A path that does not exist is refused (DuckDB would otherwise create an empty file). |
 | Schemas | every schema | Only these schemas. `information_schema` and `pg_catalog` are always left out. |
 | Include views | on | Views are read like tables, full refresh or incremental. |
 | Rows per query | 10000 | Records are read in pages of this many rows. |

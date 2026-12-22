@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "Pins the packages bundled into ../vendor/mssql.js. Not installed with the extension.",
+  "dependencies": {
+    "mssql": "12.8.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

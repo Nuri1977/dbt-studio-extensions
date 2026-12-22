@@ -1,7 +1,8 @@
 'use strict';
 // The Oracle source of Rosetta Inlet: reads the tables and views of an
 // Oracle database (12c and later, Autonomous Database, Oracle Database Free)
-// through an Oracle connection saved in dbt Studio.
+// with its own driver (oracledb in thin mode, bundled in vendor/oracledb.js),
+// so it needs no Oracle Client, no Studio connection and no other extension.
 
 // Schemas Oracle itself owns, left out unless the user names them.
 const SYSTEM_SCHEMAS = [
@@ -60,6 +61,54 @@ const discover = (inlet) => async (query, config) => {
   return tables;
 };
 
+// The login fields of the form, and a connection with them. Numbers past
+// 15 digits and every date type come as text, 64-bit numbers and LOBs as
+// text, so nothing loses digits on the way.
+const connection = {
+  required: ['host', 'service_name', 'username'],
+  properties: {
+    host: { type: 'string', title: 'Host', examples: ['db.example.com'], order: 0 },
+    port: { type: 'integer', title: 'Port', default: 1521, minimum: 1, maximum: 65535, order: 1 },
+    service_name: { type: 'string', title: 'Service name', examples: ['FREEPDB1', 'ORCLPDB1'], order: 2 },
+    username: { type: 'string', title: 'User', order: 3 },
+    password: { type: 'string', title: 'Password', secret: true, order: 4 },
+  },
+  open: async (login) => {
+    const oracledb = require('../vendor/oracledb.js'); // eslint-disable-line global-require
+    const conn = await oracledb.getConnection({ user: login.username, password: login.password || '', connectString: `${login.host}:${login.port || 1521}/${login.service_name}`, connectTimeout: 15 });
+    const asText = { type: oracledb.DB_TYPE_VARCHAR };
+    const dateTypes = [oracledb.DB_TYPE_DATE, oracledb.DB_TYPE_TIMESTAMP, oracledb.DB_TYPE_TIMESTAMP_TZ, oracledb.DB_TYPE_TIMESTAMP_LTZ];
+    return {
+      query: async (sql) => {
+        const text = sql.trim();
+        const result = await conn.execute(/^(BEGIN|DECLARE)\b/i.test(text) ? text : text.replace(/;$/, ''), [], {
+          autoCommit: true,
+          outFormat: oracledb.OUT_FORMAT_OBJECT,
+          fetchTypeHandler: (meta) => {
+            if (meta.dbType === oracledb.DB_TYPE_NUMBER && !(meta.precision >= 1 && meta.precision <= 15 && meta.scale === 0)) return asText;
+            if (dateTypes.includes(meta.dbType)) return asText;
+            return undefined;
+          },
+        });
+        if (!result.metaData) return [];
+        const rows = [];
+        for (const row of result.rows || []) {
+          const out = {};
+          for (const meta of result.metaData) {
+            let value = row[meta.name];
+            if (value && typeof value === 'object' && typeof value.getData === 'function') value = String(await value.getData()); // eslint-disable-line no-await-in-loop
+            else if (typeof value === 'bigint') value = value.toString();
+            out[meta.name] = value === undefined ? null : value;
+          }
+          rows.push(out);
+        }
+        return rows;
+      },
+      close: () => conn.close(),
+    };
+  },
+};
+
 const createOracleSource = (inlet) =>
   inlet.kit.createStudioSqlSource({
     type: 'source-oracle',
@@ -67,7 +116,7 @@ const createOracleSource = (inlet) =>
     description: 'Reads the tables and views of an Oracle database.',
     icon: inlet.kit.badgeIcon('ORA', '#C74634'),
     documentationUrl: 'https://github.com/Nuri1977/dbt-studio-extensions/tree/main/inlet/source-oracle',
-    connectionTypes: ['oracle'],
+    connection,
     quote,
     typeInfo,
     discover: discover(inlet),
@@ -79,4 +128,4 @@ const createOracleSource = (inlet) =>
     },
   });
 
-module.exports = { createOracleSource, typeInfo, SYSTEM_SCHEMAS };
+module.exports = { createOracleSource, typeInfo, connection, SYSTEM_SCHEMAS };

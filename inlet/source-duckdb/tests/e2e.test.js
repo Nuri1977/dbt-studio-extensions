@@ -64,15 +64,14 @@ test('setup: the source database and both extensions', { skip }, async () => {
   assert.deepEqual(connectors.map((c) => `${c.kind}:${c.type}`).sort(), ['destination:studio-connection', 'source:source-duckdb']);
 });
 
-test('check: the source by file and by Studio connection, and the destination', { skip }, async () => {
+test('check: the source by file, and the destination', { skip }, async () => {
   assert.equal((await coreApi.invoke('inlet:check', 'source', 'source-duckdb', { database_path: sourcePath })).status, 'SUCCEEDED');
-  assert.equal((await coreApi.invoke('inlet:check', 'source', 'source-duckdb', { connection_id: 'shop' })).status, 'SUCCEEDED');
   const missing = await coreApi.invoke('inlet:check', 'source', 'source-duckdb', { database_path: path.join(dir, 'nope.duckdb') });
   assert.equal(missing.status, 'FAILED');
   assert.match(missing.message, /No DuckDB file/);
   assert.equal(fs.existsSync(path.join(dir, 'nope.duckdb')), false, 'a check must not create the file');
   const neither = await coreApi.invoke('inlet:check', 'source', 'source-duckdb', {});
-  assert.match(neither.message, /Pick a Studio DuckDB connection/);
+  assert.match(neither.message, /Give the path of a \.duckdb file/);
   const dst = await coreApi.invoke('inlet:check', 'destination', 'studio-connection', { connection_id: 'warehouse' });
   assert.equal(dst.status, 'SUCCEEDED', dst.message);
 });

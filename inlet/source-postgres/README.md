@@ -2,19 +2,22 @@
 
 A **PostgreSQL** source for [Rosetta Inlet](../core): reads the tables and views of a PostgreSQL database into any Inlet destination.
 
-It reads through a PostgreSQL connection you saved in dbt Studio (**Connections → Add**), so the login stays in Studio's keystore and this extension bundles no driver.
+It has its own driver (pg, bundled in `vendor/`), so it needs no Studio connection and no other extension: the login goes in the Inlet form, and the password into Studio's keystore.
 
 ## Install
 
-1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) first.
+1. Install and switch on **Rosetta Inlet** (`dbt-studio.inlet`) 0.3.0 or later first.
 2. **Settings → Extensions → Install from file**, pick `dbt-studio.inlet-source-postgres-<version>.zip` from this repository's `dist/` folder, and switch it on.
-3. In the Inlet screen, **New connection → PostgreSQL**, and pick your saved connection.
+3. In the Inlet screen, **New connection → PostgreSQL**, and fill in the login.
 
 ## Settings
 
 | Field | Default | Notes |
 |---|---|---|
-| Studio PostgreSQL connection | none | Required. Its user needs to read `information_schema` and the tables. |
+| Host, Port | 5432 | The server. |
+| Database | postgres | The database to read. |
+| User, Password | | Its user needs to read `information_schema` and the tables. The password is kept in Studio's keystore. |
+| SSL | disable | `require` encrypts without checking the certificate; `verify-full` also checks it. |
 | Schemas | every one | Only these. information_schema, pg_catalog, pg_toast are always left out. |
 | Include views | on | Views are read like tables. |
 | Rows per query | 10000 | Records are read in pages of this many rows. |

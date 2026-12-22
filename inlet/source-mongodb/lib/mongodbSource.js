@@ -1,12 +1,10 @@
 'use strict';
 // The MongoDB source of Rosetta Inlet: reads the collections of a MongoDB
-// database (a self-hosted server or replica set, or MongoDB Atlas) through a
-// MongoDB connection saved in dbt Studio. That connection type comes from
-// this repository's MongoDB extension (dbt-studio.mongodb), which runs
-// mongosh-style commands without evaluating code and returns documents with
-// their top-level fields as columns (nested documents and arrays as JSON
-// text, ObjectIds as hex, dates as ISO text, 64-bit and decimal numbers as
-// exact text).
+// database (a self-hosted server or replica set, or MongoDB Atlas) with its
+// own driver (mongodb, bundled in vendor/mongodb.js), so it needs no Studio
+// connection and no other extension. Documents are read with their
+// top-level fields as columns (nested documents and arrays as JSON,
+// ObjectIds as hex, dates as ISO text, 64-bit and decimal numbers exactly).
 //
 // Each collection is a stream keyed by _id. Its columns are the top-level
 // fields found in a sample of documents; a field that appears only outside
@@ -15,7 +13,7 @@
 // start of the sync.
 
 const SYSTEM_COLLECTIONS = /^system\./;
-const MAX_PAGE = 10000; // the MongoDB extension returns at most this many documents per command
+const MAX_PAGE = 10000; // documents per query at most
 
 // The BSON types a sample saw for a field, as $type names them, to JSON Schema.
 const fieldSchema = (types) => {
@@ -33,16 +31,47 @@ const fieldSchema = (types) => {
   return { schema: { 'x-inlet-type': 'json' }, kind: 'mixed' };
 };
 
-const js = (value) => JSON.stringify(value);
 
-// A cursor value as a literal of the MongoDB extension's command language.
+// The driver's BSON types (from the bundled driver).
+const bson = () => require('../vendor/mongodb.js'); // eslint-disable-line global-require
+
+// A cursor value as the BSON value a query compares with.
 const literal = (value, kind) => {
-  if (kind === 'date') return `ISODate(${js(String(value))})`;
-  if (kind === 'objectId') return `ObjectId(${js(String(value))})`;
-  if (kind === 'long') return `NumberLong(${js(String(value))})`;
-  if (typeof value === 'number') return String(value);
-  return js(value);
+  const { ObjectId, Long } = bson();
+  if (kind === 'date') return new Date(String(value));
+  if (kind === 'objectId') return new ObjectId(String(value));
+  if (kind === 'long') return Long.fromString(String(value));
+  return value;
 };
+
+// A value read from MongoDB as plain JSON: ObjectIds as hex, dates as ISO
+// text, 64-bit and decimal numbers as exact text, binary as base64.
+const plain = (value) => {
+  const { ObjectId, Long, Decimal128, Binary, Timestamp } = bson();
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'bigint') return value.toString();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
+  if (typeof value !== 'object') return value;
+  if (value instanceof ObjectId) return value.toHexString();
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? String(value) : value.toISOString();
+  if (value instanceof Timestamp) return `Timestamp(${value.t}, ${value.i})`;
+  if (value instanceof Long || value instanceof Decimal128) return value.toString();
+  if (value instanceof Binary) return value.toString('base64');
+  if (value._bsontype === 'Int32' || value._bsontype === 'Double') return value.valueOf();
+  if (value instanceof RegExp) return String(value);
+  if (Buffer.isBuffer(value)) return value.toString('base64');
+  if (Array.isArray(value)) return value.map(plain);
+  if (value._bsontype) return String(value);
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)]));
+};
+
+// A top-level field as a cell: nested documents and arrays as JSON text,
+// which parseField reads back.
+const toCell = (value) => {
+  const result = plain(value);
+  return result !== null && typeof result === 'object' ? JSON.stringify(result) : result;
+};
+const toRow = (doc) => Object.fromEntries(Object.entries(doc).map(([k, v]) => [k, toCell(v)]));
 
 const parseField = (value, kind) => {
   if (value === null || value === undefined) return null;
@@ -66,17 +95,17 @@ const spec = () => ({
   connectionSpecification: {
     type: 'object',
     title: 'MongoDB',
-    required: ['connection_id'],
+    required: ['connection_string'],
     properties: {
-      connection_id: {
+      connection_string: {
         type: 'string',
-        title: 'Studio MongoDB connection',
-        description: 'A MongoDB connection saved in Studio (needs the MongoDB extension). Its login stays in Studio\'s keystore.',
-        'x-inlet-widget': 'studio-connection',
-        'x-inlet-connection-types': ['mongodb'],
+        title: 'Connection string',
+        description: 'mongodb:// or mongodb+srv:// (Atlas: Connect → Drivers), with the user and password in it.',
+        examples: ['mongodb+srv://user:password@cluster0.example.mongodb.net/shop'],
+        secret: true,
         order: 0,
       },
-      database: { type: 'string', title: 'Database', description: 'Empty for the database the connection names.', order: 1 },
+      database: { type: 'string', title: 'Database', description: 'Empty for the database the connection string names.', order: 1 },
       collections: { type: 'array', title: 'Collections', description: 'Only these collections. Empty for every one.', items: { type: 'string' }, default: [], order: 2 },
       sample_size: { type: 'integer', title: 'Documents sampled for the columns', default: 1000, minimum: 10, maximum: 100000, order: 3 },
       page_size: { type: 'integer', title: 'Documents per query', default: 5000, minimum: 100, maximum: MAX_PAGE, order: 4 },
@@ -88,30 +117,59 @@ const createMongoDBSource = (inlet) => {
   const { Source, Stream, compareCursor } = inlet.kit;
   const { ConfigError } = inlet.protocol;
 
+  // One client per connection string, closed after a short idle time.
+  const clients = new Map();
+  const clientFor = async (uri) => {
+    let entry = clients.get(uri);
+    if (!entry) {
+      const { MongoClient } = bson();
+      const client = new MongoClient(uri, { appName: 'Rosetta Inlet', serverSelectionTimeoutMS: 15000 });
+      entry = { client: client.connect().then(() => client), timer: null };
+      clients.set(uri, entry);
+      entry.client.catch(() => clients.delete(uri));
+    }
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      clients.delete(uri);
+      entry.client.then((c) => c.close()).catch(() => {});
+    }, 30000);
+    if (entry.timer.unref) entry.timer.unref();
+    return entry.client;
+  };
+
   const contextFor = async (config) => {
-    if (!config.connection_id) throw new ConfigError('Pick a Studio MongoDB connection');
-    const info = await inlet.studio.describe(config.connection_id);
-    if (!info) throw new ConfigError('The Studio connection picked for this source no longer exists');
-    if (info.type !== 'mongodb') throw new ConfigError(`${info.name} is a ${info.type} connection, not MongoDB`);
-    const database = config.database || (info.connection && info.connection.database);
-    if (!database) throw new ConfigError(`${info.name} names no database; give one in Database`);
-    const run = async (command) => (await inlet.studio.query(config.connection_id, command)).rows;
-    // Commands name the database through getSiblingDB, so the source can read another database than the connection's.
-    const db = `db.getSiblingDB(${js(database)})`;
-    return { run, db, database };
+    const uri = String(config.connection_string || '').trim();
+    if (!/^mongodb(\+srv)?:\/\//.test(uri)) throw new ConfigError('The connection string starts with mongodb:// or mongodb+srv://');
+    let named = '';
+    try {
+      named = decodeURIComponent(new URL(uri.replace(/^mongodb(\+srv)?:/, 'http:')).pathname.replace(/^\//, ''));
+    } catch (error) {
+      throw new ConfigError('The connection string is not a valid mongodb:// address');
+    }
+    const database = config.database || named;
+    if (!database) throw new ConfigError('The connection string names no database; give one in Database');
+    const client = await clientFor(uri);
+    const db = client.db(database);
+    // Reads go through these, as rows of top-level fields.
+    const find = async (collection, filter, { sort, skip, limit, projection } = {}) => {
+      let cursor = db.collection(collection).find(filter, projection ? { projection } : {});
+      if (sort) cursor = cursor.sort(sort);
+      if (skip) cursor = cursor.skip(skip);
+      if (limit) cursor = cursor.limit(limit);
+      return (await cursor.toArray()).map(toRow);
+    };
+    return { db, find, database };
   };
 
   const listCollections = async (ctx, config) => {
-    const rows = await ctx.run(`${ctx.db}.getCollectionNames()`);
+    const rows = await ctx.db.listCollections({}, { nameOnly: true }).toArray();
     const wanted = (config.collections || []).filter(Boolean);
-    return rows.map((r) => r.name).filter((name) => !SYSTEM_COLLECTIONS.test(name) && (!wanted.length || wanted.includes(name)));
+    return rows.map((r) => r.name).filter((name) => !SYSTEM_COLLECTIONS.test(name) && (!wanted.length || wanted.includes(name))).sort();
   };
 
   // Field names and their BSON types, from a sample of documents.
   const sampleFields = async (ctx, collection, size) => {
-    const rows = await ctx.run(
-      `${ctx.db}.getCollection(${js(collection)}).aggregate([{ $sample: { size: ${size} } }, { $project: { f: { $objectToArray: "$$ROOT" } } }, { $unwind: "$f" }, { $group: { _id: "$f.k", t: { $addToSet: { $type: "$f.v" } } } }, { $sort: { _id: 1 } }])`,
-    );
+    const rows = await ctx.db.collection(collection).aggregate([{ $sample: { size } }, { $project: { f: { $objectToArray: '$$ROOT' } } }, { $unwind: '$f' }, { $group: { _id: '$f.k', t: { $addToSet: { $type: '$f.v' } } } }, { $sort: { _id: 1 } }]).toArray();
     const fields = rows.map((r) => {
       const types = typeof r.t === 'string' ? JSON.parse(r.t) : r.t || [];
       return { name: String(r._id), types, ...fieldSchema(types) };
@@ -138,10 +196,6 @@ const createMongoDBSource = (inlet) => {
       if (likely) this.cursorField = [likely.name];
     }
 
-    get collection() {
-      return `${this.ctx.db}.getCollection(${js(this.name)})`;
-    }
-
     parse(row) {
       const out = {};
       for (const f of this.fields) out[f.name] = parseField(row[f.name], f.kind);
@@ -161,9 +215,9 @@ const createMongoDBSource = (inlet) => {
         if (signal && signal.aborted) return;
         // ObjectId and number keys page by the last key seen; other keys by skip.
         const keyed = ['objectId', 'int', 'long', 'string'].includes(idKind);
-        const filter = keyed && last !== undefined ? `{ _id: { $gt: ${literal(last, idKind)} } }` : '{}';
+        const filter = keyed && last !== undefined ? { _id: { $gt: literal(last, idKind) } } : {};
         // eslint-disable-next-line no-await-in-loop
-        const rows = await this.ctx.run(`${this.collection}.find(${filter}).sort({ _id: 1 })${keyed ? '' : `.skip(${skip})`}.limit(${this.pageSize})`);
+        const rows = await this.ctx.find(this.name, filter, { sort: { _id: 1 }, skip: keyed ? 0 : skip, limit: this.pageSize });
         for (const row of rows) yield this.parse(row);
         if (rows.length < this.pageSize) return;
         last = rows[rows.length - 1]._id;
@@ -177,19 +231,19 @@ const createMongoDBSource = (inlet) => {
       this.activeCursor = cursorName;
       this.safeCursor = undefined;
       const from = streamState ? streamState[cursorName] : undefined;
-      const lower = from === undefined || from === null ? '' : `$gt: ${literal(from, field.kind)}, `;
-      const top = await this.ctx.run(`${this.collection}.find({ ${js(cursorName)}: { $ne: null } }, { ${js(cursorName)}: 1 }).sort({ ${js(cursorName)}: -1 }).limit(1)`);
+      const lower = from === undefined || from === null ? {} : { $gt: literal(from, field.kind) };
+      const top = await this.ctx.find(this.name, { [cursorName]: { $ne: null } }, { projection: { [cursorName]: 1 }, sort: { [cursorName]: -1 }, limit: 1 });
       if (!top.length) return;
       const upperRaw = top[0][cursorName];
       const upper = parseField(upperRaw, field.kind);
       if (from !== undefined && from !== null && compareCursor(upper, from) <= 0) return;
-      const filter = `{ ${js(cursorName)}: { ${lower}$lte: ${literal(upperRaw, field.kind)} } }`;
+      const filter = { [cursorName]: { ...lower, $lte: literal(upperRaw, field.kind) } };
       let skip = 0;
       let lastValue;
       for (;;) {
         if (signal && signal.aborted) return;
         // eslint-disable-next-line no-await-in-loop
-        const rows = await this.ctx.run(`${this.collection}.find(${filter}).sort({ ${js(cursorName)}: 1, _id: 1 }).skip(${skip}).limit(${this.pageSize})`);
+        const rows = await this.ctx.find(this.name, filter, { sort: { [cursorName]: 1, _id: 1 }, skip, limit: this.pageSize });
         for (const row of rows) {
           const record = this.parse(row);
           const value = record[cursorName];
@@ -243,4 +297,4 @@ const createMongoDBSource = (inlet) => {
   return new MongoDBSource();
 };
 
-module.exports = { createMongoDBSource, fieldSchema, literal, parseField, spec };
+module.exports = { createMongoDBSource, fieldSchema, literal, parseField, plain, toCell, spec };

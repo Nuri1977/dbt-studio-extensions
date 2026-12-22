@@ -1,14 +1,14 @@
 'use strict';
-// A live test for a source that reads a database through a Studio
-// connection: a schema with a keyed table (decimal, JSON, a 64-bit id, a
+// A live test for a source that reads a database with its own driver: a schema with a keyed table (decimal, JSON, a 64-bit id, a
 // date, a timestamp cursor), a table with no key and a view is synced into a
 // DuckDB warehouse through the real Inlet core, then changed and synced
 // again. Each database gives its own SQL for the same data.
 //
 // options:
 //   name           e.g. 'PostgreSQL'
-//   type           the Studio connection type, e.g. 'postgres'
-//   connection     the saved Studio connection (host, port, username, ...)
+//   type           e.g. 'postgres' (the source is source-<type>)
+//   login          the source's login settings (host, port, username, password, ...)
+//   connection     the source's own connection ({ open(login) }), also used to set up the data
 //   connector      the connector's main.js
 //   schema         the schema the test makes (dropped first)
 //   setup          statements that make it, given the schema name
@@ -29,22 +29,23 @@ const core = require('../../main');
 const runLiveSourceSuite = (options) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `inlet-${options.type}-`));
   const warehousePath = path.join(dir, 'warehouse.duckdb');
-  const connections = [
-    { id: 'warehouse', type: 'duckdb', name: 'Warehouse', database_path: warehousePath, schema: 'main' },
-    { id: 'source', name: options.name, ...options.connection, type: options.type },
-  ];
+  const connections = [{ id: 'warehouse', type: 'duckdb', name: 'Warehouse', database_path: warehousePath, schema: 'main' }];
   const kit = multiStudio(connections);
+  let client = null;
   const reachable = { ok: false, reason: '' };
   const skip = () => {
-    if (!kit.available('duckdb') || !kit.available(options.type)) return 'set INLET_DUCKDB_NODE_API and INLET_NODE_MODULES (see core/tests/support/studio.js)';
-    if (!options.connection.host) return `set the ${options.name} host`;
+    if (!kit.available('duckdb')) return 'set INLET_DUCKDB_NODE_API (see core/tests/support/studio.js)';
+    if (!options.login.host) return `set the ${options.name} host`;
     return false;
   };
   const why = skip();
   const exec = async (sql) => {
-    const res = await kit.run(options.type, options.connection, sql);
-    if (!res.success) throw new Error(`${res.error}\n${sql}`);
-    return res.data;
+    if (!client) client = await options.connection.open(options.login);
+    try {
+      return await client.query(sql);
+    } catch (error) {
+      throw new Error(`${error.message}\n${sql}`);
+    }
   };
   const warehouse = async (sql) => {
     const res = await kit.run('duckdb', connections[0], sql);
@@ -80,12 +81,12 @@ const runLiveSourceSuite = (options) => {
 
   test(`${options.name}: check and discover`, { skip: why }, async (t) => {
     if (live()) return t.skip(live());
-    const ok = await coreApi.invoke('inlet:check', 'source', sourceType, { connection_id: 'source' });
+    const ok = await coreApi.invoke('inlet:check', 'source', sourceType, options.login);
     assert.equal(ok.status, 'SUCCEEDED', ok.message);
-    const wrong = await coreApi.invoke('inlet:check', 'source', sourceType, { connection_id: 'warehouse' });
+    const wrong = await coreApi.invoke('inlet:check', 'source', sourceType, { ...options.login, password: 'not-the-password' });
     assert.equal(wrong.status, 'FAILED');
-    assert.match(wrong.message, /is a duckdb connection/);
-    const catalog = await coreApi.invoke('inlet:discover', sourceType, { connection_id: 'source', schemas: [options.schema] });
+    t.diagnostic(`a wrong password: ${wrong.message.split('\n')[0]}`);
+    const catalog = await coreApi.invoke('inlet:discover', sourceType, { ...options.login, schemas: [options.schema] });
     const names = catalog.streams.map((s) => `${s.namespace}.${s.name}`).sort();
     assert.deepEqual(names, [`${options.schema}.customers`, `${options.schema}.orders`, `${options.schema}.paid_orders`]);
     const customers = catalog.streams.find((s) => s.name === 'customers');
@@ -106,7 +107,7 @@ const runLiveSourceSuite = (options) => {
     const stream = (name) => options.catalog.streams.find((s) => s.name === name);
     saved = await coreApi.invoke('inlet:save', {
       name: `${options.name} to warehouse`,
-      source: { type: sourceType, config: { connection_id: 'source', schemas: [options.schema], page_size: 1000 } },
+      source: { type: sourceType, config: { ...options.login, schemas: [options.schema], page_size: 1000 } },
       destination: { type: 'studio-connection', config: { connection_id: 'warehouse', schema: 'raw' } },
       catalog: {
         streams: [
@@ -160,6 +161,7 @@ const runLiveSourceSuite = (options) => {
     if (live()) return t.skip(live());
     for (const sql of options.teardown(options.schema)) await exec(sql).catch(() => {}); // eslint-disable-line no-await-in-loop
     coreApi.dispose();
+    if (client) await client.close().catch(() => {});
     if (kit.dispose) kit.dispose();
   });
 };

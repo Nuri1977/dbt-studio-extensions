@@ -1,29 +1,31 @@
 // Live test against a real PostgreSQL server, through the Inlet core, into a
 // DuckDB warehouse. Not part of `npm test`: run `npm run test:live` at the
 // repository root. Skipped unless INLET_POSTGRES_HOST is set and the server
-// answers. Needs INLET_NODE_MODULES and INLET_DUCKDB_NODE_API (see
+// answers. Needs INLET_DUCKDB_NODE_API (see
 // ../../core/tests/support/studio.js).
 //
 //   INLET_POSTGRES_HOST=localhost INLET_POSTGRES_PORT=5432 INLET_POSTGRES_USER=postgres \
 //   INLET_POSTGRES_PASSWORD=... INLET_POSTGRES_DATABASE=postgres node --test tests/live.js
 const { runLiveSourceSuite } = require('../../core/tests/support/liveSqlSource');
 const connector = require('../main');
+const { connection } = require('../lib/postgresSource');
 
 const e = process.env;
 runLiveSourceSuite({
   name: 'PostgreSQL',
   type: 'postgres',
   connector,
+  connection,
   schema: 'inlet_live',
   bigId: '9007199254740993',
-  connection: {
+  login: {
     host: e.INLET_POSTGRES_HOST,
     port: Number(e.INLET_POSTGRES_PORT || 5432),
     username: e.INLET_POSTGRES_USER || 'postgres',
     password: e.INLET_POSTGRES_PASSWORD || '',
     database: e.INLET_POSTGRES_DATABASE || 'postgres',
-    schema: 'public',
   },
+
   setup: (s) => [
     `DROP SCHEMA IF EXISTS ${s} CASCADE`,
     `CREATE SCHEMA ${s}`,

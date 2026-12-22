@@ -3,7 +3,7 @@
   "publisher": "dbt-studio",
   "displayName": "Rosetta Inlet",
   "description": "Data ingestion for dbt Studio: Inlet connections move data from a source connector into one of your Studio connections, full refresh or incremental, on demand or on a schedule. Source connectors are separate extensions that plug into Inlet, written in code or as a config file that the core's connector engine runs.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "engines": {
     "rosettaStudio": ">=2.0.0"
   },
