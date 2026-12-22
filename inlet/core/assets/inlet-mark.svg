@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Rosetta Inlet</title>
+  <defs>
+    <linearGradient id="inlet-ring" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FF9A3C"/>
+      <stop offset="1" stop-color="#E5481F"/>
+    </linearGradient>
+  </defs>
+  <path d="M21.45 19.79 A19 19 0 1 1 21.45 44.21" fill="none" stroke="url(#inlet-ring)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M6 19.5L13.5 25.5M6 44.5L13.5 38.5" fill="none" stroke="#3E73C4" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M4 32H22.5" fill="none" stroke="#1E3A6B" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="36" cy="32" r="6.5" fill="#1E3A6B"/>
+</svg>

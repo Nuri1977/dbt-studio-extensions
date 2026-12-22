@@ -1,0 +1,143 @@
+<img src="core/assets/inlet-mark.svg" alt="Rosetta Inlet" width="72">
+
+# Rosetta Inlet
+
+Data ingestion for Rosetta DBT Studio. An **Inlet connection** reads data from a **source** (a database file, an API, a SaaS app) and writes it as tables into one of your **Studio connections**, where dbt picks it up. Each connection syncs the streams you pick, full refresh or incremental, when you press **Sync now** or on a schedule.
+
+This folder is the registry's section for Inlet, next to the database extensions in [`extensions/`](../extensions). Its `category` in `registry.json` is `inlet`.
+
+| Extension | Id | Folder | What it is |
+|---|---|---|---|
+| [Rosetta Inlet](core) | `dbt-studio.inlet` | `inlet/core` | The core: the protocol, the connector kit, the sync engine, the Studio connection destination and the Inlet screen |
+| [Inlet source: DuckDB](source-duckdb) | `dbt-studio.inlet-source-duckdb` | `inlet/source-duckdb` | Reads the tables and views of a DuckDB file |
+| [Inlet source: PostgreSQL](source-postgres) | `dbt-studio.inlet-source-postgres` | `inlet/source-postgres` | Reads a PostgreSQL database through a saved Studio connection |
+| [Inlet source: MySQL](source-mysql) | `dbt-studio.inlet-source-mysql` | `inlet/source-mysql` | Reads a MySQL or MariaDB server through a saved Studio connection |
+| [Inlet source: SQL Server](source-sqlserver) | `dbt-studio.inlet-source-sqlserver` | `inlet/source-sqlserver` | Reads SQL Server, Azure SQL Database or Managed Instance through a saved SQL Server connection |
+| [Inlet source: Oracle](source-oracle) | `dbt-studio.inlet-source-oracle` | `inlet/source-oracle` | Reads an Oracle database through a saved Studio connection |
+| [Inlet source: MongoDB](source-mongodb) | `dbt-studio.inlet-source-mongodb` | `inlet/source-mongodb` | Reads MongoDB collections through a saved MongoDB connection |
+| [Inlet source: SFTP files](source-sftp) | `dbt-studio.inlet-source-sftp` | `inlet/source-sftp` | Reads CSV and JSON files from a folder on an SFTP server |
+| [Inlet source: Amazon S3](source-s3) | `dbt-studio.inlet-source-s3` | `inlet/source-s3` | Reads CSV and JSON files from an S3 bucket or an S3-compatible store |
+| [Inlet source: Stripe](source-stripe) | `dbt-studio.inlet-source-stripe` | `inlet/source-stripe` | Reads customers, charges, payments, invoices, subscriptions and more from Stripe (a config file) |
+| [Inlet source: Salesforce](source-salesforce) | `dbt-studio.inlet-source-salesforce` | `inlet/source-salesforce` | Reads standard and custom objects of a Salesforce org |
+| [Inlet source: Google Ads](source-google-ads) | `dbt-studio.inlet-source-google-ads` | `inlet/source-google-ads` | Reads Google Ads accounts, campaigns, ads, keywords and daily performance, and GAQL queries |
+| [Inlet source: Facebook Ads](source-facebook-ads) | `dbt-studio.inlet-source-facebook-ads` | `inlet/source-facebook-ads` | Reads Meta ad accounts, campaigns, ad sets, ads, creatives and daily insights |
+| [Inlet source: Google Analytics 4](source-google-analytics) | `dbt-studio.inlet-source-google-analytics` | `inlet/source-google-analytics` | Reads daily reports of Google Analytics 4 properties |
+| [Inlet source: HubSpot](source-hubspot) | `dbt-studio.inlet-source-hubspot` | `inlet/source-hubspot` | Reads CRM records, engagements, custom objects, owners and pipelines of a HubSpot account |
+| [Inlet source: Google Sheets](source-google-sheets) | `dbt-studio.inlet-source-google-sheets` | `inlet/source-google-sheets` | Reads the tabs of a Google spreadsheet, one table per tab |
+| [Inlet source: Shopify](source-shopify) | `dbt-studio.inlet-source-shopify` | `inlet/source-shopify` | Reads orders, line items, products, variants, customers, collections and locations of a Shopify store |
+| [Inlet source: Zendesk Support](source-zendesk) | `dbt-studio.inlet-source-zendesk` | `inlet/source-zendesk` | Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings (a config file) |
+| [Inlet source: Jira](source-jira) | `dbt-studio.inlet-source-jira` | `inlet/source-jira` | Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site |
+
+Each source is its own extension, so a user installs only the connectors they need, and a connector can be released on its own.
+
+## How it works
+
+Inlet has three parts: a source/destination protocol, connectors that speak it, and a sync engine between them. All of it is written from scratch in JavaScript for dbt Studio's extension system.
+
+```
+ source connector                Inlet core                       destination
+ (an extension)                  (dbt-studio.inlet)               (a Studio connection)
+
+ spec()      ──────────────▶  the form in the Inlet screen
+ check(config)  ───────────▶  Test source
+ discover(config) ─────────▶  the streams table (catalog)
+ read(config, catalog, state) ─▶ RECORD / STATE / LOG / TRACE ─▶  write(): stage table,
+                                  runner saves the STATE           commit, then STATE back
+                                  the destination hands back
+```
+
+- **Spec.** A connector describes its settings as JSON Schema. The Inlet screen draws the form from it, fills in defaults and checks the values. Fields marked `secret: true` go to Studio's keystore, never into a file.
+- **Check.** Tests the settings ("Test source" in the screen).
+- **Discover.** Lists the streams (tables) with their columns as JSON Schema, the sync modes they support, their primary key and a suggested cursor.
+- **Configured catalog.** What the user picked: which streams, and for each one a **sync mode** (full refresh or incremental, with a cursor column) and a **destination sync mode** (overwrite, append, or append with dedup on a primary key).
+- **Read.** The source yields messages: `RECORD` (one row), `STATE` (a checkpoint: the cursor value up to which everything was read), `LOG`, and `TRACE` (stream started, running, complete or incomplete; errors with whether the user can fix them).
+- **Write.** The destination puts records into a stage table and moves them into the final table at each checkpoint. Only then does it pass the `STATE` back, and only then does Inlet save it. If a sync stops halfway, the next one starts from the last committed checkpoint, so no row is lost; with dedup, no row is doubled either. Overwrite replaces the table only when the stream completes, so a failed sync leaves the old table in place.
+- **State.** Saved per stream. A full refresh stream keeps none. **Reset cursors** on a connection's page clears it, so the next sync reads everything again.
+
+The destination built into the core writes through Studio's own connection layer, so every database Studio or a database extension connects to is a possible target. DuckDB is tested end to end; PostgreSQL, Snowflake, MySQL, SQL Server and BigQuery follow their documented SQL and are not tested yet.
+
+## Writing a source connector
+
+### As a config
+
+Most web API sources need no code: a `connector.json` says the form, the sign-in, and for each stream the request, where the records are, the columns, the paging and how to read only what changed, and the core's connector engine runs it. The Zendesk Support and Stripe sources are built this way. [core/CONNECTORS.md](core/CONNECTORS.md) describes the format; `npm run new:inlet-source -- acme-crm "Acme CRM"` at the repository root starts a new one with its manifest, the `main.js` that registers the config, a test and its registry entry.
+
+### In code
+
+A connector is an extension with a main half only. Its `package.json` lists the core as a dependency:
+
+```json
+{
+  "name": "inlet-source-example",
+  "publisher": "you",
+  "displayName": "Inlet source: Example",
+  "version": "0.1.0",
+  "engines": { "rosettaStudio": ">=2.0.0" },
+  "main": "main.js",
+  "extensionDependencies": ["dbt-studio.inlet"]
+}
+```
+
+Its `main.js` gets the core's exports, builds a source from the connector kit and registers it. Pushing the registration onto `api.subscriptions` removes the connector when the extension is switched off.
+
+```js
+exports.activate = (api) => {
+  const inlet = api.extensions.getExports('dbt-studio.inlet');
+  const { Source, Stream } = inlet.kit;
+
+  class Users extends Stream {
+    constructor(config) {
+      super({
+        name: 'users',
+        primaryKey: 'id',
+        cursorField: ['updated_at'],     // offered as the cursor; the user can pick another field
+        recordsSortedByCursor: true,     // so Inlet may checkpoint in the middle of the stream
+        jsonSchema: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, updated_at: { type: 'string', format: 'date-time' } } },
+      });
+      this.config = config;
+    }
+
+    async *readRecords({ syncMode, cursorField, streamState }) {
+      const since = syncMode === 'incremental' && streamState ? streamState.updated_at : null;
+      for await (const page of fetchUsers(this.config, since)) yield* page;   // plain objects
+    }
+  }
+
+  class ExampleSource extends Source {
+    constructor() {
+      super({ type: 'source-example', displayName: 'Example', description: 'Reads users from Example.' });
+    }
+    spec() {
+      return { connectionSpecification: { type: 'object', required: ['token'], properties: { token: { type: 'string', title: 'API token', secret: true } } } };
+    }
+    async checkConnection(config) {
+      return (await ping(config)) ? [true] : [false, 'The token was refused'];
+    }
+    async streams(config) {
+      return [new Users(config)];
+    }
+  }
+
+  api.subscriptions.push(inlet.registerSource(new ExampleSource()));
+};
+```
+
+The kit does the rest: discover, the read loop, state checkpoints every `stateCheckpointInterval` records, stream status and error reporting. A stream can also split its work with `streamSlices()` (date ranges, partitions), and override `getUpdatedState()` when its state is more than the largest cursor value.
+
+For a database that Studio already connects to, `inlet.kit.createStudioSqlSource({ type, displayName, connectionTypes, quote, typeInfo, discover })` gives the whole source: the form asks for a saved Studio connection of those types, and the connector only says how to list tables and keys and how each column type is read. The PostgreSQL, MySQL, SQL Server and Oracle sources are built this way, in under a hundred lines each.
+
+For a source that reads a SaaS app's web API, `inlet.kit.http` has what such connectors share: `request()` (JSON in and out, retries on 429 and 5xx with the server's Retry-After, errors marked as settings problems or passing ones), `refreshTokenAuth()` (an OAuth 2.0 refresh token, kept until it runs out), `serviceAccountAuth()` (a Google service account key, its token request signed with Node's crypto), and day windows for incremental reports that read the last days again (`dayWindows()`, `reportStartDay()`). The Stripe, Salesforce, Google Ads, Facebook Ads and Google Analytics 4 sources are built on it. For tests, `INLET_HTTP_REDIRECT` sends an API's origin to a local server; [`core/tests/support/recordedApiSource.js`](core/tests/support/recordedApiSource.js) runs a connector end to end against recorded responses.
+
+For a source that reads folders of files, `inlet.kit.files` does the reading: give `files.fileStreams(provider, config.streams)` a provider with `list()` (each file's `path`, `relative` path, `size` and `modified` time) and `open(path)` (a readable stream), and it returns one stream per file group, with CSV, TSV, JSON lines and JSON parsing, gzip, type sampling, the `_file_*` columns and incremental reads by modified time. `files.groupsSpec()` gives the form fields for the groups. The SFTP and Amazon S3 sources are a provider each on top of it.
+
+A source whose columns come from a sample (files, documents) can define `useSchema(jsonSchema)` on its streams: before a stream is read, the core passes it the schema saved in the connection's catalog, which the destination's tables were made from, so values are read to match it.
+
+For SQL databases, `inlet.kit.SqlTableStream` reads a table in stable pages (full refresh) or past a cursor up to a snapshot of its maximum (incremental), and only checkpoints cursor values whose rows have all been read. The DuckDB source is built on it; a connector gives it a small dialect (quoting, literals, how to select and parse a column). `inlet.studio.query(connectionId, sql)` runs SQL on a Studio connection, and `inlet.studio.queryWith(connection, sql)` through any Studio connection type, so a source for a database Studio already connects to bundles no driver.
+
+A source that does not want the kit can give a plain object with `type`, `spec()`, `check(config)`, `discover(config)` and an async generator `read(config, catalog, state)` that yields protocol messages (`inlet.protocol.message` builds them). A destination is registered the same way with `inlet.registerDestination({ type, spec, check, write })`, where `write(config, catalog, messages)` is an async generator that yields each `STATE` once what came before it is stored.
+
+Tests: `node --test` in the connector's folder. The core's [`tests/support/studio.js`](core/tests/support/studio.js) has a stand-in for the extension API and, with `@duckdb/node-api`, a real DuckDB behind Studio's connection layer, so a connector can be tested end to end without the app (see [`source-duckdb/tests/e2e.test.js`](source-duckdb/tests/e2e.test.js)).
+
+## Where the code comes from
+
+Everything in `inlet/` was written for this repository: the protocol (`core/lib/protocol.js`), the connector kit (`core/lib/kit.js`, `core/lib/sql.js`), the connector engine and its config format and expression language (`core/lib/declarative.js`, `core/lib/expr.js`), the destination (`core/lib/destination.js`), the sync engine, storage, scheduler and screen, and the DuckDB source. No third-party code is copied, and the extensions depend on nothing but dbt Studio's extension API.

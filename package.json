@@ -7,6 +7,7 @@
   "scripts": {
     "validate": "node scripts/validate-registry.mjs",
     "pack": "node scripts/pack.mjs",
+    "new:inlet-source": "node scripts/new-inlet-source.mjs",
     "test": "node scripts/test-all.mjs",
     "test:live": "node scripts/test-live.mjs",
     "test:live:local": "node scripts/test-live.mjs --env scripts/live/local.env"

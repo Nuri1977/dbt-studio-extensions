@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NAME = /^[a-z0-9-]+$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const TIERS = ['official', 'community'];
-const CATEGORIES = ['connection', 'screen', 'agent', 'file-view', 'tool', 'other'];
+const CATEGORIES = ['connection', 'inlet', 'screen', 'agent', 'file-view', 'tool', 'other'];
 const REQUIRED = ['id', 'name', 'displayName', 'description', 'version', 'tier', 'category', 'path', 'download', 'studio'];
 
 const problems = [];
@@ -61,13 +61,25 @@ for (const entry of entries) {
   }
 }
 
-const extensionsDir = path.join(root, 'extensions');
-if (fs.existsSync(extensionsDir)) {
-  for (const folder of fs.readdirSync(extensionsDir)) {
-    const relative = path.normalize(path.join('extensions', folder));
-    if (fs.statSync(path.join(root, relative)).isDirectory() && !listedPaths.has(relative)) {
+// Every extension folder is listed: extensions/<name> and inlet/<name>.
+for (const parent of ['extensions', 'inlet']) {
+  const dir = path.join(root, parent);
+  if (!fs.existsSync(dir)) continue;
+  for (const folder of fs.readdirSync(dir)) {
+    const relative = path.normalize(path.join(parent, folder));
+    if (fs.statSync(path.join(root, relative)).isDirectory() && fs.existsSync(path.join(root, relative, 'package.json')) && !listedPaths.has(relative)) {
       problem(relative, 'not listed in registry.json');
     }
+  }
+}
+// An Inlet connector extension needs the Inlet core.
+for (const entry of entries) {
+  if (entry.category !== 'inlet' || !entry.path) continue;
+  const manifestPath = path.join(root, entry.path, 'package.json');
+  if (!fs.existsSync(manifestPath)) continue;
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (`${manifest.publisher}.${manifest.name}` !== 'dbt-studio.inlet' && !(manifest.extensionDependencies || []).includes('dbt-studio.inlet')) {
+    problem(`registry entry ${entry.id}`, 'an Inlet connector must list dbt-studio.inlet in extensionDependencies');
   }
 }
 
