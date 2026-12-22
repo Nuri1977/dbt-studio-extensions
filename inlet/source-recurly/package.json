@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-recurly",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Recurly",
+  "description": "A Recurly source for Rosetta Inlet: reads accounts, subscriptions, invoices, line items, transactions, plans, add-ons, coupons and credit payments of your Recurly site, all incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

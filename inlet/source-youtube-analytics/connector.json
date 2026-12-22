@@ -1,0 +1,737 @@
+{
+  "inlet": 1,
+  "type": "source-youtube-analytics",
+  "displayName": "YouTube Analytics",
+  "description": "Reads the channel, its videos and daily channel, video, country, traffic source, playback location, device and audience reports of a YouTube channel.",
+  "icon": {
+    "badge": "YT",
+    "color": "#ff0000"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-youtube-analytics",
+  "spec": {
+    "type": "object",
+    "title": "YouTube Analytics",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of an OAuth client (type Web application or Desktop app) in a Google Cloud project with the YouTube Analytics API and the YouTube Data API v3 turned on (console.cloud.google.com → APIs & Services → Credentials).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The same OAuth client's secret. Kept in Studio's keystore.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "A refresh token from the channel's owner (or a manager of a brand account, who picks the channel when signing in), granted the scopes yt-analytics.readonly and youtube.readonly. A service account cannot be used: it cannot own or manage a YouTube channel. Kept in Studio's keystore.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Reports from this day (YYYY-MM-DD). Empty for the last 90 days. Reports that are read one day at a time (videos, countries, audience) send one request a day.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days of reports again, because YouTube keeps settling the numbers of the last few days.",
+        "default": 3,
+        "minimum": 0,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "start": "{{ config.start_date or (now | minus_days(90) | date) }}"
+  },
+  "requester": {
+    "base": "https://youtubeanalytics.googleapis.com/v2",
+    "auth": {
+      "type": "oauth_refresh",
+      "tokenUrl": "https://oauth2.googleapis.com/token",
+      "clientId": "{{ config.client_id | trim }}",
+      "clientSecret": "{{ config.client_secret | trim }}",
+      "refreshToken": "{{ config.refresh_token | trim }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ if(response.error | type == 'text', response.error + if(response.error_description, ': ' + response.error_description, ''), null) }}"
+    ],
+    "retry": {
+      "when": "{{ status == 403 and (response.error.errors[0].reason in ['rateLimitExceeded', 'userRateLimitExceeded']) }}",
+      "max": 5
+    }
+  },
+  "check": {
+    "request": {
+      "url": "https://youtube.googleapis.com/youtube/v3/channels",
+      "query": {
+        "part": "snippet,statistics",
+        "mine": "true"
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Google refused the sign-in: {{ error ?? 'unauthorized' }}."
+      },
+      {
+        "status": 403,
+        "message": "Google refused access: {{ error ?? 'forbidden' }}. Turn on the YouTube Data API v3 and the YouTube Analytics API in the Google Cloud project, and grant the scopes youtube.readonly and yt-analytics.readonly."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ not response.items }}",
+        "message": "The Google account that granted the refresh token has no YouTube channel. Sign in as the channel owner (for a brand account, pick the channel when signing in)."
+      }
+    ],
+    "success": "Signed in to YouTube for the channel {{ response.items[0].snippet.title }} ({{ response.items[0].statistics.videoCount ?? 0 }} videos)."
+  },
+  "streams": [
+    {
+      "name": "channels",
+      "request": {
+        "url": "https://youtube.googleapis.com/youtube/v3/channels",
+        "query": {
+          "part": "snippet,contentDetails,statistics",
+          "mine": "true",
+          "maxResults": 50,
+          "pageToken": "{{ page.token }}"
+        }
+      },
+      "records": "items",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.nextPageToken }}"
+      },
+      "primaryKey": "id",
+      "columns": {
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "snippet.title"
+        },
+        "description": {
+          "type": "string",
+          "from": "snippet.description"
+        },
+        "custom_url": {
+          "type": "string",
+          "from": "snippet.customUrl"
+        },
+        "country": {
+          "type": "string",
+          "from": "snippet.country"
+        },
+        "published_at": {
+          "type": "timestamp",
+          "from": "snippet.publishedAt"
+        },
+        "uploads_playlist_id": {
+          "type": "string",
+          "from": "contentDetails.relatedPlaylists.uploads"
+        },
+        "view_count": {
+          "type": "integer",
+          "value": "{{ record.statistics.viewCount | int }}"
+        },
+        "subscriber_count": {
+          "type": "integer",
+          "value": "{{ record.statistics.subscriberCount | int }}"
+        },
+        "hidden_subscriber_count": {
+          "type": "boolean",
+          "from": "statistics.hiddenSubscriberCount"
+        },
+        "video_count": {
+          "type": "integer",
+          "value": "{{ record.statistics.videoCount | int }}"
+        },
+        "thumbnail_url": {
+          "type": "string",
+          "from": "snippet.thumbnails.default.url"
+        }
+      }
+    },
+    {
+      "name": "videos",
+      "read": "readVideos",
+      "slices": {
+        "type": "parent",
+        "stream": "channels"
+      },
+      "primaryKey": "id",
+      "columns": {
+        "id": "string",
+        "channel_id": {
+          "type": "string",
+          "from": "snippet.channelId"
+        },
+        "title": {
+          "type": "string",
+          "from": "snippet.title"
+        },
+        "description": {
+          "type": "string",
+          "from": "snippet.description"
+        },
+        "published_at": {
+          "type": "timestamp",
+          "from": "snippet.publishedAt"
+        },
+        "tags": {
+          "type": "json",
+          "from": "snippet.tags"
+        },
+        "category_id": {
+          "type": "string",
+          "from": "snippet.categoryId"
+        },
+        "default_language": {
+          "type": "string",
+          "from": "snippet.defaultLanguage"
+        },
+        "default_audio_language": {
+          "type": "string",
+          "from": "snippet.defaultAudioLanguage"
+        },
+        "live_broadcast_content": {
+          "type": "string",
+          "from": "snippet.liveBroadcastContent"
+        },
+        "duration": {
+          "type": "string",
+          "from": "contentDetails.duration"
+        },
+        "duration_seconds": {
+          "type": "number",
+          "value": "{{ durationSeconds(record.contentDetails.duration) }}"
+        },
+        "definition": {
+          "type": "string",
+          "from": "contentDetails.definition"
+        },
+        "caption": {
+          "type": "boolean",
+          "value": "{{ record.contentDetails.caption == 'true' }}"
+        },
+        "licensed_content": {
+          "type": "boolean",
+          "from": "contentDetails.licensedContent"
+        },
+        "privacy_status": {
+          "type": "string",
+          "from": "status.privacyStatus"
+        },
+        "upload_status": {
+          "type": "string",
+          "from": "status.uploadStatus"
+        },
+        "publish_at": {
+          "type": "timestamp",
+          "from": "status.publishAt"
+        },
+        "license": {
+          "type": "string",
+          "from": "status.license"
+        },
+        "embeddable": {
+          "type": "boolean",
+          "from": "status.embeddable"
+        },
+        "made_for_kids": {
+          "type": "boolean",
+          "from": "status.madeForKids"
+        },
+        "view_count": {
+          "type": "integer",
+          "value": "{{ record.statistics.viewCount | int }}"
+        },
+        "like_count": {
+          "type": "integer",
+          "value": "{{ record.statistics.likeCount | int }}"
+        },
+        "comment_count": {
+          "type": "integer",
+          "value": "{{ record.statistics.commentCount | int }}"
+        },
+        "thumbnail_url": {
+          "type": "string",
+          "from": "snippet.thumbnails.default.url"
+        }
+      }
+    },
+    {
+      "name": "channel_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ max(slice.start | date, slice.end | minus_days(1) | date) }}",
+          "dimensions": "day",
+          "metrics": "views,engagedViews,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,dislikes,comments,shares,videosAddedToPlaylists,videosRemovedFromPlaylists",
+          "sort": "day",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "primaryKey": "date",
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "from": "day"
+        },
+        "views": "integer",
+        "engaged_views": {
+          "type": "integer",
+          "from": "engagedViews"
+        },
+        "estimated_minutes_watched": {
+          "type": "integer",
+          "from": "estimatedMinutesWatched"
+        },
+        "average_view_duration": {
+          "type": "integer",
+          "from": "averageViewDuration"
+        },
+        "average_view_percentage": {
+          "type": "number",
+          "from": "averageViewPercentage"
+        },
+        "subscribers_gained": {
+          "type": "integer",
+          "from": "subscribersGained"
+        },
+        "subscribers_lost": {
+          "type": "integer",
+          "from": "subscribersLost"
+        },
+        "likes": "integer",
+        "dislikes": "integer",
+        "comments": "integer",
+        "shares": "integer",
+        "videos_added_to_playlists": {
+          "type": "integer",
+          "from": "videosAddedToPlaylists"
+        },
+        "videos_removed_from_playlists": {
+          "type": "integer",
+          "from": "videosRemovedFromPlaylists"
+        }
+      }
+    },
+    {
+      "name": "video_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ slice.start | date }}",
+          "dimensions": "video",
+          "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,dislikes,comments,shares,subscribersGained,subscribersLost",
+          "sort": "-views",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "1d"
+      },
+      "primaryKey": [
+        "date",
+        "video_id"
+      ],
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ slice.start | date }}"
+        },
+        "video_id": {
+          "type": "string",
+          "from": "video"
+        },
+        "views": "integer",
+        "estimated_minutes_watched": {
+          "type": "integer",
+          "from": "estimatedMinutesWatched"
+        },
+        "average_view_duration": {
+          "type": "integer",
+          "from": "averageViewDuration"
+        },
+        "average_view_percentage": {
+          "type": "number",
+          "from": "averageViewPercentage"
+        },
+        "likes": "integer",
+        "dislikes": "integer",
+        "comments": "integer",
+        "shares": "integer",
+        "subscribers_gained": {
+          "type": "integer",
+          "from": "subscribersGained"
+        },
+        "subscribers_lost": {
+          "type": "integer",
+          "from": "subscribersLost"
+        }
+      }
+    },
+    {
+      "name": "country_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ slice.start | date }}",
+          "dimensions": "country",
+          "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares",
+          "sort": "-views",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "1d"
+      },
+      "primaryKey": [
+        "date",
+        "country"
+      ],
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ slice.start | date }}"
+        },
+        "country": "string",
+        "views": "integer",
+        "estimated_minutes_watched": {
+          "type": "integer",
+          "from": "estimatedMinutesWatched"
+        },
+        "average_view_duration": {
+          "type": "integer",
+          "from": "averageViewDuration"
+        },
+        "average_view_percentage": {
+          "type": "number",
+          "from": "averageViewPercentage"
+        },
+        "subscribers_gained": {
+          "type": "integer",
+          "from": "subscribersGained"
+        },
+        "subscribers_lost": {
+          "type": "integer",
+          "from": "subscribersLost"
+        },
+        "likes": "integer",
+        "comments": "integer",
+        "shares": "integer"
+      }
+    },
+    {
+      "name": "traffic_source_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ max(slice.start | date, slice.end | minus_days(1) | date) }}",
+          "dimensions": "day,insightTrafficSourceType",
+          "metrics": "views,engagedViews,estimatedMinutesWatched",
+          "sort": "day",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "primaryKey": [
+        "date",
+        "traffic_source_type"
+      ],
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "from": "day"
+        },
+        "traffic_source_type": {
+          "type": "string",
+          "from": "insightTrafficSourceType"
+        },
+        "views": "integer",
+        "engaged_views": {
+          "type": "integer",
+          "from": "engagedViews"
+        },
+        "estimated_minutes_watched": {
+          "type": "integer",
+          "from": "estimatedMinutesWatched"
+        }
+      }
+    },
+    {
+      "name": "playback_location_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ max(slice.start | date, slice.end | minus_days(1) | date) }}",
+          "dimensions": "day,insightPlaybackLocationType",
+          "metrics": "views,engagedViews,estimatedMinutesWatched",
+          "sort": "day",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "primaryKey": [
+        "date",
+        "playback_location_type"
+      ],
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "from": "day"
+        },
+        "playback_location_type": {
+          "type": "string",
+          "from": "insightPlaybackLocationType"
+        },
+        "views": "integer",
+        "engaged_views": {
+          "type": "integer",
+          "from": "engagedViews"
+        },
+        "estimated_minutes_watched": {
+          "type": "integer",
+          "from": "estimatedMinutesWatched"
+        }
+      }
+    },
+    {
+      "name": "device_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ max(slice.start | date, slice.end | minus_days(1) | date) }}",
+          "dimensions": "day,deviceType,operatingSystem",
+          "metrics": "views,engagedViews,estimatedMinutesWatched",
+          "sort": "day",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "primaryKey": [
+        "date",
+        "device_type",
+        "operating_system"
+      ],
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "from": "day"
+        },
+        "device_type": {
+          "type": "string",
+          "from": "deviceType"
+        },
+        "operating_system": {
+          "type": "string",
+          "from": "operatingSystem"
+        },
+        "views": "integer",
+        "engaged_views": {
+          "type": "integer",
+          "from": "engagedViews"
+        },
+        "estimated_minutes_watched": {
+          "type": "integer",
+          "from": "estimatedMinutesWatched"
+        }
+      }
+    },
+    {
+      "name": "demographics_daily",
+      "request": {
+        "path": "/reports",
+        "query": {
+          "ids": "channel==MINE",
+          "startDate": "{{ slice.start | date }}",
+          "endDate": "{{ slice.start | date }}",
+          "dimensions": "ageGroup,gender",
+          "metrics": "viewerPercentage",
+          "sort": "ageGroup,gender",
+          "maxResults": 200,
+          "startIndex": "{{ page.offset + 1 }}"
+        }
+      },
+      "records": {
+        "hook": "reportRows"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 200
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "1d"
+      },
+      "primaryKey": [
+        "date",
+        "age_group",
+        "gender"
+      ],
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.start }}",
+        "floor": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ slice.start | date }}"
+        },
+        "age_group": {
+          "type": "string",
+          "from": "ageGroup"
+        },
+        "gender": "string",
+        "viewer_percentage": {
+          "type": "number",
+          "from": "viewerPercentage"
+        }
+      }
+    }
+  ]
+}

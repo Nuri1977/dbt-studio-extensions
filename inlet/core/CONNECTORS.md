@@ -1,6 +1,6 @@
 # Writing an Inlet source as a config
 
-Most web APIs are read the same way: sign in, send a request, find the list of records in the answer, ask for the next page, and next time ask only for what changed. The Inlet core has a **connector engine** that does all of that from a config file, so a source for such an API is one `connector.json` and no code. The Zendesk Support, Stripe, GitHub, Airtable, Freshdesk, Pipedrive, Mailchimp, Klaviyo, Asana, Trello, ClickUp, Typeform, Twilio, SendGrid, PayPal, Square, GitLab and Confluence sources are built this way. Notion and Intercom use a template hook to build a search body; QuickBooks Online and Xero an auth hook that keeps a refresh token that the provider replaces; Slack, monday.com and Linear a template hook that turns an error inside an HTTP 200 answer into an error; Zoom a read hook for recordings, which Zoom lists one user and one month at a time; Amplitude a read hook that unzips its event export, Mixpanel a records hook for newline-delimited JSON, TikTok Ads read hooks for errors inside HTTP 200 answers, Zoho CRM a sign-in hook, LinkedIn Ads template functions for its date syntax, and WooCommerce a sign-in hook that puts the key in the address.
+Most web APIs are read the same way: sign in, send a request, find the list of records in the answer, ask for the next page, and next time ask only for what changed. The Inlet core has a **connector engine** that does all of that from a config file, so a source for such an API is one `connector.json` and no code. The Zendesk Support, Stripe, GitHub, Airtable, Freshdesk, Pipedrive, Mailchimp, Klaviyo, Asana, Trello, ClickUp, Typeform, Twilio, SendGrid, PayPal, Square, GitLab, Confluence, Chargebee, Recurly and Front sources are built this way. Notion and Intercom use a template hook to build a search body; QuickBooks Online and Xero an auth hook that keeps a refresh token that the provider replaces; Slack, monday.com and Linear a template hook that turns an error inside an HTTP 200 answer into an error; Zoom a read hook for recordings, which Zoom lists one user and one month at a time; Amplitude a read hook that unzips its event export, Mixpanel a records hook for newline-delimited JSON, TikTok Ads read hooks for errors inside HTTP 200 answers, Zoho CRM a sign-in hook, LinkedIn Ads template functions for its date syntax, WooCommerce a sign-in hook that puts the key in the address; Microsoft Advertising and Pinterest Ads sign-in hooks that keep a replaced refresh token, with read hooks for asynchronous zipped reports (Microsoft) and analytics in batches of IDs (Pinterest); Snapchat Ads read hooks for stats by day in each ad account's time zone; Google Search Console read hooks for property, search type and day; YouTube Analytics a records hook for header-and-rows answers and a read hook for its video list; Braintree a hook for errors inside HTTP 200 answers; and Gorgias a template function that reads times without a zone as UTC.
 
 The format was designed for Inlet. It is JSON, so it needs no parser beyond Node's own, and it never runs JavaScript: values that depend on the settings or on an answer are small templates in `{{ }}`. When an API does something the format cannot say, a connector adds code in named [hooks](#hooks), and a connector that is mostly code can still use the kit directly (see [../README.md](../README.md#writing-a-source-connector)).
 
@@ -140,6 +140,8 @@ Vars are worked out in order (a var can use the ones before it). Each `assert` w
 
 `error` says where an API puts its error text (a template, or a list tried in order); without it the usual places are tried. Answers 429 and 5xx are retried with the server's Retry-After; `retry.when` adds answers an API uses for rate limits.
 
+Header names are sent as written, and the core sends a lowercase `accept: application/json` of its own, so write a header in lowercase (`"accept"`) to replace one of the core's.
+
 | `auth.type` | Keys | Sends |
 |---|---|---|
 | `bearer` | `token` | `Authorization: Bearer …` |
@@ -222,7 +224,7 @@ All of them take `stop` (a condition on the answer, such as `{{ not response.has
 "slices": { "type": "parent", "stream": "projects", "where": "{{ record.archived == false }}" }
 ```
 
-Each slice is read on its own and the cursor is saved when it ends, so a long first sync can stop and go on. Time windows run from `from` to `to` in steps (one window from the beginning when `from` is missing); a list gives `slice.value`; a parent stream gives each of its records as `slice.parent`.
+Each slice is read on its own and the cursor is saved when it ends, so a long first sync can stop and go on. Time windows run from `from` to `to` in steps (one window from the beginning when `from` is missing); a list gives `slice.value`; a parent stream gives each of its records as `slice.parent`. That record, in `slice.parent` and in a parent slice's `where`, is the parent's row after its `columns`: column names, and times already as ISO text (use `| unix` to compare one with seconds).
 
 ## Hooks
 

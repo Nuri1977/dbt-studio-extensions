@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-braintree",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Braintree",
+  "description": "A Braintree source for Rosetta Inlet: reads transactions, refunds, disputes, customers, subscriptions and merchant accounts of a Braintree gateway through its GraphQL API, transactions, refunds, disputes and customers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

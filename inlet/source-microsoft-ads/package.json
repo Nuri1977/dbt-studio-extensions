@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-microsoft-ads",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Microsoft Advertising",
+  "description": "A Microsoft Advertising source for Rosetta Inlet: reads accounts, campaigns, ad groups, ads, keywords and daily campaign, ad group, ad and keyword performance reports (impressions, clicks, spend, CTR, CPC, conversions, revenue, return on ad spend) of your Microsoft Advertising accounts through the REST API v13, reports incremental by day with a lookback for late conversions.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

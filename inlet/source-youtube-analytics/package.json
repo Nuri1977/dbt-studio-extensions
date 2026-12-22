@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-youtube-analytics",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: YouTube Analytics",
+  "description": "A YouTube Analytics source for Rosetta Inlet: reads your YouTube channel, its videos and daily channel, video, country, traffic source, playback location, device and audience reports, the reports incremental by day.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

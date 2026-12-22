@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-google-search-console",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Google Search Console",
+  "description": "A Google Search Console source for Rosetta Inlet: reads your Search Console properties, their sitemaps and daily search performance (clicks, impressions, CTR, average position) by date, query, page, page and query, country and device, for web, image, video, news and Discover search, reports incremental by day with a lookback because recent days still change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

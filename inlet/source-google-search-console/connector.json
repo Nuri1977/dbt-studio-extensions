@@ -1,0 +1,221 @@
+{
+  "inlet": 1,
+  "type": "source-google-search-console",
+  "displayName": "Google Search Console",
+  "description": "Reads properties, sitemaps and daily search performance by date, query, page, country and device from the Google Search Console API.",
+  "icon": { "badge": "SC", "color": "#4285f4" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-google-search-console",
+  "spec": {
+    "type": "object",
+    "title": "Google Search Console",
+    "required": ["credentials"],
+    "properties": {
+      "credentials": {
+        "title": "Sign in with",
+        "type": "object",
+        "order": 0,
+        "oneOf": [
+          {
+            "title": "Service account key",
+            "required": ["auth_type", "service_account_key"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "service_account", "order": 0 },
+              "service_account_key": {
+                "type": "string",
+                "title": "Service account key (JSON)",
+                "description": "The whole JSON key file of a Google Cloud service account, in a project with the Google Search Console API turned on. Add the service account's email as a user of each property in Search Console (Settings → Users and permissions; Restricted is enough).",
+                "secret": true,
+                "multiline": true,
+                "order": 1
+              }
+            }
+          },
+          {
+            "title": "OAuth refresh token",
+            "required": ["auth_type", "client_id", "client_secret", "refresh_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "oauth", "order": 0 },
+              "client_id": { "type": "string", "title": "OAuth client ID", "description": "An OAuth client of your Google Cloud project (APIs & Services → Credentials).", "order": 1 },
+              "client_secret": { "type": "string", "title": "OAuth client secret", "secret": true, "order": 2 },
+              "refresh_token": {
+                "type": "string",
+                "title": "Refresh token",
+                "description": "From a user with access to the properties authorizing the client with the scope https://www.googleapis.com/auth/webmasters.readonly.",
+                "secret": true,
+                "order": 3
+              }
+            }
+          }
+        ]
+      },
+      "site_urls": {
+        "type": "string",
+        "title": "Properties",
+        "description": "Only these properties, written as Search Console lists them (https://www.example.com/ for a URL-prefix property, sc-domain:example.com for a domain property), separated by commas. Empty for every verified property the account can see.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Search performance from this day (YYYY-MM-DD, Pacific time, as Search Console counts days). Search Console keeps 16 months, so an earlier day (or an empty field) starts 16 months ago.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look back (days)",
+        "description": "On an incremental sync, read this many days again before the last day read: Search Console's numbers for the last few days keep changing until they are final.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 3
+      },
+      "search_types": {
+        "type": "array",
+        "title": "Search types",
+        "description": "Which kinds of search to read; each is a value of the search_type column. Discover and Google News have no average position.",
+        "items": { "type": "string", "enum": ["web", "image", "video", "news", "discover", "googleNews"] },
+        "default": ["web"],
+        "order": 4
+      },
+      "data_state": {
+        "type": "string",
+        "title": "Data",
+        "description": "final reads only finished days (two to three days behind); all also reads the fresh, still changing days, like the Search Console screen does (set Look back to at least 3 then).",
+        "default": "final",
+        "enum": ["final", "all"],
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "site_urls": "{{ config.site_urls | replace(' ', '') | split(',') | compact }}",
+    "floor": "{{ now | minus_days(486) | date }}",
+    "earliest": "{{ max(config.start_date, vars.floor) }}",
+    "search_types": "{{ config.search_types or ['web'] }}"
+  },
+  "requester": {
+    "base": "https://www.googleapis.com/webmasters/v3",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.credentials.auth_type }}",
+      "cases": {
+        "service_account": {
+          "type": "google_service_account",
+          "key": "{{ config.credentials.service_account_key }}",
+          "scopes": ["https://www.googleapis.com/auth/webmasters.readonly"]
+        },
+        "oauth": {
+          "type": "oauth_refresh",
+          "tokenUrl": "https://oauth2.googleapis.com/token",
+          "clientId": "{{ config.credentials.client_id | trim }}",
+          "clientSecret": "{{ config.credentials.client_secret | trim }}",
+          "refreshToken": "{{ config.credentials.refresh_token | trim }}"
+        }
+      }
+    },
+    "error": ["{{ response.error.message }}", "{{ response.error_description }}"],
+    "retry": { "when": "{{ status == 403 and response.error.errors[0].reason in ['rateLimitExceeded', 'userRateLimitExceeded'] }}", "max": 5 }
+  },
+  "check": {
+    "request": { "path": "/sites" },
+    "errors": [
+      { "status": 401, "message": "Google refused the sign-in: {{ error ?? 'unauthorized' }}." },
+      { "status": 403, "message": "Google refused access: {{ error ?? 'forbidden' }}. Turn on the Google Search Console API in the Google Cloud project, and sign in with the scope webmasters.readonly." }
+    ],
+    "fail": [
+      { "when": "{{ not verifiedSites(response.siteEntry) }}", "message": "The account has no verified Search Console property. Add it as a user of the properties in Search Console (Settings → Users and permissions)." },
+      { "when": "{{ missingSites(response.siteEntry, vars.site_urls) }}", "message": "The account cannot read these properties: {{ missingSites(response.siteEntry, vars.site_urls) }}. Write them as Search Console lists them, and add the account as a user of each." }
+    ],
+    "success": "Signed in to Search Console: {{ verifiedSites(response.siteEntry) | join(', ') }}."
+  },
+  "templates": {
+    "report": {
+      "slices": { "type": "parent", "stream": "sites" },
+      "incremental": { "cursor": "date", "start": "{{ vars.earliest }}", "floor": "{{ vars.floor }}", "lookback": "{{ config.lookback_days ?? 3 }}d" },
+      "columns": {
+        "site_url": "string",
+        "search_type": "string",
+        "date": "date",
+        "clicks": "integer",
+        "impressions": "integer",
+        "ctr": "number",
+        "position": "number"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "sites",
+      "request": { "path": "/sites" },
+      "records": { "path": "siteEntry", "where": "{{ record.permissionLevel != 'siteUnverifiedUser' and (not vars.site_urls or record.siteUrl in vars.site_urls) }}" },
+      "primaryKey": "site_url",
+      "columns": {
+        "site_url": { "type": "string", "from": "siteUrl" },
+        "permission_level": { "type": "string", "from": "permissionLevel" },
+        "platform": { "type": "string", "from": "platformProperty.platform" }
+      }
+    },
+    {
+      "name": "sitemaps",
+      "slices": { "type": "parent", "stream": "sites" },
+      "request": { "path": "/sites/{{ slice.parent.site_url | urlencode }}/sitemaps" },
+      "records": "sitemap",
+      "primaryKey": ["site_url", "path"],
+      "columns": {
+        "site_url": { "type": "string", "value": "{{ slice.parent.site_url }}" },
+        "path": "string",
+        "type": "string",
+        "is_pending": { "type": "boolean", "from": "isPending" },
+        "is_sitemaps_index": { "type": "boolean", "from": "isSitemapsIndex" },
+        "last_submitted": { "type": "timestamp", "from": "lastSubmitted" },
+        "last_downloaded": { "type": "timestamp", "from": "lastDownloaded" },
+        "warnings": { "type": "integer", "value": "{{ record.warnings | int }}" },
+        "errors": { "type": "integer", "value": "{{ record.errors | int }}" },
+        "contents": "json"
+      }
+    },
+    {
+      "name": "search_analytics_by_date",
+      "use": "report",
+      "read": "readByDate",
+      "primaryKey": ["site_url", "search_type", "date"]
+    },
+    {
+      "name": "search_analytics_by_query",
+      "use": "report",
+      "read": "readByQuery",
+      "primaryKey": ["site_url", "search_type", "date", "query"],
+      "columns": { "query": "string" }
+    },
+    {
+      "name": "search_analytics_by_page",
+      "use": "report",
+      "read": "readByPage",
+      "primaryKey": ["site_url", "search_type", "date", "page"],
+      "columns": { "page": "string" }
+    },
+    {
+      "name": "search_analytics_by_page_query",
+      "use": "report",
+      "read": "readByPageQuery",
+      "primaryKey": ["site_url", "search_type", "date", "page", "query"],
+      "columns": { "page": "string", "query": "string" }
+    },
+    {
+      "name": "search_analytics_by_country",
+      "use": "report",
+      "read": "readByCountry",
+      "primaryKey": ["site_url", "search_type", "date", "country"],
+      "columns": { "country": "string" }
+    },
+    {
+      "name": "search_analytics_by_device",
+      "use": "report",
+      "read": "readByDevice",
+      "primaryKey": ["site_url", "search_type", "date", "device"],
+      "columns": { "device": "string" }
+    }
+  ]
+}

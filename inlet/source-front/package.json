@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-front",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Front",
+  "description": "A Front source for Rosetta Inlet: reads conversations, messages, contacts, accounts, events, inboxes, teammates, teams and tags through the Front Core API, conversations, messages, contacts and events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
