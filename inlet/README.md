@@ -27,6 +27,16 @@ This folder is the registry's section for Inlet, next to the database extensions
 | [Inlet source: Shopify](source-shopify) | `rosetta-studio.inlet-source-shopify` | `inlet/source-shopify` | Reads orders, line items, products, variants, customers, collections and locations of a Shopify store |
 | [Inlet source: Zendesk Support](source-zendesk) | `rosetta-studio.inlet-source-zendesk` | `inlet/source-zendesk` | Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings (a config file) |
 | [Inlet source: Jira](source-jira) | `rosetta-studio.inlet-source-jira` | `inlet/source-jira` | Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site |
+| [Inlet source: GitHub](source-github) | `rosetta-studio.inlet-source-github` | `inlet/source-github` | Reads repositories, issues, pull requests, issue comments, commits and releases of GitHub repositories (a config file) |
+| [Inlet source: Notion](source-notion) | `rosetta-studio.inlet-source-notion` | `inlet/source-notion` | Reads users, pages and data sources (the tables inside databases) of a Notion workspace (a config file, with hooks) |
+| [Inlet source: Airtable](source-airtable) | `rosetta-studio.inlet-source-airtable` | `inlet/source-airtable` | Reads bases, tables with their fields, and the records of every table from Airtable (a config file) |
+| [Inlet source: Intercom](source-intercom) | `rosetta-studio.inlet-source-intercom` | `inlet/source-intercom` | Reads contacts, companies, conversations, admins, teams and tags of an Intercom workspace (a config file, with hooks) |
+| [Inlet source: Freshdesk](source-freshdesk) | `rosetta-studio.inlet-source-freshdesk` | `inlet/source-freshdesk` | Reads tickets, contacts, companies, agents, groups and satisfaction ratings of a Freshdesk help desk (a config file) |
+| [Inlet source: Pipedrive](source-pipedrive) | `rosetta-studio.inlet-source-pipedrive` | `inlet/source-pipedrive` | Reads deals, persons, organizations, activities, products, pipelines, stages and users of a Pipedrive company (a config file) |
+| [Inlet source: Mailchimp](source-mailchimp) | `rosetta-studio.inlet-source-mailchimp` | `inlet/source-mailchimp` | Reads audiences, audience members, campaigns, campaign reports and automations of a Mailchimp account (a config file) |
+| [Inlet source: Klaviyo](source-klaviyo) | `rosetta-studio.inlet-source-klaviyo` | `inlet/source-klaviyo` | Reads profiles, events, lists, segments, campaigns, flows and metrics of a Klaviyo account (a config file) |
+| [Inlet source: Asana](source-asana) | `rosetta-studio.inlet-source-asana` | `inlet/source-asana` | Reads workspaces, users, teams, projects, sections, tasks and tags from Asana (a config file) |
+| [Inlet source: QuickBooks Online](source-quickbooks) | `rosetta-studio.inlet-source-quickbooks` | `inlet/source-quickbooks` | Reads customers, vendors, items, accounts, invoices, payments, bills and purchases of a QuickBooks Online company (a config file, with hooks) |
 
 Each source is its own extension, so a user installs only the connectors they need, and a connector can be released on its own.
 
@@ -60,7 +70,7 @@ The destination built into the core writes through Studio's own connection layer
 
 ### As a config
 
-Most web API sources need no code: a `connector.json` says the form, the sign-in, and for each stream the request, where the records are, the columns, the paging and how to read only what changed, and the core's connector engine runs it. The Zendesk Support and Stripe sources are built this way. [core/CONNECTORS.md](core/CONNECTORS.md) describes the format; `npm run new:inlet-source -- acme-crm "Acme CRM"` at the repository root starts a new one with its manifest, the `main.js` that registers the config, a test and its registry entry.
+Most web API sources need no code: a `connector.json` says the form, the sign-in, and for each stream the request, where the records are, the columns, the paging and how to read only what changed, and the core's connector engine runs it. The Zendesk Support, Stripe, GitHub, Airtable, Freshdesk, Pipedrive, Mailchimp, Klaviyo and Asana sources are built this way; Notion, Intercom and QuickBooks Online add a few lines of code in hooks. [core/CONNECTORS.md](core/CONNECTORS.md) describes the format; `npm run new:inlet-source -- acme-crm "Acme CRM"` at the repository root starts a new one with its manifest, the `main.js` that registers the config, a test and its registry entry.
 
 ### In code
 

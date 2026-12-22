@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-intercom",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Intercom",
+  "description": "An Intercom source for Rosetta Inlet: reads contacts, companies, conversations, admins, teams and tags of a workspace through Intercom's REST API, contacts and conversations incremental by last change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

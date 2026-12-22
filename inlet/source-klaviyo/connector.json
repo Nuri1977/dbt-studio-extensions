@@ -1,0 +1,154 @@
+{
+  "inlet": 1,
+  "type": "source-klaviyo",
+  "displayName": "Klaviyo",
+  "description": "Reads profiles, events, lists, segments, campaigns, flows and metrics from a Klaviyo account.",
+  "icon": { "badge": "K", "color": "#232426" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-klaviyo",
+  "spec": {
+    "type": "object",
+    "title": "Klaviyo",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "Private API key",
+        "description": "Settings → API keys → Create Private API Key, with read access to Accounts, Campaigns, Events, Flows, Lists, Metrics, Profiles and Segments. It starts with pk_.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Profiles changed and events that happened on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "revision": {
+        "type": "string",
+        "title": "API revision",
+        "description": "Sent as the revision header.",
+        "default": "2026-10-15",
+        "order": 2
+      }
+    }
+  },
+  "requester": {
+    "base": "https://a.klaviyo.com/api",
+    "headers": { "accept": "application/vnd.api+json", "revision": "{{ config.revision or '2026-10-15' }}" },
+    "auth": { "type": "header", "name": "authorization", "value": "Klaviyo-API-Key {{ config.api_key | trim }}" },
+    "error": ["{{ response.errors[0].detail }}", "{{ response.errors[0].title }}"]
+  },
+  "check": {
+    "request": { "path": "/accounts" },
+    "errors": [{ "status": [401, 403], "message": "Klaviyo refused the API key: {{ error ?? 'Missing or invalid private key.' }}" }],
+    "success": "Signed in to the Klaviyo account {{ response.data[0].attributes.contact_information.organization_name ?? response.data[0].id }}."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "paginate": { "type": "next_url", "url": "{{ response.links.next }}" }
+  },
+  "streams": [
+    {
+      "name": "profiles",
+      "request": { "path": "/profiles", "query": { "filter": "{{ if(start, 'greater-than(updated,' + (start | minus('1s') | iso | replace('.000Z', 'Z')) + ')', null) }}", "sort": "updated", "page[size]": 100 } },
+      "incremental": { "cursor": "updated", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": {
+        "id": "string",
+        "email": { "type": "string", "from": "attributes.email" },
+        "phone_number": { "type": "string", "from": "attributes.phone_number" },
+        "external_id": { "type": "string", "from": "attributes.external_id" },
+        "first_name": { "type": "string", "from": "attributes.first_name" },
+        "last_name": { "type": "string", "from": "attributes.last_name" },
+        "organization": { "type": "string", "from": "attributes.organization" },
+        "title": { "type": "string", "from": "attributes.title" },
+        "locale": { "type": "string", "from": "attributes.locale" },
+        "location": { "type": "json", "from": "attributes.location" },
+        "properties": { "type": "json", "from": "attributes.properties" },
+        "last_event_date": { "type": "timestamp", "from": "attributes.last_event_date" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "updated": { "type": "timestamp", "from": "attributes.updated" }
+      }
+    },
+    {
+      "name": "events",
+      "request": { "path": "/events", "query": { "filter": "{{ if(start, 'greater-than(datetime,' + (start | minus('1s') | iso | replace('.000Z', 'Z')) + ')', null) }}", "sort": "datetime" } },
+      "incremental": { "cursor": "datetime", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": {
+        "id": "string",
+        "metric_id": { "type": "string", "from": "relationships.metric.data.id" },
+        "profile_id": { "type": "string", "from": "relationships.profile.data.id" },
+        "uuid": { "type": "string", "from": "attributes.uuid" },
+        "event_properties": { "type": "json", "from": "attributes.event_properties" },
+        "datetime": { "type": "timestamp", "from": "attributes.datetime" }
+      }
+    },
+    {
+      "name": "lists",
+      "request": { "path": "/lists" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "opt_in_process": { "type": "string", "from": "attributes.opt_in_process" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "updated": { "type": "timestamp", "from": "attributes.updated" }
+      }
+    },
+    {
+      "name": "segments",
+      "request": { "path": "/segments" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "definition": { "type": "json", "from": "attributes.definition" },
+        "is_active": { "type": "boolean", "from": "attributes.is_active" },
+        "is_processing": { "type": "boolean", "from": "attributes.is_processing" },
+        "is_starred": { "type": "boolean", "from": "attributes.is_starred" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "updated": { "type": "timestamp", "from": "attributes.updated" }
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": { "path": "/campaigns" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "status": { "type": "string", "from": "attributes.status" },
+        "archived": { "type": "boolean", "from": "attributes.archived" },
+        "audiences": { "type": "json", "from": "attributes.audiences" },
+        "send_strategy": { "type": "json", "from": "attributes.send_strategy" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "scheduled_at": { "type": "timestamp", "from": "attributes.scheduled_at" },
+        "send_time": { "type": "timestamp", "from": "attributes.send_time" },
+        "updated_at": { "type": "timestamp", "from": "attributes.updated_at" }
+      }
+    },
+    {
+      "name": "flows",
+      "request": { "path": "/flows" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "status": { "type": "string", "from": "attributes.status" },
+        "archived": { "type": "boolean", "from": "attributes.archived" },
+        "trigger_type": { "type": "string", "from": "attributes.trigger_type" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "updated": { "type": "timestamp", "from": "attributes.updated" }
+      }
+    },
+    {
+      "name": "metrics",
+      "request": { "path": "/metrics" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "integration": { "type": "string", "from": "attributes.integration.name" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "updated": { "type": "timestamp", "from": "attributes.updated" }
+      }
+    }
+  ]
+}

@@ -114,10 +114,10 @@ Rosetta Inlet, data ingestion (`inlet/`, category **Ingestion**, `ingestion`). S
 
 **Done (0.1.0):** the core (protocol, connector kit, files kit, sync engine, Studio connection destination, the Inlet screen) and the DuckDB source, tested end to end on DuckDB in the desktop app.
 
-**Sources, in order of popularity, five at a time.** Sources that need no account come first, each tested live in the cloud test machine:
+**Sources, in order of popularity, five at a time, then ten at a time.** Sources that need no account come first, each tested live in the cloud test machine:
 
-- Done: PostgreSQL, MySQL (December 21); SQL Server, Oracle, MongoDB, SFTP files, Amazon S3 (the S3 source on a local S3-compatible server); Stripe, Salesforce, Google Ads, Facebook Ads, Google Analytics 4, then HubSpot, Google Sheets, Shopify, Zendesk Support, Jira (December 22; built against their public API documentation and tested on recorded responses until an account is connected).
-- Next: NetSuite, Snowflake, LinkedIn Ads, Google Search Console, Klaviyo; then Intercom, GitHub, Microsoft Ads, TikTok Ads, Amazon Ads; then QuickBooks, Mixpanel, Marketo.
+- Done: PostgreSQL, MySQL (December 21); SQL Server, Oracle, MongoDB, SFTP files, Amazon S3 (the S3 source on a local S3-compatible server); Stripe, Salesforce, Google Ads, Facebook Ads, Google Analytics 4, then HubSpot, Google Sheets, Shopify, Zendesk Support, Jira (December 22; built against their public API documentation and tested on recorded responses until an account is connected); then, ten at a time on the connector engine, GitHub, Notion, Airtable, Intercom, Freshdesk, Pipedrive, Mailchimp, Klaviyo, Asana and QuickBooks Online (December 22; config files, tested on recorded responses only).
+- Next, ten at a time: NetSuite, Snowflake, LinkedIn Ads, Google Search Console, Microsoft Ads, TikTok Ads, Amazon Ads, Mixpanel, Marketo and others, to be agreed.
 
 **Next, to be agreed:**
 

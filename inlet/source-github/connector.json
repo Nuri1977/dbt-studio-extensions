@@ -1,0 +1,242 @@
+{
+  "inlet": 1,
+  "type": "source-github",
+  "displayName": "GitHub",
+  "description": "Reads repositories, issues, pull requests, issue comments, commits and releases from GitHub repositories.",
+  "icon": { "badge": "GH", "color": "#24292f" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-github",
+  "spec": {
+    "type": "object",
+    "title": "GitHub",
+    "required": ["access_token", "repositories"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A fine-grained token with read access to Metadata, Contents, Issues and Pull requests of the repositories (Settings → Developer settings → Personal access tokens), or a classic token with the repo scope.",
+        "secret": true,
+        "order": 0
+      },
+      "repositories": {
+        "type": "string",
+        "title": "Repositories",
+        "description": "One or more repositories as owner/name, separated by commas: rosetta/studio, rosetta/docs.",
+        "examples": ["rosetta/studio, rosetta/docs"],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Issues, pull requests, comments and commits changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "Sent as X-GitHub-Api-Version.",
+        "default": "2026-03-10",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "repos": "{{ config.repositories | replace(' ', '') | replace('https://github.com/', '') | replace('.git', '') | split(',') | compact }}"
+  },
+  "assert": [
+    { "when": "{{ (vars.repos | length) == 0 }}", "message": "Name at least one repository as owner/name, for example rosetta/studio." },
+    { "when": "{{ not ((vars.repos | join(',') + ',') | matches('^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+,)+$')) }}", "message": "Write each repository as owner/name, separated by commas, for example rosetta/studio, rosetta/docs." }
+  ],
+  "requester": {
+    "base": "https://api.github.com",
+    "headers": { "accept": "application/vnd.github+json", "x-github-api-version": "{{ config.api_version or null }}" },
+    "auth": { "type": "bearer", "token": "{{ config.access_token }}" },
+    "error": "{{ response.message }}",
+    "retry": { "when": "{{ status == 403 and ((response.message ?? '') | lower | matches('rate limit')) }}", "max": 5 }
+  },
+  "check": {
+    "request": { "path": "/user" },
+    "errors": [{ "status": 401, "message": "GitHub refused the token: {{ error ?? 'Bad credentials' }}." }],
+    "success": "Signed in to GitHub as {{ response.login }}; {{ vars.repos | length }} {{ if((vars.repos | length) == 1, 'repository', 'repositories') }} to read."
+  },
+  "defaults": {
+    "slices": { "type": "list", "values": "{{ vars.repos }}" },
+    "primaryKey": "id",
+    "paginate": { "type": "link_header" },
+    "request": { "query": { "per_page": 100 } }
+  },
+  "templates": {
+    "since": {
+      "request": { "query": { "since": "{{ start | iso }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "repositories",
+      "request": { "path": "/repos/{{ slice.value }}", "query": {} },
+      "records": "",
+      "paginate": { "type": "none" },
+      "columns": {
+        "id": "integer",
+        "node_id": "string",
+        "name": "string",
+        "full_name": "string",
+        "owner_login": { "type": "string", "from": "owner.login" },
+        "private": "boolean",
+        "visibility": "string",
+        "description": "string",
+        "fork": "boolean",
+        "archived": "boolean",
+        "disabled": "boolean",
+        "is_template": "boolean",
+        "html_url": "string",
+        "homepage": "string",
+        "default_branch": "string",
+        "language": "string",
+        "topics": "json",
+        "license": { "type": "string", "from": "license.spdx_id" },
+        "stargazers_count": "integer",
+        "watchers_count": "integer",
+        "forks_count": "integer",
+        "open_issues_count": "integer",
+        "size": "integer",
+        "has_issues": "boolean",
+        "has_wiki": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "pushed_at": "timestamp"
+      }
+    },
+    {
+      "name": "issues",
+      "use": "since",
+      "request": { "path": "/repos/{{ slice.value }}/issues", "query": { "state": "all", "sort": "updated", "direction": "asc" } },
+      "records": { "path": "", "where": "{{ not record.pull_request }}" },
+      "incremental": { "sorted": true },
+      "columns": {
+        "id": "integer",
+        "repository": { "type": "string", "value": "{{ slice.value }}" },
+        "node_id": "string",
+        "number": "integer",
+        "title": "string",
+        "state": "string",
+        "state_reason": "string",
+        "body": "string",
+        "user_login": { "type": "string", "from": "user.login" },
+        "user_id": { "type": "integer", "from": "user.id" },
+        "author_association": "string",
+        "labels": { "type": "json", "value": "{{ record.labels | map('name') }}" },
+        "assignees": { "type": "json", "value": "{{ record.assignees | map('login') }}" },
+        "milestone": { "type": "string", "from": "milestone.title" },
+        "locked": "boolean",
+        "comments": "integer",
+        "reactions_total": { "type": "integer", "from": "reactions.total_count" },
+        "html_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "closed_at": "timestamp"
+      }
+    },
+    {
+      "name": "pull_requests",
+      "request": { "path": "/repos/{{ slice.value }}/pulls", "query": { "state": "all", "sort": "updated", "direction": "desc" } },
+      "records": "",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "filter": true },
+      "paginate": { "type": "link_header", "stop": "{{ start and page.lastRecord and (page.lastRecord.updated_at | unix) < (start | unix) }}" },
+      "columns": {
+        "id": "integer",
+        "repository": { "type": "string", "value": "{{ slice.value }}" },
+        "node_id": "string",
+        "number": "integer",
+        "title": "string",
+        "state": "string",
+        "draft": "boolean",
+        "locked": "boolean",
+        "body": "string",
+        "user_login": { "type": "string", "from": "user.login" },
+        "author_association": "string",
+        "labels": { "type": "json", "value": "{{ record.labels | map('name') }}" },
+        "assignees": { "type": "json", "value": "{{ record.assignees | map('login') }}" },
+        "requested_reviewers": { "type": "json", "value": "{{ record.requested_reviewers | map('login') }}" },
+        "milestone": { "type": "string", "from": "milestone.title" },
+        "head_ref": { "type": "string", "from": "head.ref" },
+        "head_sha": { "type": "string", "from": "head.sha" },
+        "base_ref": { "type": "string", "from": "base.ref" },
+        "html_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "closed_at": "timestamp",
+        "merged_at": "timestamp"
+      }
+    },
+    {
+      "name": "issue_comments",
+      "use": "since",
+      "request": { "path": "/repos/{{ slice.value }}/issues/comments", "query": { "sort": "updated", "direction": "asc" } },
+      "records": "",
+      "incremental": { "sorted": true },
+      "columns": {
+        "id": "integer",
+        "repository": { "type": "string", "value": "{{ slice.value }}" },
+        "issue_number": { "type": "integer", "value": "{{ record.issue_url | after('/issues/') | int }}" },
+        "node_id": "string",
+        "body": "string",
+        "user_login": { "type": "string", "from": "user.login" },
+        "user_id": { "type": "integer", "from": "user.id" },
+        "author_association": "string",
+        "reactions_total": { "type": "integer", "from": "reactions.total_count" },
+        "html_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "commits",
+      "request": { "path": "/repos/{{ slice.value }}/commits", "query": { "since": "{{ start | iso }}" } },
+      "records": "",
+      "primaryKey": ["repository", "sha"],
+      "incremental": { "cursor": "committed_at", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "sha": "string",
+        "repository": { "type": "string", "value": "{{ slice.value }}" },
+        "node_id": "string",
+        "message": { "type": "string", "from": "commit.message" },
+        "author_name": { "type": "string", "from": "commit.author.name" },
+        "author_email": { "type": "string", "from": "commit.author.email" },
+        "authored_at": { "type": "timestamp", "from": "commit.author.date" },
+        "author_login": { "type": "string", "from": "author.login" },
+        "committer_name": { "type": "string", "from": "commit.committer.name" },
+        "committer_email": { "type": "string", "from": "commit.committer.email" },
+        "committed_at": { "type": "timestamp", "from": "commit.committer.date" },
+        "committer_login": { "type": "string", "from": "committer.login" },
+        "comment_count": { "type": "integer", "from": "commit.comment_count" },
+        "verified": { "type": "boolean", "from": "commit.verification.verified" },
+        "parents": { "type": "json", "value": "{{ record.parents | map('sha') }}" },
+        "html_url": "string"
+      }
+    },
+    {
+      "name": "releases",
+      "request": { "path": "/repos/{{ slice.value }}/releases" },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "repository": { "type": "string", "value": "{{ slice.value }}" },
+        "node_id": "string",
+        "tag_name": "string",
+        "target_commitish": "string",
+        "name": "string",
+        "body": "string",
+        "draft": "boolean",
+        "prerelease": "boolean",
+        "author_login": { "type": "string", "from": "author.login" },
+        "assets": { "type": "json", "value": "{{ record.assets | map('name') }}" },
+        "html_url": "string",
+        "created_at": "timestamp",
+        "published_at": "timestamp"
+      }
+    }
+  ]
+}

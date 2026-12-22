@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-asana",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Asana",
+  "description": "An Asana source for Rosetta Inlet: reads workspaces, users, teams, projects, sections, tasks and tags, tasks incremental by last change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
