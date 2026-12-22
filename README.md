@@ -191,7 +191,7 @@ An extension runs with the same access as Studio itself. Install only what you t
 
 Every extension's zip is also attached to the repository's [GitHub releases](https://github.com/Nuri1977/dbt-studio-extensions/releases). Pushing a version tag such as `v0.0.1-beta.1` runs the Release workflow (`.github/workflows/release.yml`): it checks the registry, runs the tests, builds a zip for every extension (`node scripts/pack-all.mjs`) and publishes them as a **pre-release**.
 
-**These releases are an early beta. Use them at your own risk.** The extensions have been tested only by an AI agent, not yet by people. The zip names keep each extension's own version; the tag names the release as a whole.
+These releases are an early beta. The zip names keep each extension's own version; the tag names the release as a whole.
 
 ## Tiers
 
