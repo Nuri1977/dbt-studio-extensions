@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-dropbox",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Dropbox",
+  "description": "A Dropbox source for Rosetta Inlet: reads the account, space usage, file and folder listings, shared links, shared folders and file requests of a Dropbox account, and the team info, members, groups and activity log of a Dropbox team (metadata only, never file contents); files and the activity log incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-auth0",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Auth0",
+  "description": "An Auth0 source for Rosetta Inlet: reads users, the tenant log, applications, connections, APIs, roles, organizations, organization members and actions of your Auth0 tenant; users and the tenant log incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

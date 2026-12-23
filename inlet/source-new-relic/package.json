@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-new-relic",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: New Relic",
+  "description": "A New Relic source for Rosetta Inlet: reads accounts, entities, dashboards, synthetic monitors, alert policies, NRQL alert conditions, issues, incidents and (if chosen) authentication domains and users of your New Relic account through NerdGraph; issues and incidents incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

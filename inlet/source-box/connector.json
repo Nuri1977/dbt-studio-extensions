@@ -1,0 +1,384 @@
+{
+  "inlet": 1,
+  "type": "source-box",
+  "displayName": "Box",
+  "description": "Reads users, groups, group memberships, the files, folders and web links under a folder, folder collaborations, trashed items, enterprise events, webhooks, retention policies and metadata templates of a Box enterprise. Metadata only, never file contents.",
+  "icon": { "badge": "BX", "color": "#0061d5" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-box",
+  "spec": {
+    "type": "object",
+    "title": "Box",
+    "required": ["auth_type"],
+    "properties": {
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "client_credentials: a Platform App (Server Authentication with Client Credentials Grant), authorized by a Box admin; signs in with its client ID and secret only. developer_token: a token from the app's Configuration page, for a quick try; Box makes it run out after 60 minutes.",
+        "enum": ["client_credentials", "developer_token"],
+        "default": "client_credentials",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "client_credentials only: from your app in the Box Developer Console (app.box.com/developers/console → your app → Configuration → OAuth 2.0 Credentials).",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "client_credentials only: from the same page (Fetch Client Secret).",
+        "secret": true,
+        "order": 2
+      },
+      "subject_type": {
+        "type": "string",
+        "title": "Sign in as",
+        "description": "client_credentials only. enterprise: the app's service account, which can read the enterprise's users, groups and events (with the app's scopes) and the content shared with it. user: one managed user of the enterprise (the app needs Generate user access tokens).",
+        "enum": ["enterprise", "user"],
+        "default": "enterprise",
+        "order": 3
+      },
+      "subject_id": {
+        "type": "string",
+        "title": "Enterprise or user ID",
+        "description": "client_credentials only: the enterprise ID (Admin Console → Account & Billing, or the app's General Settings) for enterprise, or the user's ID for user.",
+        "order": 4
+      },
+      "developer_token": {
+        "type": "string",
+        "title": "Developer token",
+        "description": "developer_token only: from Generate Developer Token on the app's Configuration page.",
+        "secret": true,
+        "order": 5
+      },
+      "as_user_id": {
+        "type": "string",
+        "title": "Read content as user",
+        "description": "Optional: a user ID whose files, folders, collaborations and trash to read, sent as the As-User header. Needs an admin or service account sign-in and the app's Make API calls using the as-user header. Empty to read as the signed-in account.",
+        "order": 6
+      },
+      "folder_id": {
+        "type": "string",
+        "title": "Folder ID",
+        "description": "The folder whose files, folders and web links to read, with everything below it: the number at the end of the folder's address (app.box.com/folder/123). 0 for All Files.",
+        "default": "0",
+        "order": 7
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Enterprise events from this day (YYYY-MM-DD); also, on incremental syncs, items changed from this day. Empty for all the events Box keeps (about a year).",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 8
+      }
+    }
+  },
+  "assert": [
+    {
+      "when": "{{ (config.auth_type ?? 'client_credentials') == 'client_credentials' and not ((config.client_id | trim) and config.client_secret and (config.subject_id | trim)) }}",
+      "message": "Fill in the client ID, the client secret and the enterprise or user ID, or sign in with a developer token."
+    },
+    {
+      "when": "{{ config.auth_type == 'developer_token' and not (config.developer_token | trim) }}",
+      "message": "Paste the developer token from the app's Configuration page."
+    }
+  ],
+  "requester": {
+    "base": "https://api.box.com/2.0",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.auth_type ?? 'client_credentials' }}",
+      "cases": {
+        "client_credentials": {
+          "type": "client_credentials",
+          "tokenUrl": "https://api.box.com/oauth2/token",
+          "clientId": "{{ config.client_id | trim }}",
+          "clientSecret": "{{ config.client_secret | trim }}",
+          "extra": {
+            "box_subject_type": "{{ config.subject_type ?? 'enterprise' }}",
+            "box_subject_id": "{{ config.subject_id | trim }}"
+          }
+        },
+        "developer_token": { "type": "bearer", "token": "{{ config.developer_token | trim }}" }
+      }
+    },
+    "error": [
+      "{{ if(response.message, response.message + if(response.code, ' (' + response.code + ')', ''), null) }}",
+      "{{ response.error_description }}",
+      "{{ response.text | trim }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/users/me", "query": { "fields": "id,name,login,role,enterprise" } },
+    "errors": [
+      { "status": 401, "message": "Box refused the token ({{ error ?? 'unauthorized' }}). Make a new developer token, or check the client ID and secret." },
+      { "status": 403, "message": "Box refused the request: {{ error ?? 'access denied' }}. Check the app's scopes and that a Box admin authorized it." }
+    ],
+    "success": "Signed in to Box as {{ response.name }} ({{ response.login }}{{ if(response.enterprise.name, ', ' + response.enterprise.name, '') }})."
+  },
+  "defaults": {
+    "records": "entries",
+    "primaryKey": "id"
+  },
+  "templates": {
+    "marker": {
+      "request": { "query": { "limit": 1000, "marker": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ response.next_marker }}" }
+    },
+    "offset": {
+      "request": { "query": { "limit": 1000, "offset": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 1000 }
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "use": "marker",
+      "request": {
+        "path": "/users",
+        "query": {
+          "user_type": "all",
+          "usemarker": "true",
+          "fields": "id,type,name,login,created_at,modified_at,language,timezone,space_amount,space_used,max_upload_size,status,job_title,phone,address,avatar_url,role,enterprise,notification_email,tracking_codes,can_see_managed_users,is_sync_enabled,is_external_collab_restricted,is_exempt_from_device_limits,is_exempt_from_login_verification,is_platform_access_only,external_app_user_id"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "login": "string",
+        "role": { "type": "string", "description": "admin, coadmin or user." },
+        "status": { "type": "string", "description": "active, inactive, cannot_delete_edit or cannot_delete_edit_upload." },
+        "job_title": "string",
+        "phone": "string",
+        "address": "string",
+        "language": "string",
+        "timezone": "string",
+        "space_amount": "integer",
+        "space_used": "integer",
+        "max_upload_size": "integer",
+        "avatar_url": "string",
+        "notification_email": { "type": "string", "from": "notification_email.email" },
+        "enterprise_id": { "type": "string", "from": "enterprise.id" },
+        "can_see_managed_users": "boolean",
+        "is_sync_enabled": "boolean",
+        "is_external_collab_restricted": "boolean",
+        "is_exempt_from_device_limits": "boolean",
+        "is_exempt_from_login_verification": "boolean",
+        "is_platform_access_only": "boolean",
+        "external_app_user_id": "string",
+        "tracking_codes": "json",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "use": "offset",
+      "request": {
+        "path": "/groups",
+        "query": { "fields": "id,type,name,group_type,description,provenance,external_sync_identifier,invitability_level,member_viewability_level,created_at,modified_at" }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "group_type": "string",
+        "description": "string",
+        "provenance": "string",
+        "external_sync_identifier": "string",
+        "invitability_level": "string",
+        "member_viewability_level": "string",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "group_memberships",
+      "use": "offset",
+      "request": { "path": "/groups/{{ slice.parent.id }}/memberships" },
+      "slices": { "type": "parent", "stream": "groups" },
+      "columns": {
+        "id": "string",
+        "group_id": { "type": "string", "value": "{{ record.group.id ?? slice.parent.id }}" },
+        "group_name": { "type": "string", "from": "group.name" },
+        "user_id": { "type": "string", "from": "user.id" },
+        "user_name": { "type": "string", "from": "user.name" },
+        "user_login": { "type": "string", "from": "user.login" },
+        "role": { "type": "string", "description": "member or admin." },
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "folder_items",
+      "read": "walkFolder",
+      "incremental": { "cursor": "modified_at", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "description": "file, folder or web_link." },
+        "name": "string",
+        "path": { "type": "string", "description": "The path below the folder in the settings, like /Contracts/2025/a.pdf." },
+        "folder_id": { "type": "string", "description": "The folder it was listed in." },
+        "parent_id": { "type": "string", "from": "parent.id" },
+        "size": { "type": "integer", "description": "Bytes; for a folder, everything in it." },
+        "extension": "string",
+        "sha1": "string",
+        "etag": "string",
+        "sequence_id": "string",
+        "file_version_id": { "type": "string", "from": "file_version.id" },
+        "description": "string",
+        "url": { "type": "string", "description": "Web links only: the address it points to." },
+        "item_status": "string",
+        "has_collaborations": "boolean",
+        "is_externally_owned": "boolean",
+        "created_by_id": { "type": "string", "from": "created_by.id" },
+        "modified_by_id": { "type": "string", "from": "modified_by.id" },
+        "owned_by_id": { "type": "string", "from": "owned_by.id" },
+        "owned_by_login": { "type": "string", "from": "owned_by.login" },
+        "shared_link_url": { "type": "string", "from": "shared_link.url" },
+        "shared_link_access": { "type": "string", "from": "shared_link.access" },
+        "tags": "json",
+        "lock": "json",
+        "created_at": "timestamp",
+        "modified_at": "timestamp",
+        "content_created_at": "timestamp",
+        "content_modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "collaborations",
+      "use": "marker",
+      "request": {
+        "path": "/folders/{{ slice.parent.id }}/collaborations",
+        "headers": { "as-user": "{{ (config.as_user_id | trim) or null }}" }
+      },
+      "slices": { "type": "parent", "stream": "folder_items", "where": "{{ record.type == 'folder' and record.has_collaborations }}" },
+      "columns": {
+        "id": "string",
+        "folder_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "item_type": { "type": "string", "from": "item.type" },
+        "item_id": { "type": "string", "from": "item.id" },
+        "item_name": { "type": "string", "from": "item.name" },
+        "accessible_by_type": { "type": "string", "from": "accessible_by.type", "description": "user or group." },
+        "accessible_by_id": { "type": "string", "from": "accessible_by.id" },
+        "accessible_by_name": { "type": "string", "from": "accessible_by.name" },
+        "accessible_by_login": { "type": "string", "from": "accessible_by.login" },
+        "invite_email": "string",
+        "role": { "type": "string", "description": "editor, viewer, previewer, uploader, previewer uploader, viewer uploader, co-owner or owner." },
+        "status": { "type": "string", "description": "accepted, pending or rejected." },
+        "is_access_only": "boolean",
+        "expires_at": "timestamp",
+        "acknowledged_at": "timestamp",
+        "created_by_id": { "type": "string", "from": "created_by.id" },
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "trashed_items",
+      "use": "marker",
+      "request": {
+        "path": "/folders/trash/items",
+        "headers": { "as-user": "{{ (config.as_user_id | trim) or null }}" },
+        "query": { "usemarker": "true", "fields": "id,type,name,parent,size,sha1,description,item_status,created_at,modified_at,trashed_at,purged_at,owned_by,url" }
+      },
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "name": "string",
+        "parent_id": { "type": "string", "from": "parent.id" },
+        "size": "integer",
+        "sha1": "string",
+        "description": "string",
+        "url": "string",
+        "item_status": "string",
+        "owned_by_id": { "type": "string", "from": "owned_by.id" },
+        "created_at": "timestamp",
+        "modified_at": "timestamp",
+        "trashed_at": "timestamp",
+        "purged_at": { "type": "timestamp", "description": "When Box will delete it for good." }
+      }
+    },
+    {
+      "name": "events",
+      "request": {
+        "path": "/events",
+        "query": {
+          "stream_type": "admin_logs",
+          "limit": 500,
+          "created_after": "{{ boxTime(start) }}",
+          "created_before": "{{ boxTime(now) }}",
+          "stream_position": "{{ page.token }}"
+        }
+      },
+      "primaryKey": "event_id",
+      "paginate": { "type": "token", "token": "{{ response.next_stream_position | string }}" },
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": {
+        "event_id": "string",
+        "event_type": "string",
+        "created_at": "timestamp",
+        "recorded_at": "timestamp",
+        "session_id": "string",
+        "created_by_id": { "type": "string", "from": "created_by.id" },
+        "created_by_name": { "type": "string", "from": "created_by.name" },
+        "created_by_login": { "type": "string", "from": "created_by.login" },
+        "source_type": { "type": "string", "value": "{{ record.source.type ?? record.source.item_type }}" },
+        "source_id": { "type": "string", "value": "{{ record.source.id ?? record.source.item_id }}" },
+        "source_name": { "type": "string", "value": "{{ record.source.name ?? record.source.item_name }}" },
+        "source": "json",
+        "additional_details": "json"
+      }
+    },
+    {
+      "name": "webhooks",
+      "use": "marker",
+      "request": { "path": "/webhooks" },
+      "columns": {
+        "id": "string",
+        "target_type": { "type": "string", "from": "target.type", "description": "file or folder." },
+        "target_id": { "type": "string", "from": "target.id" }
+      }
+    },
+    {
+      "name": "retention_policies",
+      "use": "marker",
+      "request": {
+        "path": "/retention_policies",
+        "query": { "fields": "id,type,policy_name,policy_type,retention_length,retention_type,disposition_action,status,description,can_owner_extend_retention,are_owners_notified,custom_notification_recipients,assignment_counts,created_by,created_at,modified_at" }
+      },
+      "columns": {
+        "id": "string",
+        "policy_name": "string",
+        "policy_type": { "type": "string", "description": "finite or indefinite." },
+        "retention_length": { "type": "string", "description": "Days, or indefinite." },
+        "retention_type": { "type": "string", "description": "modifiable or non_modifiable." },
+        "disposition_action": { "type": "string", "description": "permanently_delete or remove_retention." },
+        "status": "string",
+        "description": "string",
+        "can_owner_extend_retention": "boolean",
+        "are_owners_notified": "boolean",
+        "custom_notification_recipients": "json",
+        "assignment_counts": "json",
+        "created_by_id": { "type": "string", "from": "created_by.id" },
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "metadata_templates",
+      "use": "marker",
+      "request": { "path": "/metadata_templates/enterprise" },
+      "columns": {
+        "id": "string",
+        "scope": "string",
+        "template_key": { "type": "string", "from": "templateKey" },
+        "display_name": { "type": "string", "from": "displayName" },
+        "hidden": "boolean",
+        "copy_instance_on_item_copy": { "type": "boolean", "from": "copyInstanceOnItemCopy" },
+        "fields": "json"
+      }
+    }
+  ]
+}

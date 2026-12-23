@@ -1,0 +1,294 @@
+{
+  "inlet": 1,
+  "type": "source-auth0",
+  "displayName": "Auth0",
+  "description": "Reads users, the tenant log, applications, connections, APIs, roles, organizations, organization members and actions of an Auth0 tenant.",
+  "icon": { "badge": "A0", "color": "#eb5424" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-auth0",
+  "spec": {
+    "type": "object",
+    "title": "Auth0",
+    "required": ["domain", "client_id", "client_secret"],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Tenant domain",
+        "description": "Your tenant's own Auth0 domain, as in the application's Settings tab: acme.us.auth0.com, acme.eu.auth0.com or acme.auth0.com. Use this domain, not a custom domain: the Management API is reached only on it.",
+        "examples": ["acme.us.auth0.com"],
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The Client ID of a Machine to Machine application that is authorized for the Auth0 Management API with read scopes (see the README).",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "That application's Client Secret (Applications → your app → Settings).",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read users changed on or after this day (YYYY-MM-DD), and log events from this day (Auth0 keeps them for a few days to a month, depending on your plan). Empty for all users and the oldest log events Auth0 still has.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads users changed this many minutes before the saved cursor, since Auth0's user search can lag a little behind.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ (config.domain ?? '') | trim | lower | match('^(?:https?://)?([a-z0-9][a-z0-9.-]*\\.[a-z]{2,})(?::\\d+)?(?:[/?#].*)?$', 1) }}",
+    "client_id": "{{ (config.client_id ?? '') | trim }}",
+    "client_secret": "{{ (config.client_secret ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.domain }}", "message": "The tenant domain is your tenant's Auth0 address, for example acme.us.auth0.com." },
+    { "when": "{{ not vars.client_id }}", "message": "Type the Client ID of a Machine to Machine application." },
+    { "when": "{{ not vars.client_secret }}", "message": "Paste the application's Client Secret." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}/api/v2",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://{{ vars.domain }}/oauth/token",
+      "clientId": "{{ vars.client_id }}",
+      "clientSecret": "{{ vars.client_secret }}",
+      "extra": { "audience": "https://{{ vars.domain }}/api/v2/" }
+    },
+    "error": [
+      "{{ if(response.message, response.message + if(response.errorCode, ' (' + response.errorCode + ')', ''), null) }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/users", "query": { "per_page": 1, "fields": "user_id", "include_fields": true, "search_engine": "v3" } },
+    "errors": [
+      { "status": 401, "message": "Auth0 refused the sign-in ({{ error ?? 'unauthorized' }}). Check the Client ID and Client Secret, and that they belong to an application of {{ vars.domain }}." },
+      { "status": 403, "message": "{{ if(error and (error | matches('client-grant|not authorized to access')), 'The application is not authorized for the Auth0 Management API of ' + vars.domain + '. In Applications → APIs → Auth0 Management API → Machine to Machine Applications, authorize it and tick the read scopes in the README.', 'Auth0 signed in, but the application may not read users (' + (error ?? 'insufficient scope') + '). Give it the read:users scope, and the other read scopes in the README.') }}" },
+      { "status": 404, "message": "There is no Auth0 tenant at {{ vars.domain }} ({{ error ?? 'not found' }}). Use the tenant's own Auth0 domain, not a custom domain." }
+    ],
+    "success": "Signed in to Auth0 tenant {{ vars.domain }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": ""
+  },
+  "templates": {
+    "checkpoint": {
+      "request": { "query": { "take": 100, "from": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ response.next }}" }
+    },
+    "pages": {
+      "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } },
+      "paginate": { "type": "page_number", "startAt": 0, "size": 100 }
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "read": "readUsers",
+      "primaryKey": "user_id",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "user_id": "string",
+        "email": "string",
+        "email_verified": "boolean",
+        "username": "string",
+        "phone_number": "string",
+        "phone_verified": "boolean",
+        "name": "string",
+        "nickname": "string",
+        "given_name": "string",
+        "family_name": "string",
+        "picture": "string",
+        "blocked": "boolean",
+        "logins_count": "integer",
+        "last_ip": "string",
+        "connection": { "type": "string", "from": "identities.0.connection", "description": "The connection of the user's first identity" },
+        "provider": { "type": "string", "from": "identities.0.provider" },
+        "identities": { "type": "json", "description": "Linked identities (connection, provider, user ID, isSocial); identity provider tokens are left out" },
+        "multifactor": "json",
+        "app_metadata": "json",
+        "user_metadata": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_login": "timestamp",
+        "last_password_reset": "timestamp"
+      }
+    },
+    {
+      "name": "logs",
+      "read": "readLogs",
+      "primaryKey": "log_id",
+      "incremental": { "cursor": "log_id", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "log_id": { "type": "string", "description": "Auth0's log event ID; IDs grow over time, and the checkpoint is the last one read" },
+        "date": "timestamp",
+        "type": { "type": "string", "description": "The event code: s (successful login), f (failed login), ss (successful signup), seacft (token exchange) ..." },
+        "description": "string",
+        "connection": "string",
+        "connection_id": "string",
+        "client_id": "string",
+        "client_name": "string",
+        "ip": "string",
+        "hostname": "string",
+        "user_id": "string",
+        "user_name": "string",
+        "audience": "string",
+        "scope": "string",
+        "strategy": "string",
+        "strategy_type": "string",
+        "is_mobile": { "type": "boolean", "from": "isMobile" },
+        "user_agent": "string",
+        "country_code": { "type": "string", "from": "location_info.country_code" },
+        "city_name": { "type": "string", "from": "location_info.city_name" },
+        "location_info": "json",
+        "details": "json",
+        "security_context": "json"
+      }
+    },
+    {
+      "name": "clients",
+      "use": "checkpoint",
+      "request": { "path": "/clients" },
+      "records": "clients",
+      "primaryKey": "client_id",
+      "columns": {
+        "client_id": "string",
+        "name": "string",
+        "description": "string",
+        "app_type": { "type": "string", "description": "native, spa, regular_web, non_interactive ..." },
+        "is_first_party": "boolean",
+        "global": "boolean",
+        "tenant": "string",
+        "oidc_conformant": "boolean",
+        "sso_disabled": "boolean",
+        "cross_origin_authentication": "boolean",
+        "token_endpoint_auth_method": "string",
+        "organization_usage": "string",
+        "organization_require_behavior": "string",
+        "initiate_login_uri": "string",
+        "logo_uri": "string",
+        "callbacks": "json",
+        "allowed_origins": "json",
+        "web_origins": "json",
+        "allowed_logout_urls": "json",
+        "grant_types": "json",
+        "jwt_configuration": "json",
+        "refresh_token": { "type": "json", "description": "The refresh token settings (rotation, expiry), not a token" },
+        "client_metadata": "json"
+      }
+    },
+    {
+      "name": "connections",
+      "use": "checkpoint",
+      "request": { "path": "/connections" },
+      "records": "connections",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": "string",
+        "strategy": { "type": "string", "description": "auth0 (database), google-oauth2, samlp, waad, ad ..." },
+        "is_domain_connection": "boolean",
+        "show_as_button": "boolean",
+        "realms": "json",
+        "metadata": "json"
+      }
+    },
+    {
+      "name": "resource_servers",
+      "use": "pages",
+      "request": { "path": "/resource-servers" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "identifier": { "type": "string", "description": "The API's audience" },
+        "is_system": "boolean",
+        "signing_alg": "string",
+        "allow_offline_access": "boolean",
+        "skip_consent_for_verifiable_first_party_clients": "boolean",
+        "token_lifetime": "integer",
+        "token_lifetime_for_web": "integer",
+        "enforce_policies": "boolean",
+        "token_dialect": "string",
+        "scopes": "json"
+      }
+    },
+    {
+      "name": "roles",
+      "use": "pages",
+      "request": { "path": "/roles" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string"
+      }
+    },
+    {
+      "name": "organizations",
+      "use": "checkpoint",
+      "request": { "path": "/organizations" },
+      "records": "organizations",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": "string",
+        "branding": "json",
+        "metadata": "json"
+      }
+    },
+    {
+      "name": "organization_members",
+      "use": "checkpoint",
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "path": "/organizations/{{ slice.parent.id }}/members" },
+      "records": "members",
+      "primaryKey": ["organization_id", "user_id"],
+      "columns": {
+        "organization_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "user_id": "string",
+        "email": "string",
+        "name": "string",
+        "picture": "string"
+      }
+    },
+    {
+      "name": "actions",
+      "request": { "path": "/actions/actions", "query": { "page": "{{ page.number }}", "per_page": 50 } },
+      "paginate": { "type": "page_number", "startAt": 0, "size": 50 },
+      "records": "actions",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "trigger_id": { "type": "string", "from": "supported_triggers.0.id", "description": "post-login, credentials-exchange, pre-user-registration ..." },
+        "trigger_version": { "type": "string", "from": "supported_triggers.0.version" },
+        "status": { "type": "string", "description": "pending, building, packaged, built, retrying or failed" },
+        "runtime": "string",
+        "all_changes_deployed": "boolean",
+        "deployed_version": { "type": "integer", "from": "deployed_version.number" },
+        "installed_integration_id": "string",
+        "dependencies": "json",
+        "secret_names": { "type": "json", "value": "{{ (record.secrets ?? []) | map('name') }}", "description": "The names of the action's secrets; Auth0 never sends their values" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "built_at": "timestamp"
+      }
+    }
+  ]
+}

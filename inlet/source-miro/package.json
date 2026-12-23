@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-miro",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Miro",
+  "description": "A Miro source for Rosetta Inlet: reads boards, board members, board items, frames, tags and connectors of a Miro team through Miro's REST API v2, and, on the Enterprise plan, organization members, teams, team members and audit logs; audit logs incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

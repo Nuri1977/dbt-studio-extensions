@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-datadog",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Datadog",
+  "description": "A Datadog source for Rosetta Inlet: reads monitors, dashboards, synthetic tests, SLOs, downtimes, incidents, users, roles, teams, hosts, events and (if chosen) Audit Trail events of your Datadog organization; events and Audit Trail events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

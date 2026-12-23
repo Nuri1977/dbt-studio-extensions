@@ -1,0 +1,735 @@
+{
+  "inlet": 1,
+  "type": "source-new-relic",
+  "displayName": "New Relic",
+  "description": "Reads accounts, entities, dashboards, synthetic monitors, alert policies, NRQL alert conditions, issues, incidents, authentication domains and users from New Relic.",
+  "icon": {
+    "badge": "NR",
+    "color": "#00ac69"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-new-relic",
+  "spec": {
+    "type": "object",
+    "title": "New Relic",
+    "required": [
+      "region",
+      "api_key",
+      "account_id"
+    ],
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "Data center region",
+        "description": "Where your New Relic account's data is kept: US (you sign in at one.newrelic.com) or EU (one.eu.newrelic.com). A key works only in its own region.",
+        "enum": [
+          "US",
+          "EU"
+        ],
+        "default": "US",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "User key",
+        "description": "A New Relic user key (it starts with NRAK-): user menu → API keys → Create a key, key type User. It reads what its user can see. License, browser and ingest keys cannot read through NerdGraph.",
+        "secret": true,
+        "order": 1
+      },
+      "account_id": {
+        "type": "integer",
+        "title": "Account ID",
+        "description": "The account to read, a number (user menu → Administration → Access management → Accounts, or the number in your New Relic address after accounts/).",
+        "minimum": 1,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read issues and incidents from this day (YYYY-MM-DD). Empty for the last 30 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads issues and incidents from this many hours before the saved cursor, so that ones that changed after they opened (acknowledged, closed) are read again.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 4
+      },
+      "entity_query": {
+        "type": "string",
+        "title": "Entity search filter",
+        "description": "Only read entities that match this entity search condition, for example domain = 'APM' or tags.environment = 'production'. Empty for every entity of the account.",
+        "examples": [
+          "domain = 'APM'"
+        ],
+        "order": 5
+      },
+      "include_users": {
+        "type": "boolean",
+        "title": "Read users",
+        "description": "Also read the authentication_domains and users streams (your organization's users and their user types). The user key's user needs a role that may read users (Authentication domain manager or Organization manager, or the Admin group).",
+        "default": true,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "base": "{{ if(config.region == 'EU', 'https://api.eu.newrelic.com', 'https://api.newrelic.com') }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "account_id": "{{ config.account_id | int }}",
+    "account_query": "accountId = {{ config.account_id | int }}",
+    "entity_query": "{{ vars.account_query + if((config.entity_query ?? '') | trim, ' AND (' + ((config.entity_query ?? '') | trim) + ')', '') }}",
+    "issues_start": "{{ config.start_date or (now | minus_days(30) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.api_key }}",
+      "message": "Paste a New Relic user key (user menu → API keys → Create a key, key type User)."
+    },
+    {
+      "when": "{{ vars.api_key | matches('^(NRII|NRJS|NRBR)-|NRAL$') }}",
+      "message": "That is not a user key: license, ingest and browser keys cannot read through NerdGraph. Make a key of type User (it starts with NRAK-) in user menu → API keys."
+    },
+    {
+      "when": "{{ not (vars.account_id > 0) }}",
+      "message": "Type the account ID, a number (user menu → Administration → Access management → Accounts)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "header",
+      "name": "API-Key",
+      "value": "{{ vars.api_key }}"
+    },
+    "error": "{{ (response.errors ?? []) | map('message') | join('; ') }}"
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/graphql",
+      "json": {
+        "query": "query ($accountId: Int!) { actor { user { name email } account (id: $accountId) { id name } } }",
+        "variables": {
+          "accountId": "{{ vars.account_id }}"
+        }
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "New Relic ({{ config.region or 'US' }}) refused the user key ({{ error ?? 'unauthorized' }}). Check that it is a user key (NRAK-) of the {{ config.region or 'US' }} region and has not been deleted."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.errors and not response.data.actor.user }}",
+        "message": "New Relic ({{ config.region or 'US' }}) refused the user key: {{ response.errors | map('message') | join('; ') }}. Check that it is a user key (NRAK-) of the {{ config.region or 'US' }} region."
+      },
+      {
+        "when": "{{ not response.data.actor.account }}",
+        "message": "The user key's user ({{ response.data.actor.user.email }}) cannot read account {{ vars.account_id }}{{ if(response.errors, ': ' + (response.errors | map('message') | join('; ')), '') }}. Check the account ID, and that the user has access to that account."
+      }
+    ],
+    "success": "Signed in to New Relic ({{ config.region or 'US' }}) as {{ response.data.actor.user.email }}; reading account {{ response.data.actor.account.name }} ({{ response.data.actor.account.id }})."
+  },
+  "defaults": {
+    "request": {
+      "method": "POST",
+      "path": "/graphql"
+    },
+    "primaryKey": "id"
+  },
+  "streams": [
+    {
+      "name": "accounts",
+      "request": {
+        "json": {
+          "query": "query { actor { accounts { id name } } }",
+          "variables": {}
+        }
+      },
+      "records": "{{ nrData(response).actor.accounts }}",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string"
+      }
+    },
+    {
+      "name": "entities",
+      "request": {
+        "json": {
+          "query": "query ($query: String!, $cursor: String) { actor { entitySearch (query: $query) { results (cursor: $cursor) { nextCursor entities { guid name entityType domain type accountId reporting alertSeverity permalink indexedAt lastReportingChangeAt tags { key values } } } } } }",
+          "variables": {
+            "query": "{{ vars.entity_query }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.entitySearch.results.entities }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.entitySearch.results.nextCursor }}"
+      },
+      "primaryKey": "guid",
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "entity_type": {
+          "type": "string",
+          "from": "entityType"
+        },
+        "domain": "string",
+        "type": "string",
+        "account_id": {
+          "type": "integer",
+          "from": "accountId"
+        },
+        "reporting": "boolean",
+        "alert_severity": {
+          "type": "string",
+          "from": "alertSeverity"
+        },
+        "permalink": "string",
+        "indexed_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.indexedAt) }}"
+        },
+        "last_reporting_change_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.lastReportingChangeAt) }}"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ nrTags(record.tags) }}"
+        }
+      }
+    },
+    {
+      "name": "dashboards",
+      "request": {
+        "json": {
+          "query": "query ($query: String!, $cursor: String) { actor { entitySearch (query: $query) { results (cursor: $cursor) { nextCursor entities { guid name accountId ... on DashboardEntityOutline { dashboardParentGuid permissions createdAt updatedAt owner { email userId } permalink tags { key values } } } } } } }",
+          "variables": {
+            "query": "{{ vars.account_query + \" AND type = 'DASHBOARD'\" }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.entitySearch.results.entities }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.entitySearch.results.nextCursor }}"
+      },
+      "primaryKey": "guid",
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "account_id": {
+          "type": "integer",
+          "from": "accountId"
+        },
+        "parent_guid": {
+          "type": "string",
+          "from": "dashboardParentGuid",
+          "description": "For a page of a dashboard, the dashboard it belongs to; empty for a dashboard"
+        },
+        "permissions": {
+          "type": "string",
+          "description": "PRIVATE, PUBLIC_READ_ONLY or PUBLIC_READ_WRITE"
+        },
+        "owner_email": {
+          "type": "string",
+          "from": "owner.email"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "owner.userId"
+        },
+        "permalink": "string",
+        "tags": {
+          "type": "json",
+          "value": "{{ nrTags(record.tags) }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "synthetic_monitors",
+      "request": {
+        "json": {
+          "query": "query ($query: String!, $cursor: String) { actor { entitySearch (query: $query) { results (cursor: $cursor) { nextCursor entities { guid name accountId reporting alertSeverity ... on SyntheticMonitorEntityOutline { monitorId monitorType monitoredUrl period monitorSummary { status successRate locationsFailing locationsRunning } permalink tags { key values } } } } } } }",
+          "variables": {
+            "query": "{{ vars.account_query + \" AND domain = 'SYNTH' AND type = 'MONITOR'\" }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.entitySearch.results.entities }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.entitySearch.results.nextCursor }}"
+      },
+      "primaryKey": "guid",
+      "columns": {
+        "guid": "string",
+        "monitor_id": {
+          "type": "string",
+          "from": "monitorId"
+        },
+        "name": "string",
+        "account_id": {
+          "type": "integer",
+          "from": "accountId"
+        },
+        "monitor_type": {
+          "type": "string",
+          "from": "monitorType",
+          "description": "SIMPLE, BROWSER, SCRIPT_API, SCRIPT_BROWSER, STEP_MONITOR, CERT_CHECK or BROKEN_LINKS"
+        },
+        "monitored_url": {
+          "type": "string",
+          "from": "monitoredUrl"
+        },
+        "period_minutes": {
+          "type": "integer",
+          "from": "period",
+          "description": "How often the monitor runs, in minutes"
+        },
+        "status": {
+          "type": "string",
+          "from": "monitorSummary.status"
+        },
+        "success_rate": {
+          "type": "number",
+          "from": "monitorSummary.successRate"
+        },
+        "locations_failing": {
+          "type": "integer",
+          "from": "monitorSummary.locationsFailing"
+        },
+        "locations_running": {
+          "type": "integer",
+          "from": "monitorSummary.locationsRunning"
+        },
+        "reporting": "boolean",
+        "alert_severity": {
+          "type": "string",
+          "from": "alertSeverity"
+        },
+        "permalink": "string",
+        "tags": {
+          "type": "json",
+          "value": "{{ nrTags(record.tags) }}"
+        }
+      }
+    },
+    {
+      "name": "alert_policies",
+      "request": {
+        "json": {
+          "query": "query ($accountId: Int!, $cursor: String) { actor { account (id: $accountId) { alerts { policiesSearch (cursor: $cursor) { nextCursor totalCount policies { id name incidentPreference accountId entityGuid } } } } } }",
+          "variables": {
+            "accountId": "{{ vars.account_id }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.account.alerts.policiesSearch.policies }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.account.alerts.policiesSearch.nextCursor }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "incident_preference": {
+          "type": "string",
+          "from": "incidentPreference",
+          "description": "PER_POLICY, PER_CONDITION or PER_CONDITION_AND_TARGET"
+        },
+        "account_id": {
+          "type": "integer",
+          "from": "accountId"
+        },
+        "entity_guid": {
+          "type": "string",
+          "from": "entityGuid"
+        }
+      }
+    },
+    {
+      "name": "nrql_conditions",
+      "request": {
+        "json": {
+          "query": "query ($accountId: Int!, $cursor: String) { actor { account (id: $accountId) { alerts { nrqlConditionsSearch (cursor: $cursor) { nextCursor totalCount nrqlConditions { id name enabled policyId type description runbookUrl entityGuid violationTimeLimitSeconds nrql { query } signal { aggregationWindow aggregationMethod aggregationDelay aggregationTimer fillOption fillValue } terms { operator priority threshold thresholdDuration thresholdOccurrences } } } } } } }",
+          "variables": {
+            "accountId": "{{ vars.account_id }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.account.alerts.nrqlConditionsSearch.nrqlConditions }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.account.alerts.nrqlConditionsSearch.nextCursor }}"
+      },
+      "columns": {
+        "id": "string",
+        "policy_id": {
+          "type": "string",
+          "from": "policyId"
+        },
+        "name": "string",
+        "enabled": "boolean",
+        "type": {
+          "type": "string",
+          "description": "STATIC, BASELINE or OUTLIER"
+        },
+        "description": "string",
+        "nrql_query": {
+          "type": "string",
+          "from": "nrql.query"
+        },
+        "runbook_url": {
+          "type": "string",
+          "from": "runbookUrl"
+        },
+        "violation_time_limit_seconds": {
+          "type": "integer",
+          "from": "violationTimeLimitSeconds"
+        },
+        "entity_guid": {
+          "type": "string",
+          "from": "entityGuid"
+        },
+        "signal": {
+          "type": "json",
+          "description": "Aggregation window, method, delay and timer, and gap filling"
+        },
+        "terms": {
+          "type": "json",
+          "description": "The thresholds: operator, priority, threshold, duration and occurrences"
+        }
+      }
+    },
+    {
+      "name": "issues",
+      "request": {
+        "headers": {
+          "nerd-graph-unsafe-experimental-opt-in": "AiIssues"
+        },
+        "json": {
+          "query": "query ($accountId: Int!, $cursor: String) { actor { account (id: $accountId) { aiIssues { issues (cursor: $cursor, timeWindow: { startTime: {{ slice.start | unix_ms }}, endTime: {{ slice.end | unix_ms }} }) { nextCursor issues { issueId title description priority state sources origins entityGuids entityNames entityTypes accountIds incidentIds totalIncidents isCorrelated isIdle createdAt updatedAt activatedAt acknowledgedAt acknowledgedBy closedAt closedBy } } } } } }",
+          "variables": {
+            "accountId": "{{ vars.account_id }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.account.aiIssues.issues.issues }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.account.aiIssues.issues.nextCursor }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "7d"
+      },
+      "dedupe": true,
+      "primaryKey": "issue_id",
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.issues_start }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "columns": {
+        "issue_id": {
+          "type": "string",
+          "from": "issueId"
+        },
+        "title": {
+          "type": "string",
+          "value": "{{ nrText(record.title) }}"
+        },
+        "description": {
+          "type": "string",
+          "value": "{{ nrText(record.description) }}"
+        },
+        "priority": {
+          "type": "string",
+          "description": "LOW, MEDIUM, HIGH or CRITICAL"
+        },
+        "state": {
+          "type": "string",
+          "description": "CREATED, ACTIVATED, DEACTIVATED or CLOSED"
+        },
+        "sources": "json",
+        "origins": "json",
+        "entity_guids": {
+          "type": "json",
+          "from": "entityGuids"
+        },
+        "entity_names": {
+          "type": "json",
+          "from": "entityNames"
+        },
+        "entity_types": {
+          "type": "json",
+          "from": "entityTypes"
+        },
+        "account_ids": {
+          "type": "json",
+          "from": "accountIds"
+        },
+        "incident_ids": {
+          "type": "json",
+          "from": "incidentIds"
+        },
+        "total_incidents": {
+          "type": "integer",
+          "from": "totalIncidents"
+        },
+        "is_correlated": {
+          "type": "boolean",
+          "from": "isCorrelated"
+        },
+        "is_idle": {
+          "type": "boolean",
+          "from": "isIdle"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.createdAt) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.updatedAt) }}"
+        },
+        "activated_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.activatedAt) }}"
+        },
+        "acknowledged_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.acknowledgedAt) }}"
+        },
+        "acknowledged_by": {
+          "type": "string",
+          "from": "acknowledgedBy"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.closedAt) }}"
+        },
+        "closed_by": {
+          "type": "string",
+          "from": "closedBy"
+        }
+      }
+    },
+    {
+      "name": "incidents",
+      "request": {
+        "headers": {
+          "nerd-graph-unsafe-experimental-opt-in": "AiIssues"
+        },
+        "json": {
+          "query": "query ($accountId: Int!, $cursor: String) { actor { account (id: $accountId) { aiIssues { incidents (cursor: $cursor, timeWindow: { startTime: {{ slice.start | unix_ms }}, endTime: {{ slice.end | unix_ms }} }) { nextCursor incidents { incidentId title description priority state entityGuids entityNames entityTypes accountIds createdAt updatedAt closedAt ... on AiIssuesNewRelicIncident { policyIds conditionFamilyId } } } } } } }",
+          "variables": {
+            "accountId": "{{ vars.account_id }}",
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.account.aiIssues.incidents.incidents }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.account.aiIssues.incidents.nextCursor }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "7d"
+      },
+      "dedupe": true,
+      "primaryKey": "incident_id",
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.issues_start }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "columns": {
+        "incident_id": {
+          "type": "string",
+          "from": "incidentId"
+        },
+        "title": {
+          "type": "string",
+          "value": "{{ nrText(record.title) }}"
+        },
+        "description": {
+          "type": "string",
+          "value": "{{ nrText(record.description) }}"
+        },
+        "priority": "string",
+        "state": {
+          "type": "string",
+          "description": "CREATED or CLOSED"
+        },
+        "policy_ids": {
+          "type": "json",
+          "from": "policyIds"
+        },
+        "condition_family_id": {
+          "type": "string",
+          "value": "{{ record.conditionFamilyId | string }}",
+          "description": "The alert condition that opened the incident"
+        },
+        "entity_guid": {
+          "type": "string",
+          "value": "{{ nrText(record.entityGuids) }}",
+          "description": "The entity the incident is about"
+        },
+        "entity_name": {
+          "type": "string",
+          "value": "{{ nrText(record.entityNames) }}"
+        },
+        "entity_type": {
+          "type": "string",
+          "value": "{{ nrText(record.entityTypes) }}"
+        },
+        "account_ids": {
+          "type": "json",
+          "from": "accountIds"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.createdAt) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.updatedAt) }}"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ nrTime(record.closedAt) }}"
+        }
+      }
+    },
+    {
+      "name": "authentication_domains",
+      "enabled": "{{ config.include_users ?? true }}",
+      "request": {
+        "json": {
+          "query": "query ($cursor: String) { actor { organization { userManagement { authenticationDomains (cursor: $cursor) { nextCursor totalCount authenticationDomains { id name provisioningType } } } } } }",
+          "variables": {
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrData(response).actor.organization.userManagement.authenticationDomains.authenticationDomains }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.actor.organization.userManagement.authenticationDomains.nextCursor }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "provisioning_type": {
+          "type": "string",
+          "from": "provisioningType",
+          "description": "MANUAL or SCIM"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "enabled": "{{ config.include_users ?? true }}",
+      "request": {
+        "json": {
+          "query": "query ($domain: [ID!], $cursor: String) { actor { organization { userManagement { authenticationDomains (id: $domain) { authenticationDomains { id users (cursor: $cursor) { nextCursor totalCount users { id name email emailVerificationState pendingUpgradeRequest { requestedUserType { displayName } } lastActive timeZone type { id displayName } groups { groups { id displayName } } } } } } } } } }",
+          "variables": {
+            "domain": [
+              "{{ slice.parent.id }}"
+            ],
+            "cursor": "{{ page.token }}"
+          }
+        }
+      },
+      "records": "{{ nrDomainUsers(response).users }}",
+      "paginate": {
+        "type": "token",
+        "token": "{{ nrDomainUsers(response).nextCursor }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "authentication_domains"
+      },
+      "primaryKey": [
+        "id",
+        "authentication_domain_id"
+      ],
+      "columns": {
+        "id": "string",
+        "authentication_domain_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "email": "string",
+        "type": {
+          "type": "string",
+          "from": "type.displayName",
+          "description": "Basic, Core or Full platform"
+        },
+        "type_id": {
+          "type": "string",
+          "from": "type.id"
+        },
+        "email_verification_state": {
+          "type": "string",
+          "from": "emailVerificationState"
+        },
+        "requested_user_type": {
+          "type": "string",
+          "from": "pendingUpgradeRequest.requestedUserType.displayName",
+          "description": "The user type the user asked to be upgraded to, while the request waits"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "timeZone"
+        },
+        "groups": {
+          "type": "json",
+          "value": "{{ (record.groups.groups ?? []) | map('displayName') }}",
+          "description": "The names of the user's groups (the first page of them)"
+        },
+        "last_active": {
+          "type": "timestamp",
+          "from": "lastActive"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+{
+  "inlet": 1,
+  "type": "source-marketo",
+  "displayName": "Marketo",
+  "description": "Reads leads, activities, activity types, programs, smart campaigns, static lists and their members, emails and email templates from Adobe Marketo Engage.",
+  "icon": { "badge": "MK", "color": "#5c4c9f" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-marketo",
+  "spec": {
+    "type": "object",
+    "title": "Marketo",
+    "required": ["endpoint", "client_id", "client_secret", "start_date"],
+    "properties": {
+      "endpoint": {
+        "type": "string",
+        "title": "REST API endpoint",
+        "description": "Admin → Integration → Web Services → REST API → Endpoint, for example https://123-ABC-456.mktorest.com/rest. Your Munchkin account ID (123-ABC-456) works too.",
+        "examples": ["https://123-ABC-456.mktorest.com/rest"],
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The Client ID of a custom service (Admin → Integration → LaunchPoint → your service → View Details), whose API-only user has a role with read-only permissions (see the README).",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "That custom service's Client Secret (same place).",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read leads changed, and activities that happened, on or after this day (YYYY-MM-DD). Each 31 days of leads is one bulk export job, so an early date makes the first sync long.",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "order": 3
+      },
+      "lead_filter": {
+        "type": "string",
+        "title": "Find changed leads by",
+        "description": "updatedAt reads leads changed in each window; createdAt reads only new leads. Use createdAt only when Marketo refuses the updatedAt filter (error 1035), which some subscriptions do.",
+        "enum": ["updatedAt", "createdAt"],
+        "default": "updatedAt",
+        "order": 4
+      },
+      "lead_fields": {
+        "type": "string",
+        "title": "More lead fields",
+        "description": "Custom or other lead fields to read too, by their REST API names, separated by commas (Admin → Field Management → Export Field Names). They go into the extra_fields column.",
+        "examples": ["customerTier, productInterest"],
+        "order": 5
+      },
+      "activity_type_ids": {
+        "type": "string",
+        "title": "Activity type IDs",
+        "description": "The activity types to read, by ID, separated by commas (for example 1, 2, 6, 7, 10, 11, 12, 13 for visits, form fills, emails sent and delivered, opens, clicks, new leads and data value changes). Empty for every type: one request per ten types, each sync.",
+        "order": 6
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads leads, activities, programs, smart campaigns and emails changed this many minutes before the saved cursor.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "munchkin": "{{ (config.endpoint ?? '') | trim | lower | match('^(\\d{3}-[a-z]{3}-\\d{3})$', 1) }}",
+    "host": "{{ if(vars.munchkin, vars.munchkin + '.mktorest.com', (config.endpoint ?? '') | trim | lower | match('^(?:https?://)?([a-z0-9][a-z0-9.-]*\\.[a-z]{2,})(?::\\d+)?(?:[/?#].*)?$', 1)) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.host }}", "message": "The REST API endpoint is in Admin → Web Services, for example https://123-ABC-456.mktorest.com/rest." },
+    { "when": "{{ not ((config.client_id ?? '') | trim) }}", "message": "Type the Client ID of your Marketo custom service." },
+    { "when": "{{ not ((config.client_secret ?? '') | trim) }}", "message": "Paste the custom service's Client Secret." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": { "type": "hook", "name": "marketoAuth" },
+    "error": [
+      "{{ if(response.errors, (response.errors[0].code ?? '') + ' ' + (response.errors[0].message ?? ''), null) }}",
+      "{{ response.error_description }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/rest/v1/activities/types.json" },
+    "fail": [{ "when": "{{ response.success == false }}", "message": "{{ checkProblem(response, vars.host) }}" }],
+    "success": "Signed in to Marketo at {{ vars.host }} ({{ (response.result ?? []) | length }} activity types)."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "streams": [
+    {
+      "name": "leads",
+      "read": "readLeads",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "middle_name": { "type": "string", "from": "middleName" },
+        "salutation": "string",
+        "title": "string",
+        "company": "string",
+        "phone": "string",
+        "mobile_phone": { "type": "string", "from": "mobilePhone" },
+        "fax": "string",
+        "website": "string",
+        "address": "string",
+        "city": "string",
+        "state": "string",
+        "postal_code": { "type": "string", "from": "postalCode" },
+        "country": "string",
+        "industry": "string",
+        "annual_revenue": { "type": "number", "from": "annualRevenue" },
+        "number_of_employees": { "type": "integer", "from": "numberOfEmployees" },
+        "lead_source": { "type": "string", "from": "leadSource" },
+        "lead_status": { "type": "string", "from": "leadStatus" },
+        "lead_score": { "type": "integer", "from": "leadScore" },
+        "lead_role": { "type": "string", "from": "leadRole" },
+        "unsubscribed": "boolean",
+        "unsubscribed_reason": { "type": "string", "from": "unsubscribedReason" },
+        "email_invalid": { "type": "boolean", "from": "emailInvalid" },
+        "do_not_call": { "type": "boolean", "from": "doNotCall" },
+        "do_not_call_reason": { "type": "string", "from": "doNotCallReason" },
+        "sfdc_type": { "type": "string", "from": "sfdcType", "description": "Lead or Contact, when synced with Salesforce" },
+        "sfdc_lead_id": { "type": "string", "from": "sfdcLeadId" },
+        "sfdc_contact_id": { "type": "string", "from": "sfdcContactId" },
+        "sfdc_account_id": { "type": "string", "from": "sfdcAccountId" },
+        "original_source_type": { "type": "string", "from": "originalSourceType" },
+        "original_source_info": { "type": "string", "from": "originalSourceInfo" },
+        "acquisition_program_id": { "type": "string", "from": "acquisitionProgramId" },
+        "extra_fields": { "type": "json", "from": "extraFields", "description": "The fields listed under More lead fields, by REST API name" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "activity_types",
+      "read": "readActivityTypes",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "primary_attribute_name": { "type": "string", "from": "primaryAttribute.name" },
+        "primary_attribute_data_type": { "type": "string", "from": "primaryAttribute.dataType" },
+        "attributes": { "type": "json", "description": "The type's other attributes, each with its name and data type" }
+      }
+    },
+    {
+      "name": "activities",
+      "read": "readActivities",
+      "primaryKey": "marketo_guid",
+      "incremental": { "cursor": "activity_date", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "marketo_guid": { "type": "string", "from": "marketoGUID", "description": "The activity's unique ID (Marketo replaces the integer id with it)" },
+        "id": "integer",
+        "lead_id": { "type": "integer", "from": "leadId" },
+        "activity_date": { "type": "timestamp", "from": "activityDate" },
+        "activity_type_id": { "type": "integer", "from": "activityTypeId" },
+        "activity_type_name": { "type": "string", "from": "activityTypeName" },
+        "campaign_id": { "type": "integer", "from": "campaignId" },
+        "primary_attribute_value_id": { "type": "integer", "from": "primaryAttributeValueId" },
+        "primary_attribute_value": { "type": "string", "from": "primaryAttributeValue" },
+        "attributes": { "type": "json", "description": "The activity's other attributes, as name: value" }
+      }
+    },
+    {
+      "name": "programs",
+      "read": "readPrograms",
+      "incremental": { "cursor": "updated_at", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "program, event, webinar, nurture (engagement) or Email" },
+        "channel": "string",
+        "status": "string",
+        "url": "string",
+        "workspace": "string",
+        "folder_id": { "type": "integer", "value": "{{ record.folder.value ?? record.folder.id }}" },
+        "folder_type": { "type": "string", "from": "folder.type" },
+        "folder_name": { "type": "string", "from": "folder.folderName" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "smart_campaigns",
+      "read": "readSmartCampaigns",
+      "incremental": { "cursor": "updated_at", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "batch, trigger or default" },
+        "status": "string",
+        "is_system": { "type": "boolean", "from": "isSystem" },
+        "is_active": { "type": "boolean", "from": "isActive" },
+        "is_requestable": { "type": "boolean", "from": "isRequestable" },
+        "is_communication_limit_enabled": { "type": "boolean", "from": "isCommunicationLimitEnabled" },
+        "qualification_rule_type": { "type": "string", "from": "qualificationRuleType" },
+        "smart_list_id": { "type": "integer", "from": "smartListId" },
+        "flow_id": { "type": "integer", "from": "flowId" },
+        "workspace": "string",
+        "computed_url": { "type": "string", "from": "computedUrl" },
+        "folder_id": { "type": "integer", "value": "{{ record.folder.value ?? record.folder.id }}" },
+        "folder_type": { "type": "string", "from": "folder.type" },
+        "recurrence": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "static_lists",
+      "read": "readStaticLists",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "workspace": "string",
+        "computed_url": { "type": "string", "from": "computedUrl" },
+        "folder_id": { "type": "integer", "value": "{{ record.folder.value ?? record.folder.id }}" },
+        "folder_type": { "type": "string", "from": "folder.type" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "static_list_members",
+      "read": "readListMembers",
+      "slices": { "type": "parent", "stream": "static_lists" },
+      "primaryKey": ["list_id", "lead_id"],
+      "columns": {
+        "list_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "lead_id": { "type": "integer", "from": "id" },
+        "email": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "emails",
+      "read": "readEmails",
+      "incremental": { "cursor": "updated_at", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "subject": { "type": "string", "from": "subject.value" },
+        "from_name": { "type": "string", "from": "fromName.value" },
+        "from_email": { "type": "string", "from": "fromEmail.value" },
+        "reply_email": { "type": "string", "from": "replyEmail.value" },
+        "status": { "type": "string", "description": "approved or draft" },
+        "template": { "type": "integer", "description": "The email template's ID" },
+        "operational": "boolean",
+        "text_only": { "type": "boolean", "from": "textOnly" },
+        "publish_to_msi": { "type": "boolean", "from": "publishToMSI" },
+        "web_view": { "type": "boolean", "from": "webView" },
+        "is_open_tracking_disabled": { "type": "boolean", "from": "isOpenTrackingDisabled" },
+        "auto_copy_to_text": { "type": "boolean", "from": "autoCopyToText" },
+        "pre_header": { "type": "string", "from": "preHeader" },
+        "version": "integer",
+        "workspace": "string",
+        "url": "string",
+        "folder_id": { "type": "integer", "value": "{{ record.folder.value ?? record.folder.id }}" },
+        "folder_type": { "type": "string", "from": "folder.type" },
+        "folder_name": { "type": "string", "from": "folder.folderName" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "email_templates",
+      "read": "readEmailTemplates",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "workspace": "string",
+        "url": "string",
+        "version": "integer",
+        "folder_id": { "type": "integer", "value": "{{ record.folder.value ?? record.folder.id }}" },
+        "folder_type": { "type": "string", "from": "folder.type" },
+        "folder_name": { "type": "string", "from": "folder.folderName" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    }
+  ]
+}

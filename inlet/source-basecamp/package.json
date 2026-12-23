@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-basecamp",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Basecamp",
+  "description": "A Basecamp source for Rosetta Inlet: reads projects, people, to-do lists, to-dos, messages, comments, documents, uploads, schedule entries, card table cards and check-in answers of a Basecamp account through the Basecamp API (bc3); every project record incremental by last change.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

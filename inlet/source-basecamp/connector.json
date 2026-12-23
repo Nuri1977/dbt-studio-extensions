@@ -1,0 +1,485 @@
+{
+  "inlet": 1,
+  "type": "source-basecamp",
+  "displayName": "Basecamp",
+  "description": "Reads projects, people, to-do lists, to-dos, messages, comments, documents, uploads, schedule entries, card table cards and check-in answers of a Basecamp account.",
+  "icon": {
+    "badge": "BC",
+    "color": "#1d2d35"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-basecamp",
+  "spec": {
+    "type": "object",
+    "title": "Basecamp",
+    "required": [
+      "account_id",
+      "auth_type"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "The number after the domain when you are signed in to Basecamp: 999999999 for https://3.basecamp.com/999999999/projects. The whole address works too.",
+        "examples": [
+          "999999999"
+        ],
+        "order": 0
+      },
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "oauth: an app registered at launchpad.37signals.com/integrations, with its client ID and secret and a refresh token from connecting it to your Basecamp ID (access tokens last two weeks; the source gets new ones itself). access_token: a token you paste, such as a Basecamp personal access token (bc_at_…); an OAuth access token works too, until it runs out after two weeks.",
+        "enum": [
+          "oauth",
+          "access_token"
+        ],
+        "default": "oauth",
+        "order": 1
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "OAuth only: from your app at launchpad.37signals.com/integrations.",
+        "order": 2
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "OAuth only: from the same page.",
+        "secret": true,
+        "order": 3
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "OAuth only: the refresh_token Launchpad gave when you traded the verification code for tokens (POST https://launchpad.37signals.com/authorization/token). If Launchpad hands out a new one, the source keeps the newest, so this field does not need to change.",
+        "secret": true,
+        "order": 4
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "access_token only: a Basecamp personal access token, or an OAuth access token.",
+        "secret": true,
+        "order": 5
+      },
+      "contact": {
+        "type": "string",
+        "title": "Contact for Basecamp",
+        "description": "Your email address or your app's web address, sent in the User-Agent header as Basecamp asks of every API client (Basecamp answers 400 without one). Empty sends the address of this source's documentation.",
+        "examples": [
+          "you@example.com"
+        ],
+        "order": 6
+      },
+      "project_ids": {
+        "type": "string",
+        "title": "Project IDs",
+        "description": "Read to-dos, messages and the other project records of these projects only: IDs separated by commas (the number after /projects/ in a project's address). Empty for every active project you can see.",
+        "examples": [
+          "2085958504,2085958505"
+        ],
+        "order": 7
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read project records (to-dos, messages, comments and the rest) changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 8
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | string | trim | match('^(?:https?://[^/]+/)?(\\d+)(?:[/?#].*)?$', 1) }}",
+    "auth": "{{ config.auth_type ?? 'oauth' }}",
+    "buckets": "{{ ((config.project_ids ?? '') | string | replace(' ', '') | trim) or null }}",
+    "contact": "{{ ((config.contact ?? '') | trim) or 'https://github.com/Nuri1977/rosetta-studio-extensions' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.account }}",
+      "message": "The account ID is the number after the domain when you are signed in to Basecamp: 999999999 for https://3.basecamp.com/999999999/projects."
+    },
+    {
+      "when": "{{ vars.auth == 'oauth' and not (config.client_id and config.client_secret and config.refresh_token) }}",
+      "message": "OAuth needs the client ID and secret of your app at launchpad.37signals.com/integrations and a refresh token, or sign in with access_token."
+    },
+    {
+      "when": "{{ vars.auth == 'access_token' and not config.access_token }}",
+      "message": "Paste an access token, such as a Basecamp personal access token, or sign in with oauth."
+    },
+    {
+      "when": "{{ vars.buckets and not (vars.buckets | matches('^\\d+(,\\d+)*$')) }}",
+      "message": "Project IDs are numbers separated by commas, such as 2085958504,2085958505."
+    }
+  ],
+  "requester": {
+    "base": "https://3.basecampapi.com/{{ vars.account }}",
+    "headers": {
+      "User-Agent": "Rosetta Inlet ({{ vars.contact }})"
+    },
+    "auth": {
+      "type": "switch",
+      "on": "{{ vars.auth }}",
+      "cases": {
+        "oauth": {
+          "type": "hook",
+          "name": "basecampAuth"
+        },
+        "access_token": {
+          "type": "bearer",
+          "token": "{{ config.access_token | trim }}"
+        }
+      }
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/my/profile.json"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Basecamp refused the token: {{ error ?? 'unauthorized' }}. Paste a new token, or check the OAuth client ID, secret and refresh token."
+      },
+      {
+        "status": 403,
+        "message": "Basecamp signed in, but this token may not read account {{ vars.account }}: {{ error ?? 'forbidden' }}."
+      },
+      {
+        "status": 404,
+        "message": "There is no active Basecamp account {{ vars.account }} for this token (a trial that ended or a suspended account answers the same): {{ error ?? 'not found' }}."
+      }
+    ],
+    "success": "Signed in to Basecamp account {{ vars.account }} as {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "templates": {
+    "recordings": {
+      "request": {
+        "path": "/projects/recordings.json",
+        "query": {
+          "bucket": "{{ vars.buckets }}",
+          "status": "active",
+          "sort": "updated_at",
+          "direction": "desc"
+        }
+      },
+      "records": {
+        "path": "",
+        "where": "{{ not start or (record.updated_at | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "link_header",
+        "stop": "{{ start and (response | length) > 0 and (response[-1].updated_at | unix) < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "status": "string",
+        "type": "string",
+        "title": "string",
+        "visible_to_clients": "boolean",
+        "project_id": {
+          "type": "integer",
+          "from": "bucket.id"
+        },
+        "project_name": {
+          "type": "string",
+          "from": "bucket.name"
+        },
+        "parent_id": {
+          "type": "integer",
+          "from": "parent.id"
+        },
+        "parent_type": {
+          "type": "string",
+          "from": "parent.type"
+        },
+        "parent_title": {
+          "type": "string",
+          "from": "parent.title"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "creator.id"
+        },
+        "creator_name": {
+          "type": "string",
+          "from": "creator.name"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "app_url": "string"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "slices": {
+        "type": "list",
+        "values": "{{ ['active', 'archived'] }}"
+      },
+      "request": {
+        "path": "/projects.json",
+        "query": {
+          "status": "{{ slice.value }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "status": "string",
+        "name": "string",
+        "description": "string",
+        "purpose": "string",
+        "clients_enabled": "boolean",
+        "timesheet_enabled": "boolean",
+        "color": "string",
+        "bookmarked": "boolean",
+        "starred": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "app_url": "string",
+        "dock": {
+          "type": "json",
+          "description": "The project's tools (message board, to-dos, schedule, card table ...) with their IDs"
+        }
+      }
+    },
+    {
+      "name": "people",
+      "request": {
+        "path": "/people.json"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "personable_type": "string",
+        "email_address": {
+          "type": "string",
+          "description": "In full for account admins and owners and the person themselves; redacted for everyone else"
+        },
+        "title": "string",
+        "location": "string",
+        "time_zone": "string",
+        "admin": "boolean",
+        "owner": "boolean",
+        "client": "boolean",
+        "employee": "boolean",
+        "company_id": {
+          "type": "integer",
+          "from": "company.id"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "company.name"
+        },
+        "can_manage_projects": "boolean",
+        "can_manage_people": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "todolists",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Todolist"
+        }
+      },
+      "columns": {
+        "name": "string",
+        "description": "string",
+        "completed": "boolean",
+        "completed_ratio": "string",
+        "position": "integer",
+        "comments_count": "integer"
+      }
+    },
+    {
+      "name": "todos",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Todo"
+        }
+      },
+      "columns": {
+        "content": "string",
+        "description": "string",
+        "completed": "boolean",
+        "starts_on": "date",
+        "due_on": "date",
+        "position": "integer",
+        "assignee_ids": {
+          "type": "json",
+          "value": "{{ (record.assignees ?? []) | map('id') }}"
+        },
+        "comments_count": "integer",
+        "subtasks_count": "integer",
+        "subtasks_completed_count": "integer"
+      }
+    },
+    {
+      "name": "messages",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Message"
+        }
+      },
+      "columns": {
+        "subject": "string",
+        "content": {
+          "type": "string",
+          "description": "Rich text (HTML)"
+        },
+        "comments_count": "integer"
+      }
+    },
+    {
+      "name": "comments",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Comment"
+        }
+      },
+      "columns": {
+        "content": {
+          "type": "string",
+          "description": "Rich text (HTML)"
+        },
+        "boosts_count": "integer"
+      }
+    },
+    {
+      "name": "documents",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Document"
+        }
+      },
+      "columns": {
+        "content": {
+          "type": "string",
+          "description": "Rich text (HTML)"
+        },
+        "position": "integer",
+        "comments_count": "integer"
+      }
+    },
+    {
+      "name": "uploads",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Upload"
+        }
+      },
+      "columns": {
+        "filename": "string",
+        "content_type": "string",
+        "byte_size": "integer",
+        "description": "string",
+        "width": "integer",
+        "height": "integer",
+        "comments_count": "integer"
+      }
+    },
+    {
+      "name": "schedule_entries",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Schedule::Entry"
+        }
+      },
+      "columns": {
+        "summary": "string",
+        "description": "string",
+        "all_day": "boolean",
+        "starts_at": "timestamp",
+        "ends_at": "timestamp",
+        "participant_ids": {
+          "type": "json",
+          "value": "{{ (record.participants ?? []) | map('id') }}"
+        },
+        "comments_count": "integer"
+      }
+    },
+    {
+      "name": "card_table_cards",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Kanban::Card"
+        }
+      },
+      "columns": {
+        "content": "string",
+        "description": "string",
+        "completed": "boolean",
+        "due_on": "date",
+        "position": "integer",
+        "column_id": {
+          "type": "integer",
+          "from": "parent.id"
+        },
+        "column_title": {
+          "type": "string",
+          "from": "parent.title"
+        },
+        "assignee_ids": {
+          "type": "json",
+          "value": "{{ (record.assignees ?? []) | map('id') }}"
+        },
+        "steps": {
+          "type": "json",
+          "description": "The card's steps"
+        },
+        "comments_count": "integer"
+      }
+    },
+    {
+      "name": "checkin_answers",
+      "use": "recordings",
+      "request": {
+        "query": {
+          "type": "Question::Answer"
+        }
+      },
+      "columns": {
+        "content": {
+          "type": "string",
+          "description": "Rich text (HTML)"
+        },
+        "group_on": "date",
+        "question_id": {
+          "type": "integer",
+          "from": "parent.id"
+        },
+        "comments_count": "integer"
+      }
+    }
+  ]
+}
