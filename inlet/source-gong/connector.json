@@ -1,0 +1,334 @@
+{
+  "inlet": 1,
+  "type": "source-gong",
+  "displayName": "Gong",
+  "description": "Reads users, workspaces, calls, call details (participants, topics, trackers, AI brief), call transcripts, scorecards, answered scorecards, keyword and AI trackers, and daily user activity from Gong.",
+  "icon": { "badge": "GO", "color": "#8039df" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gong",
+  "spec": {
+    "type": "object",
+    "title": "Gong",
+    "required": ["base_url", "access_key", "access_key_secret"],
+    "properties": {
+      "base_url": {
+        "type": "string",
+        "title": "API base URL",
+        "description": "Your company's Gong API address, as shown with the API key in Gong (Admin center → Settings → Ecosystem → API), for example https://us-12345.api.gong.io. https://api.gong.io works for many companies.",
+        "default": "https://api.gong.io",
+        "examples": ["https://us-12345.api.gong.io"],
+        "order": 0
+      },
+      "access_key": {
+        "type": "string",
+        "title": "Access key",
+        "description": "From Gong: Admin center → Settings → Ecosystem → API → Create (a technical administrator can make one). Gong shows the access key and its secret.",
+        "order": 1
+      },
+      "access_key_secret": {
+        "type": "string",
+        "title": "Access key secret",
+        "description": "The secret shown with the access key. Gong shows it only once.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read calls that started, scorecards filled in and activity on or after this day (YYYY-MM-DD). Empty for all history (from 2015).",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "workspace_id": {
+        "type": "string",
+        "title": "Workspace ID",
+        "description": "Optional: read calls, call details, transcripts and trackers of one workspace only (its ID is in the workspaces stream). Empty for every workspace.",
+        "pattern": "^\\s*(\\d*)\\s*$",
+        "order": 4
+      },
+      "include_ai_scorecards": {
+        "type": "boolean",
+        "title": "Include Gong AI scorecards",
+        "description": "Also read scorecards that Gong AI answered (reviewMethod AUTOMATIC), not only the ones people filled in.",
+        "default": false,
+        "order": 5
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per request",
+        "description": "Calls, call details, transcripts and daily activity are asked for this many days at a time, and the sync saves its place after each. Lower it if a request times out.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365,
+        "order": 6
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync also reads calls, transcripts, scorecards and activity this many days before where the last one stopped, since Gong adds a call only once it has processed the recording.",
+        "default": 2,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.base_url or 'https://api.gong.io') | trim | lower | match('^(?:https?://)?([a-z0-9][a-z0-9.-]*\\.gong\\.io)(?::\\d+)?(?:/.*)?$', 1) }}",
+    "workspace": "{{ (config.workspace_id ?? '') | trim or null }}",
+    "history_start": "{{ config.start_date or '2015-01-01' }}",
+    "window": "{{ config.window_days ?? 30 }}",
+    "lookback": "{{ config.lookback_days ?? 2 }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.host }}", "message": "The API base URL is your company's Gong API address, such as https://us-12345.api.gong.io (Admin center → Settings → Ecosystem → API)." },
+    { "when": "{{ not ((config.access_key ?? '') | trim) or not ((config.access_key_secret ?? '') | trim) }}", "message": "Paste the access key and its secret from Gong (Admin center → Settings → Ecosystem → API)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v2",
+    "auth": { "type": "basic", "username": "{{ config.access_key | trim }}", "password": "{{ config.access_key_secret | trim }}" },
+    "error": [
+      "{{ if((response.errors ?? []) | length, (response.errors | join('; ')) + if(response.requestId, ' (request ' + response.requestId + ')', ''), null) }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/workspaces" },
+    "errors": [
+      { "status": 401, "message": "Gong refused the access key and secret ({{ error ?? 'unauthorized' }}). Check both, and that the key has not been deleted in Admin center → Settings → Ecosystem → API." },
+      { "status": 403, "message": "Gong signed in, but this key may not read the API ({{ error ?? 'forbidden' }})." },
+      { "status": 404, "message": "There is no Gong API at {{ vars.host }} ({{ error ?? 'not found' }}); copy your company's API base URL from Admin center → Settings → Ecosystem → API." }
+    ],
+    "success": "Signed in to Gong at {{ vars.host }}: {{ (response.workspaces ?? []) | length }} workspace(s) ({{ (response.workspaces ?? []) | map('name') | join(', ') }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "none" }
+  },
+  "templates": {
+    "calls_by_window": {
+      "slices": { "type": "time_windows", "from": "{{ start }}", "to": "{{ now }}", "step": "{{ vars.window }}d" },
+      "incremental": { "cursor": "started", "start": "{{ vars.history_start }}", "lookback": "{{ vars.lookback }}d" }
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/users", "query": { "cursor": "{{ page.token }}" } },
+      "records": "users",
+      "paginate": { "type": "token", "token": "{{ response.records.cursor }}" },
+      "columns": {
+        "id": "string",
+        "email_address": { "type": "string", "from": "emailAddress" },
+        "email_aliases": { "type": "json", "from": "emailAliases" },
+        "trusted_email_address": { "type": "string", "from": "trustedEmailAddress" },
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "title": "string",
+        "phone_number": { "type": "string", "from": "phoneNumber" },
+        "extension": "string",
+        "active": "boolean",
+        "manager_id": { "type": "string", "from": "managerId" },
+        "personal_meeting_urls": { "type": "json", "from": "personalMeetingUrls" },
+        "meeting_consent_page_url": { "type": "string", "from": "meetingConsentPageUrl" },
+        "settings": { "type": "json", "description": "Recording and import settings (webConferencesRecorded, telephonyCallsImported, emailsImported ...)" },
+        "conferencing_providers": { "type": "json", "from": "conferencingProviders" },
+        "spoken_languages": { "type": "json", "from": "spokenLanguages" },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "workspaces",
+      "request": { "path": "/workspaces" },
+      "records": "workspaces",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string"
+      }
+    },
+    {
+      "name": "calls",
+      "use": "calls_by_window",
+      "read": "readCalls",
+      "columns": {
+        "id": "string",
+        "url": "string",
+        "title": "string",
+        "scheduled": "timestamp",
+        "started": "timestamp",
+        "duration": { "type": "integer", "description": "Seconds" },
+        "primary_user_id": { "type": "string", "from": "primaryUserId", "description": "The call's owner (see users)" },
+        "direction": { "type": "string", "description": "Inbound, Outbound, Conference or Unknown" },
+        "system": { "type": "string", "description": "Where the call was recorded (Zoom, Outreach ...)" },
+        "scope": { "type": "string", "description": "Internal, External or Unknown" },
+        "media": { "type": "string", "description": "Video or Audio" },
+        "language": { "type": "string", "description": "ISO 639-2/B code" },
+        "workspace_id": { "type": "string", "from": "workspaceId" },
+        "sdr_disposition": { "type": "string", "from": "sdrDisposition" },
+        "client_unique_id": { "type": "string", "from": "clientUniqueId" },
+        "custom_data": { "type": "string", "from": "customData" },
+        "purpose": "string",
+        "meeting_url": { "type": "string", "from": "meetingUrl" },
+        "is_private": { "type": "boolean", "from": "isPrivate" },
+        "calendar_event_id": { "type": "string", "from": "calendarEventId" }
+      }
+    },
+    {
+      "name": "call_details",
+      "use": "calls_by_window",
+      "read": "readCallDetails",
+      "columns": {
+        "id": { "type": "string", "from": "metaData.id" },
+        "title": { "type": "string", "from": "metaData.title" },
+        "url": { "type": "string", "from": "metaData.url" },
+        "started": { "type": "timestamp", "from": "metaData.started" },
+        "duration": { "type": "integer", "from": "metaData.duration", "description": "Seconds" },
+        "primary_user_id": { "type": "string", "from": "metaData.primaryUserId" },
+        "workspace_id": { "type": "string", "from": "metaData.workspaceId" },
+        "direction": { "type": "string", "from": "metaData.direction" },
+        "scope": { "type": "string", "from": "metaData.scope" },
+        "system": { "type": "string", "from": "metaData.system" },
+        "language": { "type": "string", "from": "metaData.language" },
+        "party_count": { "type": "integer", "value": "{{ (record.parties ?? []) | length }}" },
+        "parties": { "type": "json", "description": "Invitees and attendees: name, email, title, affiliation (Internal or External), speakerId, userId" },
+        "crm_context": { "type": "json", "from": "context", "description": "The CRM accounts and opportunities the call is linked to, with their fields" },
+        "brief": { "type": "string", "from": "content.brief", "description": "Gong's AI summary of the call" },
+        "key_points": { "type": "json", "from": "content.keyPoints" },
+        "outline": { "type": "json", "from": "content.outline" },
+        "highlights": { "type": "json", "from": "content.highlights" },
+        "call_outcome": { "type": "json", "from": "content.callOutcome" },
+        "topics": { "type": "json", "from": "content.topics" },
+        "trackers": { "type": "json", "from": "content.trackers" },
+        "structure": { "type": "json", "from": "content.structure" },
+        "speakers": { "type": "json", "from": "interaction.speakers", "description": "Talk time per speaker" },
+        "interaction_stats": { "type": "json", "from": "interaction.interactionStats" },
+        "questions": { "type": "json", "from": "interaction.questions" },
+        "video": { "type": "json", "from": "interaction.video" },
+        "public_comments": { "type": "json", "from": "collaboration.publicComments" }
+      }
+    },
+    {
+      "name": "call_transcripts",
+      "use": "calls_by_window",
+      "read": "readTranscripts",
+      "primaryKey": "call_id",
+      "incremental": { "cursor": "window_end" },
+      "columns": {
+        "call_id": { "type": "string", "from": "callId" },
+        "monologue_count": { "type": "integer", "value": "{{ (record.transcript ?? []) | length }}" },
+        "transcript": { "type": "json", "description": "Monologues in order: speakerId (see call_details.parties), topic, sentences with start and end (ms from the call's start) and text" },
+        "window_end": { "type": "timestamp", "value": "{{ slice.end }}", "description": "The end of the window of call start times the transcript was read in (the sync's place; transcripts have no time of their own)" }
+      }
+    },
+    {
+      "name": "scorecards",
+      "request": { "path": "/settings/scorecards" },
+      "records": "scorecards",
+      "primaryKey": "scorecard_id",
+      "columns": {
+        "scorecard_id": { "type": "string", "value": "{{ gongId(record.scorecardId) }}" },
+        "scorecard_name": { "type": "string", "from": "scorecardName" },
+        "workspace_id": { "type": "string", "value": "{{ gongId(record.workspaceId) }}" },
+        "enabled": "boolean",
+        "review_method": { "type": "string", "from": "reviewMethod", "description": "MANUAL or AUTOMATIC" },
+        "question_count": { "type": "integer", "value": "{{ (record.questions ?? []) | length }}" },
+        "questions": { "type": "json", "description": "questionId, questionRevisionId, questionText, isOverall, questionType, minRange, maxRange, answerOptions" },
+        "updater_user_id": { "type": "string", "value": "{{ gongId(record.updaterUserId) }}" },
+        "created": "timestamp",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "answered_scorecards",
+      "read": "readAnsweredScorecards",
+      "primaryKey": "answered_scorecard_id",
+      "incremental": { "cursor": "review_time", "start": "{{ config.start_date }}", "lookback": "{{ vars.lookback }}d", "filter": true },
+      "columns": {
+        "answered_scorecard_id": { "type": "string", "value": "{{ gongId(record.answeredScorecardId) }}" },
+        "scorecard_id": { "type": "string", "value": "{{ gongId(record.scorecardId) }}" },
+        "scorecard_name": { "type": "string", "from": "scorecardName" },
+        "call_id": { "type": "string", "value": "{{ gongId(record.callId) }}" },
+        "call_start_time": { "type": "timestamp", "from": "callStartTime" },
+        "reviewed_user_id": { "type": "string", "value": "{{ gongId(record.reviewedUserId) }}", "description": "The user who was scored" },
+        "reviewer_user_id": { "type": "string", "value": "{{ gongId(record.reviewerUserId) }}", "description": "The user who filled it in (empty for Gong AI)" },
+        "editor_user_id": { "type": "string", "value": "{{ gongId(record.editorUserId) }}" },
+        "review_method": { "type": "string", "from": "reviewMethod", "description": "MANUAL or AUTOMATIC" },
+        "visibility_type": { "type": "string", "from": "visibilityType" },
+        "overall_score": { "type": "number", "value": "{{ overallScore(record.answers) }}", "description": "The score of the overall question, when it has one" },
+        "answers": { "type": "json", "description": "questionId, questionRevisionId, isOverall, score, answerText, notApplicable, selectedOptions (see scorecards.questions)" },
+        "review_time": { "type": "timestamp", "from": "reviewTime" }
+      }
+    },
+    {
+      "name": "keyword_trackers",
+      "request": { "path": "/settings/trackers", "query": { "workspaceId": "{{ vars.workspace }}" } },
+      "records": "keywordTrackers",
+      "primaryKey": "tracker_id",
+      "columns": {
+        "tracker_id": { "type": "string", "value": "{{ gongId(record.trackerId) }}" },
+        "tracker_name": { "type": "string", "from": "trackerName" },
+        "workspace_id": { "type": "string", "value": "{{ gongId(record.workspaceId) }}" },
+        "language_keywords": { "type": "json", "from": "languageKeywords", "description": "Per language: language, keywords, includeRelatedForms" },
+        "affiliation": { "type": "string", "description": "Anyone, Company or NonCompany: who must say it" },
+        "part_of_question": { "type": "boolean", "from": "partOfQuestion" },
+        "said_at": { "type": "string", "from": "saidAt", "description": "Anytime, First or Last" },
+        "said_at_interval": { "type": "integer", "from": "saidAtInterval" },
+        "said_at_unit": { "type": "string", "from": "saidAtUnit" },
+        "said_in_topics": { "type": "json", "from": "saidInTopics" },
+        "filter_query": { "type": "string", "from": "filterQuery" },
+        "creator_user_id": { "type": "string", "value": "{{ gongId(record.creatorUserId) }}" },
+        "updater_user_id": { "type": "string", "value": "{{ gongId(record.updaterUserId) }}" },
+        "created": "timestamp",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "ai_trackers",
+      "request": { "path": "/settings/trackers", "query": { "workspaceId": "{{ vars.workspace }}" } },
+      "records": "aiTrackers",
+      "primaryKey": "tracker_id",
+      "columns": {
+        "tracker_id": { "type": "string", "value": "{{ gongId(record.trackerId) }}" },
+        "tracker_name": { "type": "string", "from": "trackerName" },
+        "workspace_id": { "type": "string", "value": "{{ gongId(record.workspaceId) }}" },
+        "description": "string",
+        "created_by": { "type": "string", "from": "createdBy", "description": "GONG, COMPANY or PARTNER" },
+        "partner_name": { "type": "string", "from": "partnerName" },
+        "creator_user_id": { "type": "string", "value": "{{ gongId(record.creatorUserId) }}" },
+        "status": { "type": "string", "description": "PUBLISHED, SCHEDULED, PAUSED, DRAFT, NOT_YET_ACTIVATED or UNPUBLISHED" }
+      }
+    },
+    {
+      "name": "user_activity_daily",
+      "read": "readDailyActivity",
+      "slices": { "type": "time_windows", "from": "{{ start }}", "to": "{{ now | minus('1d') | date }}", "step": "{{ vars.window }}d" },
+      "primaryKey": ["user_id", "day"],
+      "incremental": { "cursor": "day", "start": "{{ vars.history_start }}", "lookback": "{{ vars.lookback }}d" },
+      "columns": {
+        "user_id": { "type": "string", "from": "userId" },
+        "day": { "type": "date", "value": "{{ record.fromDate | before('T') }}", "description": "The day, in the company's time zone" },
+        "user_email_address": { "type": "string", "from": "userEmailAddress" },
+        "calls_as_host": { "type": "integer", "value": "{{ (record.callsAsHost ?? []) | length }}" },
+        "calls_attended": { "type": "integer", "value": "{{ (record.callsAttended ?? []) | length }}" },
+        "calls_gave_feedback": { "type": "integer", "value": "{{ (record.callsGaveFeedback ?? []) | length }}" },
+        "calls_received_feedback": { "type": "integer", "value": "{{ (record.callsReceivedFeedback ?? []) | length }}" },
+        "calls_requested_feedback": { "type": "integer", "value": "{{ (record.callsRequestedFeedback ?? []) | length }}" },
+        "calls_scorecards_filled": { "type": "integer", "value": "{{ (record.callsScorecardsFilled ?? []) | length }}" },
+        "calls_scorecards_received": { "type": "integer", "value": "{{ (record.callsScorecardsReceived ?? []) | length }}" },
+        "own_calls_listened_to": { "type": "integer", "value": "{{ (record.ownCallsListenedTo ?? []) | length }}" },
+        "others_calls_listened_to": { "type": "integer", "value": "{{ (record.othersCallsListenedTo ?? []) | length }}" },
+        "calls_shared_internally": { "type": "integer", "value": "{{ (record.callsSharedInternally ?? []) | length }}" },
+        "calls_shared_externally": { "type": "integer", "value": "{{ (record.callsSharedExternally ?? []) | length }}" },
+        "calls_comments_given": { "type": "integer", "value": "{{ (record.callsCommentsGiven ?? []) | length }}" },
+        "calls_comments_received": { "type": "integer", "value": "{{ (record.callsCommentsReceived ?? []) | length }}" },
+        "calls_marked_as_feedback_given": { "type": "integer", "value": "{{ (record.callsMarkedAsFeedbackGiven ?? []) | length }}" },
+        "calls_marked_as_feedback_received": { "type": "integer", "value": "{{ (record.callsMarkedAsFeedbackReceived ?? []) | length }}" },
+        "from_date": { "type": "timestamp", "from": "fromDate" },
+        "to_date": { "type": "timestamp", "from": "toDate" },
+        "call_ids": { "type": "json", "value": "{{ activityCallIds(record) }}", "description": "The call IDs behind each count, by Gong's activity name" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-outreach",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Outreach",
+  "description": "An Outreach source for Rosetta Inlet: reads prospects, accounts, opportunities, sequences, sequence states, mailings, calls, tasks, users and stages of an Outreach org through the Outreach REST API v2; prospects, accounts, opportunities, sequence states, mailings, calls and tasks incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

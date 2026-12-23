@@ -1,0 +1,1499 @@
+{
+  "inlet": 1,
+  "type": "source-outreach",
+  "displayName": "Outreach",
+  "description": "Reads prospects, accounts, opportunities, sequences, sequence states, mailings, calls, tasks, users and stages of an Outreach org.",
+  "icon": {
+    "badge": "OR",
+    "color": "#5951ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-outreach",
+  "spec": {
+    "type": "object",
+    "title": "Outreach",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From your app in the Outreach developer portal (developers.outreach.io → My apps → your app → API access).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "From the same page.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "The refresh token you got when a user of your org authorized the app (POST https://api.outreach.io/oauth/token with the authorization code), with read scopes for accounts, calls, mailings, opportunities, prospects, sequences, sequence states, stages, tasks and users. Outreach gives a new one each time it is used; the source keeps the newest one, so this field does not need to change. A refresh token that is not used for 14 days stops working.",
+        "secret": true,
+        "order": 2
+      },
+      "redirect_uri": {
+        "type": "string",
+        "title": "Redirect URI",
+        "description": "Optional: your app's redirect URI, sent with each token refresh. Leave empty unless Outreach refuses the refresh without it.",
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Records changed on or after this day (YYYY-MM-DD). Empty for all history. Sequences, users and stages are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "assert": [
+    {
+      "when": "{{ not (config.client_id | trim) or not (config.client_secret | trim) }}",
+      "message": "Paste the client ID and secret of your Outreach app."
+    },
+    {
+      "when": "{{ not (config.refresh_token | trim) }}",
+      "message": "Paste the refresh token from authorizing your Outreach app."
+    }
+  ],
+  "requester": {
+    "base": "https://api.outreach.io/api/v2",
+    "headers": {
+      "accept": "application/vnd.api+json",
+      "content-type": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "hook",
+      "name": "outreachAuth"
+    },
+    "error": [
+      "{{ response.errors | map('detail') | compact | join('; ') }}",
+      "{{ response.errors[0].title }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users",
+      "query": {
+        "page[size]": 1,
+        "count": "false"
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Outreach refused the access token: {{ error ?? 'unauthorized' }}. Authorize the app again and paste the new refresh token."
+      },
+      {
+        "status": 403,
+        "message": "The Outreach app may not read users: {{ error ?? 'forbidden' }}. Give it the read scopes (users.read, prospects.read, accounts.read and the others in the help text), authorize it again and paste the new refresh token."
+      }
+    ],
+    "success": "Signed in to Outreach; the app can read users ({{ response.data[0].attributes.email ?? 'none listed' }} first)."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    },
+    "request": {
+      "query": {
+        "page[size]": 1000,
+        "count": "false"
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "filter[updatedAt]": "{{ if(start, (start | iso) + '..inf', null) }}",
+          "sort": "updatedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}",
+        "sorted": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "prospects",
+      "use": "changed",
+      "request": {
+        "path": "/prospects"
+      },
+      "columns": {
+        "id": "integer",
+        "account_id": {
+          "type": "integer",
+          "from": "relationships.account.data.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "relationships.owner.data.id"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "relationships.stage.data.id"
+        },
+        "persona_id": {
+          "type": "integer",
+          "from": "relationships.persona.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "updater_id": {
+          "type": "integer",
+          "from": "relationships.updater.data.id"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "attributes.firstName"
+        },
+        "middle_name": {
+          "type": "string",
+          "from": "attributes.middleName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "attributes.lastName"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "nickname": {
+          "type": "string",
+          "from": "attributes.nickname"
+        },
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "occupation": {
+          "type": "string",
+          "from": "attributes.occupation"
+        },
+        "company": {
+          "type": "string",
+          "from": "attributes.company"
+        },
+        "gender": {
+          "type": "string",
+          "from": "attributes.gender"
+        },
+        "address_street": {
+          "type": "string",
+          "from": "attributes.addressStreet"
+        },
+        "address_street2": {
+          "type": "string",
+          "from": "attributes.addressStreet2"
+        },
+        "address_city": {
+          "type": "string",
+          "from": "attributes.addressCity"
+        },
+        "address_state": {
+          "type": "string",
+          "from": "attributes.addressState"
+        },
+        "address_zip": {
+          "type": "string",
+          "from": "attributes.addressZip"
+        },
+        "address_country": {
+          "type": "string",
+          "from": "attributes.addressCountry"
+        },
+        "region": {
+          "type": "string",
+          "from": "attributes.region"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "attributes.timeZone"
+        },
+        "time_zone_iana": {
+          "type": "string",
+          "from": "attributes.timeZoneIana"
+        },
+        "linked_in_url": {
+          "type": "string",
+          "from": "attributes.linkedInUrl"
+        },
+        "twitter_url": {
+          "type": "string",
+          "from": "attributes.twitterUrl"
+        },
+        "website_url1": {
+          "type": "string",
+          "from": "attributes.websiteUrl1"
+        },
+        "source": {
+          "type": "string",
+          "from": "attributes.source"
+        },
+        "campaign_name": {
+          "type": "string",
+          "from": "attributes.campaignName"
+        },
+        "external_source": {
+          "type": "string",
+          "from": "attributes.externalSource"
+        },
+        "external_id": {
+          "type": "string",
+          "from": "attributes.externalId"
+        },
+        "external_owner": {
+          "type": "string",
+          "from": "attributes.externalOwner"
+        },
+        "emails_opt_status": {
+          "type": "string",
+          "from": "attributes.emailsOptStatus"
+        },
+        "calls_opt_status": {
+          "type": "string",
+          "from": "attributes.callsOptStatus"
+        },
+        "preferred_contact": {
+          "type": "string",
+          "from": "attributes.preferredContact"
+        },
+        "emails": {
+          "type": "json",
+          "from": "attributes.emails"
+        },
+        "work_phones": {
+          "type": "json",
+          "from": "attributes.workPhones"
+        },
+        "mobile_phones": {
+          "type": "json",
+          "from": "attributes.mobilePhones"
+        },
+        "home_phones": {
+          "type": "json",
+          "from": "attributes.homePhones"
+        },
+        "other_phones": {
+          "type": "json",
+          "from": "attributes.otherPhones"
+        },
+        "voip_phones": {
+          "type": "json",
+          "from": "attributes.voipPhones"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "opted_out": {
+          "type": "boolean",
+          "from": "attributes.optedOut"
+        },
+        "email_opted_out": {
+          "type": "boolean",
+          "from": "attributes.emailOptedOut"
+        },
+        "call_opted_out": {
+          "type": "boolean",
+          "from": "attributes.callOptedOut"
+        },
+        "score": {
+          "type": "number",
+          "from": "attributes.score"
+        },
+        "engaged_score": {
+          "type": "number",
+          "from": "attributes.engagedScore"
+        },
+        "open_count": {
+          "type": "integer",
+          "from": "attributes.openCount"
+        },
+        "click_count": {
+          "type": "integer",
+          "from": "attributes.clickCount"
+        },
+        "reply_count": {
+          "type": "integer",
+          "from": "attributes.replyCount"
+        },
+        "opted_out_at": {
+          "type": "timestamp",
+          "from": "attributes.optedOutAt"
+        },
+        "added_at": {
+          "type": "timestamp",
+          "from": "attributes.addedAt"
+        },
+        "engaged_at": {
+          "type": "timestamp",
+          "from": "attributes.engagedAt"
+        },
+        "touched_at": {
+          "type": "timestamp",
+          "from": "attributes.touchedAt"
+        },
+        "available_at": {
+          "type": "timestamp",
+          "from": "attributes.availableAt"
+        },
+        "trashed_at": {
+          "type": "timestamp",
+          "from": "attributes.trashedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        },
+        "custom_fields": {
+          "type": "json",
+          "value": "{{ outreachCustomFields(record.attributes) }}",
+          "description": "The custom fields (custom1 to custom150) that have a value, as one object"
+        }
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "changed",
+      "request": {
+        "path": "/accounts"
+      },
+      "columns": {
+        "id": "integer",
+        "owner_id": {
+          "type": "integer",
+          "from": "relationships.owner.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "updater_id": {
+          "type": "integer",
+          "from": "relationships.updater.data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "natural_name": {
+          "type": "string",
+          "from": "attributes.naturalName"
+        },
+        "domain": {
+          "type": "string",
+          "from": "attributes.domain"
+        },
+        "website_url": {
+          "type": "string",
+          "from": "attributes.websiteUrl"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "industry": {
+          "type": "string",
+          "from": "attributes.industry"
+        },
+        "company_type": {
+          "type": "string",
+          "from": "attributes.companyType"
+        },
+        "locality": {
+          "type": "string",
+          "from": "attributes.locality"
+        },
+        "linked_in_url": {
+          "type": "string",
+          "from": "attributes.linkedInUrl"
+        },
+        "annual_revenue_range": {
+          "type": "string",
+          "from": "attributes.annualRevenueRange"
+        },
+        "ticker_symbol": {
+          "type": "string",
+          "from": "attributes.tickerSymbol"
+        },
+        "custom_id": {
+          "type": "string",
+          "from": "attributes.customId"
+        },
+        "external_source": {
+          "type": "string",
+          "from": "attributes.externalSource"
+        },
+        "sharing_team_id": {
+          "type": "string",
+          "from": "attributes.sharingTeamId"
+        },
+        "number_of_employees": {
+          "type": "integer",
+          "from": "attributes.numberOfEmployees"
+        },
+        "linked_in_employees": {
+          "type": "integer",
+          "from": "attributes.linkedInEmployees"
+        },
+        "followers": {
+          "type": "integer",
+          "from": "attributes.followers"
+        },
+        "buyer_intent_score": {
+          "type": "number",
+          "from": "attributes.buyerIntentScore"
+        },
+        "named": {
+          "type": "boolean",
+          "from": "attributes.named"
+        },
+        "naics_codes": {
+          "type": "json",
+          "from": "attributes.naicsCodes"
+        },
+        "sic_codes": {
+          "type": "json",
+          "from": "attributes.sicCodes"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "founded_at": {
+          "type": "timestamp",
+          "from": "attributes.foundedAt"
+        },
+        "touched_at": {
+          "type": "timestamp",
+          "from": "attributes.touchedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        },
+        "custom_fields": {
+          "type": "json",
+          "value": "{{ outreachCustomFields(record.attributes) }}",
+          "description": "The custom fields (custom1 to custom150) that have a value, as one object"
+        }
+      }
+    },
+    {
+      "name": "opportunities",
+      "use": "changed",
+      "request": {
+        "path": "/opportunities"
+      },
+      "columns": {
+        "id": "integer",
+        "account_id": {
+          "type": "integer",
+          "from": "relationships.account.data.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "relationships.owner.data.id"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "relationships.stage.data.id"
+        },
+        "opportunity_stage_id": {
+          "type": "integer",
+          "from": "relationships.opportunityStage.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "updater_id": {
+          "type": "integer",
+          "from": "relationships.updater.data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "amount_precise": {
+          "type": "string",
+          "from": "attributes.amountPrecise"
+        },
+        "currency_type": {
+          "type": "string",
+          "from": "attributes.currencyType"
+        },
+        "forecast_category": {
+          "type": "string",
+          "from": "attributes.forecastCategory"
+        },
+        "opportunity_type": {
+          "type": "string",
+          "from": "attributes.opportunityType"
+        },
+        "lead_source": {
+          "type": "string",
+          "from": "attributes.leadSource"
+        },
+        "lost_reason": {
+          "type": "string",
+          "from": "attributes.lostReason"
+        },
+        "next_step": {
+          "type": "string",
+          "from": "attributes.nextStep"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "record_type": {
+          "type": "string",
+          "from": "attributes.recordType"
+        },
+        "prospecting_rep_id": {
+          "type": "string",
+          "from": "attributes.prospectingRepId"
+        },
+        "custom_id": {
+          "type": "string",
+          "from": "attributes.customId"
+        },
+        "sharing_team_id": {
+          "type": "string",
+          "from": "attributes.sharingTeamId"
+        },
+        "amount": {
+          "type": "number",
+          "from": "attributes.amount"
+        },
+        "probability": {
+          "type": "integer",
+          "from": "attributes.probability"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "close_date": {
+          "type": "timestamp",
+          "from": "attributes.closeDate"
+        },
+        "external_created_at": {
+          "type": "timestamp",
+          "from": "attributes.externalCreatedAt"
+        },
+        "external_updated_at": {
+          "type": "timestamp",
+          "from": "attributes.externalUpdatedAt"
+        },
+        "touched_at": {
+          "type": "timestamp",
+          "from": "attributes.touchedAt"
+        },
+        "trashed_at": {
+          "type": "timestamp",
+          "from": "attributes.trashedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        },
+        "custom_fields": {
+          "type": "json",
+          "value": "{{ outreachCustomFields(record.attributes) }}",
+          "description": "The custom fields (custom1 to custom150) that have a value, as one object"
+        }
+      }
+    },
+    {
+      "name": "sequences",
+      "request": {
+        "path": "/sequences"
+      },
+      "columns": {
+        "id": "integer",
+        "owner_id": {
+          "type": "integer",
+          "from": "relationships.owner.data.id"
+        },
+        "ruleset_id": {
+          "type": "integer",
+          "from": "relationships.ruleset.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "updater_id": {
+          "type": "integer",
+          "from": "relationships.updater.data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "sequence_type": {
+          "type": "string",
+          "from": "attributes.sequenceType"
+        },
+        "share_type": {
+          "type": "string",
+          "from": "attributes.shareType"
+        },
+        "schedule_interval_type": {
+          "type": "string",
+          "from": "attributes.scheduleIntervalType"
+        },
+        "sales_motion": {
+          "type": "string",
+          "from": "attributes.salesMotion"
+        },
+        "primary_reply_action": {
+          "type": "string",
+          "from": "attributes.primaryReplyAction"
+        },
+        "secondary_reply_action": {
+          "type": "string",
+          "from": "attributes.secondaryReplyAction"
+        },
+        "enabled": {
+          "type": "boolean",
+          "from": "attributes.enabled"
+        },
+        "locked": {
+          "type": "boolean",
+          "from": "attributes.locked"
+        },
+        "finish_on_reply": {
+          "type": "boolean",
+          "from": "attributes.finishOnReply"
+        },
+        "throttle_paused": {
+          "type": "boolean",
+          "from": "attributes.throttlePaused"
+        },
+        "transactional": {
+          "type": "boolean",
+          "from": "attributes.transactional"
+        },
+        "sequence_step_count": {
+          "type": "integer",
+          "from": "attributes.sequenceStepCount"
+        },
+        "duration_in_days": {
+          "type": "integer",
+          "from": "attributes.durationInDays"
+        },
+        "max_activations": {
+          "type": "integer",
+          "from": "attributes.maxActivations"
+        },
+        "throttle_capacity": {
+          "type": "integer",
+          "from": "attributes.throttleCapacity"
+        },
+        "throttle_max_adds_per_day": {
+          "type": "integer",
+          "from": "attributes.throttleMaxAddsPerDay"
+        },
+        "primary_reply_pause_duration": {
+          "type": "integer",
+          "from": "attributes.primaryReplyPauseDuration"
+        },
+        "secondary_reply_pause_duration": {
+          "type": "integer",
+          "from": "attributes.secondaryReplyPauseDuration"
+        },
+        "num_contacted_prospects": {
+          "type": "integer",
+          "from": "attributes.numContactedProspects"
+        },
+        "num_replied_prospects": {
+          "type": "integer",
+          "from": "attributes.numRepliedProspects"
+        },
+        "schedule_count": {
+          "type": "integer",
+          "from": "attributes.scheduleCount"
+        },
+        "deliver_count": {
+          "type": "integer",
+          "from": "attributes.deliverCount"
+        },
+        "open_count": {
+          "type": "integer",
+          "from": "attributes.openCount"
+        },
+        "click_count": {
+          "type": "integer",
+          "from": "attributes.clickCount"
+        },
+        "reply_count": {
+          "type": "integer",
+          "from": "attributes.replyCount"
+        },
+        "positive_reply_count": {
+          "type": "integer",
+          "from": "attributes.positiveReplyCount"
+        },
+        "neutral_reply_count": {
+          "type": "integer",
+          "from": "attributes.neutralReplyCount"
+        },
+        "negative_reply_count": {
+          "type": "integer",
+          "from": "attributes.negativeReplyCount"
+        },
+        "bounce_count": {
+          "type": "integer",
+          "from": "attributes.bounceCount"
+        },
+        "failure_count": {
+          "type": "integer",
+          "from": "attributes.failureCount"
+        },
+        "opt_out_count": {
+          "type": "integer",
+          "from": "attributes.optOutCount"
+        },
+        "automation_percentage": {
+          "type": "number",
+          "from": "attributes.automationPercentage"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "enabled_at": {
+          "type": "timestamp",
+          "from": "attributes.enabledAt"
+        },
+        "locked_at": {
+          "type": "timestamp",
+          "from": "attributes.lockedAt"
+        },
+        "throttle_paused_at": {
+          "type": "timestamp",
+          "from": "attributes.throttlePausedAt"
+        },
+        "last_used_at": {
+          "type": "timestamp",
+          "from": "attributes.lastUsedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "sequence_states",
+      "use": "changed",
+      "request": {
+        "path": "/sequenceStates"
+      },
+      "columns": {
+        "id": "integer",
+        "prospect_id": {
+          "type": "integer",
+          "from": "relationships.prospect.data.id"
+        },
+        "sequence_id": {
+          "type": "integer",
+          "from": "relationships.sequence.data.id"
+        },
+        "sequence_step_id": {
+          "type": "integer",
+          "from": "relationships.sequenceStep.data.id"
+        },
+        "account_id": {
+          "type": "integer",
+          "from": "relationships.account.data.id"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "relationships.opportunity.data.id"
+        },
+        "mailbox_id": {
+          "type": "integer",
+          "from": "relationships.mailbox.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "state": {
+          "type": "string",
+          "from": "attributes.state"
+        },
+        "pause_reason": {
+          "type": "string",
+          "from": "attributes.pauseReason"
+        },
+        "error_reason": {
+          "type": "string",
+          "from": "attributes.errorReason"
+        },
+        "schedule_count": {
+          "type": "integer",
+          "from": "attributes.scheduleCount"
+        },
+        "deliver_count": {
+          "type": "integer",
+          "from": "attributes.deliverCount"
+        },
+        "open_count": {
+          "type": "integer",
+          "from": "attributes.openCount"
+        },
+        "click_count": {
+          "type": "integer",
+          "from": "attributes.clickCount"
+        },
+        "reply_count": {
+          "type": "integer",
+          "from": "attributes.replyCount"
+        },
+        "positive_reply_count": {
+          "type": "integer",
+          "from": "attributes.positiveReplyCount"
+        },
+        "neutral_reply_count": {
+          "type": "integer",
+          "from": "attributes.neutralReplyCount"
+        },
+        "negative_reply_count": {
+          "type": "integer",
+          "from": "attributes.negativeReplyCount"
+        },
+        "bounce_count": {
+          "type": "integer",
+          "from": "attributes.bounceCount"
+        },
+        "failure_count": {
+          "type": "integer",
+          "from": "attributes.failureCount"
+        },
+        "opt_out_count": {
+          "type": "integer",
+          "from": "attributes.optOutCount"
+        },
+        "state_changed_at": {
+          "type": "timestamp",
+          "from": "attributes.stateChangedAt"
+        },
+        "active_at": {
+          "type": "timestamp",
+          "from": "attributes.activeAt"
+        },
+        "call_completed_at": {
+          "type": "timestamp",
+          "from": "attributes.callCompletedAt"
+        },
+        "replied_at": {
+          "type": "timestamp",
+          "from": "attributes.repliedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "mailings",
+      "use": "changed",
+      "request": {
+        "path": "/mailings"
+      },
+      "columns": {
+        "id": "integer",
+        "prospect_id": {
+          "type": "integer",
+          "from": "relationships.prospect.data.id"
+        },
+        "sequence_id": {
+          "type": "integer",
+          "from": "relationships.sequence.data.id"
+        },
+        "sequence_state_id": {
+          "type": "integer",
+          "from": "relationships.sequenceState.data.id"
+        },
+        "sequence_step_id": {
+          "type": "integer",
+          "from": "relationships.sequenceStep.data.id"
+        },
+        "mailbox_id": {
+          "type": "integer",
+          "from": "relationships.mailbox.data.id"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "relationships.user.data.id"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "relationships.template.data.id"
+        },
+        "task_id": {
+          "type": "integer",
+          "from": "relationships.task.data.id"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "relationships.opportunity.data.id"
+        },
+        "follow_up_sequence_id": {
+          "type": "integer",
+          "from": "relationships.followUpSequence.data.id"
+        },
+        "mailing_type": {
+          "type": "string",
+          "from": "attributes.mailingType"
+        },
+        "state": {
+          "type": "string",
+          "from": "attributes.state"
+        },
+        "subject": {
+          "type": "string",
+          "from": "attributes.subject"
+        },
+        "body_text": {
+          "type": "string",
+          "from": "attributes.bodyText"
+        },
+        "mailbox_address": {
+          "type": "string",
+          "from": "attributes.mailboxAddress"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "attributes.messageId"
+        },
+        "error_reason": {
+          "type": "string",
+          "from": "attributes.errorReason"
+        },
+        "notify_thread_status": {
+          "type": "string",
+          "from": "attributes.notifyThreadStatus"
+        },
+        "track_links": {
+          "type": "boolean",
+          "from": "attributes.trackLinks"
+        },
+        "track_opens": {
+          "type": "boolean",
+          "from": "attributes.trackOpens"
+        },
+        "open_count": {
+          "type": "integer",
+          "from": "attributes.openCount"
+        },
+        "click_count": {
+          "type": "integer",
+          "from": "attributes.clickCount"
+        },
+        "retry_count": {
+          "type": "integer",
+          "from": "attributes.retryCount"
+        },
+        "state_changed_at": {
+          "type": "timestamp",
+          "from": "attributes.stateChangedAt"
+        },
+        "scheduled_at": {
+          "type": "timestamp",
+          "from": "attributes.scheduledAt"
+        },
+        "delivered_at": {
+          "type": "timestamp",
+          "from": "attributes.deliveredAt"
+        },
+        "opened_at": {
+          "type": "timestamp",
+          "from": "attributes.openedAt"
+        },
+        "clicked_at": {
+          "type": "timestamp",
+          "from": "attributes.clickedAt"
+        },
+        "replied_at": {
+          "type": "timestamp",
+          "from": "attributes.repliedAt"
+        },
+        "bounced_at": {
+          "type": "timestamp",
+          "from": "attributes.bouncedAt"
+        },
+        "marked_as_spam_at": {
+          "type": "timestamp",
+          "from": "attributes.markedAsSpamAt"
+        },
+        "unsubscribed_at": {
+          "type": "timestamp",
+          "from": "attributes.unsubscribedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "calls",
+      "use": "changed",
+      "request": {
+        "path": "/calls"
+      },
+      "columns": {
+        "id": "integer",
+        "prospect_id": {
+          "type": "integer",
+          "from": "relationships.prospect.data.id"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "relationships.user.data.id"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "relationships.opportunity.data.id"
+        },
+        "sequence_id": {
+          "type": "integer",
+          "from": "relationships.sequence.data.id"
+        },
+        "sequence_state_id": {
+          "type": "integer",
+          "from": "relationships.sequenceState.data.id"
+        },
+        "sequence_step_id": {
+          "type": "integer",
+          "from": "relationships.sequenceStep.data.id"
+        },
+        "task_id": {
+          "type": "integer",
+          "from": "relationships.task.data.id"
+        },
+        "phone_number_id": {
+          "type": "integer",
+          "from": "relationships.phoneNumber.data.id"
+        },
+        "call_disposition_id": {
+          "type": "integer",
+          "from": "relationships.callDisposition.data.id"
+        },
+        "call_purpose_id": {
+          "type": "integer",
+          "from": "relationships.callPurpose.data.id"
+        },
+        "direction": {
+          "type": "string",
+          "from": "attributes.direction"
+        },
+        "outcome": {
+          "type": "string",
+          "from": "attributes.outcome"
+        },
+        "state": {
+          "type": "string",
+          "from": "attributes.state"
+        },
+        "from_number": {
+          "type": "string",
+          "from": "attributes.from"
+        },
+        "to_number": {
+          "type": "string",
+          "from": "attributes.to"
+        },
+        "note": {
+          "type": "string",
+          "from": "attributes.note"
+        },
+        "recording_url": {
+          "type": "string",
+          "from": "attributes.recordingUrl"
+        },
+        "voicemail_recording_url": {
+          "type": "string",
+          "from": "attributes.voicemailRecordingUrl"
+        },
+        "user_call_type": {
+          "type": "string",
+          "from": "attributes.userCallType"
+        },
+        "external_vendor": {
+          "type": "string",
+          "from": "attributes.externalVendor"
+        },
+        "vendor_call_id": {
+          "type": "string",
+          "from": "attributes.vendorCallId"
+        },
+        "uid": {
+          "type": "string",
+          "from": "attributes.uid"
+        },
+        "sequence_action": {
+          "type": "string",
+          "from": "attributes.sequenceAction"
+        },
+        "should_record_call": {
+          "type": "boolean",
+          "from": "attributes.shouldRecordCall"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "state_changed_at": {
+          "type": "timestamp",
+          "from": "attributes.stateChangedAt"
+        },
+        "dialed_at": {
+          "type": "timestamp",
+          "from": "attributes.dialedAt"
+        },
+        "answered_at": {
+          "type": "timestamp",
+          "from": "attributes.answeredAt"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "attributes.completedAt"
+        },
+        "returned_at": {
+          "type": "timestamp",
+          "from": "attributes.returnedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "changed",
+      "request": {
+        "path": "/tasks"
+      },
+      "columns": {
+        "id": "integer",
+        "owner_id": {
+          "type": "integer",
+          "from": "relationships.owner.data.id"
+        },
+        "prospect_id": {
+          "type": "integer",
+          "from": "relationships.prospect.data.id"
+        },
+        "account_id": {
+          "type": "integer",
+          "from": "relationships.account.data.id"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "relationships.opportunity.data.id"
+        },
+        "sequence_id": {
+          "type": "integer",
+          "from": "relationships.sequence.data.id"
+        },
+        "sequence_state_id": {
+          "type": "integer",
+          "from": "relationships.sequenceState.data.id"
+        },
+        "sequence_step_id": {
+          "type": "integer",
+          "from": "relationships.sequenceStep.data.id"
+        },
+        "call_id": {
+          "type": "integer",
+          "from": "relationships.call.data.id"
+        },
+        "mailing_id": {
+          "type": "integer",
+          "from": "relationships.mailing.data.id"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "relationships.template.data.id"
+        },
+        "task_priority_id": {
+          "type": "integer",
+          "from": "relationships.taskPriority.data.id"
+        },
+        "task_purpose_id": {
+          "type": "integer",
+          "from": "relationships.taskPurpose.data.id"
+        },
+        "task_disposition_id": {
+          "type": "integer",
+          "from": "relationships.taskDisposition.data.id"
+        },
+        "completer_id": {
+          "type": "integer",
+          "from": "relationships.completer.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "subject_type": {
+          "type": "string",
+          "from": "relationships.subject.data.type",
+          "description": "What the task is about (prospect, account or opportunity)"
+        },
+        "subject_id": {
+          "type": "integer",
+          "from": "relationships.subject.data.id"
+        },
+        "action": {
+          "type": "string",
+          "from": "attributes.action"
+        },
+        "task_type": {
+          "type": "string",
+          "from": "attributes.taskType"
+        },
+        "state": {
+          "type": "string",
+          "from": "attributes.state"
+        },
+        "note": {
+          "type": "string",
+          "from": "attributes.note"
+        },
+        "opportunity_association": {
+          "type": "string",
+          "from": "attributes.opportunityAssociation"
+        },
+        "completed": {
+          "type": "boolean",
+          "from": "attributes.completed"
+        },
+        "state_changed_at": {
+          "type": "timestamp",
+          "from": "attributes.stateChangedAt"
+        },
+        "due_at": {
+          "type": "timestamp",
+          "from": "attributes.dueAt"
+        },
+        "scheduled_at": {
+          "type": "timestamp",
+          "from": "attributes.scheduledAt"
+        },
+        "autoskip_at": {
+          "type": "timestamp",
+          "from": "attributes.autoskipAt"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "attributes.completedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "integer",
+        "profile_id": {
+          "type": "integer",
+          "from": "relationships.profile.data.id"
+        },
+        "role_id": {
+          "type": "integer",
+          "from": "relationships.role.data.id"
+        },
+        "mailbox_id": {
+          "type": "integer",
+          "from": "relationships.mailbox.data.id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "updater_id": {
+          "type": "integer",
+          "from": "relationships.updater.data.id"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "username": {
+          "type": "string",
+          "from": "attributes.username"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "attributes.firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "attributes.lastName"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "job_role_by_name": {
+          "type": "string",
+          "from": "attributes.jobRoleByName"
+        },
+        "phone_number": {
+          "type": "string",
+          "from": "attributes.phoneNumber"
+        },
+        "phone_type": {
+          "type": "string",
+          "from": "attributes.phoneType"
+        },
+        "user_guid": {
+          "type": "string",
+          "from": "attributes.userGuid"
+        },
+        "scim_external_id": {
+          "type": "string",
+          "from": "attributes.scimExternalId"
+        },
+        "scim_source": {
+          "type": "string",
+          "from": "attributes.scimSource"
+        },
+        "locked": {
+          "type": "boolean",
+          "from": "attributes.locked"
+        },
+        "current_sign_in_at": {
+          "type": "timestamp",
+          "from": "attributes.currentSignInAt"
+        },
+        "last_sign_in_at": {
+          "type": "timestamp",
+          "from": "attributes.lastSignInAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "stages",
+      "request": {
+        "path": "/stages"
+      },
+      "columns": {
+        "id": "integer",
+        "creator_id": {
+          "type": "integer",
+          "from": "relationships.creator.data.id"
+        },
+        "updater_id": {
+          "type": "integer",
+          "from": "relationships.updater.data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "color": {
+          "type": "string",
+          "from": "attributes.color"
+        },
+        "stage_order": {
+          "type": "integer",
+          "from": "attributes.order"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    }
+  ]
+}

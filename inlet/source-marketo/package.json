@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-marketo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Marketo",
+  "description": "A Marketo source for Rosetta Inlet: reads leads, activities, activity types, programs, smart campaigns, static lists and their members, emails and email templates of your Adobe Marketo Engage instance; leads, activities, programs, smart campaigns and emails incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

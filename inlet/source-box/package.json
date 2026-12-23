@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-box",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Box",
+  "description": "A Box source for Rosetta Inlet: reads users, groups, group memberships, the files, folders and web links under a folder, folder collaborations, trashed items, enterprise events, webhooks, retention policies and metadata templates of a Box enterprise (metadata only, never file contents); folder items and enterprise events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

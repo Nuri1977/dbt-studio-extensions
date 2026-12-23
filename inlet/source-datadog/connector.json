@@ -1,0 +1,410 @@
+{
+  "inlet": 1,
+  "type": "source-datadog",
+  "displayName": "Datadog",
+  "description": "Reads monitors, dashboards, synthetic tests, SLOs, downtimes, incidents, users, roles, teams, hosts, events and, if you choose, Audit Trail events of a Datadog organization.",
+  "icon": { "badge": "DD", "color": "#632ca6" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-datadog",
+  "spec": {
+    "type": "object",
+    "title": "Datadog",
+    "required": ["site", "api_key", "application_key"],
+    "properties": {
+      "site": {
+        "type": "string",
+        "title": "Datadog site",
+        "description": "Where your organization lives, as in the address you sign in at: datadoghq.com for app.datadoghq.com (US1), us3.datadoghq.com, us5.datadoghq.com, datadoghq.eu for app.datadoghq.eu (EU1), ap1.datadoghq.com, ap2.datadoghq.com, or ddog-gov.com (US1-FED). Keys work only on their own site.",
+        "enum": ["datadoghq.com", "us3.datadoghq.com", "us5.datadoghq.com", "datadoghq.eu", "ap1.datadoghq.com", "ap2.datadoghq.com", "ddog-gov.com"],
+        "default": "datadoghq.com",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key of the organization (Organization Settings → API Keys). It is sent as the DD-API-KEY header.",
+        "secret": true,
+        "order": 1
+      },
+      "application_key": {
+        "type": "string",
+        "title": "Application key",
+        "description": "An application key (Organization Settings → Application Keys, or Personal Settings → Application Keys), best one of a service account with a read-only role. It reads what its owner may read; a scoped key needs the read scopes of the streams you sync (monitors_read, dashboards_read, synthetics_read, slos_read, monitors_downtime, incident_read, user_access_read, teams_read, hosts_read, events_read, audit_logs_read). Sent as the DD-APPLICATION-KEY header.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read events (and Audit Trail events) from this day (YYYY-MM-DD). Empty for the last 30 days. Datadog keeps events 15 months and Audit Trail events 90 days, so Audit Trail events are never read from more than 89 days back. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "events_query": {
+        "type": "string",
+        "title": "Event search query",
+        "description": "Only read events that match this Datadog event search query, for example source:alert or service:web. Empty for all events.",
+        "examples": ["source:alert"],
+        "order": 4
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads events (and Audit Trail events) from this many minutes before the saved cursor, since events can arrive in Datadog a little late.",
+        "default": 15,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 5
+      },
+      "include_audit_logs": {
+        "type": "boolean",
+        "title": "Read Audit Trail events",
+        "description": "Also read the audit_logs stream (who changed what in Datadog). The application key needs the audit_logs_read permission (Datadog Admin role, or a role that has it).",
+        "default": false,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "site": "{{ config.site or 'datadoghq.com' }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "app_key": "{{ (config.application_key ?? '') | trim }}",
+    "events_start": "{{ config.start_date or (now | minus_days(30) | date) }}",
+    "audit_floor": "{{ now | minus('89d') }}",
+    "hosts_from": "{{ now | minus('7d') | unix }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste a Datadog API key (Organization Settings → API Keys)." },
+    { "when": "{{ not vars.app_key }}", "message": "Paste a Datadog application key (Organization Settings → Application Keys); the API key alone cannot read." }
+  ],
+  "requester": {
+    "base": "https://api.{{ vars.site }}",
+    "headers": { "DD-APPLICATION-KEY": "{{ vars.app_key }}" },
+    "auth": { "type": "header", "name": "DD-API-KEY", "value": "{{ vars.api_key }}" },
+    "error": [
+      "{{ if(((response.errors ?? []) | first | type) == 'text', response.errors | join('; '), null) }}",
+      "{{ if((response.errors ?? []) | length, ((response.errors | map('detail') | compact) | join('; ')) or ((response.errors | map('title') | compact) | join('; ')), null) }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/api/v2/current_user" },
+    "errors": [
+      { "status": [401, 403], "message": "Datadog ({{ vars.site }}) refused the keys ({{ error ?? 'forbidden' }}). Check that the API key and the application key belong to an organization on the {{ vars.site }} site and have not been revoked." },
+      { "status": 404, "message": "Datadog ({{ vars.site }}) did not find the current user API ({{ error ?? 'not found' }}); check the Datadog site." }
+    ],
+    "success": "Signed in to Datadog ({{ vars.site }}) as {{ response.data.attributes.email ?? response.data.attributes.handle ?? response.data.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data"
+  },
+  "templates": {
+    "jsonapi_pages": {
+      "paginate": { "type": "page_number", "size": 100, "startAt": 0 },
+      "request": { "query": { "page[size]": 100, "page[number]": "{{ page.number }}" } }
+    },
+    "search": {
+      "request": {
+        "query": {
+          "filter[to]": "{{ now }}",
+          "sort": "timestamp",
+          "page[limit]": 1000,
+          "page[cursor]": "{{ page.token }}"
+        }
+      },
+      "paginate": { "type": "token", "token": "{{ response.meta.page.after }}" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "monitors",
+      "request": { "path": "/api/v1/monitor", "query": { "page": "{{ page.number }}", "page_size": 100 } },
+      "records": "",
+      "paginate": { "type": "page_number", "size": 100, "startAt": 0 },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": { "type": "string", "description": "metric alert, query alert, service check, event alert, log alert, composite ..." },
+        "query": "string",
+        "message": "string",
+        "tags": "json",
+        "priority": { "type": "integer", "description": "1 (high) to 5 (low)" },
+        "overall_state": { "type": "string", "description": "Alert, Ignored, No Data, OK, Skipped, Unknown or Warn" },
+        "multi": "boolean",
+        "draft_status": "string",
+        "options": "json",
+        "restricted_roles": "json",
+        "creator_email": { "type": "string", "from": "creator.email" },
+        "creator_handle": { "type": "string", "from": "creator.handle" },
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "dashboards",
+      "request": { "path": "/api/v1/dashboard", "query": { "count": 100, "start": "{{ page.offset }}" } },
+      "records": "dashboards",
+      "paginate": { "type": "offset", "size": 100 },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "description": "string",
+        "layout_type": { "type": "string", "description": "ordered or free" },
+        "url": { "type": "string", "description": "The dashboard's path in the Datadog app" },
+        "author_handle": "string",
+        "is_read_only": "boolean",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "synthetic_tests",
+      "request": { "path": "/api/v1/synthetics/tests", "query": { "page_size": 100, "page_number": "{{ page.number }}" } },
+      "records": "tests",
+      "primaryKey": "public_id",
+      "paginate": { "type": "page_number", "startAt": 0, "maxPages": 10000 },
+      "dedupe": true,
+      "columns": {
+        "public_id": "string",
+        "name": "string",
+        "type": { "type": "string", "description": "api, browser, mobile or network" },
+        "subtype": { "type": "string", "description": "http, ssl, tcp, dns, multi, icmp, udp or websocket (API tests)" },
+        "status": { "type": "string", "description": "live or paused" },
+        "monitor_id": "integer",
+        "message": "string",
+        "locations": "json",
+        "tags": "json",
+        "config": "json",
+        "options": "json",
+        "creator_email": { "type": "string", "from": "creator.email" },
+        "creator_handle": { "type": "string", "from": "creator.handle" }
+      }
+    },
+    {
+      "name": "slos",
+      "request": { "path": "/api/v1/slo", "query": { "limit": 100, "offset": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "metric, monitor or time_slice" },
+        "timeframe": { "type": "string", "description": "7d, 30d, 90d or custom" },
+        "target_threshold": "number",
+        "warning_threshold": "number",
+        "thresholds": "json",
+        "query": "json",
+        "sli_specification": "json",
+        "monitor_ids": "json",
+        "groups": "json",
+        "tags": "json",
+        "creator_email": { "type": "string", "from": "creator.email" },
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "downtimes",
+      "request": { "path": "/api/v2/downtime", "query": { "page[limit]": 100, "page[offset]": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "columns": {
+        "id": "string",
+        "status": { "type": "string", "from": "attributes.status", "description": "active, canceled, ended or scheduled" },
+        "scope": { "type": "string", "from": "attributes.scope" },
+        "message": { "type": "string", "from": "attributes.message" },
+        "monitor_id": { "type": "integer", "from": "attributes.monitor_identifier.monitor_id", "description": "The one monitor the downtime silences, when it names one" },
+        "monitor_tags": { "type": "json", "from": "attributes.monitor_identifier.monitor_tags", "description": "The monitor tags it silences, when it names tags" },
+        "schedule": { "type": "json", "from": "attributes.schedule" },
+        "display_timezone": { "type": "string", "from": "attributes.display_timezone" },
+        "mute_first_recovery_notification": { "type": "boolean", "from": "attributes.mute_first_recovery_notification" },
+        "notify_end_states": { "type": "json", "from": "attributes.notify_end_states" },
+        "notify_end_types": { "type": "json", "from": "attributes.notify_end_types" },
+        "created_by_id": { "type": "string", "from": "relationships.created_by.data.id" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "modified": { "type": "timestamp", "from": "attributes.modified" },
+        "canceled": { "type": "timestamp", "from": "attributes.canceled" }
+      }
+    },
+    {
+      "name": "incidents",
+      "request": { "path": "/api/v2/incidents", "query": { "page[size]": 100, "page[offset]": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "columns": {
+        "id": "string",
+        "public_id": { "type": "integer", "from": "attributes.public_id", "description": "The incident's number, as in IR-12" },
+        "title": { "type": "string", "from": "attributes.title" },
+        "state": { "type": "string", "from": "attributes.state", "description": "active, stable, resolved ..." },
+        "severity": { "type": "string", "from": "attributes.severity", "description": "SEV-0 to SEV-5, or UNKNOWN" },
+        "visibility": { "type": "string", "from": "attributes.visibility" },
+        "is_test": { "type": "boolean", "from": "attributes.is_test" },
+        "customer_impacted": { "type": "boolean", "from": "attributes.customer_impacted" },
+        "customer_impact_scope": { "type": "string", "from": "attributes.customer_impact_scope" },
+        "customer_impact_start": { "type": "timestamp", "from": "attributes.customer_impact_start" },
+        "customer_impact_end": { "type": "timestamp", "from": "attributes.customer_impact_end" },
+        "customer_impact_duration": { "type": "integer", "from": "attributes.customer_impact_duration", "description": "Seconds" },
+        "time_to_detect": { "type": "integer", "from": "attributes.time_to_detect", "description": "Seconds" },
+        "time_to_internal_response": { "type": "integer", "from": "attributes.time_to_internal_response", "description": "Seconds" },
+        "time_to_repair": { "type": "integer", "from": "attributes.time_to_repair", "description": "Seconds" },
+        "time_to_resolve": { "type": "integer", "from": "attributes.time_to_resolve", "description": "Seconds" },
+        "fields": { "type": "json", "from": "attributes.fields", "description": "The incident's fields (severity, state, root cause, teams, services ...)" },
+        "incident_type_uuid": { "type": "string", "from": "attributes.incident_type_uuid" },
+        "commander_user_id": { "type": "string", "from": "relationships.commander_user.data.id" },
+        "created_by_user_id": { "type": "string", "from": "relationships.created_by_user.data.id" },
+        "created": { "type": "timestamp", "from": "attributes.created" },
+        "declared": { "type": "timestamp", "from": "attributes.declared" },
+        "detected": { "type": "timestamp", "from": "attributes.detected" },
+        "resolved": { "type": "timestamp", "from": "attributes.resolved" },
+        "archived": { "type": "timestamp", "from": "attributes.archived" },
+        "modified": { "type": "timestamp", "from": "attributes.modified" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "jsonapi_pages",
+      "request": { "path": "/api/v2/users" },
+      "columns": {
+        "id": "string",
+        "uuid": { "type": "string", "from": "attributes.uuid" },
+        "name": { "type": "string", "from": "attributes.name" },
+        "email": { "type": "string", "from": "attributes.email" },
+        "handle": { "type": "string", "from": "attributes.handle" },
+        "title": { "type": "string", "from": "attributes.title" },
+        "status": { "type": "string", "from": "attributes.status", "description": "Active, Pending or Disabled" },
+        "disabled": { "type": "boolean", "from": "attributes.disabled" },
+        "verified": { "type": "boolean", "from": "attributes.verified" },
+        "service_account": { "type": "boolean", "from": "attributes.service_account" },
+        "mfa_enabled": { "type": "boolean", "from": "attributes.mfa_enabled" },
+        "role_ids": { "type": "json", "value": "{{ (record.relationships.roles.data ?? []) | map('id') }}" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "modified_at": { "type": "timestamp", "from": "attributes.modified_at" },
+        "last_login_time": { "type": "timestamp", "from": "attributes.last_login_time" }
+      }
+    },
+    {
+      "name": "roles",
+      "use": "jsonapi_pages",
+      "request": { "path": "/api/v2/roles" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "user_count": { "type": "integer", "from": "attributes.user_count" },
+        "permission_ids": { "type": "json", "value": "{{ (record.relationships.permissions.data ?? []) | map('id') }}" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "modified_at": { "type": "timestamp", "from": "attributes.modified_at" }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "jsonapi_pages",
+      "request": { "path": "/api/v2/team" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "handle": { "type": "string", "from": "attributes.handle" },
+        "summary": { "type": "string", "from": "attributes.summary" },
+        "description": { "type": "string", "from": "attributes.description" },
+        "user_count": { "type": "integer", "from": "attributes.user_count" },
+        "link_count": { "type": "integer", "from": "attributes.link_count" },
+        "is_managed": { "type": "boolean", "from": "attributes.is_managed" },
+        "is_open_membership": { "type": "boolean", "from": "attributes.is_open_membership" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "modified_at": { "type": "timestamp", "from": "attributes.modified_at" }
+      }
+    },
+    {
+      "name": "hosts",
+      "request": {
+        "path": "/api/v1/hosts",
+        "query": { "count": 1000, "start": "{{ page.offset }}", "sort_field": "name", "sort_dir": "asc", "from": "{{ vars.hosts_from }}", "include_hosts_metadata": true, "include_muted_hosts_data": true }
+      },
+      "records": "host_list",
+      "primaryKey": "name",
+      "paginate": { "type": "offset", "size": 1000 },
+      "dedupe": true,
+      "columns": {
+        "name": "string",
+        "host_name": "string",
+        "id": { "type": "integer", "description": "Datadog's host ID (missing for an Amazon EC2 instance, which has aws_id)" },
+        "aws_id": "string",
+        "aws_name": "string",
+        "up": "boolean",
+        "is_muted": "boolean",
+        "mute_timeout": "timestamp",
+        "aliases": "json",
+        "apps": { "type": "json", "description": "The integrations reporting metrics for the host" },
+        "sources": "json",
+        "tags_by_source": "json",
+        "agent_version": { "type": "string", "from": "meta.agent_version" },
+        "platform": { "type": "string", "from": "meta.platform" },
+        "machine": { "type": "string", "from": "meta.machine" },
+        "processor": { "type": "string", "from": "meta.processor" },
+        "cpu_cores": { "type": "integer", "from": "meta.cpuCores" },
+        "metrics": { "type": "json", "description": "cpu, iowait and load when last reported" },
+        "last_reported_time": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "use": "search",
+      "request": {
+        "path": "/api/v2/events",
+        "query": {
+          "filter[from]": "{{ start | unix_ms | string }}",
+          "filter[to]": "{{ now | unix_ms | string }}",
+          "filter[query]": "{{ config.events_query or '*' }}"
+        }
+      },
+      "incremental": { "cursor": "timestamp", "start": "{{ vars.events_start }}", "lookback": "{{ config.lookback_minutes ?? 15 }}m", "sorted": true },
+      "columns": {
+        "id": "string",
+        "timestamp": { "type": "timestamp", "from": "attributes.timestamp" },
+        "title": { "type": "string", "from": "attributes.attributes.title" },
+        "message": { "type": "string", "from": "attributes.message" },
+        "status": { "type": "string", "from": "attributes.attributes.status", "description": "failure, error, warn, warning, ok, info, success or user_update" },
+        "priority": { "type": "string", "from": "attributes.attributes.priority" },
+        "source_type_name": { "type": "string", "from": "attributes.attributes.source_type_name" },
+        "sourcecategory": { "type": "string", "from": "attributes.attributes.sourcecategory" },
+        "service": { "type": "string", "from": "attributes.service" },
+        "host": { "type": "string", "from": "attributes.host" },
+        "aggregation_key": { "type": "string", "from": "attributes.attributes.aggregation_key" },
+        "monitor_id": { "type": "integer", "from": "attributes.attributes.monitor_id" },
+        "monitor_name": { "type": "string", "from": "attributes.attributes.monitor.name" },
+        "evt_id": { "type": "string", "from": "attributes.attributes.evt.id", "description": "The event's ID in the older Events API" },
+        "evt_name": { "type": "string", "from": "attributes.attributes.evt.name" },
+        "tags": { "type": "json", "from": "attributes.tags" },
+        "attributes": { "type": "json", "from": "attributes.attributes", "description": "Every attribute of the event" }
+      }
+    },
+    {
+      "name": "audit_logs",
+      "use": "search",
+      "enabled": "{{ config.include_audit_logs == true }}",
+      "request": {
+        "path": "/api/v2/audit/events",
+        "query": {
+          "filter[from]": "{{ if(start and (start | unix) > (vars.audit_floor | unix), start | iso, vars.audit_floor) }}",
+          "filter[query]": "*"
+        }
+      },
+      "incremental": { "cursor": "timestamp", "start": "{{ vars.events_start }}", "lookback": "{{ config.lookback_minutes ?? 15 }}m", "sorted": true },
+      "columns": {
+        "id": "string",
+        "timestamp": { "type": "timestamp", "from": "attributes.timestamp" },
+        "service": { "type": "string", "from": "attributes.service" },
+        "message": { "type": "string", "from": "attributes.message" },
+        "evt_name": { "type": "string", "from": "attributes.attributes.evt.name", "description": "The kind of change: Dashboard, Monitor, Request, Authentication ..." },
+        "action": { "type": "string", "from": "attributes.attributes.action", "description": "created, modified, deleted, accessed ..." },
+        "asset_type": { "type": "string", "from": "attributes.attributes.asset.type" },
+        "asset_id": { "type": "string", "from": "attributes.attributes.asset.id" },
+        "asset_name": { "type": "string", "from": "attributes.attributes.asset.name" },
+        "usr_email": { "type": "string", "from": "attributes.attributes.usr.email" },
+        "usr_id": { "type": "string", "from": "attributes.attributes.usr.id" },
+        "network_client_ip": { "type": "string", "from": "attributes.attributes.network.client.ip" },
+        "status": { "type": "string", "from": "attributes.attributes.status" },
+        "tags": { "type": "json", "from": "attributes.tags" },
+        "attributes": { "type": "json", "from": "attributes.attributes", "description": "Every attribute of the event; Datadog says their keys may change" }
+      }
+    }
+  ]
+}

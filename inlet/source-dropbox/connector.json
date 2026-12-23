@@ -1,0 +1,379 @@
+{
+  "inlet": 1,
+  "type": "source-dropbox",
+  "displayName": "Dropbox",
+  "description": "Reads the account, space usage, file and folder listings, shared links, shared folders and file requests of a Dropbox account, and the team info, members, groups and activity log of a Dropbox team. Metadata only, never file contents.",
+  "icon": { "badge": "DB", "color": "#0061fe" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-dropbox",
+  "spec": {
+    "type": "object",
+    "title": "Dropbox",
+    "required": ["auth_type"],
+    "properties": {
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "oauth: your Dropbox app's key and secret and a refresh token (does not run out). access_token: a token generated in the App Console, for a quick try; Dropbox makes it run out after about four hours.",
+        "enum": ["oauth", "access_token"],
+        "default": "oauth",
+        "order": 0
+      },
+      "app_key": {
+        "type": "string",
+        "title": "App key",
+        "description": "OAuth only: from your app in the Dropbox App Console (dropbox.com/developers/apps → your app → Settings).",
+        "order": 1
+      },
+      "app_secret": {
+        "type": "string",
+        "title": "App secret",
+        "description": "OAuth only: from the same page (click Show).",
+        "secret": true,
+        "order": 2
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "OAuth only: from authorizing the app with token_access_type=offline. Give the app the read scopes for what you sync: account_info.read, files.metadata.read, sharing.read and file_requests.read; for a team app also team_info.read, members.read, groups.read and events.read.",
+        "secret": true,
+        "order": 3
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "access_token only: the token from Generate access token in the App Console.",
+        "secret": true,
+        "order": 4
+      },
+      "account_type": {
+        "type": "string",
+        "title": "Account",
+        "description": "user: one Dropbox account (Basic, Plus or a member's own app). team: a team-scoped app authorized by a team admin, which reads the team info, members, groups and activity log; it reads files, shared links and file requests too when you fill in Team member ID.",
+        "enum": ["user", "team"],
+        "default": "user",
+        "order": 5
+      },
+      "team_member_id": {
+        "type": "string",
+        "title": "Team member ID",
+        "description": "Team only, optional: the member whose files, shared links, shared folders and file requests to read (dbmid:..., the team_member_id in the team_members stream). Sent as Dropbox-API-Select-User. Empty to read team data only.",
+        "order": 6
+      },
+      "folder_path": {
+        "type": "string",
+        "title": "Folder",
+        "description": "The folder to list, with everything below it, like /Projects. Empty for the whole account (for an App folder app, the app's folder).",
+        "default": "",
+        "order": 7
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Team activity log events from this day (YYYY-MM-DD); also, on incremental syncs, files changed from this day. Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 8
+      }
+    }
+  },
+  "vars": {
+    "team": "{{ (config.account_type ?? 'user') == 'team' }}",
+    "member": "{{ if((config.account_type ?? 'user') == 'team', (config.team_member_id | trim) or null, null) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ (config.auth_type ?? 'oauth') == 'oauth' and not ((config.app_key | trim) and config.app_secret and config.refresh_token) }}",
+      "message": "Fill in the app key, the app secret and the refresh token, or sign in with an access token."
+    },
+    {
+      "when": "{{ config.auth_type == 'access_token' and not (config.access_token | trim) }}",
+      "message": "Paste the access token generated in the Dropbox App Console."
+    }
+  ],
+  "requester": {
+    "base": "https://api.dropboxapi.com/2",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.auth_type ?? 'oauth' }}",
+      "cases": {
+        "oauth": {
+          "type": "oauth_refresh",
+          "tokenUrl": "https://api.dropboxapi.com/oauth2/token",
+          "clientId": "{{ config.app_key | trim }}",
+          "clientSecret": "{{ config.app_secret | trim }}",
+          "refreshToken": "{{ config.refresh_token | trim }}"
+        },
+        "access_token": { "type": "bearer", "token": "{{ config.access_token | trim }}" }
+      }
+    },
+    "error": ["{{ response.error_summary }}", "{{ response.error_description }}", "{{ response.text | trim }}"]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "{{ if(vars.team, '/team/get_info', '/users/get_current_account') }}",
+      "json": null
+    },
+    "errors": [
+      { "status": 401, "message": "Dropbox refused the access token ({{ error ?? 'invalid_access_token' }}). Make a new token, or check the app key, secret and refresh token." },
+      { "status": 400, "message": "Dropbox refused the request: {{ error ?? 'bad request' }}{{ if((error ?? '') | matches('team|Select-User'), '. Set Account to team for a team-scoped app, and to user for any other app', '') }}." },
+      { "status": 409, "message": "Dropbox answered with an error: {{ error ?? 'conflict' }}." }
+    ],
+    "success": "{{ if(vars.team, 'Signed in to the Dropbox team ' + response.name + ' (' + (response.num_provisioned_users | string) + ' members).', 'Signed in to Dropbox as ' + response.name.display_name + ' (' + response.email + ').') }}"
+  },
+  "defaults": {
+    "request": { "method": "POST", "headers": { "dropbox-api-select-user": "{{ vars.member }}" } },
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.cursor }}", "stop": "{{ not response.has_more }}" },
+    "enabled": "{{ not vars.team or vars.member }}"
+  },
+  "templates": {
+    "single": {
+      "request": { "json": null },
+      "records": ""
+    },
+    "team": {
+      "request": { "headers": { "dropbox-api-select-user": null } },
+      "enabled": "{{ vars.team }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "account",
+      "use": "single",
+      "request": { "path": "/users/get_current_account" },
+      "primaryKey": "account_id",
+      "columns": {
+        "account_id": "string",
+        "display_name": { "type": "string", "from": "name.display_name" },
+        "given_name": { "type": "string", "from": "name.given_name" },
+        "surname": { "type": "string", "from": "name.surname" },
+        "familiar_name": { "type": "string", "from": "name.familiar_name" },
+        "abbreviated_name": { "type": "string", "from": "name.abbreviated_name" },
+        "email": "string",
+        "email_verified": "boolean",
+        "disabled": "boolean",
+        "account_type": { "type": "string", "value": "{{ record.account_type['.tag'] }}" },
+        "country": "string",
+        "locale": "string",
+        "is_paired": "boolean",
+        "referral_link": "string",
+        "profile_photo_url": "string",
+        "root_namespace_id": { "type": "string", "from": "root_info.root_namespace_id" },
+        "home_namespace_id": { "type": "string", "from": "root_info.home_namespace_id" },
+        "team_id": { "type": "string", "from": "team.id" },
+        "team_name": { "type": "string", "from": "team.name" },
+        "team_member_id": "string"
+      }
+    },
+    {
+      "name": "space_usage",
+      "use": "single",
+      "request": { "path": "/users/get_space_usage" },
+      "primaryKey": [],
+      "columns": {
+        "used": { "type": "integer", "description": "Bytes this account uses." },
+        "allocation_type": { "type": "string", "value": "{{ record.allocation['.tag'] }}", "description": "individual, team or other." },
+        "allocated": { "type": "integer", "from": "allocation.allocated", "description": "Bytes allocated to the account, or to the whole team for a team allocation." },
+        "team_used": { "type": "integer", "from": "allocation.used", "description": "Team allocation only: bytes the whole team uses." },
+        "user_within_team_space_allocated": { "type": "integer", "from": "allocation.user_within_team_space_allocated" },
+        "user_within_team_space_limit_type": { "type": "string", "value": "{{ record.allocation.user_within_team_space_limit_type['.tag'] }}" },
+        "user_within_team_space_used_cached": { "type": "integer", "from": "allocation.user_within_team_space_used_cached" },
+        "read_at": { "type": "timestamp", "value": "{{ now }}", "description": "When this sync read the usage." }
+      }
+    },
+    {
+      "name": "files",
+      "request": {
+        "path": "{{ if(page.token, '/files/list_folder/continue', '/files/list_folder') }}",
+        "json": "{{ listFolderBody(config.folder_path, page.token) }}"
+      },
+      "records": { "path": "entries", "where": "{{ record['.tag'] != 'deleted' }}" },
+      "incremental": { "cursor": "server_modified", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "value": "{{ record['.tag'] }}", "description": "file or folder." },
+        "name": "string",
+        "path_lower": "string",
+        "path_display": "string",
+        "size": { "type": "integer", "description": "Files only: bytes." },
+        "client_modified": { "type": "timestamp", "description": "Files only: the modification time the uploading app gave." },
+        "server_modified": { "type": "timestamp", "description": "Files only: when Dropbox last saved a change to the file." },
+        "rev": "string",
+        "content_hash": "string",
+        "is_downloadable": "boolean",
+        "has_explicit_shared_members": "boolean",
+        "shared_folder_id": { "type": "string", "value": "{{ record.sharing_info.shared_folder_id ?? record.shared_folder_id }}", "description": "Folders only: set when the folder is a shared folder." },
+        "parent_shared_folder_id": { "type": "string", "value": "{{ record.sharing_info.parent_shared_folder_id ?? record.parent_shared_folder_id }}" },
+        "read_only": { "type": "boolean", "from": "sharing_info.read_only" },
+        "modified_by": { "type": "string", "from": "sharing_info.modified_by", "description": "Files in a shared folder: the account ID of the last change." },
+        "symlink_target": { "type": "string", "from": "symlink_info.target" },
+        "export_info": "json",
+        "file_lock_info": "json"
+      }
+    },
+    {
+      "name": "shared_links",
+      "request": { "path": "/sharing/list_shared_links", "json": "{{ cursorBody(page.token) }}" },
+      "records": "links",
+      "primaryKey": "url",
+      "columns": {
+        "url": "string",
+        "id": "string",
+        "type": { "type": "string", "value": "{{ record['.tag'] }}", "description": "file or folder." },
+        "name": "string",
+        "path_lower": "string",
+        "expires": "timestamp",
+        "client_modified": "timestamp",
+        "server_modified": "timestamp",
+        "rev": "string",
+        "size": "integer",
+        "visibility": { "type": "string", "value": "{{ record.link_permissions.resolved_visibility['.tag'] ?? record.link_permissions.effective_audience['.tag'] }}" },
+        "link_access_level": { "type": "string", "value": "{{ record.link_permissions.link_access_level['.tag'] }}" },
+        "can_revoke": { "type": "boolean", "from": "link_permissions.can_revoke" },
+        "team_member_id": { "type": "string", "from": "team_member_info.member_id" },
+        "team_member_name": { "type": "string", "from": "team_member_info.display_name" },
+        "content_owner_team_id": { "type": "string", "from": "content_owner_team_info.id" },
+        "link_permissions": "json"
+      }
+    },
+    {
+      "name": "shared_folders",
+      "request": {
+        "path": "{{ if(page.token, '/sharing/list_folders/continue', '/sharing/list_folders') }}",
+        "json": "{{ limitBody(1000, page.token) }}"
+      },
+      "records": "entries",
+      "primaryKey": "shared_folder_id",
+      "paginate": { "stop": "{{ not response.cursor }}" },
+      "columns": {
+        "shared_folder_id": "string",
+        "name": "string",
+        "path_lower": { "type": "string", "description": "Empty when the folder is not mounted in this account." },
+        "path_display": "string",
+        "access_type": { "type": "string", "value": "{{ record.access_type['.tag'] }}", "description": "owner, editor, viewer, viewer_no_comment or traverse." },
+        "is_team_folder": "boolean",
+        "is_inside_team_folder": "boolean",
+        "parent_shared_folder_id": "string",
+        "parent_folder_name": "string",
+        "owner_display_names": "json",
+        "owner_team_id": { "type": "string", "from": "owner_team.id" },
+        "owner_team_name": { "type": "string", "from": "owner_team.name" },
+        "preview_url": "string",
+        "time_invited": "timestamp",
+        "access_inheritance": { "type": "string", "value": "{{ record.access_inheritance['.tag'] }}" },
+        "policy": "json",
+        "link_metadata": "json"
+      }
+    },
+    {
+      "name": "file_requests",
+      "request": {
+        "path": "{{ if(page.token, '/file_requests/list/continue', '/file_requests/list_v2') }}",
+        "json": "{{ limitBody(1000, page.token) }}"
+      },
+      "records": "file_requests",
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "url": "string",
+        "destination": "string",
+        "description": "string",
+        "is_open": "boolean",
+        "file_count": "integer",
+        "created": "timestamp",
+        "deadline": { "type": "timestamp", "from": "deadline.deadline" },
+        "allow_late_uploads": { "type": "string", "value": "{{ record.deadline.allow_late_uploads['.tag'] }}" }
+      }
+    },
+    {
+      "name": "team_info",
+      "use": "single",
+      "request": { "path": "/team/get_info", "headers": { "dropbox-api-select-user": null } },
+      "enabled": "{{ vars.team }}",
+      "primaryKey": "team_id",
+      "columns": {
+        "team_id": "string",
+        "name": "string",
+        "num_licensed_users": "integer",
+        "num_provisioned_users": "integer",
+        "num_used_licenses": "integer",
+        "policies": "json"
+      }
+    },
+    {
+      "name": "team_members",
+      "use": "team",
+      "request": {
+        "path": "{{ if(page.token, '/team/members/list/continue', '/team/members/list') }}",
+        "json": "{{ membersBody(page.token) }}"
+      },
+      "records": "members",
+      "primaryKey": "team_member_id",
+      "columns": {
+        "team_member_id": { "type": "string", "from": "profile.team_member_id" },
+        "account_id": { "type": "string", "from": "profile.account_id" },
+        "external_id": { "type": "string", "from": "profile.external_id" },
+        "email": { "type": "string", "from": "profile.email" },
+        "email_verified": { "type": "boolean", "from": "profile.email_verified" },
+        "display_name": { "type": "string", "from": "profile.name.display_name" },
+        "given_name": { "type": "string", "from": "profile.name.given_name" },
+        "surname": { "type": "string", "from": "profile.name.surname" },
+        "status": { "type": "string", "value": "{{ record.profile.status['.tag'] }}", "description": "active, invited, suspended or removed." },
+        "membership_type": { "type": "string", "value": "{{ record.profile.membership_type['.tag'] }}", "description": "full or limited." },
+        "role": { "type": "string", "value": "{{ record.role['.tag'] }}", "description": "team_admin, user_management_admin, support_admin or member_only." },
+        "invited_on": { "type": "timestamp", "from": "profile.invited_on" },
+        "joined_on": { "type": "timestamp", "from": "profile.joined_on" },
+        "suspended_on": { "type": "timestamp", "from": "profile.suspended_on" },
+        "persistent_id": { "type": "string", "from": "profile.persistent_id" },
+        "is_directory_restricted": { "type": "boolean", "from": "profile.is_directory_restricted" },
+        "member_folder_id": { "type": "string", "from": "profile.member_folder_id" },
+        "group_ids": { "type": "json", "from": "profile.groups" },
+        "secondary_emails": { "type": "json", "from": "profile.secondary_emails" }
+      }
+    },
+    {
+      "name": "team_groups",
+      "use": "team",
+      "request": {
+        "path": "{{ if(page.token, '/team/groups/list/continue', '/team/groups/list') }}",
+        "json": "{{ limitBody(1000, page.token) }}"
+      },
+      "records": "groups",
+      "primaryKey": "group_id",
+      "columns": {
+        "group_id": "string",
+        "group_name": "string",
+        "group_external_id": "string",
+        "member_count": "integer",
+        "group_management_type": { "type": "string", "value": "{{ record.group_management_type['.tag'] }}", "description": "user_managed, company_managed or system_managed." }
+      }
+    },
+    {
+      "name": "team_events",
+      "use": "team",
+      "request": {
+        "path": "{{ if(page.token, '/team_log/get_events/continue', '/team_log/get_events') }}",
+        "json": "{{ eventsBody(start, now, page.token) }}"
+      },
+      "records": "events",
+      "primaryKey": "event_id",
+      "paginate": { "stopOnEmpty": false, "maxPages": 20000 },
+      "incremental": { "cursor": "timestamp", "start": "{{ config.start_date }}" },
+      "columns": {
+        "event_id": { "type": "string", "value": "{{ eventKey(record) }}", "description": "A hash of the event (Dropbox's events have no ID)." },
+        "timestamp": "timestamp",
+        "event_category": { "type": "string", "value": "{{ record.event_category['.tag'] }}" },
+        "event_type": { "type": "string", "value": "{{ record.event_type['.tag'] }}" },
+        "event_type_description": { "type": "string", "from": "event_type.description" },
+        "actor": "json",
+        "origin": "json",
+        "context": "json",
+        "participants": "json",
+        "assets": "json",
+        "details": "json",
+        "involve_non_team_member": "boolean"
+      }
+    }
+  ]
+}

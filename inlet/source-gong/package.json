@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-gong",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Gong",
+  "description": "A Gong source for Rosetta Inlet: reads users, workspaces, calls, call details (participants, CRM context, topics, trackers, AI brief and outline, talk time, comments), call transcripts, scorecards, answered scorecards, keyword and AI trackers and daily user activity through the Gong API v2; calls, call details, transcripts, answered scorecards and daily activity incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

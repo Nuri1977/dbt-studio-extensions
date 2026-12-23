@@ -1,0 +1,688 @@
+{
+  "inlet": 1,
+  "type": "source-miro",
+  "displayName": "Miro",
+  "description": "Reads boards, board members, board items, frames, tags and connectors of a Miro team, and, on the Enterprise plan, organization members, teams, team members and audit logs.",
+  "icon": {
+    "badge": "MI",
+    "color": "#ffd02f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-miro",
+  "spec": {
+    "type": "object",
+    "title": "Miro",
+    "required": [
+      "auth_type"
+    ],
+    "properties": {
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "access_token: an access token you paste, such as the one Miro shows when you install your app in a team (non-expiring tokens keep working). oauth: your app's client ID and secret and a refresh token, for apps with expiring tokens (access tokens last one hour; Miro replaces the refresh token each time, and the source keeps the newest).",
+        "enum": [
+          "access_token",
+          "oauth"
+        ],
+        "default": "access_token",
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "access_token only: from your app in Miro (Profile settings → Your apps → your app → Install app and get OAuth token), with the boards:read scope.",
+        "secret": true,
+        "order": 1
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "oauth only: from your app's settings page in Miro.",
+        "order": 2
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "oauth only: from the same page.",
+        "secret": true,
+        "order": 3
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "oauth only: the refresh token Miro gave with your first expiring access token. It lasts 60 days unused; Miro replaces it each time it is used and the source keeps the newest, so this field does not need to change.",
+        "secret": true,
+        "order": 4
+      },
+      "team_id": {
+        "type": "string",
+        "title": "Team ID",
+        "description": "Read the boards of this team: the number in the team's address, or the team.id that GET https://api.miro.com/v1/oauth-token answers. Empty for every board the token can see.",
+        "examples": [
+          "3458764517517819000"
+        ],
+        "order": 5
+      },
+      "org_id": {
+        "type": "string",
+        "title": "Organization ID (Enterprise)",
+        "description": "Enterprise plan, Company Admin only: the organization's ID, to also read organization members, teams, team members and audit logs (scopes organizations:read, organizations:teams:read and auditlogs:read). Empty to leave them out.",
+        "order": 6
+      },
+      "audit_days": {
+        "type": "integer",
+        "title": "Audit log days (Enterprise)",
+        "description": "The first sync reads audit logs of this many days back. Miro keeps 90 days in the API.",
+        "default": 89,
+        "minimum": 1,
+        "maximum": 89,
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "auth": "{{ config.auth_type ?? 'access_token' }}",
+    "team": "{{ ((config.team_id ?? '') | string | trim) or null }}",
+    "org": "{{ ((config.org_id ?? '') | string | trim) or null }}",
+    "audit_from": "{{ now | minus_days(min(config.audit_days ?? 89, 89)) | iso }}"
+  },
+  "assert": [
+    {
+      "when": "{{ vars.auth == 'access_token' and not config.access_token }}",
+      "message": "Paste an access token from your Miro app, or sign in with oauth."
+    },
+    {
+      "when": "{{ vars.auth == 'oauth' and not (config.client_id and config.client_secret and config.refresh_token) }}",
+      "message": "oauth needs your Miro app's client ID and secret and a refresh token, or sign in with access_token."
+    },
+    {
+      "when": "{{ vars.team and not (vars.team | matches('^\\d+$')) }}",
+      "message": "The team ID is a number, such as 3458764517517819000."
+    },
+    {
+      "when": "{{ vars.org and not (vars.org | matches('^\\d+$')) }}",
+      "message": "The organization ID is a number."
+    }
+  ],
+  "requester": {
+    "base": "https://api.miro.com",
+    "auth": {
+      "type": "switch",
+      "on": "{{ vars.auth }}",
+      "cases": {
+        "access_token": {
+          "type": "bearer",
+          "token": "{{ config.access_token | trim }}"
+        },
+        "oauth": {
+          "type": "hook",
+          "name": "miroAuth"
+        }
+      }
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v1/oauth-token"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Miro refused the access token: {{ error ?? 'unauthorized' }}. Paste a new one, or check the client ID, secret and refresh token."
+      },
+      {
+        "status": 403,
+        "message": "Miro signed in, but the token may not do this: {{ error ?? 'forbidden' }}. Give the app the boards:read scope and install it again."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.scopes and not ('boards:read' in response.scopes) }}",
+        "message": "The token has no boards:read scope (it has {{ response.scopes | join(', ') }}). Add it to your app and install it again."
+      }
+    ],
+    "success": "Signed in to Miro as {{ response.user.name ?? 'the app' }}{{ if(response.team.name, ', team ' + response.team.name, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data"
+  },
+  "templates": {
+    "offset": {
+      "request": {
+        "query": {
+          "limit": 50,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 50,
+        "stop": "{{ response.total != null and (response.offset ?? 0) + (response.size ?? 0) >= response.total }}"
+      }
+    },
+    "cursor": {
+      "request": {
+        "query": {
+          "limit": 50,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.cursor }}"
+      }
+    },
+    "org_cursor": {
+      "enabled": "{{ vars.org }}",
+      "request": {
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.cursor }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "boards",
+      "use": "offset",
+      "request": {
+        "path": "/v2/boards",
+        "query": {
+          "team_id": "{{ vars.team }}",
+          "sort": "{{ if(vars.team, 'last_created', null) }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "type": "string",
+        "view_link": {
+          "type": "string",
+          "from": "viewLink"
+        },
+        "team_id": {
+          "type": "string",
+          "from": "team.id"
+        },
+        "team_name": {
+          "type": "string",
+          "from": "team.name"
+        },
+        "project_id": {
+          "type": "string",
+          "from": "project.id",
+          "description": "The space (formerly project) the board is in"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "owner.id"
+        },
+        "owner_name": {
+          "type": "string",
+          "from": "owner.name"
+        },
+        "current_user_role": {
+          "type": "string",
+          "from": "currentUserMembership.role"
+        },
+        "sharing_access": {
+          "type": "string",
+          "from": "policy.sharingPolicy.access"
+        },
+        "team_access": {
+          "type": "string",
+          "from": "policy.sharingPolicy.teamAccess"
+        },
+        "organization_access": {
+          "type": "string",
+          "from": "policy.sharingPolicy.organizationAccess"
+        },
+        "policy": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "created_by_id": {
+          "type": "string",
+          "from": "createdBy.id"
+        },
+        "created_by_name": {
+          "type": "string",
+          "from": "createdBy.name"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        },
+        "modified_by_id": {
+          "type": "string",
+          "from": "modifiedBy.id"
+        },
+        "modified_by_name": {
+          "type": "string",
+          "from": "modifiedBy.name"
+        },
+        "last_opened_at": {
+          "type": "timestamp",
+          "from": "lastOpenedAt"
+        }
+      }
+    },
+    {
+      "name": "board_members",
+      "use": "offset",
+      "slices": {
+        "type": "parent",
+        "stream": "boards"
+      },
+      "request": {
+        "path": "/v2/boards/{{ slice.parent.id | urlencode }}/members"
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "role": "string",
+        "type": "string"
+      }
+    },
+    {
+      "name": "board_items",
+      "use": "cursor",
+      "slices": {
+        "type": "parent",
+        "stream": "boards"
+      },
+      "request": {
+        "path": "/v2/boards/{{ slice.parent.id | urlencode }}/items"
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "type": "string",
+        "parent_id": {
+          "type": "string",
+          "from": "parent.id",
+          "description": "The frame (or other container) the item is in"
+        },
+        "content": {
+          "type": "string",
+          "from": "data.content",
+          "description": "Text of sticky notes, shapes and texts (HTML)"
+        },
+        "title": {
+          "type": "string",
+          "from": "data.title",
+          "description": "Title of cards, frames, documents, images and embeds"
+        },
+        "data": {
+          "type": "json",
+          "description": "The item's data, which depends on its type"
+        },
+        "position_x": {
+          "type": "number",
+          "from": "position.x"
+        },
+        "position_y": {
+          "type": "number",
+          "from": "position.y"
+        },
+        "position_relative_to": {
+          "type": "string",
+          "from": "position.relativeTo"
+        },
+        "width": {
+          "type": "number",
+          "from": "geometry.width"
+        },
+        "height": {
+          "type": "number",
+          "from": "geometry.height"
+        },
+        "rotation": {
+          "type": "number",
+          "from": "geometry.rotation"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "created_by_id": {
+          "type": "string",
+          "from": "createdBy.id"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        },
+        "modified_by_id": {
+          "type": "string",
+          "from": "modifiedBy.id"
+        }
+      }
+    },
+    {
+      "name": "frames",
+      "use": "cursor",
+      "slices": {
+        "type": "parent",
+        "stream": "boards"
+      },
+      "request": {
+        "path": "/v2/boards/{{ slice.parent.id | urlencode }}/items",
+        "query": {
+          "type": "frame"
+        }
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "data.title"
+        },
+        "format": {
+          "type": "string",
+          "from": "data.format"
+        },
+        "frame_type": {
+          "type": "string",
+          "from": "data.type"
+        },
+        "fill_color": {
+          "type": "string",
+          "from": "style.fillColor"
+        },
+        "position_x": {
+          "type": "number",
+          "from": "position.x"
+        },
+        "position_y": {
+          "type": "number",
+          "from": "position.y"
+        },
+        "position_relative_to": {
+          "type": "string",
+          "from": "position.relativeTo"
+        },
+        "width": {
+          "type": "number",
+          "from": "geometry.width"
+        },
+        "height": {
+          "type": "number",
+          "from": "geometry.height"
+        },
+        "rotation": {
+          "type": "number",
+          "from": "geometry.rotation"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "created_by_id": {
+          "type": "string",
+          "from": "createdBy.id"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        },
+        "modified_by_id": {
+          "type": "string",
+          "from": "modifiedBy.id"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "use": "offset",
+      "slices": {
+        "type": "parent",
+        "stream": "boards"
+      },
+      "request": {
+        "path": "/v2/boards/{{ slice.parent.id | urlencode }}/tags"
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "title": "string",
+        "fill_color": {
+          "type": "string",
+          "from": "fillColor"
+        }
+      }
+    },
+    {
+      "name": "connectors",
+      "use": "cursor",
+      "slices": {
+        "type": "parent",
+        "stream": "boards"
+      },
+      "request": {
+        "path": "/v2/boards/{{ slice.parent.id | urlencode }}/connectors"
+      },
+      "primaryKey": [
+        "board_id",
+        "id"
+      ],
+      "columns": {
+        "board_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "shape": "string",
+        "start_item_id": {
+          "type": "string",
+          "from": "startItem.id"
+        },
+        "end_item_id": {
+          "type": "string",
+          "from": "endItem.id"
+        },
+        "captions": "json",
+        "style": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "created_by_id": {
+          "type": "string",
+          "from": "createdBy.id"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        },
+        "modified_by_id": {
+          "type": "string",
+          "from": "modifiedBy.id"
+        }
+      }
+    },
+    {
+      "name": "organization_members",
+      "use": "org_cursor",
+      "request": {
+        "path": "/v2/orgs/{{ vars.org }}/members"
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "role": "string",
+        "license": "string",
+        "active": "boolean",
+        "last_activity_at": {
+          "type": "timestamp",
+          "from": "lastActivityAt"
+        },
+        "license_assigned_at": {
+          "type": "timestamp",
+          "from": "licenseAssignedAt"
+        },
+        "admin_roles": {
+          "type": "json",
+          "from": "adminRoles"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "org_cursor",
+      "request": {
+        "path": "/v2/orgs/{{ vars.org }}/teams"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "team_members",
+      "use": "org_cursor",
+      "slices": {
+        "type": "parent",
+        "stream": "teams"
+      },
+      "request": {
+        "path": "/v2/orgs/{{ vars.org }}/teams/{{ slice.parent.id }}/members"
+      },
+      "primaryKey": [
+        "team_id",
+        "id"
+      ],
+      "columns": {
+        "team_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "role": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "created_by_id": {
+          "type": "string",
+          "from": "createdBy"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        },
+        "modified_by_id": {
+          "type": "string",
+          "from": "modifiedBy"
+        }
+      }
+    },
+    {
+      "name": "audit_logs",
+      "use": "org_cursor",
+      "request": {
+        "path": "/v2/audit/logs",
+        "query": {
+          "createdAfter": "{{ max(start | unix_ms, vars.audit_from | unix_ms) | iso }}",
+          "createdBefore": "{{ now | iso }}",
+          "sorting": "ASC"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.audit_from }}",
+        "floor": "{{ vars.audit_from }}",
+        "sorted": true
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "event": "string",
+        "category": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "created_by_type": {
+          "type": "string",
+          "from": "createdBy.type"
+        },
+        "created_by_id": {
+          "type": "string",
+          "from": "createdBy.id"
+        },
+        "created_by_name": {
+          "type": "string",
+          "from": "createdBy.name"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "createdBy.email"
+        },
+        "object_id": {
+          "type": "string",
+          "from": "object.id"
+        },
+        "object_name": {
+          "type": "string",
+          "from": "object.name"
+        },
+        "ip": {
+          "type": "string",
+          "from": "context.ip"
+        },
+        "team_id": {
+          "type": "string",
+          "from": "context.team.id"
+        },
+        "team_name": {
+          "type": "string",
+          "from": "context.team.name"
+        },
+        "details": "json"
+      }
+    }
+  ]
+}
