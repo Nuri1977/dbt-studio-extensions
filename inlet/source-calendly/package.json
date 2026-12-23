@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-calendly",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Calendly",
+  "description": "A Calendly source for Rosetta Inlet: reads the signed-in user, organization memberships, groups, event types, scheduled events and their invitees, routing forms and their submissions, and (on Enterprise) the activity log of your Calendly account; the activity log incremental, the rest full refresh.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,331 @@
+{
+  "inlet": 1,
+  "type": "source-recharge",
+  "displayName": "Recharge",
+  "description": "Reads customers, addresses, subscriptions, one-time products, charges, orders, discounts and plans of a Recharge store.",
+  "icon": { "badge": "RC", "color": "#3901f1" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-recharge",
+  "spec": {
+    "type": "object",
+    "title": "Recharge",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Recharge API token with read access (merchant portal → Tools & apps → API tokens → Create an API token).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only records changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads records changed this many minutes before the saved cursor, so a change saved a little late is not missed.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 2
+      }
+    }
+  },
+  "requester": {
+    "base": "https://api.rechargeapps.com",
+    "headers": { "X-Recharge-Version": "2021-11" },
+    "auth": { "type": "header", "name": "X-Recharge-Access-Token", "value": "{{ config.api_token | trim }}" },
+    "error": [
+      "{{ response.error_description }}",
+      "{{ if((response.errors | type) == 'text', response.errors, null) }}",
+      "{{ response.errors | json }}",
+      "{{ response.error }}",
+      "{{ if((response.text | type) == 'text', response.text, null) }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/token_information" },
+    "errors": [
+      { "status": 401, "message": "Recharge refused the API token: {{ error ?? 'check it' }}. Copy the token again from Tools & apps → API tokens; an expired token needs a new one." },
+      { "status": 403, "message": "Recharge signed in, but the token may not do this: {{ error ?? 'missing scope' }}. Give the token read access." },
+      { "status": 426, "message": "Recharge did not accept API version 2021-11: {{ error ?? 'invalid version' }}." }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.token_information.scopes and not ('read_subscriptions' in response.token_information.scopes and 'read_orders' in response.token_information.scopes) }}",
+        "message": "The Recharge token {{ response.token_information.name ?? '' }} can sign in, but cannot read subscriptions and orders. Edit it in Tools & apps → API tokens and give it read access to customers, subscriptions, orders, discounts, products and plans."
+      }
+    ],
+    "success": "Signed in to Recharge with the token {{ response.token_information.name ?? 'given' }}{{ if(response.token_information.expires_at, ' (it expires ' + (response.token_information.expires_at | date) + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": {
+      "query": {
+        "limit": 250,
+        "cursor": "{{ page.token }}",
+        "updated_at_min": "{{ if(page.token or not start, null, start | iso | before('.')) }}",
+        "sort_by": "{{ if(page.token, null, 'updated_at-asc') }}"
+      }
+    },
+    "paginate": { "type": "token", "token": "{{ response.next_cursor ?? response.next }}" },
+    "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m", "sorted": true },
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": { "path": "/customers" },
+      "records": "customers",
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "phone": "string",
+        "hash": "string",
+        "external_customer_id": { "type": "string", "from": "external_customer_id.ecommerce", "description": "The customer's ID in the store platform (Shopify, BigCommerce ...)" },
+        "subscriptions_active_count": "integer",
+        "subscriptions_total_count": "integer",
+        "total_processed_charge_count": "integer",
+        "subscription_related_charge_streak": "integer",
+        "has_valid_payment_method": "boolean",
+        "has_payment_method_in_dunning": "boolean",
+        "tax_exempt": "boolean",
+        "apply_credit_to_next_recurring_charge": "boolean",
+        "apply_credit_to_next_checkout_charge": "boolean",
+        "lifetime_value": { "type": "number", "value": "{{ record.recharge_lifetime_value_total_amount_store_default_currency | number }}", "description": "In the store's default currency" },
+        "first_charge_processed_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "analytics_data": "json"
+      }
+    },
+    {
+      "name": "addresses",
+      "request": { "path": "/addresses" },
+      "records": "addresses",
+      "columns": {
+        "id": "integer",
+        "customer_id": "integer",
+        "payment_method_id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "company": "string",
+        "address1": "string",
+        "address2": "string",
+        "city": "string",
+        "province": "string",
+        "zip": "string",
+        "country_code": "string",
+        "phone": "string",
+        "presentment_currency": "string",
+        "order_note": "string",
+        "is_gift": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "discounts": "json",
+        "order_attributes": "json",
+        "shipping_lines_override": "json"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": { "path": "/subscriptions" },
+      "records": "subscriptions",
+      "columns": {
+        "id": "integer",
+        "customer_id": "integer",
+        "address_id": "integer",
+        "plan_id": "integer",
+        "status": { "type": "string", "description": "active, cancelled or expired" },
+        "title": { "type": "string", "from": "product_title" },
+        "variant_title": "string",
+        "sku": "string",
+        "external_product_id": { "type": "string", "from": "external_product_id.ecommerce" },
+        "external_variant_id": { "type": "string", "from": "external_variant_id.ecommerce" },
+        "quantity": "integer",
+        "price": { "type": "number", "value": "{{ record.price | number }}" },
+        "presentment_currency": "string",
+        "charge_interval_frequency": "integer",
+        "order_interval_frequency": "integer",
+        "order_interval_unit": { "type": "string", "description": "day, week or month" },
+        "order_day_of_month": "integer",
+        "order_day_of_week": "integer",
+        "expire_after_specific_number_of_charges": "integer",
+        "next_charge_scheduled_at": "date",
+        "is_prepaid": "boolean",
+        "is_skippable": "boolean",
+        "is_swappable": "boolean",
+        "max_retries_reached": "boolean",
+        "has_queued_charges": "boolean",
+        "cancellation_reason": "string",
+        "cancellation_reason_comments": "string",
+        "cancelled_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "properties": "json",
+        "analytics_data": "json"
+      }
+    },
+    {
+      "name": "onetimes",
+      "request": { "path": "/onetimes" },
+      "records": "onetimes",
+      "columns": {
+        "id": "integer",
+        "customer_id": "integer",
+        "address_id": "integer",
+        "title": { "type": "string", "from": "product_title" },
+        "variant_title": "string",
+        "sku": "string",
+        "external_product_id": { "type": "string", "from": "external_product_id.ecommerce" },
+        "external_variant_id": { "type": "string", "from": "external_variant_id.ecommerce" },
+        "quantity": "integer",
+        "price": { "type": "number", "value": "{{ record.price | number }}" },
+        "presentment_currency": "string",
+        "next_charge_scheduled_at": "date",
+        "is_cancelled": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "properties": "json"
+      }
+    },
+    {
+      "name": "charges",
+      "request": { "path": "/charges" },
+      "records": "charges",
+      "columns": {
+        "id": "integer",
+        "customer_id": { "type": "integer", "from": "customer.id" },
+        "customer_email": { "type": "string", "from": "customer.email" },
+        "address_id": "integer",
+        "status": "string",
+        "type": { "type": "string", "description": "checkout or recurring" },
+        "currency": "string",
+        "subtotal_price": { "type": "number", "value": "{{ record.subtotal_price | number }}" },
+        "total_discounts": { "type": "number", "value": "{{ record.total_discounts | number }}" },
+        "total_tax": { "type": "number", "value": "{{ record.total_tax | number }}" },
+        "total_refunds": { "type": "number", "value": "{{ record.total_refunds | number }}" },
+        "total_price": { "type": "number", "value": "{{ record.total_price | number }}" },
+        "total_line_items_price": { "type": "number", "value": "{{ record.total_line_items_price | number }}" },
+        "taxable": "boolean",
+        "taxes_included": "boolean",
+        "orders_count": "integer",
+        "payment_processor": "string",
+        "external_order_id": { "type": "string", "from": "external_order_id.ecommerce" },
+        "external_transaction_id": "json",
+        "error": "string",
+        "error_type": "string",
+        "note": "string",
+        "tags": "string",
+        "scheduled_at": "date",
+        "processed_at": "timestamp",
+        "retry_date": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "line_items": "json",
+        "discounts": "json",
+        "tax_lines": "json",
+        "shipping_lines": "json",
+        "billing_address": "json",
+        "shipping_address": "json"
+      }
+    },
+    {
+      "name": "orders",
+      "request": { "path": "/orders" },
+      "records": "orders",
+      "columns": {
+        "id": "integer",
+        "charge_id": { "type": "integer", "from": "charge.id" },
+        "customer_id": { "type": "integer", "from": "customer.id" },
+        "customer_email": { "type": "string", "from": "customer.email" },
+        "address_id": "integer",
+        "status": "string",
+        "type": { "type": "string", "description": "checkout or recurring" },
+        "is_prepaid": "boolean",
+        "currency": "string",
+        "subtotal_price": { "type": "number", "value": "{{ record.subtotal_price | number }}" },
+        "total_discounts": { "type": "number", "value": "{{ record.total_discounts | number }}" },
+        "total_tax": { "type": "number", "value": "{{ record.total_tax | number }}" },
+        "total_refunds": { "type": "number", "value": "{{ record.total_refunds | number }}" },
+        "total_price": { "type": "number", "value": "{{ record.total_price | number }}" },
+        "total_line_items_price": { "type": "number", "value": "{{ record.total_line_items_price | number }}" },
+        "taxable": "boolean",
+        "total_weight_grams": "integer",
+        "external_order_id": { "type": "string", "from": "external_order_id.ecommerce" },
+        "external_order_number": { "type": "string", "from": "external_order_number.ecommerce" },
+        "error": "string",
+        "note": "string",
+        "tags": "string",
+        "scheduled_at": "timestamp",
+        "processed_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "line_items": "json",
+        "discounts": "json",
+        "tax_lines": "json",
+        "shipping_lines": "json",
+        "billing_address": "json",
+        "shipping_address": "json"
+      }
+    },
+    {
+      "name": "discounts",
+      "request": { "path": "/discounts" },
+      "records": "discounts",
+      "columns": {
+        "id": "integer",
+        "code": "string",
+        "title": "string",
+        "status": "string",
+        "value_type": { "type": "string", "description": "percentage, fixed_amount or shipping" },
+        "value": { "type": "number", "value": "{{ record.value | number }}" },
+        "prerequisite_subtotal_min": { "type": "number", "value": "{{ record.prerequisite_subtotal_min | number }}" },
+        "application_method": "string",
+        "applies_to_existing_addresses": "boolean",
+        "redemptions": { "type": "integer", "from": "usage_limits.redemptions" },
+        "starts_at": "timestamp",
+        "ends_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "applies_to": "json",
+        "usage_limits": "json",
+        "channel_settings": "json"
+      }
+    },
+    {
+      "name": "plans",
+      "request": { "path": "/plans" },
+      "records": "plans",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "type": { "type": "string", "description": "subscription, prepaid, onetime ..." },
+        "external_product_id": { "type": "string", "from": "external_product_id.ecommerce" },
+        "external_plan_id": "string",
+        "external_plan_group_id": "string",
+        "external_plan_name": "string",
+        "discount_type": "string",
+        "discount_amount": { "type": "number", "value": "{{ record.discount_amount | number }}" },
+        "charge_interval_frequency": { "type": "integer", "from": "subscription_preferences.charge_interval_frequency" },
+        "order_interval_frequency": { "type": "integer", "from": "subscription_preferences.order_interval_frequency" },
+        "interval_unit": { "type": "string", "from": "subscription_preferences.interval_unit" },
+        "has_variant_restrictions": "boolean",
+        "sort_order": "integer",
+        "deleted_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "external_variant_ids": "json",
+        "subscription_preferences": "json",
+        "channel_settings": "json"
+      }
+    }
+  ]
+}

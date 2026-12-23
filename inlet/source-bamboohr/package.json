@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-bamboohr",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: BambooHR",
+  "description": "A BambooHR source for Rosetta Inlet: reads employees, employee changes, job information, employment status and compensation history, time off requests, users and fields of your BambooHR company, and optionally its job openings and applications; employee changes, table history and time off incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

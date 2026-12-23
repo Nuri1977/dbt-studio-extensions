@@ -1,0 +1,309 @@
+{
+  "inlet": 1,
+  "type": "source-bitbucket",
+  "displayName": "Bitbucket",
+  "description": "Reads repositories, projects, members, pull requests, issues, commits, pipelines and branches of a Bitbucket Cloud workspace.",
+  "icon": { "badge": "BB", "color": "#0052cc" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bitbucket",
+  "spec": {
+    "type": "object",
+    "title": "Bitbucket",
+    "required": ["workspace", "token"],
+    "properties": {
+      "workspace": {
+        "type": "string",
+        "title": "Workspace",
+        "description": "The workspace ID: the first part after bitbucket.org/ in a repository address (acme for bitbucket.org/acme/api). The whole address works too.",
+        "examples": ["acme"],
+        "order": 0
+      },
+      "email": {
+        "type": "string",
+        "title": "Atlassian account email",
+        "description": "With an API token: the email of your Atlassian account (not your Bitbucket username). Leave empty to send the token as a Bearer token, which a workspace, project or repository access token needs.",
+        "format": "email",
+        "order": 1
+      },
+      "token": {
+        "type": "string",
+        "title": "API token or access token",
+        "description": "An API token with scopes (Atlassian account settings → Security → Create API token with scopes → Bitbucket), or an access token of the workspace, a project or a repository. Read scopes are enough.",
+        "secret": true,
+        "order": 2
+      },
+      "repositories": {
+        "type": "string",
+        "title": "Repositories",
+        "description": "Repository slugs to read, separated by commas (api, web). Empty for every repository the token can see in the workspace.",
+        "examples": ["api, web"],
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read pull requests, issues, commits and pipelines changed or made on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads records changed this many hours before the saved cursor, so a pipeline that was still running at the last sync is read again when it has finished.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "workspace": "{{ (config.workspace ?? '') | trim | lower | match('^(?:https?://)?(?:www\\.)?(?:bitbucket\\.org/)?([a-z0-9][a-z0-9_.-]*)(?:/.*)?$', 1) }}",
+    "repos": "{{ (config.repositories ?? '') | replace(' ', '') | lower | split(',') | compact }}",
+    "email": "{{ (config.email ?? '') | trim }}",
+    "token": "{{ (config.token ?? '') | trim }}",
+    "auth": "{{ if(vars.email, 'basic', 'bearer') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.workspace }}", "message": "The workspace is the first part after bitbucket.org/ in a repository address, for example acme for bitbucket.org/acme/api." },
+    { "when": "{{ not vars.token }}", "message": "Paste a Bitbucket API token or access token." },
+    {
+      "when": "{{ (vars.repos | length) > 0 and not ((vars.repos | join(',') + ',') | matches('^([a-z0-9_.-]+,)+$')) }}",
+      "message": "Write each repository as its slug (the part after the workspace in its address), separated by commas, for example api, web."
+    }
+  ],
+  "requester": {
+    "base": "https://api.bitbucket.org/2.0",
+    "auth": {
+      "type": "switch",
+      "on": "{{ vars.auth }}",
+      "cases": {
+        "basic": { "type": "basic", "username": "{{ vars.email }}", "password": "{{ vars.token }}" },
+        "bearer": { "type": "bearer", "token": "{{ vars.token }}" }
+      }
+    },
+    "error": [
+      "{{ if(response.error.detail, response.error.message + ': ' + response.error.detail, null) }}",
+      "{{ response.error.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/repositories/{{ vars.workspace }}", "query": { "pagelen": 1 } },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Bitbucket refused the {{ if(vars.email, 'email and API token', 'token') }} ({{ error ?? 'unauthorized' }}). With an API token, the email is your Atlassian account email, not your Bitbucket username; app passwords no longer work."
+      },
+      { "status": 403, "message": "Bitbucket signed in, but the token may not read the repositories of {{ vars.workspace }}; it needs the read:repository:bitbucket scope ({{ error ?? 'forbidden' }})." },
+      { "status": 404, "message": "There is no Bitbucket workspace {{ vars.workspace }} that this token can see ({{ error ?? 'not found' }})." }
+    ],
+    "success": "Bitbucket workspace {{ vars.workspace }} answered{{ if(response.size != null, ' with ' + response.size + ' repositories', '') }}; {{ if(vars.repos | length, (vars.repos | length) + ' named to read', 'every repository will be read') }}."
+  },
+  "defaults": {
+    "primaryKey": "uuid",
+    "paginate": { "type": "next_url", "url": "{{ response.next }}" },
+    "request": { "query": { "pagelen": 100 } },
+    "records": "values"
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": { "q": "{{ if(start, 'updated_on >= ' + (start | iso | replace('Z', '+00:00')), null) }}", "sort": "updated_on" }
+      },
+      "incremental": { "cursor": "updated_on", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "sorted": true },
+      "dedupe": true
+    },
+    "newest_first": {
+      "incremental": { "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "filter": true },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "repositories",
+      "request": { "path": "/repositories/{{ vars.workspace }}" },
+      "records": { "path": "values", "where": "{{ (vars.repos | length) == 0 or ((record.slug ?? '') | lower) in vars.repos }}" },
+      "columns": {
+        "uuid": "string",
+        "slug": "string",
+        "name": "string",
+        "full_name": "string",
+        "description": "string",
+        "is_private": "boolean",
+        "fork_policy": "string",
+        "language": "string",
+        "size": { "type": "integer", "description": "Bytes" },
+        "scm": "string",
+        "mainbranch": { "type": "string", "from": "mainbranch.name" },
+        "project_key": { "type": "string", "from": "project.key" },
+        "project_uuid": { "type": "string", "from": "project.uuid" },
+        "has_issues": "boolean",
+        "has_wiki": "boolean",
+        "website": "string",
+        "owner_uuid": { "type": "string", "from": "owner.uuid" },
+        "parent_full_name": { "type": "string", "from": "parent.full_name", "description": "The repository this one is a fork of" },
+        "created_on": "timestamp",
+        "updated_on": "timestamp",
+        "html_url": { "type": "string", "from": "links.html.href" }
+      }
+    },
+    {
+      "name": "projects",
+      "request": { "path": "/workspaces/{{ vars.workspace }}/projects" },
+      "columns": {
+        "uuid": "string",
+        "key": "string",
+        "name": "string",
+        "description": "string",
+        "is_private": "boolean",
+        "has_publicly_visible_repos": "boolean",
+        "owner_uuid": { "type": "string", "from": "owner.uuid" },
+        "created_on": "timestamp",
+        "updated_on": "timestamp",
+        "html_url": { "type": "string", "from": "links.html.href" }
+      }
+    },
+    {
+      "name": "workspace_members",
+      "request": { "path": "/workspaces/{{ vars.workspace }}/members" },
+      "primaryKey": "user_uuid",
+      "columns": {
+        "user_uuid": { "type": "string", "from": "user.uuid" },
+        "account_id": { "type": "string", "from": "user.account_id" },
+        "display_name": { "type": "string", "from": "user.display_name" },
+        "nickname": { "type": "string", "from": "user.nickname" },
+        "user_type": { "type": "string", "from": "user.type" },
+        "workspace": { "type": "string", "from": "workspace.slug" },
+        "html_url": { "type": "string", "from": "user.links.html.href" }
+      }
+    },
+    {
+      "name": "pull_requests",
+      "use": "changed",
+      "slices": { "type": "parent", "stream": "repositories" },
+      "request": {
+        "path": "/repositories/{{ vars.workspace }}/{{ slice.parent.slug }}/pullrequests",
+        "query": { "pagelen": 50, "state": ["OPEN", "MERGED", "DECLINED", "SUPERSEDED"] }
+      },
+      "primaryKey": ["repository", "id"],
+      "columns": {
+        "repository": { "type": "string", "value": "{{ slice.parent.full_name }}" },
+        "id": "integer",
+        "title": "string",
+        "description": "string",
+        "state": { "type": "string", "description": "OPEN, MERGED, DECLINED or SUPERSEDED" },
+        "draft": "boolean",
+        "author_uuid": { "type": "string", "from": "author.uuid" },
+        "author_display_name": { "type": "string", "from": "author.display_name" },
+        "source_branch": { "type": "string", "from": "source.branch.name" },
+        "source_commit": { "type": "string", "from": "source.commit.hash" },
+        "source_repository": { "type": "string", "from": "source.repository.full_name" },
+        "destination_branch": { "type": "string", "from": "destination.branch.name" },
+        "destination_commit": { "type": "string", "from": "destination.commit.hash" },
+        "merge_commit": { "type": "string", "from": "merge_commit.hash" },
+        "close_source_branch": "boolean",
+        "closed_by_uuid": { "type": "string", "from": "closed_by.uuid" },
+        "reason": "string",
+        "comment_count": "integer",
+        "task_count": "integer",
+        "created_on": "timestamp",
+        "updated_on": "timestamp",
+        "html_url": { "type": "string", "from": "links.html.href" }
+      }
+    },
+    {
+      "name": "issues",
+      "use": "changed",
+      "slices": { "type": "parent", "stream": "repositories", "where": "{{ record.has_issues == true }}" },
+      "request": { "path": "/repositories/{{ vars.workspace }}/{{ slice.parent.slug }}/issues" },
+      "primaryKey": ["repository", "id"],
+      "columns": {
+        "repository": { "type": "string", "value": "{{ slice.parent.full_name }}" },
+        "id": "integer",
+        "title": "string",
+        "content": { "type": "string", "from": "content.raw" },
+        "state": { "type": "string", "description": "new, open, resolved, on hold, invalid, duplicate, wontfix or closed" },
+        "kind": { "type": "string", "description": "bug, enhancement, proposal or task" },
+        "priority": { "type": "string", "description": "trivial, minor, major, critical or blocker" },
+        "reporter_uuid": { "type": "string", "from": "reporter.uuid" },
+        "reporter_display_name": { "type": "string", "from": "reporter.display_name" },
+        "assignee_uuid": { "type": "string", "from": "assignee.uuid" },
+        "assignee_display_name": { "type": "string", "from": "assignee.display_name" },
+        "component": { "type": "string", "from": "component.name" },
+        "milestone": { "type": "string", "from": "milestone.name" },
+        "version": { "type": "string", "from": "version.name" },
+        "votes": "integer",
+        "watches": "integer",
+        "created_on": "timestamp",
+        "updated_on": "timestamp",
+        "edited_on": "timestamp",
+        "html_url": { "type": "string", "from": "links.html.href" }
+      }
+    },
+    {
+      "name": "commits",
+      "use": "newest_first",
+      "slices": { "type": "parent", "stream": "repositories" },
+      "request": { "path": "/repositories/{{ vars.workspace }}/{{ slice.parent.slug }}/commits" },
+      "records": { "path": "values", "where": "{{ not start or (record.date | unix) >= (start | unix) }}" },
+      "paginate": { "type": "next_url", "url": "{{ response.next }}", "stop": "{{ start and (response.values | length) > 0 and (response.values[-1].date | unix) < (start | unix) }}" },
+      "incremental": { "cursor": "date" },
+      "primaryKey": ["repository", "hash"],
+      "columns": {
+        "repository": { "type": "string", "value": "{{ slice.parent.full_name }}" },
+        "hash": "string",
+        "date": "timestamp",
+        "message": "string",
+        "author_raw": { "type": "string", "from": "author.raw", "description": "Name and email as written in the commit" },
+        "author_uuid": { "type": "string", "from": "author.user.uuid", "description": "The Bitbucket user, when the commit email belongs to one" },
+        "author_display_name": { "type": "string", "from": "author.user.display_name" },
+        "parents": { "type": "json", "value": "{{ record.parents | map('hash') }}", "description": "The parent commit hashes" },
+        "html_url": { "type": "string", "from": "links.html.href" }
+      }
+    },
+    {
+      "name": "pipelines",
+      "use": "newest_first",
+      "slices": { "type": "parent", "stream": "repositories" },
+      "request": { "path": "/repositories/{{ vars.workspace }}/{{ slice.parent.slug }}/pipelines", "query": { "sort": "-created_on" } },
+      "records": { "path": "values", "where": "{{ not start or (record.created_on | unix) >= (start | unix) }}" },
+      "paginate": { "type": "next_url", "url": "{{ response.next }}", "stop": "{{ start and (response.values | length) > 0 and (response.values[-1].created_on | unix) < (start | unix) }}" },
+      "incremental": { "cursor": "created_on" },
+      "columns": {
+        "uuid": "string",
+        "repository": { "type": "string", "value": "{{ slice.parent.full_name }}" },
+        "build_number": "integer",
+        "state": { "type": "string", "from": "state.name", "description": "PENDING, IN_PROGRESS or COMPLETED" },
+        "result": { "type": "string", "from": "state.result.name", "description": "SUCCESSFUL, FAILED, ERROR, STOPPED ... when completed" },
+        "stage": { "type": "string", "from": "state.stage.name" },
+        "trigger": { "type": "string", "from": "trigger.name", "description": "PUSH, MANUAL, SCHEDULE ..." },
+        "target_type": { "type": "string", "from": "target.type" },
+        "target_ref_type": { "type": "string", "from": "target.ref_type" },
+        "target_ref_name": { "type": "string", "from": "target.ref_name" },
+        "target_commit": { "type": "string", "from": "target.commit.hash" },
+        "creator_uuid": { "type": "string", "from": "creator.uuid" },
+        "creator_display_name": { "type": "string", "from": "creator.display_name" },
+        "created_on": "timestamp",
+        "completed_on": "timestamp",
+        "duration_in_seconds": "integer",
+        "build_seconds_used": "integer"
+      }
+    },
+    {
+      "name": "branches",
+      "slices": { "type": "parent", "stream": "repositories" },
+      "request": { "path": "/repositories/{{ vars.workspace }}/{{ slice.parent.slug }}/refs/branches" },
+      "primaryKey": ["repository", "name"],
+      "columns": {
+        "repository": { "type": "string", "value": "{{ slice.parent.full_name }}" },
+        "name": "string",
+        "target_hash": { "type": "string", "from": "target.hash" },
+        "target_date": { "type": "timestamp", "from": "target.date" },
+        "target_author_raw": { "type": "string", "from": "target.author.raw" },
+        "default_merge_strategy": "string",
+        "merge_strategies": "json",
+        "html_url": { "type": "string", "from": "links.html.href" }
+      }
+    }
+  ]
+}
