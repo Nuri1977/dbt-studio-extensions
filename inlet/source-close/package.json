@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-close",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Close",
+  "description": "A Close source for Rosetta Inlet: reads leads, contacts, opportunities, activities, tasks, users, pipelines, lead statuses and opportunity statuses of your Close CRM organization; leads, opportunities, activities and tasks incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-wrike",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Wrike",
+  "description": "A Wrike source for Rosetta Inlet: reads the account, contacts, spaces, folders, projects, tasks, time logs, comments, workflows, custom statuses and custom fields of your Wrike account; tasks, time logs and comments incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

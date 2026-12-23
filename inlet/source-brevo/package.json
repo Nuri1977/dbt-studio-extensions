@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-brevo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Brevo",
+  "description": "A Brevo source for Rosetta Inlet: reads contacts, lists, folders, email and SMS campaigns, email templates, senders, transactional email events, deals and companies of your Brevo account; contacts, email events, deals and companies incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

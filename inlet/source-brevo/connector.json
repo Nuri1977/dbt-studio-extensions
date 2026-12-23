@@ -1,0 +1,299 @@
+{
+  "inlet": 1,
+  "type": "source-brevo",
+  "displayName": "Brevo",
+  "description": "Reads contacts, lists, folders, email and SMS campaigns, email templates, senders, transactional email events, deals and companies of a Brevo account.",
+  "icon": { "badge": "Br", "color": "#0b996e" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-brevo",
+  "spec": {
+    "type": "object",
+    "title": "Brevo",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your profile name (top right) → SMTP & API → API keys → Generate a new API key. It starts with xkeysib-.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts, deals and companies changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "event_days": {
+        "type": "integer",
+        "title": "Days of email events on the first sync",
+        "description": "The first sync reads transactional email events of this many days back (or from the start date, when it is later); later syncs go on from where the last one ended.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a Brevo API key (SMTP & API → API keys)." },
+    { "when": "{{ vars.key | matches('^xsmtpsib-') }}", "message": "That is an SMTP key (xsmtpsib-...), which only sends mail. Paste an API key, which starts with xkeysib-." }
+  ],
+  "requester": {
+    "base": "https://api.brevo.com/v3",
+    "auth": { "type": "header", "name": "api-key", "value": "{{ vars.key }}" },
+    "error": ["{{ response.message }}", "{{ response.code }}"],
+    "retry": { "max": 8 }
+  },
+  "check": {
+    "request": { "path": "/account" },
+    "errors": [
+      { "status": 401, "message": "Brevo refused the API key ({{ error ?? 'unauthorized' }}). Check that it is an API key (xkeysib-...), that it was not deleted, and, if your account only allows authorized IP addresses, that this computer's address is one of them." },
+      { "status": 403, "message": "Brevo signed in, but the API key may not read the account ({{ error ?? 'forbidden' }})." }
+    ],
+    "success": "Signed in to Brevo as {{ response.email }}{{ if(response.companyName, ' (' + response.companyName + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "offset", "size": 50 },
+    "request": { "query": { "limit": 50, "offset": "{{ page.offset }}", "sort": "asc" } }
+  },
+  "templates": {
+    "changed": {
+      "request": { "query": { "modifiedSince": "{{ start | iso }}" } },
+      "incremental": { "start": "{{ config.start_date }}", "filter": true }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "use": "changed",
+      "request": { "path": "/contacts", "query": { "limit": 1000 } },
+      "paginate": { "type": "offset", "size": 1000 },
+      "records": "contacts",
+      "incremental": { "cursor": "modified_at" },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "email_blacklisted": { "type": "boolean", "from": "emailBlacklisted" },
+        "sms_blacklisted": { "type": "boolean", "from": "smsBlacklisted" },
+        "whatsapp_blacklisted": { "type": "boolean", "from": "whatsappBlacklisted" },
+        "list_ids": { "type": "json", "from": "listIds" },
+        "list_unsubscribed": { "type": "json", "from": "listUnsubscribed" },
+        "attributes": { "type": "json", "description": "The contact's attributes (FIRSTNAME, LASTNAME, SMS ...)" },
+        "consent_groups": { "type": "json", "from": "consentGroups" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "lists",
+      "request": { "path": "/contacts/lists" },
+      "records": "lists",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "folder_id": { "type": "integer", "from": "folderId" },
+        "unique_subscribers": { "type": "integer", "from": "uniqueSubscribers" },
+        "total_subscribers": { "type": "integer", "from": "totalSubscribers", "description": "Being removed by Brevo (then 0)" },
+        "total_blacklisted": { "type": "integer", "from": "totalBlacklisted", "description": "Being removed by Brevo (then 0)" }
+      }
+    },
+    {
+      "name": "folders",
+      "request": { "path": "/contacts/folders" },
+      "records": "folders",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "unique_subscribers": { "type": "integer", "from": "uniqueSubscribers" },
+        "total_subscribers": { "type": "integer", "from": "totalSubscribers" },
+        "total_blacklisted": { "type": "integer", "from": "totalBlacklisted" }
+      }
+    },
+    {
+      "name": "email_campaigns",
+      "request": { "path": "/emailCampaigns", "query": { "limit": 100, "excludeHtmlContent": "true", "statistics": "globalStats" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "records": "campaigns",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "subject": "string",
+        "preview_text": { "type": "string", "from": "previewText" },
+        "type": { "type": "string", "description": "classic or trigger" },
+        "status": { "type": "string", "description": "draft, sent, archive, queued, suspended, in_process, in_review ..." },
+        "tag": "string",
+        "test_sent": { "type": "boolean", "from": "testSent" },
+        "ab_testing": { "type": "boolean", "from": "abTesting" },
+        "sender_id": { "type": "integer", "from": "sender.id" },
+        "sender_name": { "type": "string", "from": "sender.name" },
+        "sender_email": { "type": "string", "from": "sender.email" },
+        "reply_to": { "type": "string", "from": "replyTo" },
+        "to_field": { "type": "string", "from": "toField" },
+        "recipients": { "type": "json", "description": "Lists, exclusion lists and segments" },
+        "sent": { "type": "integer", "from": "statistics.globalStats.sent" },
+        "delivered": { "type": "integer", "from": "statistics.globalStats.delivered" },
+        "viewed": { "type": "integer", "from": "statistics.globalStats.viewed" },
+        "unique_views": { "type": "integer", "from": "statistics.globalStats.uniqueViews" },
+        "trackable_views": { "type": "integer", "from": "statistics.globalStats.trackableViews" },
+        "apple_mpp_opens": { "type": "integer", "from": "statistics.globalStats.appleMppOpens" },
+        "unique_clicks": { "type": "integer", "from": "statistics.globalStats.uniqueClicks" },
+        "clickers": { "type": "integer", "from": "statistics.globalStats.clickers" },
+        "hard_bounces": { "type": "integer", "from": "statistics.globalStats.hardBounces" },
+        "soft_bounces": { "type": "integer", "from": "statistics.globalStats.softBounces" },
+        "unsubscriptions": { "type": "integer", "from": "statistics.globalStats.unsubscriptions" },
+        "complaints": { "type": "integer", "from": "statistics.globalStats.complaints" },
+        "opens_rate": { "type": "number", "from": "statistics.globalStats.opensRate" },
+        "share_link": { "type": "string", "from": "shareLink" },
+        "utm_campaign_value": { "type": "string", "from": "utmCampaignValue" },
+        "scheduled_at": { "type": "timestamp", "value": "{{ record.scheduledAt or null }}" },
+        "sent_date": { "type": "timestamp", "value": "{{ record.sentDate or null }}" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "sms_campaigns",
+      "request": { "path": "/smsCampaigns", "query": { "limit": 1000 } },
+      "paginate": { "type": "offset", "size": 1000 },
+      "records": "campaigns",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": { "type": "string", "description": "draft, sent, archive, queued, suspended or inProcess" },
+        "content": "string",
+        "sender": "string",
+        "organisation_prefix": { "type": "string", "from": "organisationPrefix" },
+        "unsubscribe_instruction": { "type": "string", "from": "unsubscribeInstruction" },
+        "recipients": "json",
+        "sent": { "type": "integer", "from": "statistics.sent" },
+        "delivered": { "type": "integer", "from": "statistics.delivered" },
+        "processing": { "type": "integer", "from": "statistics.processing" },
+        "answered": { "type": "integer", "from": "statistics.answered" },
+        "hard_bounces": { "type": "integer", "from": "statistics.hardBounces" },
+        "soft_bounces": { "type": "integer", "from": "statistics.softBounces" },
+        "unsubscriptions": { "type": "integer", "from": "statistics.unsubscriptions" },
+        "scheduled_at": { "type": "timestamp", "value": "{{ record.scheduledAt or null }}" },
+        "sent_date": { "type": "timestamp", "value": "{{ record.sentDate or null }}" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "email_templates",
+      "request": { "path": "/smtp/templates", "query": { "limit": 1000 } },
+      "paginate": { "type": "offset", "size": 1000 },
+      "records": "templates",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "subject": "string",
+        "is_active": { "type": "boolean", "from": "isActive" },
+        "test_sent": { "type": "boolean", "from": "testSent" },
+        "sender_id": { "type": "integer", "from": "sender.id" },
+        "sender_name": { "type": "string", "from": "sender.name" },
+        "sender_email": { "type": "string", "from": "sender.email" },
+        "reply_to": { "type": "string", "from": "replyTo" },
+        "to_field": { "type": "string", "from": "toField" },
+        "tag": "string",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "senders",
+      "request": { "path": "/senders", "query": { "limit": null, "offset": null, "sort": null } },
+      "paginate": { "type": "offset", "size": 1000 },
+      "records": "senders",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "active": "boolean",
+        "ips": { "type": "json", "description": "Dedicated IPs with domain and weight; empty on shared IPs" }
+      }
+    },
+    {
+      "name": "email_events",
+      "request": {
+        "path": "/smtp/statistics/events",
+        "query": { "limit": 2500, "startDate": "{{ slice.start | date }}", "endDate": "{{ slice.end | date }}" }
+      },
+      "paginate": { "type": "offset", "size": 2500 },
+      "slices": { "type": "time_windows", "from": "{{ start }}", "to": "{{ now }}", "step": "30d" },
+      "records": "events",
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ max((config.start_date ?? '1970-01-01') | unix, now | minus_days(config.event_days ?? 30) | unix) | iso }}",
+        "filter": true
+      },
+      "dedupe": true,
+      "primaryKey": ["message_id", "event", "date", "email", "link"],
+      "columns": {
+        "message_id": { "type": "string", "from": "messageId" },
+        "event": { "type": "string", "description": "requests, delivered, opened, clicks, hardBounces, softBounces, spam, blocked, unsubscribed, deferred, invalid, error, loadedByProxy" },
+        "date": "timestamp",
+        "email": "string",
+        "link": { "type": "string", "value": "{{ record.link ?? '' }}", "description": "The link clicked or opened; empty for other events" },
+        "subject": "string",
+        "from": "string",
+        "tag": "string",
+        "template_id": { "type": "integer", "from": "templateId" },
+        "reason": { "type": "string", "description": "Why a bounce or block happened" },
+        "ip": "string"
+      }
+    },
+    {
+      "name": "deals",
+      "use": "changed",
+      "request": { "path": "/crm/deals" },
+      "records": "items",
+      "incremental": { "cursor": "last_updated_date" },
+      "columns": {
+        "id": "string",
+        "deal_name": { "type": "string", "from": "attributes.deal_name" },
+        "deal_owner": { "type": "string", "from": "attributes.deal_owner", "description": "The owner's user ID" },
+        "deal_stage": { "type": "string", "from": "attributes.deal_stage", "description": "The stage ID" },
+        "pipeline": { "type": "string", "from": "attributes.pipeline", "description": "The pipeline ID" },
+        "amount": { "type": "number", "from": "attributes.amount" },
+        "number_of_activities": { "type": "integer", "from": "attributes.number_of_activities" },
+        "number_of_contacts": { "type": "integer", "from": "attributes.number_of_contacts" },
+        "attributes": { "type": "json", "description": "Every attribute, custom ones too" },
+        "linked_contacts_ids": { "type": "json", "from": "linkedContactsIds" },
+        "linked_companies_ids": { "type": "json", "from": "linkedCompaniesIds" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "stage_updated_at": { "type": "timestamp", "from": "attributes.stage_updated_at" },
+        "last_activity_date": { "type": "timestamp", "from": "attributes.last_activity_date" },
+        "last_updated_date": { "type": "timestamp", "from": "attributes.last_updated_date" }
+      }
+    },
+    {
+      "name": "companies",
+      "use": "changed",
+      "request": { "path": "/companies", "query": { "offset": null, "page": "{{ page.number }}" } },
+      "paginate": { "type": "page_number", "size": 50, "startAt": 1 },
+      "records": "items",
+      "incremental": { "cursor": "last_updated_at" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "domain": { "type": "string", "from": "attributes.domain" },
+        "owner": { "type": "string", "from": "attributes.owner", "description": "The owner's user ID" },
+        "phone_number": { "type": "string", "from": "attributes.phone_number" },
+        "revenue": { "type": "number", "from": "attributes.revenue" },
+        "number_of_contacts": { "type": "integer", "from": "attributes.number_of_contacts" },
+        "attributes": { "type": "json", "description": "Every attribute, custom ones too" },
+        "linked_contacts_ids": { "type": "json", "from": "linkedContactsIds" },
+        "linked_deals_ids": { "type": "json", "from": "linkedDealsIds" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "owner_assign_date": { "type": "timestamp", "from": "attributes.owner_assign_date" },
+        "last_updated_at": { "type": "timestamp", "from": "attributes.last_updated_at" }
+      }
+    }
+  ]
+}

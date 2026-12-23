@@ -1,0 +1,263 @@
+{
+  "inlet": 1,
+  "type": "source-okta",
+  "displayName": "Okta",
+  "description": "Reads users, groups, group members, group rules, applications, application group assignments, user types and the System Log of an Okta org.",
+  "icon": { "badge": "OK", "color": "#00297a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-okta",
+  "spec": {
+    "type": "object",
+    "title": "Okta",
+    "required": ["domain", "api_token"],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Okta domain",
+        "description": "Your org's domain, as in its address: acme.okta.com, acme.oktapreview.com, acme.okta-emea.com or a custom domain. The admin console address (acme-admin.okta.com) works too.",
+        "examples": ["acme.okta.com"],
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "An Okta API token (Security → API → Tokens → Create token), made by an admin with read-only rights. It is sent as SSWS <token>.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read users changed on or after this day (YYYY-MM-DD), and System Log events from this day (Okta keeps them 90 days). Empty for all users and the last 89 days of the System Log. Groups are always read whole on the first sync.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads users, groups and System Log events changed this many minutes before the saved cursor, since Okta's search index and System Log can lag a little behind.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ (config.domain ?? '') | trim | lower | replace('-admin.', '.') | match('^(?:https?://)?([a-z0-9][a-z0-9.-]*\\.[a-z]{2,})(?::\\d+)?(?:[/?#].*)?$', 1) }}",
+    "token": "{{ (config.api_token ?? '') | trim | replace('SSWS ', '') }}",
+    "since_floor": "{{ now | minus('89d') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.domain }}", "message": "The Okta domain is the start of your org's address, for example acme.okta.com." },
+    { "when": "{{ not vars.token }}", "message": "Paste an Okta API token." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}/api/v1",
+    "auth": { "type": "header", "name": "Authorization", "value": "SSWS {{ vars.token }}" },
+    "error": [
+      "{{ if((response.errorCauses ?? []) | length, response.errorSummary + ': ' + ((response.errorCauses | map('errorSummary')) | join('; ')), null) }}",
+      "{{ if(response.errorSummary and response.errorCode, response.errorSummary + ' (' + response.errorCode + ')', null) }}",
+      "{{ response.errorSummary }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [
+      { "status": 401, "message": "Okta refused the API token ({{ error ?? 'invalid token' }}). Check that the token belongs to {{ vars.domain }} and has not been revoked or expired (a token not used for 30 days expires)." },
+      { "status": 403, "message": "Okta signed in, but the token may not read this ({{ error ?? 'forbidden' }}). Make the token as an admin with at least the Read-only Administrator role." },
+      { "status": 404, "message": "There is no Okta org API at {{ vars.domain }} ({{ error ?? 'not found' }}); check the Okta domain." }
+    ],
+    "success": "Signed in to Okta org {{ vars.domain }} as {{ response.profile.login ?? response.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": { "type": "link_header" },
+    "request": { "query": { "limit": 200 } }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": { "search": "{{ 'lastUpdated gt \"' + ((start ?? '1970-01-01') | iso) + '\"' }}", "sortBy": "lastUpdated", "sortOrder": "asc" }
+      },
+      "incremental": { "cursor": "last_updated", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "status": { "type": "string", "description": "STAGED, PROVISIONED, ACTIVE, RECOVERY, PASSWORD_EXPIRED, LOCKED_OUT, SUSPENDED or DEPROVISIONED" },
+        "transitioning_to_status": { "type": "string", "from": "transitioningToStatus" },
+        "login": { "type": "string", "from": "profile.login" },
+        "email": { "type": "string", "from": "profile.email" },
+        "second_email": { "type": "string", "from": "profile.secondEmail" },
+        "first_name": { "type": "string", "from": "profile.firstName" },
+        "last_name": { "type": "string", "from": "profile.lastName" },
+        "display_name": { "type": "string", "from": "profile.displayName" },
+        "title": { "type": "string", "from": "profile.title" },
+        "department": { "type": "string", "from": "profile.department" },
+        "division": { "type": "string", "from": "profile.division" },
+        "organization": { "type": "string", "from": "profile.organization" },
+        "employee_number": { "type": "string", "from": "profile.employeeNumber" },
+        "user_type": { "type": "string", "from": "profile.userType" },
+        "manager": { "type": "string", "from": "profile.manager" },
+        "manager_id": { "type": "string", "from": "profile.managerId" },
+        "locale": { "type": "string", "from": "profile.locale" },
+        "timezone": { "type": "string", "from": "profile.timezone" },
+        "type_id": { "type": "string", "from": "type.id", "description": "The user type (see user_types)" },
+        "credentials_provider_type": { "type": "string", "from": "credentials.provider.type", "description": "OKTA, ACTIVE_DIRECTORY, LDAP, FEDERATION, SOCIAL or IMPORT" },
+        "credentials_provider_name": { "type": "string", "from": "credentials.provider.name" },
+        "realm_id": { "type": "string", "from": "realmId" },
+        "profile": { "type": "json", "description": "The whole profile, custom attributes included" },
+        "created": "timestamp",
+        "activated": "timestamp",
+        "status_changed": { "type": "timestamp", "from": "statusChanged" },
+        "last_login": { "type": "timestamp", "from": "lastLogin" },
+        "password_changed": { "type": "timestamp", "from": "passwordChanged" },
+        "last_updated": { "type": "timestamp", "from": "lastUpdated" }
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/groups",
+        "query": { "search": "{{ 'lastUpdated gt \"' + ((start ?? '1970-01-01') | iso) + '\" or lastMembershipUpdated gt \"' + ((start ?? '1970-01-01') | iso) + '\"' }}" }
+      },
+      "incremental": { "cursor": "last_changed", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "profile.name" },
+        "description": { "type": "string", "from": "profile.description" },
+        "type": { "type": "string", "description": "OKTA_GROUP, APP_GROUP (imported from an app or directory) or BUILT_IN" },
+        "object_class": { "type": "json", "from": "objectClass" },
+        "source_id": { "type": "string", "from": "source.id", "description": "The app an APP_GROUP comes from" },
+        "profile": "json",
+        "created": "timestamp",
+        "last_updated": { "type": "timestamp", "from": "lastUpdated", "description": "When the group's profile last changed" },
+        "last_membership_updated": { "type": "timestamp", "from": "lastMembershipUpdated" },
+        "last_changed": { "type": "timestamp", "value": "{{ if((record.lastMembershipUpdated | unix ?? 0) > (record.lastUpdated | unix ?? 0), record.lastMembershipUpdated, record.lastUpdated) }}", "description": "The later of last_updated and last_membership_updated" }
+      }
+    },
+    {
+      "name": "group_members",
+      "slices": { "type": "parent", "stream": "groups" },
+      "request": { "path": "/groups/{{ slice.parent.id }}/users" },
+      "primaryKey": ["group_id", "user_id"],
+      "columns": {
+        "group_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "user_id": { "type": "string", "from": "id" },
+        "status": "string",
+        "login": { "type": "string", "from": "profile.login" },
+        "email": { "type": "string", "from": "profile.email" }
+      }
+    },
+    {
+      "name": "group_rules",
+      "request": { "path": "/groups/rules" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": { "type": "string", "description": "ACTIVE, INACTIVE or INVALID" },
+        "type": "string",
+        "expression": { "type": "string", "from": "conditions.expression.value" },
+        "group_ids": { "type": "json", "from": "actions.assignUserToGroups.groupIds", "description": "The groups the rule puts users in" },
+        "conditions": "json",
+        "created": "timestamp",
+        "last_updated": { "type": "timestamp", "from": "lastUpdated" }
+      }
+    },
+    {
+      "name": "applications",
+      "request": { "path": "/apps" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "description": "The app's key in Okta's catalog (or a generated key for a custom app)" },
+        "label": "string",
+        "status": { "type": "string", "description": "ACTIVE or INACTIVE" },
+        "sign_on_mode": { "type": "string", "from": "signOnMode", "description": "SAML_2_0, OPENID_CONNECT, AUTO_LOGIN, BOOKMARK, BROWSER_PLUGIN ..." },
+        "features": "json",
+        "accessibility": "json",
+        "visibility": "json",
+        "created": "timestamp",
+        "last_updated": { "type": "timestamp", "from": "lastUpdated" }
+      }
+    },
+    {
+      "name": "application_group_assignments",
+      "slices": { "type": "parent", "stream": "applications" },
+      "request": { "path": "/apps/{{ slice.parent.id }}/groups" },
+      "primaryKey": ["app_id", "group_id"],
+      "columns": {
+        "app_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "group_id": { "type": "string", "from": "id" },
+        "priority": "integer",
+        "profile": "json",
+        "last_updated": { "type": "timestamp", "from": "lastUpdated" }
+      }
+    },
+    {
+      "name": "user_types",
+      "request": { "path": "/meta/types/user", "query": { "limit": null } },
+      "paginate": { "type": "none" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": { "type": "string", "from": "displayName" },
+        "description": "string",
+        "default": "boolean",
+        "created_by": { "type": "string", "from": "createdBy" },
+        "last_updated_by": { "type": "string", "from": "lastUpdatedBy" },
+        "created": "timestamp",
+        "last_updated": { "type": "timestamp", "from": "lastUpdated" }
+      }
+    },
+    {
+      "name": "logs",
+      "request": {
+        "path": "/logs",
+        "query": {
+          "since": "{{ if(start and (start | unix) > (vars.since_floor | unix), start | iso, vars.since_floor) }}",
+          "until": "{{ now }}",
+          "sortOrder": "ASCENDING",
+          "limit": 1000
+        }
+      },
+      "primaryKey": "uuid",
+      "incremental": { "cursor": "published", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "uuid": "string",
+        "published": "timestamp",
+        "event_type": { "type": "string", "from": "eventType", "description": "user.session.start, user.lifecycle.create, group.user_membership.add ..." },
+        "legacy_event_type": { "type": "string", "from": "legacyEventType" },
+        "version": "string",
+        "severity": { "type": "string", "description": "DEBUG, INFO, WARN or ERROR" },
+        "display_message": { "type": "string", "from": "displayMessage" },
+        "outcome_result": { "type": "string", "from": "outcome.result", "description": "SUCCESS, FAILURE, SKIPPED, ALLOW, DENY, CHALLENGE or UNKNOWN" },
+        "outcome_reason": { "type": "string", "from": "outcome.reason" },
+        "actor_id": { "type": "string", "from": "actor.id" },
+        "actor_type": { "type": "string", "from": "actor.type" },
+        "actor_alternate_id": { "type": "string", "from": "actor.alternateId" },
+        "actor_display_name": { "type": "string", "from": "actor.displayName" },
+        "client_ip_address": { "type": "string", "from": "client.ipAddress" },
+        "client_user_agent": { "type": "string", "from": "client.userAgent.rawUserAgent" },
+        "client_os": { "type": "string", "from": "client.userAgent.os" },
+        "client_browser": { "type": "string", "from": "client.userAgent.browser" },
+        "client_device": { "type": "string", "from": "client.device" },
+        "client_zone": { "type": "string", "from": "client.zone" },
+        "client_country": { "type": "string", "from": "client.geographicalContext.country" },
+        "client_city": { "type": "string", "from": "client.geographicalContext.city" },
+        "session_id": { "type": "string", "from": "authenticationContext.externalSessionId" },
+        "transaction_id": { "type": "string", "from": "transaction.id" },
+        "transaction_type": { "type": "string", "from": "transaction.type" },
+        "target": { "type": "json", "description": "The users, apps, groups ... acted on" },
+        "authentication_context": { "type": "json", "from": "authenticationContext" },
+        "security_context": { "type": "json", "from": "securityContext" },
+        "debug_data": { "type": "json", "from": "debugContext.debugData", "description": "Okta says its keys may change" },
+        "request_ip_chain": { "type": "json", "from": "request.ipChain" }
+      }
+    }
+  ]
+}

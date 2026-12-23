@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-customerio",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Customer.io",
+  "description": "A Customer.io source for Rosetta Inlet: reads campaigns, campaign actions, newsletters, API-triggered broadcasts, segments and their members, transactional messages, sender identities, snippets, message deliveries and activities of your Customer.io workspace (US or EU) through the App API; deliveries and activities incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

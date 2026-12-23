@@ -1,0 +1,232 @@
+{
+  "inlet": 1,
+  "type": "source-smartsheet",
+  "displayName": "Smartsheet",
+  "description": "Reads the rows of your Smartsheet sheets (with each sheet's own columns), the sheets and their columns, workspaces, reports, dashboards, users and groups.",
+  "icon": { "badge": "SS", "color": "#0073ec" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-smartsheet",
+  "spec": {
+    "type": "object",
+    "title": "Smartsheet",
+    "required": ["token"],
+    "properties": {
+      "token": {
+        "type": "string",
+        "title": "API access token",
+        "description": "A personal API access token: in Smartsheet, your account picture → Apps & Integrations… → API Access → Generate new access token. It reads what your own user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your Smartsheet account is: us for app.smartsheet.com, eu for app.smartsheet.eu, au for app.smartsheet.au, gov for Smartsheet Gov (app.smartsheetgov.com).",
+        "enum": ["us", "eu", "au", "gov"],
+        "default": "us",
+        "order": 1
+      },
+      "sheets": {
+        "type": "string",
+        "title": "Sheets",
+        "description": "Sheet IDs or names to read rows and columns of, separated by commas (find a sheet's ID in File → Properties). Empty for every sheet you can see.",
+        "examples": ["Project Plan, 4583173393803140"],
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read rows changed on or after this day (YYYY-MM-DD). Empty for all rows.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.token ?? '') | trim }}",
+    "region": "{{ (config.region ?? 'us') | trim | lower }}",
+    "base": "{{ if(vars.region == 'eu', 'https://api.smartsheet.eu/2.0', if(vars.region == 'au', 'https://api.smartsheet.au/2.0', if(vars.region == 'gov', 'https://api.smartsheetgov.com/2.0', 'https://api.smartsheet.com/2.0'))) }}",
+    "sheets": "{{ (config.sheets ?? '') | lower | split(',') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Smartsheet API access token (account picture → Apps & Integrations… → API Access)." },
+    { "when": "{{ not (vars.region in ['us', 'eu', 'au', 'gov']) }}", "message": "The region is us, eu, au or gov." }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ if(response.errorCode != null, response.message + ' (error ' + response.errorCode + ')', null) }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Smartsheet ({{ vars.region }} region) refused the token ({{ error ?? 'unauthorized' }}). A token works only in its own region: one made at app.smartsheet.eu needs the eu region."
+      },
+      { "status": 403, "message": "Smartsheet signed in, but this token may not read your user ({{ error ?? 'forbidden' }})." }
+    ],
+    "success": "Signed in to Smartsheet ({{ vars.region }} region) as {{ response.email }}; {{ if(vars.sheets | length, (vars.sheets | length) + ' sheets named to read', 'every sheet you can see will be read') }}."
+  },
+  "defaults": { "primaryKey": "id", "records": "data" },
+  "templates": {
+    "paged": {
+      "request": { "query": { "page": "{{ page.number }}", "pageSize": 100 } },
+      "paginate": { "type": "page_number", "startAt": 1, "stop": "{{ page.number >= (response.totalPages ?? 1) }}" }
+    },
+    "token_paged": { "request": { "query": { "maxItems": 100, "lastKey": "{{ page.token }}" } }, "paginate": { "type": "token", "token": "{{ response.lastKey }}" } }
+  },
+  "streams": [
+    {
+      "name": "sheets",
+      "use": "paged",
+      "records": { "path": "data", "where": "{{ (vars.sheets | length) == 0 or (record.id | string) in vars.sheets or ((record.name ?? '') | lower | trim) in vars.sheets }}" },
+      "request": { "path": "/sheets" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "access_level": { "type": "string", "from": "accessLevel", "description": "OWNER, ADMIN, EDITOR_SHARE, EDITOR, COMMENTER or VIEWER" },
+        "permalink": "string",
+        "version": "integer",
+        "source_id": { "type": "integer", "from": "source.id", "description": "The template or sheet this sheet was made from" },
+        "source_type": { "type": "string", "from": "source.type" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "columns",
+      "use": "paged",
+      "slices": { "type": "parent", "stream": "sheets" },
+      "request": { "path": "/sheets/{{ slice.parent.id }}/columns" },
+      "primaryKey": ["sheet_id", "id"],
+      "columns": {
+        "sheet_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "sheet_name": { "type": "string", "value": "{{ slice.parent.name }}" },
+        "id": "integer",
+        "index": { "type": "integer", "description": "The column's place in the sheet, from 0" },
+        "title": "string",
+        "type": {
+          "type": "string",
+          "description": "TEXT_NUMBER, DATE, DATETIME, CONTACT_LIST, MULTI_CONTACT_LIST, CHECKBOX, PICKLIST, MULTI_PICKLIST, DURATION, PREDECESSOR or ABSTRACT_DATETIME"
+        },
+        "primary": "boolean",
+        "hidden": "boolean",
+        "locked": "boolean",
+        "width": "integer",
+        "description": "string",
+        "formula": { "type": "string", "description": "A column formula, when the column has one" },
+        "system_column_type": { "type": "string", "from": "systemColumnType", "description": "AUTO_NUMBER, CREATED_BY, CREATED_DATE, MODIFIED_BY or MODIFIED_DATE for a system column" },
+        "symbol": "string",
+        "validation": "boolean",
+        "version": "integer",
+        "options": { "type": "json", "description": "The choices of a dropdown (picklist) column" },
+        "contact_options": { "type": "json", "from": "contactOptions" },
+        "auto_number_format": { "type": "json", "from": "autoNumberFormat" },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "rows",
+      "slices": { "type": "parent", "stream": "sheets", "where": "{{ not start or not record.modified_at or (record.modified_at | unix) >= (start | unix) }}" },
+      "request": {
+        "path": "/sheets/{{ slice.parent.id }}",
+        "query": { "page": "{{ page.number }}", "pageSize": 500, "rowsModifiedSince": "{{ start | iso }}", "include": "writerInfo", "exclude": "nonexistentCells" }
+      },
+      "records": "rows",
+      "paginate": {
+        "type": "page_number",
+        "startAt": 1,
+        "size": 500,
+        "stop": "{{ response.totalRowCount != null and page.number * 500 >= response.totalRowCount }}",
+        "maxPages": 1000
+      },
+      "incremental": { "cursor": "modified_at", "start": "{{ config.start_date }}" },
+      "dedupe": true,
+      "primaryKey": ["sheet_id", "id"],
+      "columns": {
+        "sheet_id": { "type": "integer", "value": "{{ response.id ?? slice.parent.id }}" },
+        "sheet_name": { "type": "string", "value": "{{ response.name ?? slice.parent.name }}" },
+        "id": "integer",
+        "row_number": { "type": "integer", "from": "rowNumber" },
+        "parent_id": { "type": "integer", "from": "parentId", "description": "The row this one is indented under" },
+        "sibling_id": { "type": "integer", "from": "siblingId", "description": "The row just above this one at the same level" },
+        "expanded": "boolean",
+        "locked": "boolean",
+        "values": { "type": "json", "value": "{{ cellValues(record.cells, response.columns) }}", "description": "The cells' values, keyed by column title" },
+        "display_values": {
+          "type": "json",
+          "value": "{{ cellDisplayValues(record.cells, response.columns) }}",
+          "description": "The cells as Smartsheet shows them, keyed by column title"
+        },
+        "cells": { "type": "json", "description": "The cells as the API gives them: columnId, value, displayValue, formula ..." },
+        "created_by": { "type": "string", "from": "createdBy.email" },
+        "modified_by": { "type": "string", "from": "modifiedBy.email" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "workspaces",
+      "use": "token_paged",
+      "request": { "path": "/workspaces" },
+      "columns": { "id": "integer", "name": "string", "access_level": { "type": "string", "from": "accessLevel" }, "permalink": "string" }
+    },
+    {
+      "name": "reports",
+      "use": "paged",
+      "request": { "path": "/reports" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "access_level": { "type": "string", "from": "accessLevel" },
+        "is_summary_report": { "type": "boolean", "from": "isSummaryReport", "description": "A sheet summary report, not a row report" },
+        "permalink": "string"
+      }
+    },
+    {
+      "name": "dashboards",
+      "use": "token_paged",
+      "request": { "path": "/sights" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "access_level": { "type": "string", "from": "accessLevel" },
+        "permalink": "string",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "paged",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "name": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "status": { "type": "string", "description": "ACTIVE, PENDING, DECLINED or DEACTIVATED" },
+        "admin": { "type": "boolean", "description": "System admin (given to system admins only)" },
+        "group_admin": { "type": "boolean", "from": "groupAdmin" },
+        "licensed_sheet_creator": { "type": "boolean", "from": "licensedSheetCreator" },
+        "resource_viewer": { "type": "boolean", "from": "resourceViewer" }
+      }
+    },
+    {
+      "name": "groups",
+      "use": "paged",
+      "request": { "path": "/groups" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "owner": { "type": "string", "description": "The owner's email" },
+        "owner_id": { "type": "integer", "from": "ownerId" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    }
+  ]
+}
