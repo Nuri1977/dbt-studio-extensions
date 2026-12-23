@@ -1,0 +1,295 @@
+{
+  "inlet": 1,
+  "type": "source-sentry",
+  "displayName": "Sentry",
+  "description": "Reads issues, error events, projects, releases, teams, members and repositories of a Sentry organization, on sentry.io or a self-hosted Sentry.",
+  "icon": { "badge": "SE", "color": "#362d59" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sentry",
+  "spec": {
+    "type": "object",
+    "title": "Sentry",
+    "required": ["organization", "auth_token"],
+    "properties": {
+      "organization": {
+        "type": "string",
+        "title": "Organization",
+        "description": "The organization's slug: acme for acme.sentry.io or sentry.io/organizations/acme/. The address works too.",
+        "examples": ["acme"],
+        "order": 0
+      },
+      "auth_token": {
+        "type": "string",
+        "title": "Auth token",
+        "description": "A personal token (User settings → Personal Tokens) or an internal integration's token, with the scopes org:read, project:read, event:read, member:read and project:releases.",
+        "secret": true,
+        "order": 1
+      },
+      "base_url": {
+        "type": "string",
+        "title": "Sentry address",
+        "description": "https://sentry.io for Sentry's cloud; https://us.sentry.io or https://de.sentry.io for your organization's region; or the address of a self-hosted Sentry.",
+        "default": "https://sentry.io",
+        "examples": ["https://sentry.io", "https://de.sentry.io", "https://sentry.example.com"],
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read issues last seen, and events received, on or after this day (YYYY-MM-DD). Empty for the last Days to read.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "days_back": {
+        "type": "integer",
+        "title": "Days to read",
+        "description": "Without a start date, the first sync reads issues and events of this many days back. Sentry keeps events 30 to 90 days, depending on the plan.",
+        "default": 90,
+        "minimum": 1,
+        "maximum": 3650,
+        "order": 4
+      },
+      "issue_query": {
+        "type": "string",
+        "title": "Issue search",
+        "description": "A Sentry search to filter issues, such as is:unresolved or level:error. Empty for all issues, resolved and ignored too.",
+        "default": "",
+        "order": 5
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads issues and events this many minutes before the saved cursor, for events that reach Sentry late.",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 10080,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "raw": "{{ ((config.base_url ?? '') | trim) or 'https://sentry.io' }}",
+    "url": "{{ if(vars.raw | matches('^[a-zA-Z][a-zA-Z0-9+.-]*://'), vars.raw, 'https://' + vars.raw) }}",
+    "base": "{{ vars.url | match('^(https?://[^/?#]+(/[^?#]*[^/?#])?)/*([?#].*)?$', 1) | replace('/api/0', '') }}",
+    "org": "{{ (config.organization ?? '') | string | trim | lower }}",
+    "slug": "{{ coalesce(vars.org | match('^(?:https?://)?([a-z0-9][a-z0-9_-]*)\\.sentry\\.io(/.*)?$', 1), vars.org | match('/organizations/([a-z0-9][a-z0-9_-]*)', 1), vars.org | match('^([a-z0-9][a-z0-9_-]*)$', 1)) }}",
+    "from": "{{ config.start_date or (now | minus_days(config.days_back ?? 90) | date) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.base }}", "message": "The Sentry address is https://sentry.io, your region's address, or your self-hosted Sentry's address." },
+    { "when": "{{ not vars.slug }}", "message": "The organization is its slug: acme for acme.sentry.io or sentry.io/organizations/acme/." }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}/api/0",
+    "auth": { "type": "bearer", "token": "{{ config.auth_token | trim }}" },
+    "error": ["{{ response.detail }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/organizations/{{ vars.slug }}/projects/", "query": { "per_page": 1 } },
+    "errors": [
+      { "status": 401, "message": "Sentry refused the auth token: {{ error ?? 'check it, or make a new one under User settings → Personal Tokens' }}" },
+      { "status": 403, "message": "Sentry signed in, but the token may not read the organization {{ vars.slug }}; give it the org:read scope: {{ error ?? 'forbidden' }}" },
+      { "status": 404, "message": "There is no Sentry organization {{ vars.slug }} at {{ vars.base }} for this token (an organization in another region may need https://us.sentry.io or https://de.sentry.io): {{ error ?? 'not found' }}" }
+    ],
+    "success": "Sentry organization {{ vars.slug }} at {{ vars.base }} answered."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": { "type": "link_header", "stop": "{{ (headers.link ?? '') | matches('rel=\"next\"; results=\"false\"') }}" }
+  },
+  "templates": {
+    "since": {
+      "incremental": {
+        "start": "{{ vars.from }}",
+        "floor": "{{ vars.from }}",
+        "lookback": "{{ config.lookback_minutes ?? 60 }}m"
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "request": { "path": "/organizations/{{ vars.slug }}/projects/", "query": { "per_page": 100 } },
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "name": "string",
+        "platform": "string",
+        "date_created": { "type": "timestamp", "from": "dateCreated" },
+        "first_event": { "type": "timestamp", "from": "firstEvent" },
+        "is_bookmarked": { "type": "boolean", "from": "isBookmarked" },
+        "is_member": { "type": "boolean", "from": "isMember" },
+        "has_access": { "type": "boolean", "from": "hasAccess" },
+        "team_id": { "type": "string", "from": "team.id" },
+        "team_slug": { "type": "string", "from": "team.slug" },
+        "latest_release_version": { "type": "string", "from": "latestRelease.version" },
+        "teams": "json",
+        "platforms": "json",
+        "environments": "json",
+        "features": "json"
+      }
+    },
+    {
+      "name": "teams",
+      "request": { "path": "/organizations/{{ vars.slug }}/teams/", "query": { "per_page": 100, "detailed": "0" } },
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "name": "string",
+        "date_created": { "type": "timestamp", "from": "dateCreated" },
+        "is_member": { "type": "boolean", "from": "isMember" },
+        "team_role": { "type": "string", "from": "teamRole" },
+        "has_access": { "type": "boolean", "from": "hasAccess" },
+        "is_pending": { "type": "boolean", "from": "isPending" },
+        "member_count": { "type": "integer", "from": "memberCount" },
+        "flags": "json"
+      }
+    },
+    {
+      "name": "members",
+      "request": { "path": "/organizations/{{ vars.slug }}/members/" },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "name": "string",
+        "org_role": { "type": "string", "from": "orgRole" },
+        "pending": "boolean",
+        "expired": "boolean",
+        "invite_status": { "type": "string", "from": "inviteStatus" },
+        "inviter_name": { "type": "string", "from": "inviterName" },
+        "date_created": { "type": "timestamp", "from": "dateCreated" },
+        "user_id": { "type": "string", "from": "user.id" },
+        "user_username": { "type": "string", "from": "user.username" },
+        "user_has_2fa": { "type": "boolean", "from": "user.has2fa" },
+        "user_last_login": { "type": "timestamp", "from": "user.lastLogin" },
+        "user_is_active": { "type": "boolean", "from": "user.isActive" },
+        "flags": "json"
+      }
+    },
+    {
+      "name": "repositories",
+      "request": { "path": "/organizations/{{ vars.slug }}/repos/", "query": { "per_page": 100 } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "url": "string",
+        "provider_id": { "type": "string", "from": "provider.id" },
+        "provider_name": { "type": "string", "from": "provider.name" },
+        "status": "string",
+        "external_slug": { "type": "string", "from": "externalSlug" },
+        "integration_id": { "type": "string", "from": "integrationId" },
+        "date_created": { "type": "timestamp", "from": "dateCreated" }
+      }
+    },
+    {
+      "name": "releases",
+      "request": { "path": "/organizations/{{ vars.slug }}/releases/", "query": { "per_page": 100 } },
+      "columns": {
+        "id": "integer",
+        "version": "string",
+        "short_version": { "type": "string", "from": "shortVersion" },
+        "status": "string",
+        "ref": "string",
+        "url": "string",
+        "date_created": { "type": "timestamp", "from": "dateCreated" },
+        "date_released": { "type": "timestamp", "from": "dateReleased" },
+        "first_event": { "type": "timestamp", "from": "firstEvent" },
+        "last_event": { "type": "timestamp", "from": "lastEvent" },
+        "new_groups": { "type": "integer", "from": "newGroups" },
+        "commit_count": { "type": "integer", "from": "commitCount" },
+        "deploy_count": { "type": "integer", "from": "deployCount" },
+        "package": { "type": "string", "from": "versionInfo.package" },
+        "owner": "json",
+        "version_info": { "type": "json", "from": "versionInfo" },
+        "last_commit": { "type": "json", "from": "lastCommit" },
+        "last_deploy": { "type": "json", "from": "lastDeploy" },
+        "authors": "json",
+        "projects": "json",
+        "data": "json"
+      }
+    },
+    {
+      "name": "issues",
+      "use": "since",
+      "request": {
+        "path": "/organizations/{{ vars.slug }}/issues/",
+        "query": {
+          "query": "{{ config.issue_query ?? '' }}",
+          "start": "{{ (start | iso | match('^(.{19})', 1)) + 'Z' }}",
+          "end": "{{ (now | iso | match('^(.{19})', 1)) + 'Z' }}",
+          "sort": "date",
+          "limit": 100,
+          "collapse": "stats"
+        }
+      },
+      "incremental": { "cursor": "last_seen" },
+      "columns": {
+        "id": "string",
+        "short_id": { "type": "string", "from": "shortId" },
+        "title": "string",
+        "culprit": "string",
+        "level": "string",
+        "status": "string",
+        "substatus": "string",
+        "priority": "string",
+        "type": "string",
+        "issue_type": { "type": "string", "from": "issueType" },
+        "issue_category": { "type": "string", "from": "issueCategory" },
+        "platform": "string",
+        "logger": "string",
+        "permalink": "string",
+        "project_id": { "type": "string", "from": "project.id" },
+        "project_slug": { "type": "string", "from": "project.slug" },
+        "count": { "type": "integer", "value": "{{ record.count | int }}", "description": "Events in the issue (Sentry sends it as text)" },
+        "user_count": { "type": "integer", "from": "userCount" },
+        "num_comments": { "type": "integer", "from": "numComments" },
+        "first_seen": { "type": "timestamp", "from": "firstSeen" },
+        "last_seen": { "type": "timestamp", "from": "lastSeen" },
+        "is_unhandled": { "type": "boolean", "from": "isUnhandled" },
+        "is_public": { "type": "boolean", "from": "isPublic" },
+        "is_bookmarked": { "type": "boolean", "from": "isBookmarked" },
+        "has_seen": { "type": "boolean", "from": "hasSeen" },
+        "assigned_to_type": { "type": "string", "from": "assignedTo.type" },
+        "assigned_to_id": { "type": "string", "from": "assignedTo.id" },
+        "assigned_to_name": { "type": "string", "from": "assignedTo.name" },
+        "metadata": "json",
+        "status_details": { "type": "json", "from": "statusDetails" },
+        "annotations": "json"
+      }
+    },
+    {
+      "name": "events",
+      "use": "since",
+      "slices": { "type": "parent", "stream": "projects" },
+      "request": {
+        "path": "/projects/{{ vars.slug }}/{{ slice.parent.slug }}/events/",
+        "query": {
+          "start": "{{ (start | iso | match('^(.{19})', 1)) + 'Z' }}",
+          "end": "{{ (now | iso | match('^(.{19})', 1)) + 'Z' }}"
+        }
+      },
+      "primaryKey": ["project_id", "id"],
+      "incremental": { "cursor": "date_created" },
+      "columns": {
+        "id": "string",
+        "project_id": { "type": "string", "value": "{{ record.projectID ?? slice.parent.id }}" },
+        "project_slug": { "type": "string", "value": "{{ slice.parent.slug }}" },
+        "event_id": { "type": "string", "from": "eventID" },
+        "group_id": { "type": "string", "from": "groupID" },
+        "event_type": { "type": "string", "value": "{{ record['event.type'] }}" },
+        "title": "string",
+        "message": "string",
+        "culprit": "string",
+        "location": "string",
+        "platform": "string",
+        "date_created": { "type": "timestamp", "from": "dateCreated" },
+        "crash_file": { "type": "string", "from": "crashFile" },
+        "user": "json",
+        "tags": "json",
+        "metadata": "json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-bitbucket",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Bitbucket",
+  "description": "A Bitbucket source for Rosetta Inlet: reads repositories, projects, workspace members, pull requests, issues, commits, pipelines and branches of your Bitbucket Cloud workspace; pull requests, issues, commits and pipelines incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

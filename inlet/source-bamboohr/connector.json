@@ -1,0 +1,286 @@
+{
+  "inlet": 1,
+  "type": "source-bamboohr",
+  "displayName": "BambooHR",
+  "description": "Reads employees, employee changes, job information, employment status, compensation, time off requests, users and fields of a BambooHR company, and optionally its job openings and applications.",
+  "icon": { "badge": "BH", "color": "#73c41d" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bamboohr",
+  "spec": {
+    "type": "object",
+    "title": "BambooHR",
+    "required": ["company_domain", "api_key"],
+    "properties": {
+      "company_domain": {
+        "type": "string",
+        "title": "Company domain",
+        "description": "The first part of your BambooHR address: acme for acme.bamboohr.com. The whole address works too.",
+        "examples": ["acme"],
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Click your name in the lower-left corner of BambooHR → API Keys → Add New Key. The source reads with that user's permissions.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only employee changes, table rows of employees changed, and time off requests updated on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "include_ats": {
+        "type": "boolean",
+        "title": "Read applicant tracking",
+        "description": "Also read job openings and job applications (BambooHR's applicant tracking). The key's user needs access to hiring; leave off if your company does not use it.",
+        "default": false,
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads changes made this many minutes before the saved cursor.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ config.company_domain | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.bamboohr\\.com)?$', 1) }}",
+    "epoch": "1970-01-01T00:00:00.000Z"
+  },
+  "assert": [
+    { "when": "{{ not vars.domain }}", "message": "The company domain is the first part of your BambooHR address, for example acme for acme.bamboohr.com." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}.bamboohr.com/api/v1",
+    "auth": { "type": "basic", "username": "{{ config.api_key | trim }}", "password": "x" },
+    "error": ["{{ response.errors[0].message }}", "{{ response.error.message }}", "{{ response.message }}", "{{ response.title }}"]
+  },
+  "check": {
+    "request": { "path": "/employees", "query": { "page[limit]": 1 } },
+    "errors": [
+      { "status": 401, "message": "BambooHR refused the API key for {{ vars.domain }}.bamboohr.com{{ if(error, ': ' + error, '') }}. Check the key, or add a new one under your name → API Keys." },
+      { "status": 403, "message": "BambooHR would not let the key read employees{{ if(error, ': ' + error, '') }}. The key's user must be enabled and allowed to see employees; a key used wrongly many times is also locked for a while." },
+      { "status": 404, "message": "There is no BambooHR company {{ vars.domain }}{{ if(error, ': ' + error, '') }}. Check the company domain." }
+    ],
+    "success": "BambooHR company {{ vars.domain }} answered{{ if(response.meta.total != null, ' (' + response.meta.total + ' employees)', '') }}."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "paginate": { "type": "none" }
+  },
+  "templates": {
+    "table": {
+      "records": { "hook": "tableRows" },
+      "primaryKey": ["employee_id", "id"],
+      "request": { "query": { "since": "{{ if(start, start | iso, null) }}" } },
+      "incremental": { "cursor": "last_changed", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" }
+    }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "path": "/employees",
+        "query": {
+          "page[limit]": 500,
+          "page[after]": "{{ page.token }}",
+          "fields": "workEmail,mobilePhone,workPhone,hireDate,terminationDate,departmentId,departmentName,divisionId,divisionName,locationId,locationName,reportsToId,reportsToName"
+        }
+      },
+      "records": "data",
+      "primaryKey": "employee_id",
+      "paginate": { "type": "token", "token": "{{ response.meta.page.nextCursor }}" },
+      "columns": {
+        "employee_id": { "type": "string", "value": "{{ text(record.employeeId) }}" },
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "preferred_name": { "type": "string", "from": "preferredName" },
+        "job_title_name": { "type": "string", "from": "jobTitleName" },
+        "status": { "type": "string", "description": "Active or Inactive" },
+        "work_email": { "type": "string", "from": "workEmail" },
+        "work_phone": { "type": "string", "from": "workPhone" },
+        "mobile_phone": { "type": "string", "from": "mobilePhone" },
+        "hire_date": { "type": "date", "value": "{{ day(record.hireDate) }}" },
+        "termination_date": { "type": "date", "value": "{{ day(record.terminationDate) }}" },
+        "department_id": { "type": "string", "value": "{{ text(record.departmentId) }}" },
+        "department_name": { "type": "string", "from": "departmentName" },
+        "division_id": { "type": "string", "value": "{{ text(record.divisionId) }}" },
+        "division_name": { "type": "string", "from": "divisionName" },
+        "location_id": { "type": "string", "value": "{{ text(record.locationId) }}" },
+        "location_name": { "type": "string", "from": "locationName" },
+        "reports_to_id": { "type": "string", "value": "{{ text(record.reportsToId) }}" },
+        "reports_to_name": { "type": "string", "from": "reportsToName" },
+        "photo_url": { "type": "string", "from": "photoUrl" },
+        "restricted_fields": { "type": "json", "from": "_restrictedFields", "description": "Fields the key's user may not read (their values are null)" }
+      }
+    },
+    {
+      "name": "employee_changes",
+      "request": { "path": "/employees/changed", "query": { "since": "{{ (start or vars.epoch) | iso }}" } },
+      "records": "{{ response.employees | values }}",
+      "primaryKey": "employee_id",
+      "incremental": { "cursor": "last_changed", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "columns": {
+        "employee_id": { "type": "string", "value": "{{ text(record.id) }}" },
+        "action": { "type": "string", "description": "Inserted, Updated or Deleted: the last kind of change" },
+        "last_changed": { "type": "timestamp", "from": "lastChanged" }
+      }
+    },
+    {
+      "name": "job_info",
+      "use": "table",
+      "request": { "path": "{{ if(start, '/employees/changed/tables/jobInfo', '/employees/all/tables/jobInfo') }}" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ text(record.id) }}" },
+        "employee_id": { "type": "string", "value": "{{ text(record.employeeId) }}" },
+        "date": { "type": "date", "value": "{{ day(record.date) }}", "description": "When the row takes effect" },
+        "location": "string",
+        "department": "string",
+        "division": "string",
+        "job_title": { "type": "string", "from": "jobTitle" },
+        "reports_to": { "type": "string", "from": "reportsTo" },
+        "last_changed": { "type": "timestamp", "from": "lastChanged", "description": "When BambooHR last saw a change to the employee; on a read of all rows (no saved cursor and no start date), the time of that sync" }
+      }
+    },
+    {
+      "name": "employment_status",
+      "use": "table",
+      "request": { "path": "{{ if(start, '/employees/changed/tables/employmentStatus', '/employees/all/tables/employmentStatus') }}" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ text(record.id) }}" },
+        "employee_id": { "type": "string", "value": "{{ text(record.employeeId) }}" },
+        "date": { "type": "date", "value": "{{ day(record.date) }}", "description": "When the status takes effect" },
+        "employment_status": { "type": "string", "from": "employmentStatus" },
+        "comment": "string",
+        "termination_reason_id": { "type": "string", "value": "{{ text(record.terminationReasonId) }}" },
+        "termination_type_id": { "type": "string", "value": "{{ text(record.terminationTypeId) }}" },
+        "termination_rehire_id": { "type": "string", "value": "{{ text(record.terminationRehireId) }}" },
+        "termination_regrettable_id": { "type": "string", "value": "{{ text(record.terminationRegrettableId) }}" },
+        "last_changed": { "type": "timestamp", "from": "lastChanged" }
+      }
+    },
+    {
+      "name": "compensation",
+      "use": "table",
+      "request": { "path": "{{ if(start, '/employees/changed/tables/compensation', '/employees/all/tables/compensation') }}" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ text(record.id) }}" },
+        "employee_id": { "type": "string", "value": "{{ text(record.employeeId) }}" },
+        "start_date": { "type": "date", "value": "{{ day(record.startDate) }}" },
+        "end_date": { "type": "date", "value": "{{ day(record.endDate) }}" },
+        "rate": { "type": "json", "description": "The pay rate as BambooHR sends it (an amount with its currency)" },
+        "type": { "type": "string", "description": "Salary, Hourly and the like" },
+        "exempt": "string",
+        "reason": "string",
+        "comment": "string",
+        "paid_per": { "type": "string", "from": "paidPer" },
+        "pay_schedule": { "type": "string", "from": "paySchedule" },
+        "overtime_rate": { "type": "json", "from": "overtimeRate" },
+        "last_changed": { "type": "timestamp", "from": "lastChanged" }
+      }
+    },
+    {
+      "name": "time_off_requests",
+      "request": { "path": "/time_off/requests", "query": { "updatedSince": "{{ (start or vars.epoch) | iso }}" } },
+      "incremental": { "cursor": "updated", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "id": { "type": "string", "value": "{{ text(record.id) }}" },
+        "employee_id": { "type": "string", "value": "{{ text(record.employeeId) }}" },
+        "name": "string",
+        "start": { "type": "date", "description": "The first day off" },
+        "end": { "type": "date", "description": "The last day off" },
+        "created": "date",
+        "updated": "timestamp",
+        "status": { "type": "string", "from": "status.status", "description": "approved, denied, superceded, requested or canceled" },
+        "status_last_changed": { "type": "date", "from": "status.lastChanged" },
+        "status_changed_by_user_id": { "type": "string", "value": "{{ text(record.status.lastChangedByUserId) }}" },
+        "type_id": { "type": "string", "value": "{{ text(record.type.id) }}" },
+        "type_name": { "type": "string", "from": "type.name" },
+        "amount": { "type": "number", "value": "{{ record.amount.amount | number }}" },
+        "unit": { "type": "string", "from": "amount.unit", "description": "days or hours" },
+        "dates": { "type": "json", "description": "The amount off on each day" },
+        "employee_note": { "type": "string", "from": "notes.employee" },
+        "manager_note": { "type": "string", "from": "notes.manager" }
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/meta/users" },
+      "records": "{{ response | values }}",
+      "columns": {
+        "id": "integer",
+        "employee_id": { "type": "string", "value": "{{ if(record.employeeId, record.employeeId | string, null) }}", "description": "Empty when the user has no employee record" },
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "email": "string",
+        "status": { "type": "string", "description": "enabled or disabled" },
+        "last_login": { "type": "timestamp", "from": "lastLogin" }
+      }
+    },
+    {
+      "name": "fields",
+      "request": { "path": "/meta/fields" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ text(record.id) }}" },
+        "name": "string",
+        "type": "string",
+        "alias": { "type": "string", "description": "The field's API name, where it has one" },
+        "deprecated": { "type": "boolean", "value": "{{ record.deprecated == true }}" }
+      }
+    },
+    {
+      "name": "job_openings",
+      "enabled": "{{ config.include_ats == true }}",
+      "request": { "path": "/applicant_tracking/jobs", "query": { "statusGroups": "ALL" } },
+      "columns": {
+        "id": "integer",
+        "title": { "type": "string", "from": "title.label" },
+        "title_id": { "type": "integer", "from": "title.id" },
+        "status": { "type": "string", "from": "status.label" },
+        "status_id": { "type": "integer", "from": "status.id" },
+        "department": { "type": "string", "from": "department.label" },
+        "department_id": { "type": "integer", "from": "department.id" },
+        "location": { "type": "string", "from": "location.label" },
+        "location_id": { "type": "integer", "from": "location.id" },
+        "hiring_lead_employee_id": { "type": "string", "value": "{{ text(record.hiringLead.employeeId) }}" },
+        "hiring_lead_name": { "type": "string", "value": "{{ if(record.hiringLead, concat(record.hiringLead.firstName, ' ', record.hiringLead.lastName), null) }}" },
+        "posted_date": { "type": "timestamp", "from": "postedDate" },
+        "new_applicants_count": { "type": "integer", "from": "newApplicantsCount" },
+        "active_applicants_count": { "type": "integer", "from": "activeApplicantsCount" },
+        "total_applicants_count": { "type": "integer", "from": "totalApplicantsCount" },
+        "posting_url": { "type": "string", "from": "postingUrl" }
+      }
+    },
+    {
+      "name": "job_applications",
+      "enabled": "{{ config.include_ats == true }}",
+      "request": { "path": "/applicant_tracking/applications", "query": { "applicationStatus": "ALL", "jobStatusGroups": "ALL", "sortBy": "created_date", "sortOrder": "ASC" } },
+      "records": "applications",
+      "paginate": { "type": "next_url", "url": "{{ response.nextPageUrl }}", "stop": "{{ response.paginationComplete == true }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "applied_date": { "type": "timestamp", "from": "appliedDate" },
+        "status": { "type": "string", "from": "status.label" },
+        "status_id": { "type": "integer", "from": "status.id" },
+        "rating": "number",
+        "applicant_id": { "type": "integer", "from": "applicant.id" },
+        "applicant_first_name": { "type": "string", "from": "applicant.firstName" },
+        "applicant_last_name": { "type": "string", "from": "applicant.lastName" },
+        "applicant_email": { "type": "string", "from": "applicant.email" },
+        "applicant_source": { "type": "string", "from": "applicant.source" },
+        "job_id": { "type": "integer", "from": "job.id" },
+        "job_title": { "type": "string", "from": "job.title.label" }
+      }
+    }
+  ]
+}

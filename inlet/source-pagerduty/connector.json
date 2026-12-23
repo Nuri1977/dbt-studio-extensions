@@ -1,0 +1,469 @@
+{
+  "inlet": 1,
+  "type": "source-pagerduty",
+  "displayName": "PagerDuty",
+  "description": "Reads incidents, log entries, services, users, teams, escalation policies, schedules, on-calls and priorities of a PagerDuty account.",
+  "icon": {
+    "badge": "PD",
+    "color": "#06ac38"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pagerduty",
+  "spec": {
+    "type": "object",
+    "title": "PagerDuty",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "REST API key",
+        "description": "A general access REST API key, read-only is enough (Integrations → Developer Tools → API Access Keys → Create New API Key). A user token key works too. Not an Events integration key.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Service region",
+        "description": "Where your account lives: us for accounts at yourname.pagerduty.com, eu for accounts at yourname.eu.pagerduty.com.",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read incidents and log entries created on or after this day (YYYY-MM-DD). Empty for the last 365 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per request window",
+        "description": "Incidents and log entries are asked for in windows of this many days. PagerDuty pages at most 10,000 records per question, so a very busy account needs shorter windows.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 180,
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync also reads incidents and log entries created this many days before the saved cursor, so an incident acknowledged or resolved since the last sync is read again with its new status.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 60,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "region": "{{ if(config.region == 'eu', 'eu', 'us') }}",
+    "base": "{{ if(config.region == 'eu', 'https://api.eu.pagerduty.com', 'https://api.pagerduty.com') }}",
+    "start": "{{ config.start_date or (now | minus_days(365) | date) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a PagerDuty REST API key (Integrations → Developer Tools → API Access Keys)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "headers": {
+      "accept": "application/vnd.pagerduty+json;version=2"
+    },
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "Token token={{ vars.key }}"
+    },
+    "error": [
+      "{{ if(response.error.errors | length, response.error.message + ': ' + (response.error.errors | join('; ')), null) }}",
+      "{{ response.error.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/abilities"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "PagerDuty ({{ vars.region }} region) refused the API key ({{ error ?? 'check it' }}). Use a REST API key, not an Events integration key, and check the service region."
+      },
+      {
+        "status": 403,
+        "message": "PagerDuty signed in, but the key may not read this account: {{ error ?? 'forbidden' }}"
+      },
+      {
+        "status": 402,
+        "message": "PagerDuty says the account's plan does not allow this request: {{ error ?? 'payment required' }}"
+      }
+    ],
+    "success": "PagerDuty ({{ vars.region }} region) answered; the account has {{ response.abilities | length }} abilities."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": {
+      "type": "offset",
+      "size": 100,
+      "stop": "{{ response.more == false }}"
+    },
+    "request": {
+      "query": {
+        "limit": 100,
+        "offset": "{{ page.offset }}"
+      }
+    }
+  },
+  "templates": {
+    "windowed": {
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days ?? 30 }}d"
+      },
+      "request": {
+        "query": {
+          "since": "{{ slice.start }}",
+          "until": "{{ slice.end }}",
+          "time_zone": "UTC"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "incidents",
+      "use": "windowed",
+      "request": {
+        "path": "/incidents",
+        "query": {
+          "sort_by": "created_at:asc"
+        }
+      },
+      "records": "incidents",
+      "incremental": {
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "incident_number": "integer",
+        "title": "string",
+        "summary": "string",
+        "description": "string",
+        "status": {
+          "type": "string",
+          "description": "triggered, acknowledged or resolved"
+        },
+        "urgency": {
+          "type": "string",
+          "description": "high or low"
+        },
+        "incident_key": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_status_change_at": "timestamp",
+        "resolved_at": "timestamp",
+        "service_id": {
+          "type": "string",
+          "from": "service.id"
+        },
+        "service_name": {
+          "type": "string",
+          "from": "service.summary"
+        },
+        "escalation_policy_id": {
+          "type": "string",
+          "from": "escalation_policy.id"
+        },
+        "priority_id": {
+          "type": "string",
+          "from": "priority.id"
+        },
+        "priority_name": {
+          "type": "string",
+          "from": "priority.summary"
+        },
+        "incident_type": {
+          "type": "string",
+          "from": "incident_type.name"
+        },
+        "first_trigger_log_entry_id": {
+          "type": "string",
+          "from": "first_trigger_log_entry.id"
+        },
+        "last_status_change_by_id": {
+          "type": "string",
+          "from": "last_status_change_by.id"
+        },
+        "last_status_change_by_type": {
+          "type": "string",
+          "from": "last_status_change_by.type"
+        },
+        "is_mergeable": "boolean",
+        "html_url": "string",
+        "assignments": {
+          "type": "json",
+          "description": "Who the incident is assigned to, with when"
+        },
+        "acknowledgements": "json",
+        "teams": "json",
+        "alert_counts": {
+          "type": "json",
+          "description": "{ all, triggered, resolved }"
+        },
+        "pending_actions": "json",
+        "resolve_reason": "json",
+        "conference_bridge": "json"
+      }
+    },
+    {
+      "name": "log_entries",
+      "use": "windowed",
+      "request": {
+        "path": "/log_entries"
+      },
+      "records": "log_entries",
+      "columns": {
+        "id": "string",
+        "type": {
+          "type": "string",
+          "description": "trigger_log_entry, acknowledge_log_entry, resolve_log_entry, notify_log_entry ..."
+        },
+        "summary": "string",
+        "created_at": "timestamp",
+        "incident_id": {
+          "type": "string",
+          "from": "incident.id"
+        },
+        "service_id": {
+          "type": "string",
+          "from": "service.id"
+        },
+        "agent_id": {
+          "type": "string",
+          "from": "agent.id"
+        },
+        "agent_type": {
+          "type": "string",
+          "from": "agent.type"
+        },
+        "channel_type": {
+          "type": "string",
+          "from": "channel.type"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "user.id",
+          "description": "The user notified or assigned, where the entry has one"
+        },
+        "html_url": "string",
+        "channel": "json",
+        "teams": "json",
+        "contexts": "json",
+        "event_details": "json"
+      }
+    },
+    {
+      "name": "services",
+      "request": {
+        "path": "/services",
+        "query": {
+          "time_zone": "UTC"
+        }
+      },
+      "records": "services",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "summary": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_incident_timestamp": "timestamp",
+        "auto_resolve_timeout": {
+          "type": "integer",
+          "description": "Seconds; null when incidents never resolve by themselves"
+        },
+        "acknowledgement_timeout": {
+          "type": "integer",
+          "description": "Seconds"
+        },
+        "alert_creation": "string",
+        "escalation_policy_id": {
+          "type": "string",
+          "from": "escalation_policy.id"
+        },
+        "html_url": "string",
+        "teams": "json",
+        "integrations": "json",
+        "incident_urgency_rule": "json",
+        "support_hours": "json",
+        "scheduled_actions": "json",
+        "alert_grouping_parameters": "json",
+        "auto_pause_notifications_parameters": "json"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "records": "users",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "role": "string",
+        "job_title": "string",
+        "description": "string",
+        "time_zone": "string",
+        "color": "string",
+        "avatar_url": "string",
+        "invitation_sent": "boolean",
+        "created_via_sso": "boolean",
+        "html_url": "string",
+        "teams": "json",
+        "contact_methods": "json",
+        "notification_rules": "json"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "records": "teams",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "summary": "string",
+        "parent_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "html_url": "string"
+      }
+    },
+    {
+      "name": "escalation_policies",
+      "request": {
+        "path": "/escalation_policies"
+      },
+      "records": "escalation_policies",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "summary": "string",
+        "num_loops": "integer",
+        "on_call_handoff_notifications": "string",
+        "html_url": "string",
+        "escalation_rules": {
+          "type": "json",
+          "description": "Each rule with its delay in minutes and its targets (users and schedules)"
+        },
+        "services": "json",
+        "teams": "json"
+      }
+    },
+    {
+      "name": "schedules",
+      "request": {
+        "path": "/schedules",
+        "query": {
+          "time_zone": "UTC"
+        }
+      },
+      "records": "schedules",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "summary": "string",
+        "time_zone": "string",
+        "html_url": "string",
+        "escalation_policies": "json",
+        "users": "json",
+        "teams": "json"
+      }
+    },
+    {
+      "name": "oncalls",
+      "request": {
+        "path": "/oncalls",
+        "query": {
+          "time_zone": "UTC"
+        }
+      },
+      "records": "oncalls",
+      "primaryKey": [],
+      "columns": {
+        "user_id": {
+          "type": "string",
+          "from": "user.id"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "user.summary"
+        },
+        "schedule_id": {
+          "type": "string",
+          "from": "schedule.id",
+          "description": "Null when the user is a direct target of the escalation policy"
+        },
+        "schedule_name": {
+          "type": "string",
+          "from": "schedule.summary"
+        },
+        "escalation_policy_id": {
+          "type": "string",
+          "from": "escalation_policy.id"
+        },
+        "escalation_policy_name": {
+          "type": "string",
+          "from": "escalation_policy.summary"
+        },
+        "escalation_level": "integer",
+        "start": {
+          "type": "timestamp",
+          "description": "Null for a permanent assignment"
+        },
+        "end": {
+          "type": "timestamp",
+          "description": "Null when the user stays on call"
+        }
+      }
+    },
+    {
+      "name": "priorities",
+      "request": {
+        "path": "/priorities"
+      },
+      "records": "priorities",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "summary": "string"
+      }
+    }
+  ]
+}

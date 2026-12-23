@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-recharge",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Recharge",
+  "description": "A Recharge source for Rosetta Inlet: reads customers, addresses, subscriptions, one-time products, charges, orders, discounts and plans of a Recharge store, all incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

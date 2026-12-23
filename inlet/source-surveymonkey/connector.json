@@ -1,0 +1,362 @@
+{
+  "inlet": 1,
+  "type": "source-surveymonkey",
+  "displayName": "SurveyMonkey",
+  "description": "Reads the signed-in user, survey folders, surveys, their questions and collectors, survey responses, contact lists and contacts of a SurveyMonkey account.",
+  "icon": {
+    "badge": "SM",
+    "color": "#00bf6f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-surveymonkey",
+  "spec": {
+    "type": "object",
+    "title": "SurveyMonkey",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "The access token of your own SurveyMonkey app: developer.surveymonkey.com → My Apps → your app → Settings → Access Token. The app needs the scopes users_read, surveys_read, collectors_read, responses_read, responses_read_detail and contacts_read.",
+        "secret": true,
+        "order": 0
+      },
+      "api_host": {
+        "type": "string",
+        "title": "Data center",
+        "description": "Where your account's data is kept: api.surveymonkey.com for most accounts, api.eu.surveymonkey.com for the EU, api.surveymonkey.ca for Canada. Test source says if it is the wrong one.",
+        "enum": [
+          "api.surveymonkey.com",
+          "api.eu.surveymonkey.com",
+          "api.surveymonkey.ca"
+        ],
+        "default": "api.surveymonkey.com",
+        "order": 1
+      },
+      "survey_ids": {
+        "type": "string",
+        "title": "Surveys",
+        "description": "Only these surveys, by their ID (from the surveys table or the API), separated by commas. Empty for every survey. Fewer surveys use fewer of SurveyMonkey's daily requests.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only responses changed on or after this day (YYYY-MM-DD). Empty for all responses.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads responses changed this many minutes before the saved cursor, for responses that are still being filled in or show a little late.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "survey_ids": "{{ config.survey_ids | replace(' ', '') | split(',') | compact }}"
+  },
+  "requester": {
+    "base": "https://{{ config.api_host ?? 'api.surveymonkey.com' }}/v3",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ config.access_token | trim }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.error.name }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "SurveyMonkey refused the access token: {{ error ?? 'check it.' }} A draft app's token stops working after 90 days; copy the token again from your app's Settings."
+      },
+      {
+        "status": 403,
+        "message": "{{ if(response.error.id == '1018', 'This SurveyMonkey account is kept in another data center than ' + (config.api_host ?? 'api.surveymonkey.com') + '; pick its Data center in the settings.', 'SurveyMonkey signed in, but the token may not read your user: ' + (error ?? 'permission denied.') + ' Give the app the users_read scope.') }}"
+      }
+    ],
+    "success": "Signed in to SurveyMonkey as {{ response.username }}{{ if(response.account_type, ' (' + response.account_type + ' plan)', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data"
+  },
+  "templates": {
+    "list": {
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}"
+      },
+      "request": {
+        "query": {
+          "per_page": 1000
+        }
+      }
+    },
+    "per_survey": {
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "current_user",
+      "request": {
+        "path": "/users/me"
+      },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "username": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "email_verified": "boolean",
+        "account_type": "string",
+        "language": "string",
+        "date_created": "timestamp",
+        "date_last_login": "timestamp",
+        "scopes": "json"
+      }
+    },
+    {
+      "name": "survey_folders",
+      "use": "list",
+      "request": {
+        "path": "/survey_folders"
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "num_surveys": "integer",
+        "href": "string"
+      }
+    },
+    {
+      "name": "surveys",
+      "use": "list",
+      "request": {
+        "path": "/surveys",
+        "query": {
+          "include": "response_count,date_created,date_modified,language,question_count,analyze_url,preview",
+          "sort_by": "date_modified",
+          "sort_order": "ASC"
+        }
+      },
+      "records": {
+        "path": "data",
+        "where": "{{ not vars.survey_ids or record.id in vars.survey_ids }}"
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "nickname": "string",
+        "language": "string",
+        "response_count": "integer",
+        "question_count": "integer",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "analyze_url": "string",
+        "preview": "string",
+        "href": "string"
+      }
+    },
+    {
+      "name": "survey_questions",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "request": {
+        "path": "/surveys/{{ slice.parent.id }}/details"
+      },
+      "records": {
+        "path": "pages",
+        "each": "questions"
+      },
+      "primaryKey": [
+        "survey_id",
+        "id"
+      ],
+      "columns": {
+        "survey_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "page_id": {
+          "type": "string",
+          "value": "{{ parent.id }}"
+        },
+        "page_position": {
+          "type": "integer",
+          "value": "{{ parent.position }}"
+        },
+        "page_title": {
+          "type": "string",
+          "value": "{{ parent.title }}"
+        },
+        "position": "integer",
+        "heading": {
+          "type": "string",
+          "value": "{{ record.headings[0].heading }}"
+        },
+        "family": {
+          "type": "string",
+          "description": "single_choice, multiple_choice, matrix, open_ended, demographic, datetime, presentation ..."
+        },
+        "subtype": "string",
+        "visible": "boolean",
+        "required": "json",
+        "validation": "json",
+        "sorting": "json",
+        "forced_ranking": "boolean",
+        "headings": "json",
+        "answers": {
+          "type": "json",
+          "description": "The choices, rows and columns, with the IDs that responses answer with"
+        },
+        "href": "string"
+      }
+    },
+    {
+      "name": "collectors",
+      "use": "per_survey",
+      "request": {
+        "path": "/surveys/{{ slice.parent.id }}/collectors",
+        "query": {
+          "per_page": 1000,
+          "include": "type,status,response_count,date_created,date_modified,url"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "survey_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "weblink, email, sms, popup ..."
+        },
+        "status": {
+          "type": "string",
+          "description": "new, open or closed"
+        },
+        "response_count": "integer",
+        "url": "string",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "href": "string"
+      }
+    },
+    {
+      "name": "survey_responses",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys",
+        "where": "{{ record.response_count != 0 }}"
+      },
+      "request": {
+        "path": "/surveys/{{ slice.parent.id }}/responses/bulk",
+        "query": {
+          "per_page": 100,
+          "sort_by": "date_modified",
+          "sort_order": "ASC",
+          "start_modified_at": "{{ start | iso | before('.') }}"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}"
+      },
+      "incremental": {
+        "cursor": "date_modified",
+        "start": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "survey_id": {
+          "type": "string",
+          "value": "{{ record.survey_id ?? slice.parent.id }}"
+        },
+        "collector_id": "string",
+        "recipient_id": "string",
+        "response_status": {
+          "type": "string",
+          "description": "completed, partial, overquota or disqualified"
+        },
+        "collection_mode": "string",
+        "custom_value": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email_address": "string",
+        "ip_address": "string",
+        "total_time": {
+          "type": "integer",
+          "description": "Seconds"
+        },
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "edit_url": "string",
+        "analyze_url": "string",
+        "custom_variables": "json",
+        "metadata": "json",
+        "page_path": "json",
+        "logic_path": "json",
+        "pages": {
+          "type": "json",
+          "description": "The answers, page by page and question by question, as choice, row and column IDs and text"
+        },
+        "href": "string"
+      }
+    },
+    {
+      "name": "contact_lists",
+      "use": "list",
+      "request": {
+        "path": "/contact_lists"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "href": "string"
+      }
+    },
+    {
+      "name": "contacts",
+      "use": "list",
+      "request": {
+        "path": "/contacts"
+      },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "href": "string"
+      }
+    }
+  ]
+}

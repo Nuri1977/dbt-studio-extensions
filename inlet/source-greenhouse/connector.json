@@ -1,0 +1,311 @@
+{
+  "inlet": 1,
+  "type": "source-greenhouse",
+  "displayName": "Greenhouse",
+  "description": "Reads candidates, applications, jobs, job posts, offers, interviews, scorecards, users, departments and offices of a Greenhouse Recruiting account through the Harvest API v3.",
+  "icon": { "badge": "GH", "color": "#24a47f" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-greenhouse",
+  "spec": {
+    "type": "object",
+    "title": "Greenhouse",
+    "required": ["client_id", "client_secret"],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From a Harvest V3 (OAuth) credential: Configure → Dev Center → API Credentials → Create new API credentials → Harvest V3 (OAuth). Give it the list scopes of the streams you read.",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The same credential's client secret, shown when you create it.",
+        "secret": true,
+        "order": 1
+      },
+      "user_id": {
+        "type": "integer",
+        "title": "Act as user ID",
+        "description": "Optional. The ID of a Greenhouse user (a Site Admin) to read as. Empty to read as the credential's own service user.",
+        "minimum": 1,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only records changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads records changed this many minutes before the saved cursor, so a change saved while the last sync ran is not missed.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      }
+    }
+  },
+  "requester": {
+    "base": "https://harvest.greenhouse.io/v3",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://auth.greenhouse.io/token",
+      "clientId": "{{ config.client_id | trim }}",
+      "clientSecret": "{{ config.client_secret | trim }}",
+      "sendAs": "basic",
+      "extra": { "sub": "{{ config.user_id ?? null }}" }
+    },
+    "error": ["{{ response.error_description }}", "{{ response.error.message }}", "{{ response.errors[0].message }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/users", "query": { "per_page": 1 } },
+    "errors": [
+      { "status": 401, "message": "Greenhouse refused the sign-in: {{ error ?? 'refused' }}. Check the client ID and secret of the Harvest V3 (OAuth) credential." },
+      { "status": 403, "message": "Greenhouse signed in, but the credential may not list users; give it the harvest:users:list scope and the list scopes of the other streams, and read as a Site Admin: {{ error ?? 'forbidden' }}" }
+    ],
+    "success": "Signed in to Greenhouse Harvest v3{{ if(config.user_id, ' as user ' + config.user_id, '') }}."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "paginate": { "type": "link_header" }
+  },
+  "templates": {
+    "changed": {
+      "request": { "query": { "per_page": 500, "updated_at": "{{ if(start, 'gte|' + (start | iso), null) }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" }
+    }
+  },
+  "streams": [
+    {
+      "name": "candidates",
+      "use": "changed",
+      "request": { "path": "/candidates" },
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "preferred_name": "string",
+        "company": "string",
+        "title": "string",
+        "primary_email": { "type": "string", "value": "{{ record.email_addresses[0].value }}", "description": "The first of the candidate's email addresses" },
+        "private": "boolean",
+        "can_email": "boolean",
+        "time_zone": "string",
+        "tags": "json",
+        "linked_user_ids": "json",
+        "email_addresses": "json",
+        "phone_numbers": "json",
+        "addresses": "json",
+        "website_addresses": "json",
+        "social_media_addresses": "json",
+        "custom_fields": "json",
+        "last_activity_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "applications",
+      "use": "changed",
+      "request": { "path": "/applications" },
+      "columns": {
+        "id": "integer",
+        "candidate_id": "integer",
+        "job_id": "integer",
+        "job_post_id": "integer",
+        "status": { "type": "string", "description": "in_process, rejected, hired or converted" },
+        "stage_id": "integer",
+        "stage_name": "string",
+        "job_interview_stage_id": "integer",
+        "prospect": "boolean",
+        "prospective_job_ids": "json",
+        "needs_decision": "boolean",
+        "source_id": "integer",
+        "referrer_id": "integer",
+        "agency_note_id": "integer",
+        "recruiter_id": "integer",
+        "coordinator_id": "integer",
+        "rejection_reason_id": "integer",
+        "rejected_at": "timestamp",
+        "last_activity_at": "timestamp",
+        "location_address": "string",
+        "answers": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "jobs",
+      "use": "changed",
+      "request": { "path": "/jobs" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "requisition_id": "string",
+        "status": { "type": "string", "description": "open, draft or closed" },
+        "confidential": "boolean",
+        "is_template": "boolean",
+        "copied_from_id": "integer",
+        "department_id": "integer",
+        "external_department_id": "string",
+        "office_ids": "json",
+        "external_office_ids": "json",
+        "notes": "string",
+        "opened_at": "timestamp",
+        "closed_at": "timestamp",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "job_posts",
+      "use": "changed",
+      "request": { "path": "/job_posts" },
+      "columns": {
+        "id": "integer",
+        "job_id": "integer",
+        "job_board_id": "integer",
+        "title": "string",
+        "internal": "boolean",
+        "active": "boolean",
+        "live": "boolean",
+        "featured": "boolean",
+        "language": "string",
+        "public_url": "string",
+        "first_published_at": "timestamp",
+        "demographic_question_set_id": "integer",
+        "content": "string",
+        "questions": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "offers",
+      "use": "changed",
+      "request": { "path": "/offers" },
+      "columns": {
+        "id": "integer",
+        "application_id": "integer",
+        "candidate_id": "integer",
+        "job_id": "integer",
+        "opening_id": "integer",
+        "version": "integer",
+        "status": { "type": "string", "description": "Created, Accepted, Rejected or Deprecated (an older version)" },
+        "sent_on": "date",
+        "starts_on": "date",
+        "resolved_at": "timestamp",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "interviews",
+      "use": "changed",
+      "request": { "path": "/interviews" },
+      "columns": {
+        "id": "integer",
+        "application_id": "integer",
+        "job_id": "integer",
+        "job_interview_id": "integer",
+        "status": "string",
+        "starts_at": "timestamp",
+        "ends_at": "timestamp",
+        "all_day_start_on": "date",
+        "all_day_end_on": "date",
+        "location": "string",
+        "organizer_id": "integer",
+        "scheduled_at": "timestamp",
+        "availability_received_at": "timestamp",
+        "video_conferencing_url": "string",
+        "external_event_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "scorecards",
+      "use": "changed",
+      "request": { "path": "/scorecards" },
+      "columns": {
+        "id": "integer",
+        "application_id": "integer",
+        "interview_kit_id": "integer",
+        "interviewer_id": "integer",
+        "submitter_id": "integer",
+        "status": { "type": "string", "description": "draft or complete" },
+        "candidate_rating": "string",
+        "interviewed_at": "timestamp",
+        "submitted_at": "timestamp",
+        "notes": "string",
+        "public_notes": "string",
+        "private_notes": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "changed",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "primary_email": "string",
+        "emails": "json",
+        "job_title": "string",
+        "employee_id": "string",
+        "deactivated": "boolean",
+        "site_admin": "boolean",
+        "agency_id": "integer",
+        "office_ids": "json",
+        "department_ids": "json",
+        "linked_candidate_ids": "json",
+        "interviewer_tags": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "departments",
+      "use": "changed",
+      "request": { "path": "/departments" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "parent_id": "integer",
+        "external_id": "string",
+        "external_parent_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "offices",
+      "use": "changed",
+      "request": { "path": "/offices" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "location": "string",
+        "parent_id": "integer",
+        "primary_in_house_contact_user_id": "integer",
+        "external_id": "string",
+        "external_parent_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

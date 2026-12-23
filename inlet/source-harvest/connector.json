@@ -1,0 +1,359 @@
+{
+  "inlet": 1,
+  "type": "source-harvest",
+  "displayName": "Harvest",
+  "description": "Reads time entries, expenses, invoices, estimates, projects, task assignments, clients, contacts, tasks and users of a Harvest account.",
+  "icon": { "badge": "HV", "color": "#fa5d00" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-harvest",
+  "spec": {
+    "type": "object",
+    "title": "Harvest",
+    "required": ["account_id", "access_token"],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "The number of your Harvest account. It is listed under your token at id.getharvest.com → Developers, and is the number in your Harvest address after /accounts/ when you have more than one account.",
+        "examples": ["123456"],
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A personal access token from id.getharvest.com → Developers → Create new personal access token. It reads what its user may see, so make it as an administrator to read the whole account.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only records changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads records changed this many minutes before the saved cursor, in case a change was saved a little late.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | string | trim | match('^(\\d+)$', 1) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.account }}", "message": "The Harvest account ID is a number, listed under your token at id.getharvest.com → Developers." }
+  ],
+  "requester": {
+    "base": "https://api.harvestapp.com/v2",
+    "headers": {
+      "Harvest-Account-Id": "{{ vars.account }}",
+      "User-Agent": "Rosetta Studio Inlet (https://github.com/Nuri1977/rosetta-studio-extensions)"
+    },
+    "auth": { "type": "bearer", "token": "{{ config.access_token | trim }}" },
+    "error": ["{{ response.error_description }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [
+      { "status": 401, "message": "Harvest refused the personal access token: {{ error ?? 'check it, or make a new one at id.getharvest.com → Developers' }}" },
+      { "status": 403, "message": "Harvest signed in, but the token may not read account {{ vars.account }}; check the account ID listed under the token: {{ error ?? 'forbidden' }}" },
+      { "status": 404, "message": "There is no Harvest account {{ vars.account }} for this token: {{ error ?? 'not found' }}" }
+    ],
+    "success": "Signed in to Harvest account {{ vars.account }} as {{ response.first_name }} {{ response.last_name }}{{ if(response.access_roles, ' (' + (response.access_roles | join(', ')) + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "next_url", "url": "{{ response.links.next }}" },
+    "request": {
+      "query": { "per_page": 2000, "updated_since": "{{ if(start, (start | iso | match('^(.{19})', 1)) + 'Z', null) }}" }
+    },
+    "incremental": {
+      "cursor": "updated_at",
+      "start": "{{ config.start_date }}",
+      "floor": "{{ config.start_date }}",
+      "lookback": "{{ config.lookback_minutes ?? 5 }}m"
+    },
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "clients",
+      "request": { "path": "/clients" },
+      "records": "clients",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_active": "boolean",
+        "address": "string",
+        "statement_key": "string",
+        "currency": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": { "path": "/contacts" },
+      "records": "contacts",
+      "columns": {
+        "id": "integer",
+        "client_id": { "type": "integer", "from": "client.id" },
+        "client_name": { "type": "string", "from": "client.name" },
+        "title": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "phone_office": "string",
+        "phone_mobile": "string",
+        "fax": "string",
+        "invoice_recipient_status": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "request": { "path": "/projects" },
+      "records": "projects",
+      "columns": {
+        "id": "integer",
+        "client_id": { "type": "integer", "from": "client.id" },
+        "client_name": { "type": "string", "from": "client.name" },
+        "name": "string",
+        "code": "string",
+        "currency": "string",
+        "is_active": "boolean",
+        "is_billable": "boolean",
+        "is_fixed_fee": "boolean",
+        "bill_by": "string",
+        "hourly_rate": "number",
+        "budget_by": "string",
+        "budget_is_monthly": "boolean",
+        "budget": "number",
+        "cost_budget": "number",
+        "cost_budget_include_expenses": "boolean",
+        "notify_when_over_budget": "boolean",
+        "over_budget_notification_percentage": "number",
+        "over_budget_notification_date": "date",
+        "show_budget_to_all": "boolean",
+        "fee": "number",
+        "fee_schedule": "string",
+        "notes": "string",
+        "starts_on": "date",
+        "ends_on": "date",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "milestones": "json",
+        "tags": "json"
+      }
+    },
+    {
+      "name": "tasks",
+      "request": { "path": "/tasks" },
+      "records": "tasks",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "billable_by_default": "boolean",
+        "default_hourly_rate": "number",
+        "is_default": "boolean",
+        "is_active": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/users" },
+      "records": "users",
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "employee_id": "string",
+        "email": "string",
+        "telephone": "string",
+        "timezone": "string",
+        "has_access_to_all_future_projects": "boolean",
+        "is_contractor": "boolean",
+        "is_active": "boolean",
+        "saml_exempt": "boolean",
+        "weekly_capacity": { "type": "integer", "description": "Seconds a week the user is expected to work" },
+        "default_hourly_rate": "number",
+        "cost_rate": "number",
+        "permissions_profile": "string",
+        "avatar_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "roles": "json",
+        "departments": "json",
+        "access_roles": "json"
+      }
+    },
+    {
+      "name": "task_assignments",
+      "request": { "path": "/task_assignments" },
+      "records": "task_assignments",
+      "columns": {
+        "id": "integer",
+        "project_id": { "type": "integer", "from": "project.id" },
+        "project_name": { "type": "string", "from": "project.name" },
+        "task_id": { "type": "integer", "from": "task.id" },
+        "task_name": { "type": "string", "from": "task.name" },
+        "is_active": "boolean",
+        "billable": "boolean",
+        "hourly_rate": "number",
+        "budget": "number",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "time_entries",
+      "request": { "path": "/time_entries" },
+      "records": "time_entries",
+      "columns": {
+        "id": "integer",
+        "spent_date": "date",
+        "user_id": { "type": "integer", "from": "user.id" },
+        "user_name": { "type": "string", "from": "user.name" },
+        "client_id": { "type": "integer", "from": "client.id" },
+        "project_id": { "type": "integer", "from": "project.id" },
+        "task_id": { "type": "integer", "from": "task.id" },
+        "user_assignment_id": { "type": "integer", "from": "user_assignment.id" },
+        "task_assignment_id": { "type": "integer", "from": "task_assignment.id" },
+        "invoice_id": { "type": "integer", "from": "invoice.id" },
+        "invoice_number": { "type": "string", "from": "invoice.number" },
+        "hours": "number",
+        "hours_without_timer": "number",
+        "rounded_hours": "number",
+        "notes": "string",
+        "is_locked": "boolean",
+        "locked_reason": "string",
+        "approval_status": "string",
+        "is_closed": "boolean",
+        "is_billed": "boolean",
+        "timer_started_at": "timestamp",
+        "started_time": { "type": "string", "description": "In the account's time format (12 or 24 hour)" },
+        "ended_time": { "type": "string", "description": "In the account's time format (12 or 24 hour)" },
+        "is_running": "boolean",
+        "billable": "boolean",
+        "budgeted": "boolean",
+        "billable_rate": "number",
+        "cost_rate": "number",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "external_reference": "json"
+      }
+    },
+    {
+      "name": "expenses",
+      "request": { "path": "/expenses" },
+      "records": "expenses",
+      "columns": {
+        "id": "integer",
+        "spent_date": "date",
+        "client_id": { "type": "integer", "from": "client.id" },
+        "project_id": { "type": "integer", "from": "project.id" },
+        "expense_category_id": { "type": "integer", "from": "expense_category.id" },
+        "expense_category_name": { "type": "string", "from": "expense_category.name" },
+        "user_id": { "type": "integer", "from": "user.id" },
+        "user_assignment_id": { "type": "integer", "from": "user_assignment.id" },
+        "invoice_id": { "type": "integer", "from": "invoice.id" },
+        "notes": "string",
+        "units": "number",
+        "total_cost": "number",
+        "billable": "boolean",
+        "approval_status": "string",
+        "is_closed": "boolean",
+        "is_locked": "boolean",
+        "is_billed": "boolean",
+        "locked_reason": "string",
+        "receipt_url": { "type": "string", "from": "receipt.url" },
+        "receipt_file_name": { "type": "string", "from": "receipt.file_name" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "request": { "path": "/invoices" },
+      "records": "invoices",
+      "columns": {
+        "id": "integer",
+        "client_id": { "type": "integer", "from": "client.id" },
+        "client_name": { "type": "string", "from": "client.name" },
+        "estimate_id": { "type": "integer", "from": "estimate.id" },
+        "retainer_id": { "type": "integer", "from": "retainer.id" },
+        "creator_id": { "type": "integer", "from": "creator.id" },
+        "client_key": "string",
+        "number": "string",
+        "purchase_order": "string",
+        "amount": "number",
+        "due_amount": "number",
+        "tax": { "type": "number", "description": "Percent" },
+        "tax_amount": "number",
+        "tax2": { "type": "number", "description": "Percent" },
+        "tax2_amount": "number",
+        "discount": { "type": "number", "description": "Percent" },
+        "discount_amount": "number",
+        "subject": "string",
+        "notes": "string",
+        "currency": "string",
+        "state": { "type": "string", "description": "draft, open, paid or closed" },
+        "period_start": "date",
+        "period_end": "date",
+        "issue_date": "date",
+        "due_date": "date",
+        "payment_term": "string",
+        "sent_at": "timestamp",
+        "paid_at": "timestamp",
+        "paid_date": "date",
+        "closed_at": "timestamp",
+        "recurring_invoice_id": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "line_items": "json",
+        "payment_options": "json"
+      }
+    },
+    {
+      "name": "estimates",
+      "request": { "path": "/estimates" },
+      "records": "estimates",
+      "columns": {
+        "id": "integer",
+        "client_id": { "type": "integer", "from": "client.id" },
+        "client_name": { "type": "string", "from": "client.name" },
+        "creator_id": { "type": "integer", "from": "creator.id" },
+        "client_key": "string",
+        "number": "string",
+        "purchase_order": "string",
+        "amount": "number",
+        "tax": { "type": "number", "description": "Percent" },
+        "tax_amount": "number",
+        "tax2": { "type": "number", "description": "Percent" },
+        "tax2_amount": "number",
+        "discount": { "type": "number", "description": "Percent" },
+        "discount_amount": "number",
+        "subject": "string",
+        "notes": "string",
+        "currency": "string",
+        "state": { "type": "string", "description": "draft, sent, accepted or declined" },
+        "issue_date": "date",
+        "sent_at": "timestamp",
+        "accepted_at": "timestamp",
+        "declined_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "line_items": "json"
+      }
+    }
+  ]
+}

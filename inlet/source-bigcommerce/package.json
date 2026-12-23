@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-bigcommerce",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: BigCommerce",
+  "description": "A BigCommerce source for Rosetta Inlet: reads products, variants, categories, brands, customers, newsletter subscribers, orders, order line items and coupons of a BigCommerce store, with products, customers, subscribers, orders and order line items incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

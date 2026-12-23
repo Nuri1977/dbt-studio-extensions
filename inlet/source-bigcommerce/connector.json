@@ -1,0 +1,357 @@
+{
+  "inlet": 1,
+  "type": "source-bigcommerce",
+  "displayName": "BigCommerce",
+  "description": "Reads products, variants, categories, brands, customers, newsletter subscribers, orders, order line items and coupons of a BigCommerce store.",
+  "icon": { "badge": "BC", "color": "#121118" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bigcommerce",
+  "spec": {
+    "type": "object",
+    "title": "BigCommerce",
+    "required": ["store_hash", "access_token"],
+    "properties": {
+      "store_hash": {
+        "type": "string",
+        "title": "Store hash",
+        "description": "Your store's permanent ID: abc123 in the API path https://api.bigcommerce.com/stores/abc123/v3/ that BigCommerce shows when you make an API account (or in store-abc123.mybigcommerce.com). The whole API path works too.",
+        "examples": ["abc123xyz"],
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "The access token of a store-level API account (Settings → Store-level API accounts → Create API account), with read-only Products, Customers, Orders and Marketing scopes.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only products, customers, subscribers and orders changed on or after this day (YYYY-MM-DD, in UTC). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads records changed this many minutes before the saved cursor, so a change saved a little late is not missed.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "path": "{{ config.store_hash | trim | lower }}",
+    "store": "{{ coalesce(vars.path | match('^(?:https?://)?api\\.bigcommerce\\.com/stores/([a-z0-9]+)(?:/v[23])?/*$', 1), vars.path | match('^(?:https?://)?store-([a-z0-9]+)\\.mybigcommerce\\.com/*$', 1), vars.path | match('^([a-z0-9]+)$', 1)) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.store }}", "message": "The store hash is the part after /stores/ in your API path, for example abc123 in https://api.bigcommerce.com/stores/abc123/v3/." }
+  ],
+  "requester": {
+    "base": "https://api.bigcommerce.com/stores/{{ vars.store }}",
+    "auth": { "type": "header", "name": "X-Auth-Token", "value": "{{ config.access_token | trim }}" },
+    "error": ["{{ response.title }}", "{{ response.text[0].message }}", "{{ response.message }}", "{{ if(response.text | type == 'text', response.text, null) }}"]
+  },
+  "check": {
+    "request": { "path": "/v3/catalog/products", "query": { "limit": 1, "include_fields": "id" } },
+    "errors": [
+      { "status": 401, "message": "BigCommerce refused the access token for the store {{ vars.store }}: {{ error ?? 'check it' }}. Use the access token of a store-level API account of this store." },
+      { "status": 403, "message": "BigCommerce signed in, but the API account may not read products of {{ vars.store }}: {{ error ?? 'missing scope' }}. Make an API account with read-only Products, Customers, Orders and Marketing scopes (scopes cannot be changed later)." },
+      { "status": 404, "message": "There is no BigCommerce store {{ vars.store }}: check the store hash ({{ error ?? 'not found' }})." }
+    ],
+    "success": "BigCommerce store {{ vars.store }} answered; {{ response.meta.pagination.total ?? 'its' }} products to read."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "request": { "query": { "limit": 250, "page": "{{ page.number }}" } },
+    "paginate": { "type": "page_number", "size": 250, "stop": "{{ response.meta.pagination.total_pages != null and page.number >= response.meta.pagination.total_pages }}" }
+  },
+  "templates": {
+    "modified": {
+      "request": { "query": { "date_modified:min": "{{ if(start, (start | iso | before('.')) + 'Z', null) }}" } },
+      "incremental": { "cursor": "date_modified", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 5 }}m", "sorted": true },
+      "dedupe": true
+    },
+    "v2": {
+      "records": "{{ if((response | type) == 'array', response, []) }}",
+      "paginate": { "type": "page_number", "size": 250 }
+    }
+  },
+  "streams": [
+    {
+      "name": "products",
+      "use": "modified",
+      "request": { "path": "/v3/catalog/products", "query": { "sort": "date_modified", "direction": "asc" } },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": { "type": "string", "description": "physical or digital" },
+        "sku": "string",
+        "description": { "type": "string", "description": "HTML" },
+        "brand_id": "integer",
+        "categories": { "type": "json", "description": "Category IDs" },
+        "price": "number",
+        "cost_price": "number",
+        "retail_price": "number",
+        "sale_price": "number",
+        "map_price": "number",
+        "calculated_price": "number",
+        "tax_class_id": "integer",
+        "weight": "number",
+        "width": "number",
+        "depth": "number",
+        "height": "number",
+        "inventory_level": "integer",
+        "inventory_warning_level": "integer",
+        "inventory_tracking": "string",
+        "total_sold": "integer",
+        "view_count": "integer",
+        "is_visible": "boolean",
+        "is_featured": "boolean",
+        "is_free_shipping": "boolean",
+        "availability": "string",
+        "condition": "string",
+        "upc": "string",
+        "mpn": "string",
+        "gtin": "string",
+        "base_variant_id": "integer",
+        "custom_url": { "type": "string", "from": "custom_url.url" },
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "custom_fields": "json"
+      }
+    },
+    {
+      "name": "variants",
+      "request": { "path": "/v3/catalog/variants" },
+      "columns": {
+        "id": "integer",
+        "product_id": "integer",
+        "sku": "string",
+        "sku_id": "integer",
+        "price": "number",
+        "sale_price": "number",
+        "retail_price": "number",
+        "cost_price": "number",
+        "calculated_price": "number",
+        "weight": "number",
+        "width": "number",
+        "height": "number",
+        "depth": "number",
+        "is_free_shipping": "boolean",
+        "fixed_cost_shipping_price": "number",
+        "purchasing_disabled": "boolean",
+        "purchasing_disabled_message": "string",
+        "upc": "string",
+        "mpn": "string",
+        "gtin": "string",
+        "inventory_level": "integer",
+        "inventory_warning_level": "integer",
+        "bin_picking_number": "string",
+        "option_values": { "type": "json", "description": "The option values (for example Size: L) that make this variant" }
+      }
+    },
+    {
+      "name": "categories",
+      "primaryKey": "category_id",
+      "request": { "path": "/v3/catalog/trees/categories" },
+      "columns": {
+        "category_id": "integer",
+        "category_uuid": "string",
+        "tree_id": "integer",
+        "parent_id": "integer",
+        "name": "string",
+        "description": { "type": "string", "description": "HTML" },
+        "views": "integer",
+        "sort_order": "integer",
+        "page_title": "string",
+        "meta_description": "string",
+        "search_keywords": "string",
+        "layout_file": "string",
+        "image_url": "string",
+        "is_visible": "boolean",
+        "default_product_sort": "string",
+        "url": { "type": "string", "from": "url.path" },
+        "meta_keywords": "json"
+      }
+    },
+    {
+      "name": "brands",
+      "request": { "path": "/v3/catalog/brands" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "page_title": "string",
+        "meta_description": "string",
+        "search_keywords": "string",
+        "image_url": "string",
+        "custom_url": { "type": "string", "from": "custom_url.url" },
+        "meta_keywords": "json"
+      }
+    },
+    {
+      "name": "customers",
+      "use": "modified",
+      "request": { "path": "/v3/customers", "query": { "sort": "date_modified:asc" } },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "company": "string",
+        "phone": "string",
+        "notes": "string",
+        "tax_exempt_category": "string",
+        "customer_group_id": "integer",
+        "registration_ip_address": "string",
+        "accepts_product_review_abandoned_cart_emails": "boolean",
+        "origin_channel_id": "integer",
+        "address_count": "integer",
+        "attribute_count": "integer",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "channel_ids": "json",
+        "store_credit_amounts": "json"
+      }
+    },
+    {
+      "name": "subscribers",
+      "use": "modified",
+      "request": { "path": "/v3/customers/subscribers", "query": { "sort": "date_modified", "direction": "asc" } },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "source": { "type": "string", "description": "storefront, order or custom" },
+        "order_id": "integer",
+        "channel_id": "integer",
+        "consents": { "type": "json", "description": "marketing_newsletter and/or abandoned_cart; empty when the shopper unsubscribed or never opted in" },
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "orders",
+      "use": "v2",
+      "request": {
+        "path": "/v2/orders",
+        "query": { "sort": "date_modified:asc", "min_date_modified": "{{ if(start, (start | iso | before('.')) + 'Z', null) }}" }
+      },
+      "incremental": { "cursor": "date_modified", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 5 }}m", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "customer_id": { "type": "integer", "description": "0 for a guest checkout" },
+        "status_id": "integer",
+        "status": "string",
+        "custom_status": "string",
+        "payment_status": "string",
+        "payment_method": "string",
+        "payment_provider_id": "string",
+        "channel_id": "integer",
+        "external_id": "string",
+        "external_source": "string",
+        "order_source": "string",
+        "currency_code": "string",
+        "default_currency_code": "string",
+        "currency_exchange_rate": { "type": "number", "value": "{{ record.currency_exchange_rate | number }}" },
+        "subtotal_ex_tax": { "type": "number", "value": "{{ record.subtotal_ex_tax | number }}" },
+        "subtotal_inc_tax": { "type": "number", "value": "{{ record.subtotal_inc_tax | number }}" },
+        "subtotal_tax": { "type": "number", "value": "{{ record.subtotal_tax | number }}" },
+        "shipping_cost_ex_tax": { "type": "number", "value": "{{ record.shipping_cost_ex_tax | number }}" },
+        "shipping_cost_inc_tax": { "type": "number", "value": "{{ record.shipping_cost_inc_tax | number }}" },
+        "total_ex_tax": { "type": "number", "value": "{{ record.total_ex_tax | number }}" },
+        "total_inc_tax": { "type": "number", "value": "{{ record.total_inc_tax | number }}" },
+        "total_tax": { "type": "number", "value": "{{ record.total_tax | number }}" },
+        "discount_amount": { "type": "number", "value": "{{ record.discount_amount | number }}" },
+        "coupon_discount": { "type": "number", "value": "{{ record.coupon_discount | number }}" },
+        "store_credit_amount": { "type": "number", "value": "{{ record.store_credit_amount | number }}" },
+        "gift_certificate_amount": { "type": "number", "value": "{{ record.gift_certificate_amount | number }}" },
+        "refunded_amount": { "type": "number", "value": "{{ record.refunded_amount | number }}" },
+        "items_total": "integer",
+        "items_shipped": "integer",
+        "shipping_address_count": "integer",
+        "is_tax_inclusive_pricing": "boolean",
+        "is_deleted": "boolean",
+        "is_email_opt_in": "boolean",
+        "order_is_digital": "boolean",
+        "customer_message": "string",
+        "staff_notes": "string",
+        "ip_address": "string",
+        "geoip_country_iso2": "string",
+        "billing_email": { "type": "string", "from": "billing_address.email" },
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "date_shipped": "timestamp",
+        "billing_address": "json"
+      }
+    },
+    {
+      "name": "order_products",
+      "use": "v2",
+      "description": "The line items of each order changed since the saved cursor",
+      "slices": { "type": "parent", "stream": "orders", "where": "{{ not start or (record.date_modified | unix) >= (start | unix) }}" },
+      "request": { "path": "/v2/orders/{{ slice.parent.id }}/products" },
+      "incremental": { "cursor": "order_date_modified", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 5 }}m" },
+      "columns": {
+        "id": "integer",
+        "order_id": "integer",
+        "order_date_modified": { "type": "timestamp", "value": "{{ slice.parent.date_modified }}", "description": "When the order was last changed (the incremental cursor)" },
+        "product_id": "integer",
+        "variant_id": "integer",
+        "order_address_id": "integer",
+        "parent_order_product_id": "integer",
+        "name": "string",
+        "name_merchant": "string",
+        "sku": "string",
+        "type": { "type": "string", "description": "physical, digital or giftcertificate" },
+        "brand": "string",
+        "upc": "string",
+        "quantity": "integer",
+        "quantity_shipped": "number",
+        "quantity_refunded": "number",
+        "is_refunded": "boolean",
+        "is_bundled_product": "boolean",
+        "base_price": { "type": "number", "value": "{{ record.base_price | number }}" },
+        "price_ex_tax": { "type": "number", "value": "{{ record.price_ex_tax | number }}" },
+        "price_inc_tax": { "type": "number", "value": "{{ record.price_inc_tax | number }}" },
+        "price_tax": { "type": "number", "value": "{{ record.price_tax | number }}" },
+        "base_total": { "type": "number", "value": "{{ record.base_total | number }}" },
+        "total_ex_tax": { "type": "number", "value": "{{ record.total_ex_tax | number }}" },
+        "total_inc_tax": { "type": "number", "value": "{{ record.total_inc_tax | number }}" },
+        "total_tax": { "type": "number", "value": "{{ record.total_tax | number }}" },
+        "base_cost_price": { "type": "number", "value": "{{ record.base_cost_price | number }}" },
+        "discounted_total_inc_tax": { "type": "number", "value": "{{ record.discounted_total_inc_tax | number }}" },
+        "product_options": "json",
+        "applied_discounts": "json"
+      }
+    },
+    {
+      "name": "coupons",
+      "use": "v2",
+      "request": { "path": "/v2/coupons" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "code": "string",
+        "type": "string",
+        "amount": { "type": "number", "value": "{{ record.amount | number }}", "description": "An amount or a percentage, depending on type" },
+        "min_purchase": { "type": "number", "value": "{{ record.min_purchase | number }}" },
+        "enabled": "boolean",
+        "expires": "timestamp",
+        "num_uses": "integer",
+        "max_uses": "integer",
+        "max_uses_per_customer": "integer",
+        "date_created": "timestamp",
+        "applies_to": "json",
+        "restricted_to": "json",
+        "shipping_methods": "json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,525 @@
+{
+  "inlet": 1,
+  "type": "source-calendly",
+  "displayName": "Calendly",
+  "description": "Reads the signed-in user, organization memberships, groups, event types, scheduled events and their invitees, routing forms and their submissions, and the activity log of a Calendly account.",
+  "icon": {
+    "badge": "CY",
+    "color": "#006bff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-calendly",
+  "spec": {
+    "type": "object",
+    "title": "Calendly",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "From Calendly: profile menu → Developer (or Integrations) → Personal access tokens → Create personal access token, with the read scopes users:read, organizations:read, event_types:read, scheduled_events:read, groups:read and routing_forms:read (and activity_log:read for the activity log).",
+        "secret": true,
+        "order": 0
+      },
+      "scope": {
+        "type": "string",
+        "title": "Read for",
+        "description": "organization reads the events, event types and members of everyone in your organization, and needs a token of an owner or admin; user reads only your own.",
+        "enum": [
+          "organization",
+          "user"
+        ],
+        "default": "organization",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read only events that start on or after this day (YYYY-MM-DD), and activity log entries from it. Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "activity_log": {
+        "type": "boolean",
+        "title": "Read the activity log",
+        "description": "Also read the organization's activity log. Calendly offers it on the Enterprise plan only, to owners and admins, with the activity_log:read scope; leave it off otherwise.",
+        "default": false,
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync of the activity log also reads entries from this many minutes before the saved cursor, for entries that show a little late.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "org": "{{ (config.scope ?? 'organization') != 'user' }}",
+    "activity": "{{ vars.org and config.activity_log == true }}"
+  },
+  "requester": {
+    "base": "https://api.calendly.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ config.access_token | trim }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Calendly refused the personal access token: {{ error ?? 'check it' }}. Copy it again, or make a new one under Developer → Personal access tokens."
+      },
+      {
+        "status": 403,
+        "message": "Calendly signed in, but the token may not read your user: {{ error ?? 'permission denied' }}. Give the token the users:read scope."
+      }
+    ],
+    "success": "Signed in to Calendly as {{ response.resource.name }} ({{ response.resource.email }}); reading {{ if(vars.org, 'the whole organization, which needs an owner or admin', 'only your own events and event types') }}."
+  },
+  "defaults": {
+    "primaryKey": "uri",
+    "records": "collection",
+    "request": {
+      "query": {
+        "count": 100
+      }
+    }
+  },
+  "templates": {
+    "me": {
+      "slices": {
+        "type": "parent",
+        "stream": "current_user"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.pagination.next_page }}"
+      }
+    },
+    "owner": {
+      "slices": {
+        "type": "parent",
+        "stream": "current_user"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.pagination.next_page }}"
+      },
+      "request": {
+        "query": {
+          "organization": "{{ if(vars.org, slice.parent.current_organization, null) }}",
+          "user": "{{ if(vars.org, null, slice.parent.uri) }}"
+        }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "current_user",
+      "request": {
+        "path": "/users/me",
+        "query": {
+          "count": null
+        }
+      },
+      "records": "resource",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "uri": "string",
+        "uuid": {
+          "type": "string",
+          "value": "{{ record.uri | after('/users/') }}"
+        },
+        "name": "string",
+        "slug": "string",
+        "email": "string",
+        "scheduling_url": "string",
+        "timezone": "string",
+        "avatar_url": "string",
+        "locale": "string",
+        "time_notation": "string",
+        "resource_type": "string",
+        "current_organization": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "organization_memberships",
+      "use": "owner",
+      "request": {
+        "path": "/organization_memberships"
+      },
+      "columns": {
+        "uri": "string",
+        "role": {
+          "type": "string",
+          "description": "owner, admin or user"
+        },
+        "organization": "string",
+        "user_uri": {
+          "type": "string",
+          "from": "user.uri"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "user.name"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "user.email"
+        },
+        "user_slug": {
+          "type": "string",
+          "from": "user.slug"
+        },
+        "user_scheduling_url": {
+          "type": "string",
+          "from": "user.scheduling_url"
+        },
+        "user_timezone": {
+          "type": "string",
+          "from": "user.timezone"
+        },
+        "user_locale": {
+          "type": "string",
+          "from": "user.locale"
+        },
+        "user_created_at": {
+          "type": "timestamp",
+          "from": "user.created_at"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "use": "me",
+      "enabled": "{{ vars.org }}",
+      "request": {
+        "path": "/groups",
+        "query": {
+          "organization": "{{ slice.parent.current_organization }}"
+        }
+      },
+      "columns": {
+        "uri": "string",
+        "name": "string",
+        "organization": "string",
+        "member_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "event_types",
+      "use": "owner",
+      "request": {
+        "path": "/event_types",
+        "query": {
+          "sort": "created_at:asc"
+        }
+      },
+      "columns": {
+        "uri": "string",
+        "name": "string",
+        "slug": "string",
+        "active": "boolean",
+        "admin_managed": "boolean",
+        "booking_method": "string",
+        "kind": {
+          "type": "string",
+          "description": "solo or group"
+        },
+        "pooling_type": {
+          "type": "string",
+          "description": "round_robin, collective or multi_pool, for team event types"
+        },
+        "type": {
+          "type": "string",
+          "description": "StandardEventType or AdhocEventType"
+        },
+        "color": "string",
+        "duration": {
+          "type": "integer",
+          "description": "Minutes"
+        },
+        "duration_options": "json",
+        "start_time_increment": {
+          "type": "integer",
+          "description": "Minutes"
+        },
+        "before_buffer": {
+          "type": "integer",
+          "description": "Minutes"
+        },
+        "after_buffer": {
+          "type": "integer",
+          "description": "Minutes"
+        },
+        "position": "integer",
+        "is_paid": "boolean",
+        "secret": "boolean",
+        "locale": "string",
+        "scheduling_url": "string",
+        "internal_note": "string",
+        "description_plain": "string",
+        "profile_type": {
+          "type": "string",
+          "from": "profile.type"
+        },
+        "profile_name": {
+          "type": "string",
+          "from": "profile.name"
+        },
+        "profile_owner": {
+          "type": "string",
+          "from": "profile.owner"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp",
+        "custom_questions": "json",
+        "locations": "json"
+      }
+    },
+    {
+      "name": "scheduled_events",
+      "use": "owner",
+      "request": {
+        "path": "/scheduled_events",
+        "query": {
+          "sort": "start_time:asc",
+          "min_start_time": "{{ if(config.start_date, config.start_date | iso, null) }}"
+        }
+      },
+      "dedupe": true,
+      "columns": {
+        "uri": "string",
+        "uuid": {
+          "type": "string",
+          "value": "{{ record.uri | after('/scheduled_events/') }}"
+        },
+        "name": "string",
+        "status": {
+          "type": "string",
+          "description": "active or canceled"
+        },
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "event_type": "string",
+        "location_type": {
+          "type": "string",
+          "from": "location.type"
+        },
+        "location": "json",
+        "invitees_total": {
+          "type": "integer",
+          "from": "invitees_counter.total"
+        },
+        "invitees_active": {
+          "type": "integer",
+          "from": "invitees_counter.active"
+        },
+        "invitees_limit": {
+          "type": "integer",
+          "from": "invitees_counter.limit"
+        },
+        "meeting_notes_plain": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "event_memberships": "json",
+        "event_guests": "json",
+        "calendar_event": "json",
+        "cancellation": "json"
+      }
+    },
+    {
+      "name": "scheduled_event_invitees",
+      "slices": {
+        "type": "parent",
+        "stream": "scheduled_events"
+      },
+      "request": {
+        "path": "/scheduled_events/{{ slice.parent.uuid }}/invitees",
+        "query": {
+          "sort": "created_at:asc"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.pagination.next_page }}"
+      },
+      "columns": {
+        "uri": "string",
+        "event": {
+          "type": "string",
+          "value": "{{ record.event ?? slice.parent.uri }}"
+        },
+        "email": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "status": {
+          "type": "string",
+          "description": "active or canceled"
+        },
+        "timezone": "string",
+        "rescheduled": "boolean",
+        "old_invitee": "string",
+        "new_invitee": "string",
+        "text_reminder_number": "string",
+        "routing_form_submission": "string",
+        "scheduling_method": "string",
+        "invitee_scheduled_by": "string",
+        "cancel_url": "string",
+        "reschedule_url": "string",
+        "no_show": {
+          "type": "boolean",
+          "value": "{{ if(record.no_show, true, false) }}",
+          "description": "Whether the host marked the invitee as a no-show"
+        },
+        "utm_source": {
+          "type": "string",
+          "from": "tracking.utm_source"
+        },
+        "utm_medium": {
+          "type": "string",
+          "from": "tracking.utm_medium"
+        },
+        "utm_campaign": {
+          "type": "string",
+          "from": "tracking.utm_campaign"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "questions_and_answers": "json",
+        "tracking": "json",
+        "payment": "json",
+        "cancellation": "json",
+        "reconfirmation": "json"
+      }
+    },
+    {
+      "name": "routing_forms",
+      "use": "me",
+      "enabled": "{{ vars.org }}",
+      "request": {
+        "path": "/routing_forms",
+        "query": {
+          "organization": "{{ slice.parent.current_organization }}",
+          "sort": "created_at:asc"
+        }
+      },
+      "columns": {
+        "uri": "string",
+        "name": "string",
+        "status": "string",
+        "organization": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "questions": "json"
+      }
+    },
+    {
+      "name": "routing_form_submissions",
+      "enabled": "{{ vars.org }}",
+      "slices": {
+        "type": "parent",
+        "stream": "routing_forms"
+      },
+      "request": {
+        "path": "/routing_form_submissions",
+        "query": {
+          "form": "{{ slice.parent.uri }}",
+          "sort": "created_at:asc"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.pagination.next_page }}"
+      },
+      "columns": {
+        "uri": "string",
+        "routing_form": {
+          "type": "string",
+          "value": "{{ record.routing_form ?? slice.parent.uri }}"
+        },
+        "submitter": "string",
+        "submitter_type": "string",
+        "result_type": {
+          "type": "string",
+          "from": "result.type"
+        },
+        "result_value": {
+          "type": "string",
+          "from": "result.value"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "questions_and_answers": "json",
+        "tracking": "json"
+      }
+    },
+    {
+      "name": "activity_log_entries",
+      "use": "me",
+      "enabled": "{{ vars.activity }}",
+      "request": {
+        "path": "/activity_log_entries",
+        "query": {
+          "organization": "{{ slice.parent.current_organization }}",
+          "sort": "occurred_at:asc",
+          "count": 1000,
+          "min_occurred_at": "{{ if(start, start | iso, null) }}"
+        }
+      },
+      "incremental": {
+        "cursor": "occurred_at",
+        "start": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m",
+        "sorted": true
+      },
+      "dedupe": true,
+      "columns": {
+        "uri": "string",
+        "occurred_at": "timestamp",
+        "namespace": "string",
+        "action": "string",
+        "fully_qualified_name": "string",
+        "organization": "string",
+        "actor_type": {
+          "type": "string",
+          "from": "actor.type"
+        },
+        "actor_uri": {
+          "type": "string",
+          "from": "actor.uri"
+        },
+        "actor_display_name": {
+          "type": "string",
+          "from": "actor.display_name"
+        },
+        "actor": "json",
+        "details": "json"
+      }
+    }
+  ]
+}
