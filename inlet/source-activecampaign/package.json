@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-activecampaign",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: ActiveCampaign",
+  "description": "An ActiveCampaign source for Rosetta Inlet: reads contacts, list subscriptions, deals, pipelines, deal stages, accounts, lists, tags, campaigns, automations and users of your ActiveCampaign account; contacts and deals incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

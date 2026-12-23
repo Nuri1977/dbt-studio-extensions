@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-help-scout",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Help Scout",
+  "description": "A Help Scout source for Rosetta Inlet: reads conversations, threads, customers, inboxes, inbox folders, users, teams, tags and workflows of your Help Scout account through the Inbox API; conversations, threads and customers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-freshsales",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Freshsales",
+  "description": "A Freshsales (Freshworks CRM) source for Rosetta Inlet: reads contacts, accounts, deals, sales activities, tasks, appointments, users, deal pipelines and stages, and saved views of your Freshsales account; contacts, accounts and deals incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

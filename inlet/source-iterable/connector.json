@@ -1,0 +1,1055 @@
+{
+  "inlet": 1,
+  "type": "source-iterable",
+  "displayName": "Iterable",
+  "description": "Reads campaigns, lists, templates, channels, message types, journeys, email, push and SMS events, purchases, custom events and users of an Iterable project.",
+  "icon": {
+    "badge": "IT",
+    "color": "#6a266d"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-iterable",
+  "spec": {
+    "type": "object",
+    "title": "Iterable",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A server-side API key of the project (in Iterable: Integrations → API Keys → New API Key, type Server-side). A Read-only key reads the campaigns, lists, templates, channels, message types and journeys; the data export may need a Server-side key.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Data center",
+        "description": "Where the project is kept: us (api.iterable.com) or eu (api.eu.iterable.com, an EDC project). A key works only in its own project's data center.",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Export events, and users updated, from this day on (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per export request",
+        "description": "How many days of each event type one export request asks for. The export answers at once, so smaller windows keep each answer small on a busy project; larger ones need fewer requests.",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 90,
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days read again",
+        "description": "Each incremental sync also exports this many days before the newest record it has, for events that reach Iterable late.",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "region": "{{ ((config.region ?? 'us') | trim | lower) or 'us' }}",
+    "host": "{{ if(vars.region == 'eu', 'api.eu.iterable.com', 'api.iterable.com') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.api_key }}",
+      "message": "Paste a server-side API key of the Iterable project (Integrations → API Keys)."
+    },
+    {
+      "when": "{{ not (vars.region in ['us', 'eu']) }}",
+      "message": "The data center is us or eu."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": {
+      "type": "header",
+      "name": "Api-Key",
+      "value": "{{ vars.api_key }}"
+    },
+    "error": [
+      "{{ if(response.msg and response.code, response.msg + ' (' + response.code + ')', null) }}",
+      "{{ response.msg }}"
+    ],
+    "retry": {
+      "max": 8
+    },
+    "timeoutSeconds": 300
+  },
+  "check": {
+    "request": {
+      "path": "/api/channels"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Iterable refused the API key ({{ error ?? 'unauthorized' }}). Use a server-side or read-only key of this project, and the project's data center: a key of {{ if(vars.region == 'eu', 'a US', 'an EU (EDC)') }} project is refused by the {{ vars.region | upper }} servers."
+      },
+      {
+        "status": 403,
+        "message": "Iterable signed in, but the API key may not read this ({{ error ?? 'forbidden' }}); use a server-side key."
+      },
+      {
+        "status": 404,
+        "message": "Iterable's {{ vars.region | upper }} API did not find what was asked for ({{ error ?? 'not found' }})."
+      }
+    ],
+    "success": "Iterable project ({{ vars.region | upper }}) answered with {{ response.channels | length }} channels."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "templates": {
+    "pages": {
+      "request": {
+        "query": {
+          "page": 1,
+          "pageSize": 1000
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.nextPageUrl }}"
+      },
+      "dedupe": true
+    },
+    "export": {
+      "request": {
+        "path": "/api/export/data.json",
+        "query": {
+          "startDateTime": "{{ exportTime(slice.start) }}",
+          "endDateTime": "{{ exportTime(slice.end) }}"
+        }
+      },
+      "records": {
+        "hook": "parseExport"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days ?? 7 }}d"
+      },
+      "primaryKey": "event_key",
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date ?? (now | minus('30d') | date) }}",
+        "floor": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_days ?? 1 }}d"
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "use": "pages",
+      "request": {
+        "path": "/api/campaigns"
+      },
+      "records": "campaigns",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "Blast or Triggered"
+        },
+        "campaign_state": {
+          "type": "string",
+          "from": "campaignState",
+          "description": "Draft, Ready, Scheduled, Running, Finished, Starting, Aborted, Recurring or Archived"
+        },
+        "message_medium": {
+          "type": "string",
+          "from": "messageMedium"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId",
+          "description": "The journey that sends it"
+        },
+        "list_ids": {
+          "type": "json",
+          "from": "listIds"
+        },
+        "suppression_list_ids": {
+          "type": "json",
+          "from": "suppressionListIds"
+        },
+        "labels": "json",
+        "label_ids": {
+          "type": "json",
+          "from": "labelIds"
+        },
+        "send_size": {
+          "type": "integer",
+          "from": "sendSize"
+        },
+        "created_by_user_id": {
+          "type": "string",
+          "from": "createdByUserId"
+        },
+        "updated_by_user_id": {
+          "type": "string",
+          "from": "updatedByUserId"
+        },
+        "start_at": {
+          "type": "timestamp",
+          "from": "startAt"
+        },
+        "ended_at": {
+          "type": "timestamp",
+          "from": "endedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "lists",
+      "request": {
+        "path": "/api/lists"
+      },
+      "records": "lists",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "list_type": {
+          "type": "string",
+          "from": "listType",
+          "description": "Standard, Dynamic, Suppression or Internal"
+        },
+        "is_global_suppression_enabled": {
+          "type": "boolean",
+          "from": "isGlobalSuppressionEnabled"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "templates",
+      "use": "pages",
+      "slices": {
+        "type": "list",
+        "values": "{{ ['Base', 'Blast', 'Triggered', 'Workflow'] }}"
+      },
+      "request": {
+        "path": "/api/templates",
+        "query": {
+          "templateType": "{{ slice.value }}"
+        }
+      },
+      "records": "templates",
+      "primaryKey": "template_id",
+      "columns": {
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "name": "string",
+        "template_type": {
+          "type": "string",
+          "value": "{{ slice.value }}",
+          "description": "Base, Blast, Triggered or Workflow"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "client_template_id": {
+          "type": "string",
+          "from": "clientTemplateId"
+        },
+        "creator_user_id": {
+          "type": "string",
+          "from": "creatorUserId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "channels",
+      "request": {
+        "path": "/api/channels"
+      },
+      "records": "channels",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "channel_type": {
+          "type": "string",
+          "from": "channelType",
+          "description": "Marketing or Transactional"
+        },
+        "message_medium": {
+          "type": "string",
+          "from": "messageMedium",
+          "description": "Email, Push, SMS ..."
+        }
+      }
+    },
+    {
+      "name": "message_types",
+      "request": {
+        "path": "/api/messageTypes"
+      },
+      "records": "messageTypes",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "subscription_policy": {
+          "type": "string",
+          "from": "subscriptionPolicy",
+          "description": "OptIn or OptOut"
+        },
+        "rate_limit_per_minute": {
+          "type": "integer",
+          "from": "rateLimitPerMinute"
+        },
+        "frequency_cap": {
+          "type": "json",
+          "from": "frequencyCap"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "journeys",
+      "use": "pages",
+      "request": {
+        "path": "/api/journeys",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "records": "journeys",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "journey_type": {
+          "type": "string",
+          "from": "journeyType"
+        },
+        "enabled": "boolean",
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "trigger_event_names": {
+          "type": "json",
+          "from": "triggerEventNames"
+        },
+        "start_tile_id": {
+          "type": "integer",
+          "from": "startTileId"
+        },
+        "lifetime_limit": {
+          "type": "integer",
+          "from": "lifetimeLimit"
+        },
+        "simultaneous_limit": {
+          "type": "integer",
+          "from": "simultaneousLimit"
+        },
+        "creator_user_id": {
+          "type": "string",
+          "from": "creatorUserId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "email_sends",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "emailSend"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported email send record"
+        }
+      }
+    },
+    {
+      "name": "email_opens",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "emailOpen"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "ip": "string",
+        "user_agent": {
+          "type": "string",
+          "from": "userAgent"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported email open record"
+        }
+      }
+    },
+    {
+      "name": "email_clicks",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "emailClick"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "url": "string",
+        "ip": "string",
+        "user_agent": {
+          "type": "string",
+          "from": "userAgent"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported email click record"
+        }
+      }
+    },
+    {
+      "name": "email_bounces",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "emailBounce"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "recipient_state": {
+          "type": "string",
+          "from": "recipientState"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported email bounce record"
+        }
+      }
+    },
+    {
+      "name": "email_unsubscribes",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "emailUnSubscribe"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "unsub_source": {
+          "type": "string",
+          "from": "unsubSource"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported email unsubscribe record"
+        }
+      }
+    },
+    {
+      "name": "push_sends",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "pushSend"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "platform": "string",
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported push send record"
+        }
+      }
+    },
+    {
+      "name": "sms_sends",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "smsSend"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "to_phone_number": {
+          "type": "string",
+          "from": "toPhoneNumber"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported SMS send record"
+        }
+      }
+    },
+    {
+      "name": "purchases",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "purchase"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "purchase_id": {
+          "type": "string",
+          "from": "id"
+        },
+        "total": "number",
+        "items": "json",
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported purchase record"
+        }
+      }
+    },
+    {
+      "name": "custom_events",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "customEvent"
+        }
+      },
+      "columns": {
+        "event_key": {
+          "type": "string",
+          "description": "A hash of the exported record (Iterable gives exported events no ID of their own)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "campaign_id": {
+          "type": "integer",
+          "from": "campaignId"
+        },
+        "template_id": {
+          "type": "integer",
+          "from": "templateId"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "messageId"
+        },
+        "message_type_id": {
+          "type": "integer",
+          "from": "messageTypeId"
+        },
+        "channel_id": {
+          "type": "integer",
+          "from": "channelId"
+        },
+        "content_id": {
+          "type": "integer",
+          "from": "contentId"
+        },
+        "recurring_campaign_id": {
+          "type": "integer",
+          "from": "recurringCampaignId"
+        },
+        "workflow_id": {
+          "type": "integer",
+          "from": "workflowId"
+        },
+        "event_name": {
+          "type": "string",
+          "from": "eventName"
+        },
+        "data_fields": {
+          "type": "json",
+          "from": "dataFields"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported custom event record"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "use": "export",
+      "request": {
+        "query": {
+          "dataTypeName": "user"
+        }
+      },
+      "primaryKey": "user_key",
+      "incremental": {
+        "cursor": "profile_updated_at"
+      },
+      "columns": {
+        "user_key": {
+          "type": "string",
+          "value": "{{ record.userId or record.email }}",
+          "description": "The userId, or the email when the project has none"
+        },
+        "email": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "signup_date": {
+          "type": "timestamp",
+          "from": "signupDate"
+        },
+        "profile_updated_at": {
+          "type": "timestamp",
+          "from": "profileUpdatedAt"
+        },
+        "data": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole exported user profile, with its data fields"
+        }
+      }
+    }
+  ]
+}

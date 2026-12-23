@@ -1,0 +1,322 @@
+{
+  "inlet": 1,
+  "type": "source-help-scout",
+  "displayName": "Help Scout",
+  "description": "Reads conversations, threads, customers, inboxes, folders, users, teams, tags and workflows of a Help Scout account.",
+  "icon": { "badge": "HS", "color": "#1292ee" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-help-scout",
+  "spec": {
+    "type": "object",
+    "title": "Help Scout",
+    "required": ["app_id", "app_secret"],
+    "properties": {
+      "app_id": {
+        "type": "string",
+        "title": "App ID",
+        "description": "The App ID of a Help Scout app (your profile → My Apps → Create My App). The app reads as the user who made it, so that user must be able to see the inboxes to read.",
+        "order": 0
+      },
+      "app_secret": { "type": "string", "title": "App Secret", "description": "The App Secret shown with the App ID in My Apps.", "secret": true, "order": 1 },
+      "inbox_ids": {
+        "type": "string",
+        "title": "Inbox IDs",
+        "description": "IDs of the inboxes whose conversations to read, separated by commas (the number in an inbox's address: secure.helpscout.net/mailbox/123456). Empty for every inbox the app's user can see.",
+        "examples": ["123456, 234567"],
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read conversations and customers changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also asks for conversations and customers changed this many hours before the last sync, because Help Scout's lists can take a few minutes to show a change.",
+        "default": 1,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "app_id": "{{ (config.app_id ?? '') | trim }}",
+    "app_secret": "{{ (config.app_secret ?? '') | trim }}",
+    "inboxes": "{{ (config.inbox_ids ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.app_id or not vars.app_secret }}", "message": "Paste the App ID and App Secret of a Help Scout app (your profile → My Apps)." },
+    {
+      "when": "{{ (vars.inboxes | length) > 0 and not ((vars.inboxes | join(',') + ',') | matches('^([0-9]+,)+$')) }}",
+      "message": "Write each inbox as its ID, the number in its address (secure.helpscout.net/mailbox/123456), separated by commas."
+    }
+  ],
+  "requester": {
+    "base": "https://api.helpscout.net",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://api.helpscout.net/v2/oauth2/token",
+      "clientId": "{{ vars.app_id }}",
+      "clientSecret": "{{ vars.app_secret }}"
+    },
+    "error": [
+      "{{ if(response._embedded.errors[0].message, response.message + ' (' + (response._embedded.errors[0].path ?? 'request') + ': ' + response._embedded.errors[0].message + ')', null) }}",
+      "{{ response.message }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ],
+    "retry": { "max": 8 }
+  },
+  "check": {
+    "request": { "path": "/v2/users/me" },
+    "errors": [
+      {
+        "status": [400, 401],
+        "message": "Help Scout refused the App ID and App Secret ({{ error ?? 'unauthorized' }}). Copy both again from your profile → My Apps; the app's user must still be an active user of the account."
+      },
+      {
+        "status": 403,
+        "message": "Help Scout signed in, but the app's user may not read this ({{ error ?? 'forbidden' }}); an Account Owner or Administrator can give the user access."
+      }
+    ],
+    "success": "Signed in to Help Scout as {{ response.firstName }} {{ response.lastName }} ({{ response.email }}); {{ if(vars.inboxes | length, 'conversations of ' + (vars.inboxes | length) + ' inboxes', 'conversations of every inbox') }} will be read."
+  },
+  "defaults": { "primaryKey": "id" },
+  "templates": {
+    "v2_list": {
+      "paginate": { "type": "page_number", "stop": "{{ (response.page.number ?? 1) >= (response.page.totalPages ?? 0) }}" },
+      "request": { "query": { "page": "{{ page.number }}" } }
+    },
+    "changed_conversations": {
+      "request": {
+        "path": "/v3/conversations",
+        "query": {
+          "status": "all",
+          "inboxId": "{{ if(vars.inboxes | length, vars.inboxes | join(','), null) }}",
+          "modifiedSince": "{{ if(start, ((start | iso) | match('^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})', 1)) + 'Z', null) }}",
+          "sortField": "createdAt",
+          "sortOrder": "asc"
+        }
+      },
+      "paginate": { "type": "next_url", "url": "{{ response._links.next.href }}" },
+      "incremental": { "cursor": "synced_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 1 }}h" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "conversations",
+      "use": "changed_conversations",
+      "records": "_embedded.conversations",
+      "columns": {
+        "id": "integer",
+        "number": "integer",
+        "subject": "string",
+        "preview": "string",
+        "type": { "type": "string", "description": "email, chat or phone" },
+        "status": { "type": "string", "description": "active, pending, closed or spam" },
+        "state": { "type": "string", "description": "published, draft or deleted" },
+        "mailbox_id": { "type": "integer", "from": "mailboxId" },
+        "folder_id": { "type": "integer", "from": "folderId" },
+        "threads": { "type": "integer", "description": "Published threads, not counting notes" },
+        "assignee_id": { "type": "integer", "from": "assignee.id" },
+        "assignee_type": { "type": "string", "from": "assignee.type" },
+        "assignee_email": { "type": "string", "from": "assignee.email" },
+        "created_by_id": { "type": "integer", "from": "createdBy.id" },
+        "created_by_type": { "type": "string", "from": "createdBy.type" },
+        "primary_customer_id": { "type": "integer", "from": "primaryCustomer.id" },
+        "primary_customer_email": { "type": "string", "from": "primaryCustomer.email" },
+        "source_type": { "type": "string", "from": "source.type" },
+        "source_via": { "type": "string", "from": "source.via" },
+        "closed_by": { "type": "integer", "from": "closedBy", "description": "The user who closed it" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "closed_at": { "type": "timestamp", "from": "closedAt" },
+        "user_updated_at": { "type": "timestamp", "from": "userUpdatedAt", "description": "When a user last changed it" },
+        "customer_waiting_since": { "type": "timestamp", "from": "customerWaitingSince.time" },
+        "snoozed_until": { "type": "timestamp", "from": "snooze.snoozedUntil" },
+        "tags": { "type": "json", "value": "{{ (record.tags ?? []) | map('tag') }}", "description": "Tag names" },
+        "cc": "json",
+        "bcc": "json",
+        "custom_fields": { "type": "json", "from": "customFields" },
+        "synced_at": {
+          "type": "timestamp",
+          "value": "{{ now }}",
+          "description": "When the sync that read this row started; the incremental cursor, since Help Scout filters on a change time it does not return"
+        }
+      }
+    },
+    {
+      "name": "threads",
+      "use": "changed_conversations",
+      "request": { "query": { "embed": "threads" } },
+      "records": { "path": "_embedded.conversations", "each": "_embedded.threads" },
+      "columns": {
+        "id": "integer",
+        "conversation_id": { "type": "integer", "value": "{{ parent.id }}" },
+        "mailbox_id": { "type": "integer", "value": "{{ parent.mailboxId }}" },
+        "type": { "type": "string", "description": "customer, message, note, chat, phone, lineitem, forwardparent, forwardchild or beaconchat" },
+        "status": "string",
+        "state": "string",
+        "action_type": { "type": "string", "from": "action.type" },
+        "action_text": { "type": "string", "from": "action.text" },
+        "body": "string",
+        "source_type": { "type": "string", "from": "source.type" },
+        "source_via": { "type": "string", "from": "source.via" },
+        "customer_id": { "type": "integer", "from": "customer.id" },
+        "customer_email": { "type": "string", "from": "customer.email" },
+        "created_by_id": { "type": "integer", "from": "createdBy.id" },
+        "created_by_type": { "type": "string", "from": "createdBy.type" },
+        "assigned_to_id": { "type": "integer", "from": "assignedTo.id" },
+        "assigned_to_type": { "type": "string", "from": "assignedTo.type" },
+        "saved_reply_id": { "type": "integer", "from": "savedReplyId" },
+        "to": "json",
+        "cc": "json",
+        "bcc": "json",
+        "rating": { "type": "string", "from": "rating.rating", "description": "great, okay or not good, on replies the customer rated" },
+        "rating_comments": { "type": "string", "from": "rating.comments" },
+        "attachment_count": { "type": "integer", "value": "{{ (record._embedded.attachments ?? []) | length }}" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "opened_at": { "type": "timestamp", "from": "openedAt" },
+        "synced_at": { "type": "timestamp", "value": "{{ now }}", "description": "When the sync that read this row started (the incremental cursor)" }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/v3/customers",
+        "query": { "modifiedSince": "{{ if(start, ((start | iso) | match('^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})', 1)) + 'Z', null) }}" }
+      },
+      "records": "_embedded.customers",
+      "paginate": { "type": "next_url", "url": "{{ response._links.next.href }}" },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 1 }}h" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "email": { "type": "string", "value": "{{ record._embedded.emails[0].value ?? null }}", "description": "The first email address" },
+        "emails": { "type": "json", "value": "{{ (record._embedded.emails ?? []) | map('value') }}" },
+        "phones": { "type": "json", "value": "{{ record._embedded.phones ?? [] }}" },
+        "organization": "string",
+        "organization_id": { "type": "integer", "from": "organizationId" },
+        "job_title": { "type": "string", "from": "jobTitle" },
+        "location": "string",
+        "gender": "string",
+        "age": "string",
+        "background": "string",
+        "photo_url": { "type": "string", "from": "photoUrl" },
+        "conversation_count": { "type": "integer", "from": "conversationCount" },
+        "draft": "boolean",
+        "properties": { "type": "json", "value": "{{ record._embedded.properties ?? [] }}", "description": "Customer properties (slug, name, value, text)" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "mailboxes",
+      "use": "v2_list",
+      "request": { "path": "/v2/mailboxes" },
+      "records": "_embedded.mailboxes",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "email": "string",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "mailbox_folders",
+      "use": "v2_list",
+      "slices": { "type": "parent", "stream": "mailboxes" },
+      "request": { "path": "/v2/mailboxes/{{ slice.parent.id }}/folders" },
+      "records": "_embedded.folders",
+      "primaryKey": ["mailbox_id", "id"],
+      "columns": {
+        "mailbox_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "id": "integer",
+        "name": "string",
+        "type": { "type": "string", "description": "mytickets, unassigned, assigned, closed, spam, drafts ..." },
+        "user_id": { "type": "integer", "from": "userId" },
+        "total_count": { "type": "integer", "from": "totalCount" },
+        "active_count": { "type": "integer", "from": "activeCount" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "v2_list",
+      "request": { "path": "/v2/users" },
+      "records": "_embedded.users",
+      "columns": {
+        "id": "integer",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "email": "string",
+        "role": { "type": "string", "description": "owner, admin or user" },
+        "type": { "type": "string", "description": "user or team" },
+        "timezone": "string",
+        "mention": "string",
+        "initials": "string",
+        "job_title": { "type": "string", "from": "jobTitle" },
+        "phone": "string",
+        "alternate_emails": { "type": "json", "from": "alternateEmails" },
+        "photo_url": { "type": "string", "from": "photoUrl" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" },
+        "last_visit": { "type": "timestamp", "from": "lastVisit" }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "v2_list",
+      "request": { "path": "/v2/teams" },
+      "records": "_embedded.teams",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "initials": "string",
+        "mention": "string",
+        "timezone": "string",
+        "photo_url": { "type": "string", "from": "photoUrl" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "tags",
+      "use": "v2_list",
+      "request": { "path": "/v2/tags" },
+      "records": "_embedded.tags",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "ticket_count": { "type": "integer", "from": "ticketCount" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "workflows",
+      "use": "v2_list",
+      "request": { "path": "/v2/workflows" },
+      "records": "_embedded.workflows",
+      "columns": {
+        "id": "integer",
+        "mailbox_id": { "type": "integer", "from": "mailboxId" },
+        "name": "string",
+        "type": { "type": "string", "description": "manual or automatic" },
+        "status": { "type": "string", "description": "active, inactive or invalid" },
+        "order": "integer",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "modified_at": { "type": "timestamp", "from": "modifiedAt" }
+      }
+    }
+  ]
+}

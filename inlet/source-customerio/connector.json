@@ -1,0 +1,328 @@
+{
+  "inlet": 1,
+  "type": "source-customerio",
+  "displayName": "Customer.io",
+  "description": "Reads campaigns, campaign actions, newsletters, API-triggered broadcasts, segments and their members, transactional messages, sender identities, snippets, message deliveries and activities of a Customer.io workspace.",
+  "icon": { "badge": "CIO", "color": "#0f3a3a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-customerio",
+  "spec": {
+    "type": "object",
+    "title": "Customer.io",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "App API key",
+        "description": "An App API key of the workspace (in Customer.io: Settings → Account settings → API credentials → App API keys). A private key (sk_...) and a legacy App API key both work. The Track API's site ID and key do not.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Account region",
+        "description": "Where the account's data is kept: us (api.customer.io) or eu (api-eu.customer.io). A key is refused by the other region's servers.",
+        "enum": ["us", "eu"],
+        "default": "us",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read message deliveries and activities from this day on (YYYY-MM-DD). Empty for what Customer.io keeps: deliveries of the last 6 months, activities of at least the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per deliveries request",
+        "description": "Message deliveries are asked for this many days at a time (Customer.io answers at most 6 months a request).",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 180,
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days read again",
+        "description": "Each incremental sync also reads deliveries and activities from this many days before the saved cursor, so a delivery's metrics (delivered, opened, clicked) that came in after the last sync are read again.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 60,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "region": "{{ ((config.region ?? 'us') | trim | lower) or 'us' }}",
+    "host": "{{ if(vars.region == 'eu', 'api-eu.customer.io', 'api.customer.io') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste an App API key of the Customer.io workspace (Settings → Account settings → API credentials → App API keys)." },
+    { "when": "{{ not (vars.region in ['us', 'eu']) }}", "message": "The account region is us or eu." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v1",
+    "auth": { "type": "bearer", "token": "{{ vars.api_key }}" },
+    "error": [
+      "{{ response.meta.error }}",
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/segments" },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Customer.io refused the App API key ({{ error ?? 'unauthorized' }}). Check that it is an App API key, not a Track API key, and that the account region is right: a key of an {{ if(vars.region == 'eu', 'US', 'EU') }} account is refused by the {{ vars.region | upper }} servers."
+      },
+      { "status": 403, "message": "Customer.io signed in, but the App API key may not read this workspace ({{ error ?? 'forbidden' }})." },
+      { "status": 404, "message": "Customer.io's {{ vars.region | upper }} App API did not find what was asked for ({{ error ?? 'not found' }})." }
+    ],
+    "success": "Customer.io workspace ({{ vars.region | upper }}) answered with {{ response.segments | length }} segments."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "none" }
+  },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "token", "token": "{{ response.next }}" },
+      "request": { "query": { "start": "{{ page.token }}" } }
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "request": { "path": "/campaigns" },
+      "records": "campaigns",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "type": "string",
+        "state": { "type": "string", "description": "draft, running, paused, stopped ..." },
+        "active": "boolean",
+        "tags": "json",
+        "actions": { "type": "json", "description": "The campaign's actions, as type and id" },
+        "trigger_segment_ids": "json",
+        "filter_segment_ids": "json",
+        "created_by": "string",
+        "first_started": "timestamp",
+        "created": "timestamp",
+        "updated": "timestamp",
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "campaign_actions",
+      "use": "paged",
+      "slices": { "type": "parent", "stream": "campaigns" },
+      "request": { "path": "/campaigns/{{ slice.parent.id }}/actions" },
+      "records": "actions",
+      "primaryKey": ["campaign_id", "id"],
+      "columns": {
+        "campaign_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "id": "integer",
+        "name": "string",
+        "type": { "type": "string", "description": "email, webhook, twilio, push, in_app, slack, delay ..." },
+        "sending_state": { "type": "string", "description": "automatic, draft or off" },
+        "parent_action_id": "integer",
+        "broadcast_id": "integer",
+        "language": "string",
+        "subject": "string",
+        "preheader_text": "string",
+        "from": "string",
+        "from_id": "integer",
+        "reply_to": "string",
+        "reply_to_id": "integer",
+        "recipient": "string",
+        "layout": "string",
+        "body": "string",
+        "created": "timestamp",
+        "updated": "timestamp",
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "newsletters",
+      "use": "paged",
+      "request": { "path": "/newsletters", "query": { "limit": 100, "sort": "asc" } },
+      "records": "newsletters",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": "string",
+        "send_state": { "type": "string", "description": "draft, scheduled, sending, sent ..." },
+        "tags": "json",
+        "content_ids": "json",
+        "recipient_segment_ids": "json",
+        "subscription_topic_id": "integer",
+        "scheduled_at": "timestamp",
+        "sent_at": "timestamp",
+        "created": "timestamp",
+        "updated": "timestamp",
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "broadcasts",
+      "request": { "path": "/broadcasts" },
+      "records": "broadcasts",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": "string",
+        "state": "string",
+        "active": "boolean",
+        "tags": "json",
+        "actions": "json",
+        "created_by": "string",
+        "first_started": "timestamp",
+        "created": "timestamp",
+        "updated": "timestamp",
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "segments",
+      "request": { "path": "/segments" },
+      "records": "segments",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "dynamic or manual" },
+        "state": "string",
+        "progress": "integer",
+        "tags": "json",
+        "conditions": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "segment_members",
+      "use": "paged",
+      "slices": { "type": "parent", "stream": "segments" },
+      "request": { "path": "/segments/{{ slice.parent.id }}/membership", "query": { "limit": 1000 } },
+      "records": "identifiers",
+      "primaryKey": ["segment_id", "cio_id"],
+      "columns": {
+        "segment_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "cio_id": { "type": "string", "description": "Customer.io's own ID of the person" },
+        "customer_id": { "type": "string", "value": "{{ if(record.id == null, null, record.id | string) }}", "description": "The ID the workspace gave the person, when it has one" },
+        "email": "string"
+      }
+    },
+    {
+      "name": "transactional_messages",
+      "request": { "path": "/transactional" },
+      "records": "messages",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "send_to_unsubscribed": "boolean",
+        "link_tracking": "boolean",
+        "open_tracking": "boolean",
+        "hide_message_body": "boolean",
+        "queue_drafts": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "sender_identities",
+      "use": "paged",
+      "request": { "path": "/sender_identities", "query": { "limit": 100, "sort": "asc" } },
+      "records": "sender_identities",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "address": "string",
+        "template_type": "string",
+        "auto_generated": "boolean",
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "snippets",
+      "request": { "path": "/snippets" },
+      "records": "snippets",
+      "primaryKey": "name",
+      "columns": {
+        "name": "string",
+        "value": "string",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "use": "paged",
+      "slices": { "type": "time_windows", "from": "{{ start }}", "to": "{{ now }}", "step": "{{ config.window_days ?? 30 }}d" },
+      "request": {
+        "path": "/messages",
+        "query": { "limit": 1000, "start_ts": "{{ slice.start | unix }}", "end_ts": "{{ slice.end | unix }}" }
+      },
+      "records": "messages",
+      "incremental": { "cursor": "created", "start": "{{ config.start_date }}", "floor": "{{ config.start_date }}", "lookback": "{{ config.lookback_days ?? 3 }}d" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "description": "email, webhook, twilio, whatsapp, slack, push, in_app ..." },
+        "created": { "type": "timestamp", "description": "When the delivery was made (not sent)" },
+        "customer_id": "string",
+        "customer_cio_id": { "type": "string", "from": "customer_identifiers.cio_id" },
+        "recipient": "string",
+        "subject": "string",
+        "campaign_id": "integer",
+        "action_id": "integer",
+        "parent_action_id": "integer",
+        "broadcast_id": "integer",
+        "newsletter_id": "integer",
+        "content_id": "integer",
+        "msg_template_id": "integer",
+        "trigger_event_id": "string",
+        "failure_message": "string",
+        "forgotten": "boolean",
+        "metrics": { "type": "json", "description": "Each metric reached (sent, delivered, opened, clicked ...) and when, as Unix seconds" },
+        "sent_at": { "type": "timestamp", "from": "metrics.sent" },
+        "delivered_at": { "type": "timestamp", "from": "metrics.delivered" },
+        "opened_at": { "type": "timestamp", "from": "metrics.opened" },
+        "clicked_at": { "type": "timestamp", "from": "metrics.clicked" },
+        "deduplicate_id": "string"
+      }
+    },
+    {
+      "name": "activities",
+      "use": "paged",
+      "request": { "path": "/activities", "query": { "limit": 100 } },
+      "records": { "path": "activities", "where": "{{ not start or (record.timestamp | unix) >= (start | unix) }}" },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next }}",
+        "stop": "{{ start and (response.activities | length) > 0 and (response.activities[-1].timestamp | unix) < (start | unix) }}"
+      },
+      "incremental": { "cursor": "timestamp", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_days ?? 3 }}d", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "description": "sent_email, attempted_email, event, attribute_change, add_relationship ..." },
+        "name": { "type": "string", "description": "The event or attribute name" },
+        "timestamp": "timestamp",
+        "customer_id": "string",
+        "cio_id": { "type": "string", "from": "customer_identifiers.cio_id" },
+        "email": { "type": "string", "from": "customer_identifiers.email" },
+        "delivery_id": "string",
+        "delivery_type": "string",
+        "url": "string",
+        "data": "json"
+      }
+    }
+  ]
+}

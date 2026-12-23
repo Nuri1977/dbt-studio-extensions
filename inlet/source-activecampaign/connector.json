@@ -1,0 +1,324 @@
+{
+  "inlet": 1,
+  "type": "source-activecampaign",
+  "displayName": "ActiveCampaign",
+  "description": "Reads contacts, list subscriptions, deals, pipelines, deal stages, accounts, lists, tags, campaigns, automations and users of an ActiveCampaign account.",
+  "icon": { "badge": "AC", "color": "#356ae6" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-activecampaign",
+  "spec": {
+    "type": "object",
+    "title": "ActiveCampaign",
+    "required": ["api_url", "api_key"],
+    "properties": {
+      "api_url": {
+        "type": "string",
+        "title": "API URL",
+        "description": "Settings → Developer in ActiveCampaign shows it, like https://acme.api-us1.com. The account name alone (acme) or your acme.activehosted.com address works too.",
+        "examples": ["https://acme.api-us1.com"],
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Settings → Developer → API Access → Key. Each user has their own key, and it reads what that user may see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts and deals changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "input": "{{ (config.api_url ?? '') | trim | lower | host }}",
+    "account": "{{ vars.input | match('^([a-z0-9][a-z0-9-]*)(?:\\.(?:api-[a-z]+[0-9]+\\.com|activehosted\\.com))?$', 1) }}",
+    "host": "{{ if(vars.input | matches('^[a-z0-9][a-z0-9-]*\\.api-[a-z]+[0-9]+\\.com$'), vars.input, if(vars.account, vars.account + '.api-us1.com', null)) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.host }}", "message": "The API URL is on ActiveCampaign's Settings → Developer page, like https://acme.api-us1.com (the account name acme works too)." },
+    { "when": "{{ not vars.key }}", "message": "Paste the API key from ActiveCampaign's Settings → Developer page." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/3",
+    "auth": { "type": "header", "name": "Api-Token", "value": "{{ vars.key }}" },
+    "error": [
+      "{{ response.errors[0].detail or response.errors[0].title }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [
+      { "status": 401, "message": "ActiveCampaign refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Developer." },
+      { "status": 403, "message": "ActiveCampaign refused the API key for {{ vars.host }} ({{ error ?? 'forbidden' }}). The key belongs to one account; check that the API URL and the key come from the same Settings → Developer page." },
+      { "status": 404, "message": "There is no ActiveCampaign API at {{ vars.host }} ({{ error ?? 'not found' }}). Copy the API URL from Settings → Developer." }
+    ],
+    "success": "Signed in to ActiveCampaign at {{ vars.host }} as {{ response.user.email ?? response.user.username }}."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "offset", "size": 100 },
+      "request": { "query": { "limit": 100, "offset": "{{ page.offset }}" } }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "limit": 100,
+          "orders[id]": "ASC",
+          "id_greater": "{{ page.token }}",
+          "filters[updated_after]": "{{ start | minus('1d') | date }}"
+        }
+      },
+      "records": { "path": "contacts", "where": "{{ not start or (record.udate | unix) >= (start | unix) }}" },
+      "paginate": { "type": "token", "token": "{{ response.contacts[-1].id }}", "stop": "{{ (response.contacts | length) < 100 }}", "stopOnEmpty": false },
+      "incremental": { "cursor": "udate", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "phone": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "orgid": { "type": "integer", "description": "The account (organization) the contact belongs to; 0 for none" },
+        "orgname": "string",
+        "email_domain": "string",
+        "ip": "string",
+        "hash": "string",
+        "segmentio_id": "string",
+        "bounced_hard": { "type": "integer", "description": "Hard bounces" },
+        "bounced_soft": { "type": "integer", "description": "Soft bounces" },
+        "bounced_date": { "type": "timestamp", "value": "{{ if((record.bounced_date ?? '0000') | matches('^0000'), null, record.bounced_date) }}" },
+        "sentcnt": { "type": "integer", "description": "Emails sent to the contact" },
+        "last_open_date": { "type": "timestamp", "value": "{{ if((record.last_open_date ?? '0000') | matches('^0000'), null, record.last_open_date) }}" },
+        "last_click_date": { "type": "timestamp", "value": "{{ if((record.last_click_date ?? '0000') | matches('^0000'), null, record.last_click_date) }}" },
+        "best_send_hour": "integer",
+        "sms_consent": "string",
+        "open_tracking_optout": { "type": "integer", "description": "1 when the contact opted out of open tracking" },
+        "anonymized": { "type": "integer", "description": "1 when the contact was anonymized" },
+        "deleted": { "type": "integer", "description": "1 when the contact is deleted" },
+        "created_by": "integer",
+        "updated_by": "integer",
+        "cdate": { "type": "timestamp", "description": "Created" },
+        "udate": { "type": "timestamp", "description": "Last changed" }
+      }
+    },
+    {
+      "name": "contact_lists",
+      "use": "paged",
+      "request": { "path": "/contactLists" },
+      "records": "contactLists",
+      "columns": {
+        "id": "integer",
+        "contact": { "type": "integer", "description": "The contact ID" },
+        "list": { "type": "integer", "description": "The list ID" },
+        "status": { "type": "integer", "description": "0 unconfirmed, 1 active, 2 unsubscribed, 3 bounced" },
+        "form": "integer",
+        "seriesid": { "type": "integer", "description": "The automation that subscribed the contact" },
+        "campaign": "integer",
+        "message": "integer",
+        "unsubreason": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "sourceid": "integer",
+        "channel": "string",
+        "sdate": { "type": "timestamp", "description": "Subscribed", "value": "{{ if((record.sdate ?? '0000') | matches('^0000'), null, record.sdate) }}" },
+        "udate": { "type": "timestamp", "description": "Unsubscribed", "value": "{{ if((record.udate ?? '0000') | matches('^0000'), null, record.udate) }}" },
+        "created_timestamp": { "type": "timestamp", "value": "{{ if((record.created_timestamp ?? '0000') | matches('^0000'), null, record.created_timestamp) }}" },
+        "updated_timestamp": { "type": "timestamp", "value": "{{ if((record.updated_timestamp ?? '0000') | matches('^0000'), null, record.updated_timestamp) }}" }
+      }
+    },
+    {
+      "name": "deals",
+      "request": { "path": "/deals", "query": { "limit": 100, "offset": "{{ page.token ?? 0 }}", "orders[id]": "ASC", "filters[updated_after]": "{{ start | minus('1d') | date }}" } },
+      "paginate": { "type": "token", "token": "{{ (page.token ?? 0) + (response.deals | length) }}", "stop": "{{ (response.deals | length) < 100 }}", "stopOnEmpty": false },
+      "records": { "path": "deals", "where": "{{ not start or (record.mdate | unix) >= (start | unix) }}" },
+      "incremental": { "cursor": "mdate", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "description": "string",
+        "value": { "type": "integer", "description": "In cents of the currency" },
+        "currency": "string",
+        "status": { "type": "integer", "description": "0 open, 1 won, 2 lost" },
+        "percent": "integer",
+        "win_probability": { "type": "integer", "from": "winProbability" },
+        "group": { "type": "integer", "description": "The pipeline ID" },
+        "stage": { "type": "integer", "description": "The deal stage ID" },
+        "owner": { "type": "integer", "description": "The user ID" },
+        "contact": { "type": "integer", "description": "The primary contact ID" },
+        "account": { "type": "integer", "description": "The account ID" },
+        "activitycount": "integer",
+        "nexttaskid": "integer",
+        "nextdate": { "type": "timestamp", "value": "{{ if((record.nextdate ?? '0000') | matches('^0000'), null, record.nextdate) }}" },
+        "edate": { "type": "timestamp", "value": "{{ if((record.edate ?? '0000') | matches('^0000'), null, record.edate) }}" },
+        "cdate": { "type": "timestamp", "description": "Created" },
+        "mdate": { "type": "timestamp", "description": "Last changed" }
+      }
+    },
+    {
+      "name": "pipelines",
+      "use": "paged",
+      "request": { "path": "/dealGroups" },
+      "records": "dealGroups",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "currency": "string",
+        "autoassign": "integer",
+        "allusers": { "type": "integer", "description": "1 when every user may see the pipeline" },
+        "allgroups": { "type": "integer", "description": "1 when every group may see the pipeline" },
+        "stages": { "type": "json", "description": "The stage IDs, in order" },
+        "cdate": "timestamp",
+        "udate": "timestamp"
+      }
+    },
+    {
+      "name": "deal_stages",
+      "use": "paged",
+      "request": { "path": "/dealStages" },
+      "records": "dealStages",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "group": { "type": "integer", "description": "The pipeline ID" },
+        "order": "integer",
+        "color": "string",
+        "width": "integer",
+        "deal_order": { "type": "string", "from": "dealOrder" },
+        "cdate": "timestamp",
+        "udate": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "paged",
+      "request": { "path": "/accounts", "query": { "count_deals": "true" } },
+      "records": "accounts",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "account_url": { "type": "string", "from": "accountUrl" },
+        "owner": { "type": "integer", "description": "The user ID" },
+        "contact_count": { "type": "integer", "from": "contactCount" },
+        "deal_count": { "type": "integer", "from": "dealCount" },
+        "created_timestamp": { "type": "timestamp", "from": "createdTimestamp" },
+        "updated_timestamp": { "type": "timestamp", "from": "updatedTimestamp" }
+      }
+    },
+    {
+      "name": "lists",
+      "use": "paged",
+      "request": { "path": "/lists", "query": { "filters[channel]": "all" } },
+      "records": "lists",
+      "columns": {
+        "id": "integer",
+        "stringid": "string",
+        "name": "string",
+        "description": "string",
+        "channel": { "type": "string", "description": "email or sms" },
+        "private": "integer",
+        "userid": "integer",
+        "sender_name": "string",
+        "sender_url": "string",
+        "sender_reminder": "string",
+        "sender_country": "string",
+        "active_subscribers": "integer",
+        "non_deleted_subscribers": "integer",
+        "send_last_broadcast": "integer",
+        "cdate": "timestamp",
+        "udate": { "type": "timestamp", "value": "{{ if((record.udate ?? '0000') | matches('^0000'), null, record.udate) }}" }
+      }
+    },
+    {
+      "name": "tags",
+      "use": "paged",
+      "request": { "path": "/tags" },
+      "records": "tags",
+      "columns": {
+        "id": "integer",
+        "tag": "string",
+        "tag_type": { "type": "string", "from": "tagType", "description": "contact or template" },
+        "description": "string",
+        "cdate": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "paged",
+      "request": { "path": "/campaigns", "query": { "orders[cdate]": "ASC" } },
+      "records": "campaigns",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": { "type": "string", "description": "single, recurring, split, responder, reminder, special, activerss or text" },
+        "status": { "type": "integer", "description": "0 draft, 1 scheduled, 2 sending, 3 paused, 4 stopped, 5 complete, 6 disabled, 7 pending review" },
+        "userid": "integer",
+        "seriesid": { "type": "integer", "description": "The automation the campaign belongs to" },
+        "segmentid": "integer",
+        "send_amt": { "type": "integer", "description": "Emails sent" },
+        "total_amt": "integer",
+        "opens": "integer",
+        "uniqueopens": "integer",
+        "linkclicks": "integer",
+        "uniquelinkclicks": "integer",
+        "subscriberclicks": "integer",
+        "forwards": "integer",
+        "replies": "integer",
+        "hardbounces": "integer",
+        "softbounces": "integer",
+        "unsubscribes": "integer",
+        "unsubreasons": "integer",
+        "tracklinks": "string",
+        "trackreads": "integer",
+        "cdate": "timestamp",
+        "mdate": { "type": "timestamp", "value": "{{ if((record.mdate ?? '0000') | matches('^0000'), null, record.mdate) }}" },
+        "sdate": { "type": "timestamp", "description": "Sent", "value": "{{ if((record.sdate ?? '0000') | matches('^0000'), null, record.sdate) }}" },
+        "ldate": { "type": "timestamp", "description": "Last sent", "value": "{{ if((record.ldate ?? '0000') | matches('^0000'), null, record.ldate) }}" },
+        "scheduleddate": { "type": "timestamp", "value": "{{ if((record.scheduleddate ?? '0000') | matches('^0000'), null, record.scheduleddate) }}" }
+      }
+    },
+    {
+      "name": "automations",
+      "use": "paged",
+      "request": { "path": "/automations", "query": { "orders[id]": "ASC" } },
+      "records": "automations",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": { "type": "integer", "description": "1 active, 2 inactive" },
+        "entered": { "type": "integer", "description": "Contacts that entered" },
+        "exited": { "type": "integer", "description": "Contacts that exited" },
+        "hidden": "integer",
+        "userid": "integer",
+        "cdate": "timestamp",
+        "mdate": { "type": "timestamp", "value": "{{ if((record.mdate ?? '0000') | matches('^0000'), null, record.mdate) }}" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "paged",
+      "request": { "path": "/users" },
+      "records": "users",
+      "columns": {
+        "id": "integer",
+        "username": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "email": "string",
+        "phone": "string"
+      }
+    }
+  ]
+}

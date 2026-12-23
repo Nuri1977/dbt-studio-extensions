@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-smartsheet",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Smartsheet",
+  "description": "A Smartsheet source for Rosetta Inlet: reads the rows of your sheets (each row's cells keyed by column title), the sheets and their columns, workspaces, reports, dashboards, users and groups; rows incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

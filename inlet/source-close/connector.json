@@ -1,0 +1,272 @@
+{
+  "inlet": 1,
+  "type": "source-close",
+  "displayName": "Close",
+  "description": "Reads leads, contacts, opportunities, activities, tasks, users, pipelines and statuses of a Close CRM organization.",
+  "icon": { "badge": "CL", "color": "#1463ff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-close",
+  "spec": {
+    "type": "object",
+    "title": "Close",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Close API key (Settings → Developer → API Keys → + New API Key). It reads what its user can see, so make it as a user who may view all leads.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read leads, opportunities and tasks changed, and activities made, on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads records changed this many hours before the saved cursor, because Close's lists come from a search index that can take a moment to show a change.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 2
+      }
+    }
+  },
+  "vars": { "api_key": "{{ (config.api_key ?? '') | trim }}" },
+  "assert": [{ "when": "{{ not vars.api_key }}", "message": "Paste a Close API key (Settings → Developer → API Keys)." }],
+  "requester": {
+    "base": "https://api.close.com/api/v1",
+    "auth": { "type": "basic", "username": "{{ vars.api_key }}", "password": "" },
+    "error": [
+      "{{ if(response['field-errors'], (response.error ?? 'Invalid request') + ': ' + (response['field-errors'] | json), null) }}",
+      "{{ if(response.errors[0], (response.error ?? 'Invalid request') + ': ' + (response.errors | join('; ')), null) }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/me/" },
+    "errors": [
+      { "status": 401, "message": "Close refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Developer → API Keys." },
+      {
+        "status": 403,
+        "message": "Close signed in, but the API key may not read this ({{ error ?? 'forbidden' }}){{ if(response.error_code == 'inactive_api_key', '; the key is switched off', '') }}{{ if(response.required_scope, '; it needs the ' + response.required_scope + ' scope', '') }}."
+      }
+    ],
+    "success": "Signed in to Close as {{ response.first_name }} {{ response.last_name }} ({{ response.email }}){{ if(response.organizations[0].name, ', organization ' + response.organizations[0].name, '') }}."
+  },
+  "defaults": { "primaryKey": "id", "records": "data" },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "offset", "size": 100, "stop": "{{ not response.has_more }}" },
+      "request": { "query": { "_limit": 100, "_skip": "{{ page.offset }}" } }
+    },
+    "changed": {
+      "paginate": { "type": "offset", "size": 100, "stop": "{{ not response.has_more }}" },
+      "request": { "query": { "_limit": 100, "_skip": "{{ page.offset }}", "date_updated__gte": "{{ if(start, start | iso, null) }}", "_order_by": "date_updated" } },
+      "incremental": { "cursor": "date_updated", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "sorted": true },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "leads",
+      "use": "paged",
+      "request": { "path": "/lead/" },
+      "records": { "path": "data", "where": "{{ not start or (record.date_updated | unix) >= (start | unix) }}" },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ not response.has_more or (start and (response.data | length) > 0 and (response.data[-1].date_updated | unix) < (start | unix)) }}"
+      },
+      "incremental": { "cursor": "date_updated", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": "string",
+        "status_id": "string",
+        "status_label": "string",
+        "description": "string",
+        "url": { "type": "string", "description": "The lead's website" },
+        "html_url": { "type": "string", "description": "The lead in Close" },
+        "organization_id": "string",
+        "created_by": "string",
+        "created_by_name": "string",
+        "updated_by": "string",
+        "updated_by_name": "string",
+        "contact_count": { "type": "integer", "value": "{{ if(record.contacts == null, null, record.contacts | length) }}" },
+        "opportunity_count": { "type": "integer", "value": "{{ if(record.opportunities == null, null, record.opportunities | length) }}" },
+        "addresses": "json",
+        "custom_fields": { "type": "json", "value": "{{ customFields(record) }}", "description": "Custom field values, keyed by custom field ID (cf_...)" },
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "use": "paged",
+      "request": { "path": "/contact/" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "lead_id": "string",
+        "name": "string",
+        "title": "string",
+        "display_name": "string",
+        "email": { "type": "string", "value": "{{ record.emails[0].email ?? null }}", "description": "The first email address" },
+        "phone": { "type": "string", "value": "{{ record.phones[0].phone ?? null }}", "description": "The first phone number (E.164)" },
+        "emails": "json",
+        "phones": "json",
+        "urls": "json",
+        "timezone": "string",
+        "organization_id": "string",
+        "created_by": "string",
+        "updated_by": "string",
+        "custom_fields": { "type": "json", "value": "{{ customFields(record) }}", "description": "Custom field values, keyed by custom field ID (cf_...)" },
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "opportunities",
+      "use": "changed",
+      "request": { "path": "/opportunity/" },
+      "columns": {
+        "id": "string",
+        "lead_id": "string",
+        "lead_name": "string",
+        "contact_id": "string",
+        "contact_name": "string",
+        "user_id": { "type": "string", "description": "The owner" },
+        "user_name": "string",
+        "status_id": "string",
+        "status_label": "string",
+        "status_type": { "type": "string", "description": "active, won or lost" },
+        "pipeline_id": "string",
+        "pipeline_name": "string",
+        "value": { "type": "integer", "description": "In cents" },
+        "value_period": { "type": "string", "description": "one_time, monthly or annual" },
+        "value_currency": "string",
+        "value_formatted": "string",
+        "annualized_value": { "type": "integer", "description": "In cents" },
+        "confidence": { "type": "integer", "description": "0 to 100" },
+        "expected_value": { "type": "integer", "description": "In cents" },
+        "annualized_expected_value": { "type": "integer", "description": "In cents" },
+        "note": "string",
+        "date_won": "date",
+        "date_lost": "timestamp",
+        "organization_id": "string",
+        "created_by": "string",
+        "updated_by": "string",
+        "custom_fields": { "type": "json", "value": "{{ customFields(record) }}", "description": "Custom field values, keyed by custom field ID (cf_...)" },
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "activities",
+      "use": "paged",
+      "request": { "path": "/activity/", "query": { "date_created__gte": "{{ if(start, start | iso, null) }}", "date_created__lt": "{{ now | iso }}" } },
+      "incremental": { "cursor": "date_created", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "type": {
+          "type": "string",
+          "from": "_type",
+          "description": "Note, Call, Email, EmailThread, SMS, Meeting, LeadStatusChange, OpportunityStatusChange, Created, TaskCompleted ..."
+        },
+        "lead_id": "string",
+        "contact_id": "string",
+        "user_id": "string",
+        "user_name": "string",
+        "subject": "string",
+        "direction": "string",
+        "status": "string",
+        "duration": { "type": "integer", "description": "Calls and meetings: seconds" },
+        "note": "string",
+        "source": "string",
+        "organization_id": "string",
+        "created_by": "string",
+        "updated_by": "string",
+        "activity_at": { "type": "timestamp", "description": "When it happened (an email's send time, a meeting's start)" },
+        "date_created": { "type": "timestamp", "description": "When it came into Close (the incremental cursor)" },
+        "date_updated": "timestamp",
+        "details": { "type": "json", "value": "{{ record }}", "description": "The whole activity, with the fields of its type" }
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "changed",
+      "request": { "path": "/task/", "query": { "_type": "all" } },
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "from": "_type", "description": "lead, outgoing_call, incoming_email, missed_call, voicemail, opportunity_due ..." },
+        "lead_id": "string",
+        "lead_name": "string",
+        "contact_id": "string",
+        "contact_name": "string",
+        "assigned_to": "string",
+        "assigned_to_name": "string",
+        "text": "string",
+        "date": { "type": "timestamp", "description": "When it is due" },
+        "is_complete": "boolean",
+        "is_dateless": "boolean",
+        "view": { "type": "string", "description": "inbox, future or archive" },
+        "object_id": "string",
+        "object_type": "string",
+        "organization_id": "string",
+        "created_by": "string",
+        "updated_by": "string",
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "paged",
+      "request": { "path": "/user/" },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "image": "string",
+        "organizations": { "type": "json", "description": "Organization IDs" },
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    {
+      "name": "pipelines",
+      "request": { "path": "/pipeline/" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "statuses": { "type": "json", "description": "The pipeline's opportunity statuses in order (id, label, type)" },
+        "organization_id": "string",
+        "created_by": "string",
+        "updated_by": "string",
+        "date_created": "timestamp",
+        "date_updated": "timestamp"
+      }
+    },
+    { "name": "lead_statuses", "request": { "path": "/status/lead/" }, "columns": { "id": "string", "label": "string", "color": "string", "organization_id": "string" } },
+    {
+      "name": "opportunity_statuses",
+      "request": { "path": "/status/opportunity/" },
+      "columns": {
+        "id": "string",
+        "label": "string",
+        "type": { "type": "string", "description": "active, won or lost" },
+        "pipeline_id": "string",
+        "organization_id": "string"
+      }
+    }
+  ]
+}

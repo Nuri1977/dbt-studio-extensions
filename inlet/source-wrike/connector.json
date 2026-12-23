@@ -1,0 +1,353 @@
+{
+  "inlet": 1,
+  "type": "source-wrike",
+  "displayName": "Wrike",
+  "description": "Reads the account, contacts, spaces, folders, projects, tasks, time logs, comments, workflows, custom statuses and custom fields of a Wrike account.",
+  "icon": { "badge": "WR", "color": "#08cf65" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-wrike",
+  "spec": {
+    "type": "object",
+    "title": "Wrike",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Permanent access token",
+        "description": "A permanent access token of a Wrike API app (Apps & Integrations → API → your app → Permanent access token → Create token). It reads what its user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "host": {
+        "type": "string",
+        "title": "Wrike host",
+        "description": "The host of your Wrike address, which says where your account's data is kept: www.wrike.com, app-eu.wrike.com or app-us2.wrike.com. Pasting the whole address from the browser works too.",
+        "default": "www.wrike.com",
+        "examples": ["www.wrike.com", "app-eu.wrike.com"],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read tasks and time logs changed, and comments made, on or after this day (YYYY-MM-DD). Empty for all tasks and time logs, and the last 7 days of comments.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "comment_window_days": {
+        "type": "integer",
+        "title": "Days per comment request",
+        "description": "Comments are asked for in windows of this many days (Wrike allows at most 7, and answers at most 1,000 comments per request). An account with more than 1,000 comments in one window needs shorter windows.",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 7,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ ((config.host ?? '') | trim | lower or 'www.wrike.com') | match('^(?:https?://)?((?:[a-z0-9-]+\\.)?wrike\\.com)(?:[:/?#].*)?$', 1) }}",
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "window": "{{ config.comment_window_days ?? 7 }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Wrike permanent access token." },
+    { "when": "{{ not vars.host }}", "message": "The Wrike host is the start of your Wrike address: www.wrike.com, app-eu.wrike.com or app-us2.wrike.com." },
+    { "when": "{{ vars.window < 1 or vars.window > 7 }}", "message": "Days per comment request is a whole number from 1 to 7 (Wrike allows at most 7 days)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v4",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.errorDescription }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/contacts", "query": { "me": true } },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Wrike refused the token ({{ error ?? 'not authorized' }}). A token works only on the host of its account's data center: if your Wrike address starts with app-eu.wrike.com or app-us2.wrike.com, type that as the Wrike host."
+      },
+      { "status": 403, "message": "Wrike signed in, but the token may not read this account ({{ error ?? 'access forbidden' }})." },
+      { "status": 404, "message": "{{ vars.host }} has no Wrike API v4 ({{ error ?? 'not found' }}); check the Wrike host." }
+    ],
+    "fail": [{ "when": "{{ (response.data | length) == 0 }}", "message": "Wrike answered, but did not say who the token belongs to." }],
+    "success": "Signed in to Wrike ({{ vars.host }}) as {{ response.data[0].firstName }} {{ response.data[0].lastName }}{{ if(response.data[0].primaryEmail, ' (' + response.data[0].primaryEmail + ')', '') }}."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "paginate": { "type": "none" }
+  },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "token", "token": "{{ response.nextPageToken }}" },
+      "request": { "query": { "pageSize": 1000, "nextPageToken": "{{ page.token }}" } }
+    },
+    "folder": {
+      "request": {
+        "path": "/folders",
+        "query": { "pageSize": 1000, "nextPageToken": "{{ page.token }}", "fields": "[\"superParentIds\",\"customFields\",\"metadata\"]" }
+      },
+      "paginate": { "type": "token", "token": "{{ response.nextPageToken }}" },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "account_id": { "type": "string", "from": "accountId" },
+        "color": "string",
+        "scope": { "type": "string", "description": "WsFolder, WsRoot, RbFolder (in the recycle bin) ..." },
+        "space": { "type": "boolean", "description": "Whether the folder is a space's root" },
+        "permalink": "string",
+        "workflow_id": { "type": "string", "from": "workflowId" },
+        "custom_item_type_id": { "type": "string", "from": "customItemTypeId" },
+        "child_ids": { "type": "json", "from": "childIds" },
+        "parent_ids": { "type": "json", "from": "parentIds" },
+        "super_parent_ids": { "type": "json", "from": "superParentIds" },
+        "custom_fields": { "type": "json", "from": "customFields" },
+        "metadata": "json",
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "updated_date": { "type": "timestamp", "from": "updatedDate" }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "account",
+      "request": { "path": "/account", "query": { "fields": "[\"subscription\"]" } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "date_format": { "type": "string", "from": "dateFormat" },
+        "first_day_of_week": { "type": "string", "from": "firstDayOfWeek" },
+        "work_days": { "type": "json", "from": "workDays" },
+        "root_folder_id": { "type": "string", "from": "rootFolderId" },
+        "recycle_bin_id": { "type": "string", "from": "recycleBinId" },
+        "subscription_type": { "type": "string", "from": "subscription.type" },
+        "subscription_paid": { "type": "boolean", "from": "subscription.paid", "description": "Shown to account admins only" },
+        "subscription_user_limit": { "type": "integer", "from": "subscription.userLimit", "description": "Shown to account admins only" },
+        "subscription_suspended": { "type": "boolean", "from": "subscription.suspended" },
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "joined_date": { "type": "timestamp", "from": "joinedDate", "description": "When the token's user joined the account" }
+      }
+    },
+    {
+      "name": "contacts",
+      "request": { "path": "/contacts" },
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "description": "Person, Group, Robot, ServiceAccount, Asset or Workmate" },
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "primary_email": { "type": "string", "from": "primaryEmail" },
+        "title": "string",
+        "company_name": { "type": "string", "from": "companyName" },
+        "phone": "string",
+        "location": "string",
+        "timezone": "string",
+        "locale": "string",
+        "avatar_url": { "type": "string", "from": "avatarUrl" },
+        "deleted": "boolean",
+        "me": { "type": "boolean", "value": "{{ record.me == true }}", "description": "Whether this is the token's user" },
+        "my_team": { "type": "boolean", "value": "{{ record.myTeam == true }}", "description": "Whether this is the default My Team group" },
+        "member_ids": { "type": "json", "from": "memberIds", "description": "A group's members" },
+        "role": { "type": "string", "value": "{{ record.profiles[0].role }}", "description": "User or Collaborator, in this account" },
+        "admin": { "type": "boolean", "value": "{{ record.profiles[0].admin }}" },
+        "owner": { "type": "boolean", "value": "{{ record.profiles[0].owner }}" },
+        "external": { "type": "boolean", "value": "{{ record.profiles[0].external }}" },
+        "active": { "type": "boolean", "value": "{{ record.profiles[0].active }}" },
+        "profiles": "json"
+      }
+    },
+    {
+      "name": "spaces",
+      "request": { "path": "/spaces", "query": { "withArchived": true } },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "description": "string",
+        "access_type": { "type": "string", "from": "accessType", "description": "Public, Private, Locked or Personal" },
+        "archived": "boolean",
+        "avatar_url": { "type": "string", "from": "avatarUrl" },
+        "default_task_workflow_id": { "type": "string", "from": "defaultTaskWorkflowId" },
+        "default_project_workflow_id": { "type": "string", "from": "defaultProjectWorkflowId" },
+        "suggested_task_workflow_ids": { "type": "json", "from": "suggestedTaskWorkflowIds" },
+        "suggested_project_workflow_ids": { "type": "json", "from": "suggestedProjectWorkflowIds" },
+        "guest_role_id": { "type": "string", "from": "guestRoleId" }
+      }
+    },
+    {
+      "name": "folders",
+      "use": "folder",
+      "request": { "query": { "project": false } }
+    },
+    {
+      "name": "projects",
+      "use": "folder",
+      "request": { "query": { "project": true } },
+      "columns": {
+        "project_status": { "type": "string", "from": "project.status", "description": "Green, Yellow, Red, Completed, OnHold, Cancelled or Custom" },
+        "project_custom_status_id": { "type": "string", "from": "project.customStatusId" },
+        "project_owner_ids": { "type": "json", "from": "project.ownerIds" },
+        "project_author_id": { "type": "string", "from": "project.authorId" },
+        "project_start_date": { "type": "date", "from": "project.startDate" },
+        "project_end_date": { "type": "date", "from": "project.endDate" },
+        "project_created_date": { "type": "timestamp", "from": "project.createdDate" },
+        "project_completed_date": { "type": "timestamp", "from": "project.completedDate" },
+        "project_contract_type": { "type": "string", "from": "project.contractType" },
+        "project_budget": { "type": "number", "from": "project.finance.budget" },
+        "project_planned_cost": { "type": "number", "from": "project.finance.plannedCost" },
+        "project_actual_cost": { "type": "number", "from": "project.finance.actualCost" },
+        "project_currency": { "type": "string", "from": "project.finance.currency" }
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "paged",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "updatedDate": "{{ if(start, '{\"start\":\"' + (start | iso | match('^(.{19})', 1)) + 'Z\"}', null) }}",
+          "sortField": "UpdatedDate",
+          "sortOrder": "Asc",
+          "subTasks": true,
+          "fields": "[\"responsibleIds\",\"authorIds\",\"followerIds\",\"sharedIds\",\"parentIds\",\"superParentIds\",\"superTaskIds\",\"subTaskIds\",\"dependencyIds\",\"briefDescription\",\"customFields\",\"metadata\",\"hasAttachments\",\"attachmentCount\",\"recurrent\",\"billingType\",\"customItemTypeId\",\"effortAllocation\"]"
+        }
+      },
+      "incremental": { "cursor": "updated_date", "start": "{{ config.start_date }}", "sorted": true },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "account_id": { "type": "string", "from": "accountId" },
+        "title": "string",
+        "brief_description": { "type": "string", "from": "briefDescription" },
+        "status": { "type": "string", "description": "Active, Completed, Deferred or Cancelled" },
+        "custom_status_id": { "type": "string", "from": "customStatusId" },
+        "importance": { "type": "string", "description": "High, Normal or Low" },
+        "priority": { "type": "string", "description": "Wrike's ordering key, not a level" },
+        "scope": { "type": "string", "description": "WsTask, or RbTask in the recycle bin" },
+        "permalink": "string",
+        "dates_type": { "type": "string", "from": "dates.type", "description": "Backlog, Milestone or Planned" },
+        "start_date": { "type": "string", "from": "dates.start", "description": "As Wrike writes it, without a time zone" },
+        "due_date": { "type": "string", "from": "dates.due", "description": "As Wrike writes it, without a time zone" },
+        "duration_minutes": { "type": "integer", "from": "dates.duration", "description": "A working day is 480 minutes" },
+        "work_on_weekends": { "type": "boolean", "from": "dates.workOnWeekends" },
+        "followed_by_me": { "type": "boolean", "from": "followedByMe" },
+        "has_attachments": { "type": "boolean", "from": "hasAttachments" },
+        "attachment_count": { "type": "integer", "from": "attachmentCount" },
+        "recurrent": "boolean",
+        "billing_type": { "type": "string", "from": "billingType" },
+        "custom_item_type_id": { "type": "string", "from": "customItemTypeId" },
+        "responsible_ids": { "type": "json", "from": "responsibleIds", "description": "The assignees" },
+        "author_ids": { "type": "json", "from": "authorIds" },
+        "follower_ids": { "type": "json", "from": "followerIds" },
+        "shared_ids": { "type": "json", "from": "sharedIds" },
+        "parent_ids": { "type": "json", "from": "parentIds", "description": "The folders and projects the task is in" },
+        "super_parent_ids": { "type": "json", "from": "superParentIds" },
+        "super_task_ids": { "type": "json", "from": "superTaskIds", "description": "The tasks this one is a subtask of" },
+        "sub_task_ids": { "type": "json", "from": "subTaskIds" },
+        "dependency_ids": { "type": "json", "from": "dependencyIds" },
+        "custom_fields": { "type": "json", "from": "customFields" },
+        "metadata": "json",
+        "effort_allocation": { "type": "json", "from": "effortAllocation" },
+        "finance": "json",
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "updated_date": { "type": "timestamp", "from": "updatedDate" },
+        "completed_date": { "type": "timestamp", "from": "completedDate" }
+      }
+    },
+    {
+      "name": "timelogs",
+      "use": "paged",
+      "request": {
+        "path": "/timelogs",
+        "query": { "updatedDate": "{{ if(start, '{\"start\":\"' + (start | iso | match('^(.{19})', 1)) + 'Z\"}', null) }}" }
+      },
+      "incremental": { "cursor": "updated_date", "start": "{{ config.start_date }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "task_id": { "type": "string", "from": "taskId" },
+        "user_id": { "type": "string", "from": "userId" },
+        "category_id": { "type": "string", "from": "categoryId" },
+        "hours": "number",
+        "comment": "string",
+        "tracked_date": { "type": "date", "from": "trackedDate" },
+        "actual_cost": { "type": "number", "from": "finance.actualCost" },
+        "actual_fees": { "type": "number", "from": "finance.actualFees" },
+        "currency": { "type": "string", "from": "finance.currency" },
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "updated_date": { "type": "timestamp", "from": "updatedDate" }
+      }
+    },
+    {
+      "name": "comments",
+      "request": {
+        "path": "/comments",
+        "query": {
+          "createdDate": "{{ '{\"start\":\"' + (slice.start | iso | match('^(.{19})', 1)) + 'Z\",\"end\":\"' + (slice.end | iso | match('^(.{19})', 1)) + 'Z\"}' }}",
+          "plainText": true,
+          "limit": 1000,
+          "fields": "[\"type\"]"
+        }
+      },
+      "records": { "path": "data", "where": "{{ commentWindow(response.data | length, slice.start, slice.end) }}" },
+      "slices": { "type": "time_windows", "from": "{{ start ?? (now | minus('7d')) }}", "to": "{{ now }}", "step": "{{ vars.window }}d" },
+      "incremental": { "cursor": "created_date", "start": "{{ config.start_date }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "text": { "type": "string", "description": "As plain text" },
+        "author_id": { "type": "string", "from": "authorId" },
+        "task_id": { "type": "string", "from": "taskId" },
+        "folder_id": { "type": "string", "from": "folderId" },
+        "root_comment_id": { "type": "string", "from": "rootCommentId", "description": "The comment this one replies to" },
+        "type": { "type": "string", "description": "Regular or Email" },
+        "email_subject": { "type": "string", "from": "emailSubject" },
+        "direction": { "type": "string", "description": "Incoming or Outgoing, for email comments" },
+        "created_date": { "type": "timestamp", "from": "createdDate" }
+      }
+    },
+    {
+      "name": "workflows",
+      "request": { "path": "/workflows" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "standard": { "type": "boolean", "description": "Whether this is the account's default workflow" },
+        "hidden": "boolean",
+        "custom_status_ids": { "type": "json", "value": "{{ (record.customStatuses ?? []) | map('id') }}" }
+      }
+    },
+    {
+      "name": "custom_statuses",
+      "request": { "path": "/workflows" },
+      "records": { "path": "data", "each": "customStatuses" },
+      "columns": {
+        "id": "string",
+        "workflow_id": { "type": "string", "value": "{{ parent.id }}" },
+        "name": "string",
+        "group": { "type": "string", "description": "Active, Completed, Deferred or Cancelled: the task status it stands for" },
+        "color": "string",
+        "standard": "boolean",
+        "standard_name": { "type": "boolean", "from": "standardName" },
+        "hidden": "boolean"
+      }
+    },
+    {
+      "name": "custom_fields",
+      "request": { "path": "/customfields" },
+      "columns": {
+        "id": "string",
+        "account_id": { "type": "string", "from": "accountId" },
+        "space_id": { "type": "string", "from": "spaceId" },
+        "title": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "Text, DropDown, Numeric, Currency, Percentage, Date, Duration, Checkbox, Contacts, Multiple ..." },
+        "archived": "boolean",
+        "archived_on": { "type": "timestamp", "from": "archivedOn" },
+        "archived_by": { "type": "string", "from": "archivedBy" },
+        "settings": "json",
+        "sharing": "json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,354 @@
+{
+  "inlet": 1,
+  "type": "source-freshsales",
+  "displayName": "Freshsales",
+  "description": "Reads contacts, accounts, deals, sales activities, tasks, appointments, users, deal pipelines and stages, and saved views of a Freshsales (Freshworks CRM) account.",
+  "icon": { "badge": "FS", "color": "#f26f21" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freshsales",
+  "spec": {
+    "type": "object",
+    "title": "Freshsales",
+    "required": ["domain", "api_key"],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Bundle alias or domain",
+        "description": "The first part of your Freshsales address (acme for acme.myfreshworks.com), shown as Bundle alias in Personal settings → API settings. The whole address works too.",
+        "examples": ["acme", "acme.myfreshworks.com"],
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your API key, from your profile picture → Settings → API settings in Freshsales. It reads what your own user may see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts, accounts and deals changed on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "contacts_view_id": {
+        "type": "integer",
+        "title": "Contacts view ID",
+        "description": "Read contacts through this saved view (the number at the end of the view's address). Empty for the built-in All Contacts view.",
+        "minimum": 1,
+        "order": 3
+      },
+      "accounts_view_id": {
+        "type": "integer",
+        "title": "Accounts view ID",
+        "description": "Read accounts through this saved view. Empty for the built-in All Accounts view.",
+        "minimum": 1,
+        "order": 4
+      },
+      "deals_view_id": {
+        "type": "integer",
+        "title": "Deals view ID",
+        "description": "Read deals through this saved view. Empty for the built-in All Deals view.",
+        "minimum": 1,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "typed": "{{ (config.domain ?? '') | trim | lower | host }}",
+    "host": "{{ if(vars.typed | matches('^[a-z0-9][a-z0-9-]*$'), vars.typed + '.myfreshworks.com', if(vars.typed | matches('^[a-z0-9][a-z0-9-]*\\.(myfreshworks\\.com|freshworks\\.com|freshsales\\.io)$'), vars.typed, null)) }}",
+    "classic": "{{ (vars.host ?? '') | matches('\\.freshsales\\.io$') }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "The domain is the first part of your Freshsales address, for example acme for acme.myfreshworks.com (Personal settings → API settings → Bundle alias)."
+    },
+    { "when": "{{ not vars.api_key }}", "message": "Paste your Freshsales API key (Personal settings → API settings)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}{{ if(vars.classic, '', '/crm/sales') }}",
+    "auth": { "type": "header", "name": "Authorization", "value": "Token token={{ vars.api_key }}" },
+    "error": ["{{ response.errors.message }}", "{{ response.errors[0].message ?? response.errors[0] }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/api/selector/owners" },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Freshsales at {{ vars.host }} refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Personal settings → API settings."
+      },
+      { "status": 403, "message": "Freshsales signed in, but this user may not use the API or read the users list ({{ error ?? 'forbidden' }})." },
+      {
+        "status": 404,
+        "message": "There is no Freshsales account at {{ vars.host }} ({{ error ?? 'not found' }}). Check the bundle alias in Personal settings → API settings."
+      }
+    ],
+    "success": "Freshsales at {{ vars.host }} answered with {{ response.users | length }} users."
+  },
+  "defaults": { "primaryKey": "id" },
+  "templates": {
+    "view": {
+      "request": { "query": { "page": "{{ page.number }}", "per_page": 100, "sort": "updated_at", "sort_type": "desc" } },
+      "records": { "path": "{{ response[stream.name] }}", "where": "{{ not start or (record.updated_at | unix) >= (start | unix) }}" },
+      "paginate": {
+        "type": "page_number",
+        "startAt": 1,
+        "stop": "{{ (response.meta.total_pages != null and page.number >= response.meta.total_pages) or (start and (response[stream.name] | length) > 0 and (response[stream.name][-1].updated_at | unix) < (start | unix)) }}"
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" },
+      "dedupe": true
+    },
+    "paged": {
+      "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } },
+      "paginate": { "type": "page_number", "startAt": 1, "stop": "{{ response.meta.total_pages != null and page.number >= response.meta.total_pages }}" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "views",
+      "slices": { "type": "list", "values": ["contacts", "sales_accounts", "deals"] },
+      "request": { "path": "/api/{{ slice.value }}/filters" },
+      "records": "filters",
+      "primaryKey": ["entity", "id"],
+      "columns": {
+        "entity": { "type": "string", "value": "{{ slice.value }}", "description": "contacts, sales_accounts or deals" },
+        "id": "integer",
+        "name": "string",
+        "model_class_name": "string",
+        "user_id": "integer",
+        "is_default": "boolean",
+        "is_public": "boolean",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "use": "view",
+      "slices": {
+        "type": "parent",
+        "stream": "views",
+        "where": "{{ record.entity == 'contacts' and if(config.contacts_view_id, record.id == config.contacts_view_id, (record.name ?? '') | lower == 'all contacts') }}"
+      },
+      "request": { "path": "/api/contacts/view/{{ slice.parent.id }}" },
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "display_name": "string",
+        "email": "string",
+        "emails": { "type": "json", "description": "Every email of the contact, with its label and whether it is the primary one" },
+        "job_title": "string",
+        "work_number": "string",
+        "mobile_number": "string",
+        "address": "string",
+        "city": "string",
+        "state": "string",
+        "zipcode": "string",
+        "country": "string",
+        "time_zone": "string",
+        "owner_id": "integer",
+        "territory_id": "integer",
+        "sales_account_id": "integer",
+        "lead_source_id": "integer",
+        "campaign_id": "integer",
+        "contact_status_id": "integer",
+        "lifecycle_stage_id": "integer",
+        "lead_score": "integer",
+        "open_deals_amount": "number",
+        "won_deals_amount": "number",
+        "subscription_status": "integer",
+        "medium": "string",
+        "keyword": "string",
+        "facebook": "string",
+        "twitter": "string",
+        "linkedin": "string",
+        "last_contacted": "timestamp",
+        "last_contacted_mode": "string",
+        "custom_field": { "type": "json", "description": "Custom fields, keyed by their API name (cf_...)" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "sales_accounts",
+      "use": "view",
+      "slices": {
+        "type": "parent",
+        "stream": "views",
+        "where": "{{ record.entity == 'sales_accounts' and if(config.accounts_view_id, record.id == config.accounts_view_id, (record.name ?? '') | lower == 'all accounts') }}"
+      },
+      "request": { "path": "/api/sales_accounts/view/{{ slice.parent.id }}" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "website": "string",
+        "phone": "string",
+        "address": "string",
+        "city": "string",
+        "state": "string",
+        "zipcode": "string",
+        "country": "string",
+        "number_of_employees": "integer",
+        "annual_revenue": "number",
+        "industry_type_id": "integer",
+        "business_type_id": "integer",
+        "owner_id": "integer",
+        "territory_id": "integer",
+        "parent_sales_account_id": "integer",
+        "open_deals_amount": "number",
+        "won_deals_amount": "number",
+        "facebook": "string",
+        "twitter": "string",
+        "linkedin": "string",
+        "last_contacted": "timestamp",
+        "custom_field": { "type": "json", "description": "Custom fields, keyed by their API name (cf_...)" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "deals",
+      "use": "view",
+      "slices": {
+        "type": "parent",
+        "stream": "views",
+        "where": "{{ record.entity == 'deals' and if(config.deals_view_id, record.id == config.deals_view_id, (record.name ?? '') | lower == 'all deals') }}"
+      },
+      "request": { "path": "/api/deals/view/{{ slice.parent.id }}" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "amount": "number",
+        "base_currency_amount": "number",
+        "currency_id": "integer",
+        "probability": "integer",
+        "expected_close": "date",
+        "closed_date": "date",
+        "deal_pipeline_id": "integer",
+        "deal_stage_id": "integer",
+        "deal_reason_id": { "type": "integer", "description": "Why the deal was lost" },
+        "deal_type_id": "integer",
+        "deal_payment_status_id": "integer",
+        "lead_source_id": "integer",
+        "campaign_id": "integer",
+        "sales_account_id": "integer",
+        "owner_id": "integer",
+        "territory_id": "integer",
+        "stage_updated_time": "timestamp",
+        "age": { "type": "integer", "description": "Days since the deal was made" },
+        "custom_field": { "type": "json", "description": "Custom fields, keyed by their API name (cf_...)" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "sales_activities",
+      "use": "paged",
+      "request": { "path": "/api/sales_activities" },
+      "records": "sales_activities",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "notes": "string",
+        "sales_activity_type_id": "integer",
+        "sales_activity_outcome_id": "integer",
+        "owner_id": "integer",
+        "creater_id": "integer",
+        "targetable_type": { "type": "string", "description": "Contact, SalesAccount or Deal" },
+        "targetable_id": "integer",
+        "start_date": "timestamp",
+        "end_date": "timestamp",
+        "completed_date": "timestamp",
+        "location": "string",
+        "latitude": "number",
+        "longitude": "number",
+        "conversation_time": "string",
+        "custom_field": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "paged",
+      "slices": { "type": "list", "values": ["open", "completed"] },
+      "request": { "path": "/api/tasks", "query": { "filter": "{{ slice.value }}" } },
+      "records": "tasks",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "description": "string",
+        "status": { "type": "integer", "description": "0 open, 1 completed" },
+        "due_date": "timestamp",
+        "completed_date": "timestamp",
+        "owner_id": "integer",
+        "creater_id": "integer",
+        "task_type_id": "integer",
+        "outcome_id": "integer",
+        "targetable_type": { "type": "string", "description": "Contact, SalesAccount or Deal" },
+        "targetable_id": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "appointments",
+      "use": "paged",
+      "slices": { "type": "list", "values": ["open", "completed"] },
+      "request": { "path": "/api/appointments", "query": { "filter": "{{ slice.value }}" } },
+      "records": "appointments",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "description": "string",
+        "from_date": "timestamp",
+        "end_date": "timestamp",
+        "time_zone": "string",
+        "is_allday": "boolean",
+        "location": "string",
+        "latitude": "number",
+        "longitude": "number",
+        "outcome_id": "integer",
+        "creater_id": "integer",
+        "targetable_type": { "type": "string", "description": "Contact, SalesAccount or Deal" },
+        "targetable_id": "integer",
+        "provider": "string",
+        "conference_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/api/selector/owners" },
+      "records": "users",
+      "columns": { "id": "integer", "display_name": "string", "email": "string", "is_active": "boolean", "work_number": "string", "mobile_number": "string" }
+    },
+    {
+      "name": "deal_pipelines",
+      "request": { "path": "/api/selector/deal_pipelines" },
+      "records": "deal_pipelines",
+      "columns": { "id": "integer", "name": "string", "is_default": "boolean", "position": "integer", "created_at": "timestamp", "updated_at": "timestamp" }
+    },
+    {
+      "name": "deal_stages",
+      "slices": { "type": "parent", "stream": "deal_pipelines" },
+      "request": { "path": "/api/selector/deal_pipelines/{{ slice.parent.id }}/deal_stages" },
+      "records": "deal_stages",
+      "columns": {
+        "id": "integer",
+        "deal_pipeline_id": { "type": "integer", "value": "{{ record.deal_pipeline_id ?? slice.parent.id }}" },
+        "name": "string",
+        "position": "integer",
+        "forecast_type": { "type": "string", "description": "Open, Won or Lost" },
+        "choice_type": "integer",
+        "probability": "integer",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
