@@ -33,7 +33,8 @@ const runRecordedApiSuite = (options) => {
   const kit = multiStudio([warehouseConn]);
   const why = kit.available('duckdb') ? false : 'set INLET_DUCKDB_NODE_API (see core/tests/support/studio.js)';
   const warehouse = async (sql) => {
-    const res = await kit.run('duckdb', warehouseConn, sql);
+    // Read in UTC, so the checks do not depend on the machine's time zone.
+    const res = await kit.run('duckdb', warehouseConn, sql, { timeZone: 'UTC' });
     if (!res.success) throw new Error(`${res.error}\n${sql}`);
     return res.data;
   };
