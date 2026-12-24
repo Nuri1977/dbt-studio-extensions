@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-workable",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Workable",
+  "description": "A Workable source for Rosetta Inlet: reads jobs, candidates, job activities, members, external recruiters, pipeline stages, disqualification reasons, events and (if chosen) departments and requisitions of a Workable account; jobs, candidates and activities incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

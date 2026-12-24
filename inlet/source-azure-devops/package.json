@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-azure-devops",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Azure DevOps",
+  "description": "An Azure DevOps source for Rosetta Inlet: reads projects, teams, team iterations, Git repositories, pull requests, commits, pushes, pipeline definitions, completed builds, work items and users of an Azure DevOps organization; commits, pushes, builds and work items incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

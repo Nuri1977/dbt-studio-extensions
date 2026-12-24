@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-contentful",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Contentful",
+  "description": "A Contentful source for Rosetta Inlet: reads the space, locales, content types and their fields, entries, assets, tags and (if chosen) taxonomy concepts of a Contentful environment through the Content Delivery or Preview API; entries and assets incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

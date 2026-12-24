@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-circleci",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: CircleCI",
+  "description": "A CircleCI source for Rosetta Inlet: reads projects, pipelines, workflows, jobs, schedules, contexts and the names of their environment variables, project environment variable names, workflow insights and your collaborations from CircleCI; pipelines, workflows and jobs incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

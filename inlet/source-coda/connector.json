@@ -1,0 +1,471 @@
+{
+  "inlet": 1,
+  "type": "source-coda",
+  "displayName": "Coda",
+  "description": "Reads docs, pages, tables and views, their columns, the rows of every table, formulas, controls and, if you choose, sharing permissions from Coda.",
+  "icon": {
+    "badge": "CO",
+    "color": "#f46a54"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-coda",
+  "spec": {
+    "type": "object",
+    "title": "Coda",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Coda API token (Coda: Account settings → API settings → Generate API token). Best a read-only token; it reads the docs its owner can see. Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "doc_ids": {
+        "type": "string",
+        "title": "Doc IDs",
+        "description": "Only read these docs: their IDs, separated by commas (the ID is the part after _d in a doc's address, as in coda.io/d/Roadmap_dAbCdEfGhI). Empty for every doc the token can see.",
+        "examples": [
+          "AbCdEfGhI,JkLmNoPqR"
+        ],
+        "order": 1
+      },
+      "use_column_names": {
+        "type": "boolean",
+        "title": "Key row values by column name",
+        "description": "Key each row's values by column name instead of column ID. Names are easier to read, but renaming a column in Coda changes the key; Coda recommends IDs. The columns stream maps IDs to names either way.",
+        "default": false,
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also keeps rows changed this many minutes before the saved cursor.",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 10080,
+        "order": 3
+      },
+      "include_permissions": {
+        "type": "boolean",
+        "title": "Read sharing permissions",
+        "description": "Also read the permissions stream (who each doc is shared with). Coda answers it only for docs the token's owner may share.",
+        "default": false,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "doc_ids": "{{ (config.doc_ids ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Coda API token (Account settings → API settings → Generate API token)."
+    }
+  ],
+  "requester": {
+    "base": "https://coda.io/apis/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message ?? null }}",
+      "{{ response.statusMessage ?? null }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/whoami"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Coda refused the API token ({{ error ?? 'unauthorized' }}). Generate a new one in Account settings → API settings."
+      },
+      {
+        "status": 403,
+        "message": "Coda says the API token may not read this ({{ error ?? 'forbidden' }}). Check the token's restrictions in Account settings → API settings."
+      }
+    ],
+    "success": "Signed in to Coda as {{ response.name }} ({{ response.loginId }})."
+  },
+  "defaults": {
+    "records": "items",
+    "primaryKey": [
+      "doc_id",
+      "id"
+    ],
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.nextPageToken }}"
+    },
+    "request": {
+      "query": {
+        "limit": 100,
+        "pageToken": "{{ page.token }}"
+      }
+    }
+  },
+  "templates": {
+    "in_doc": {
+      "slices": {
+        "type": "parent",
+        "stream": "docs"
+      }
+    },
+    "in_table": {
+      "slices": {
+        "type": "parent",
+        "stream": "tables"
+      },
+      "primaryKey": [
+        "doc_id",
+        "table_id",
+        "id"
+      ]
+    }
+  },
+  "streams": [
+    {
+      "name": "docs",
+      "request": {
+        "path": "/docs"
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not vars.doc_ids or record.id in vars.doc_ids }}"
+      },
+      "primaryKey": "id",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": "string",
+        "browser_link": {
+          "type": "string",
+          "from": "browserLink"
+        },
+        "owner": {
+          "type": "string",
+          "description": "The owner's email address"
+        },
+        "owner_name": {
+          "type": "string",
+          "from": "ownerName"
+        },
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "workspace_name": {
+          "type": "string",
+          "from": "workspace.name"
+        },
+        "folder_id": {
+          "type": "string",
+          "from": "folderId"
+        },
+        "folder_name": {
+          "type": "string",
+          "from": "folder.name"
+        },
+        "source_doc_id": {
+          "type": "string",
+          "from": "sourceDoc.id"
+        },
+        "doc_size": {
+          "type": "json",
+          "from": "docSize",
+          "description": "totalRowCount, tableAndViewCount, pageCount, overApiSizeLimit"
+        },
+        "total_row_count": {
+          "type": "integer",
+          "from": "docSize.totalRowCount"
+        },
+        "published": "json",
+        "icon": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "in_doc",
+      "request": {
+        "path": "/docs/{{ slice.parent.id }}/pages"
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "subtitle": "string",
+        "browser_link": {
+          "type": "string",
+          "from": "browserLink"
+        },
+        "content_type": {
+          "type": "string",
+          "from": "contentType",
+          "description": "canvas or embed"
+        },
+        "is_hidden": {
+          "type": "boolean",
+          "from": "isHidden"
+        },
+        "is_effectively_hidden": {
+          "type": "boolean",
+          "from": "isEffectivelyHidden"
+        },
+        "parent_page_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "children": "json",
+        "authors": "json",
+        "icon": "json",
+        "image": "json",
+        "created_by": {
+          "type": "json",
+          "from": "createdBy"
+        },
+        "updated_by": {
+          "type": "json",
+          "from": "updatedBy"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "tables",
+      "use": "in_doc",
+      "request": {
+        "path": "/docs/{{ slice.parent.id }}/tables"
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "table_type": {
+          "type": "string",
+          "from": "tableType",
+          "description": "table or view"
+        },
+        "browser_link": {
+          "type": "string",
+          "from": "browserLink"
+        },
+        "parent_page_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "parent_page_name": {
+          "type": "string",
+          "from": "parent.name"
+        }
+      }
+    },
+    {
+      "name": "columns",
+      "use": "in_table",
+      "request": {
+        "path": "/docs/{{ slice.parent.doc_id }}/tables/{{ slice.parent.id }}/columns"
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.doc_id }}"
+        },
+        "table_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "display": {
+          "type": "boolean",
+          "description": "Whether this is the table's display column"
+        },
+        "calculated": "boolean",
+        "formula": "string",
+        "default_value": {
+          "type": "string",
+          "from": "defaultValue"
+        },
+        "format_type": {
+          "type": "string",
+          "from": "format.type",
+          "description": "text, number, date, select, lookup, person, checkbox ..."
+        },
+        "is_array": {
+          "type": "boolean",
+          "from": "format.isArray"
+        },
+        "format": "json"
+      }
+    },
+    {
+      "name": "rows",
+      "use": "in_table",
+      "slices": {
+        "type": "parent",
+        "stream": "tables",
+        "where": "{{ record.table_type != 'view' }}"
+      },
+      "request": {
+        "path": "/docs/{{ slice.parent.doc_id }}/tables/{{ slice.parent.id }}/rows",
+        "query": {
+          "limit": 200,
+          "sortBy": "updatedAt",
+          "valueFormat": "simpleWithArrays",
+          "useColumnNames": "{{ if(config.use_column_names == true, 'true', 'false') }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "lookback": "{{ config.lookback_minutes ?? 60 }}m",
+        "filter": true
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.doc_id }}"
+        },
+        "table_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "table_name": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "id": "string",
+        "name": {
+          "type": "string",
+          "description": "The value of the table's display column"
+        },
+        "index": "integer",
+        "browser_link": {
+          "type": "string",
+          "from": "browserLink"
+        },
+        "values": {
+          "type": "json",
+          "description": "The row's cells, keyed by column ID (or by name, if chosen)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "formulas",
+      "use": "in_doc",
+      "request": {
+        "path": "/docs/{{ slice.parent.id }}/formulas"
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "parent_page_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "parent_page_name": {
+          "type": "string",
+          "from": "parent.name"
+        }
+      }
+    },
+    {
+      "name": "controls",
+      "use": "in_doc",
+      "request": {
+        "path": "/docs/{{ slice.parent.id }}/controls"
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "control_type": {
+          "type": "string",
+          "from": "controlType"
+        },
+        "parent_page_id": {
+          "type": "string",
+          "from": "parent.id"
+        },
+        "parent_page_name": {
+          "type": "string",
+          "from": "parent.name"
+        }
+      }
+    },
+    {
+      "name": "permissions",
+      "use": "in_doc",
+      "enabled": "{{ config.include_permissions == true }}",
+      "request": {
+        "path": "/docs/{{ slice.parent.id }}/acl/permissions"
+      },
+      "columns": {
+        "doc_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "access": {
+          "type": "string",
+          "description": "readonly, write, comment or none"
+        },
+        "principal_type": {
+          "type": "string",
+          "from": "principal.type",
+          "description": "email, group, domain or anyone"
+        },
+        "principal_email": {
+          "type": "string",
+          "from": "principal.email"
+        },
+        "principal_domain": {
+          "type": "string",
+          "from": "principal.domain"
+        },
+        "principal": "json"
+      }
+    }
+  ]
+}

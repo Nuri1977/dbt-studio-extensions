@@ -1,0 +1,509 @@
+{
+  "inlet": 1,
+  "type": "source-circleci",
+  "displayName": "CircleCI",
+  "description": "Reads projects, pipelines, workflows, jobs, schedules, contexts and their environment variable names, project environment variable names, workflow insights and your collaborations from CircleCI.",
+  "icon": {
+    "badge": "CI",
+    "color": "#161616"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-circleci",
+  "spec": {
+    "type": "object",
+    "title": "CircleCI",
+    "required": [
+      "api_token",
+      "project_slugs"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Personal API token",
+        "description": "A personal API token (User Settings → Personal API Tokens in the CircleCI web app). It reads what your CircleCI user may read, and is sent as the Circle-Token header.",
+        "secret": true,
+        "order": 0
+      },
+      "project_slugs": {
+        "type": "string",
+        "title": "Projects",
+        "description": "The projects to read, as project slugs separated by commas or new lines: gh/<org>/<repo> for GitHub OAuth projects, bb/<org>/<repo> for Bitbucket, circleci/<org id>/<project id> for GitHub App and GitLab projects (Project Settings → Overview shows the slug). A project's address in the CircleCI web app works too.",
+        "examples": [
+          "gh/acme/api, gh/acme/web"
+        ],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read pipelines, workflows and jobs created on or after this day (YYYY-MM-DD). Empty for the last 90 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads pipelines (with their workflows and jobs) created this many hours before the saved cursor, so workflows that were still running at the last sync are read again with their final status.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 3
+      },
+      "insights_window": {
+        "type": "string",
+        "title": "Insights window",
+        "description": "The reporting window of the workflow_insights stream.",
+        "enum": [
+          "last-24-hours",
+          "last-7-days",
+          "last-30-days",
+          "last-60-days",
+          "last-90-days"
+        ],
+        "default": "last-90-days",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "slugs": "{{ slugs(config.project_slugs) }}",
+    "start": "{{ config.start_date or (now | minus_days(90) | date) }}",
+    "insights_window": "{{ config.insights_window or 'last-90-days' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a CircleCI personal API token (User Settings → Personal API Tokens)."
+    },
+    {
+      "when": "{{ not (vars.slugs | length) }}",
+      "message": "List at least one project slug, like gh/acme/api (Project Settings → Overview in CircleCI shows it)."
+    }
+  ],
+  "requester": {
+    "base": "https://circleci.com/api/v2",
+    "auth": {
+      "type": "header",
+      "name": "Circle-Token",
+      "value": "{{ vars.token }}"
+    },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "CircleCI refused the token ({{ error ?? 'unauthorized' }}). Use a personal API token from User Settings → Personal API Tokens; project tokens cannot read your user."
+      }
+    ],
+    "success": "Signed in to CircleCI as {{ response.login ?? response.name ?? response.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items",
+    "request": {
+      "query": {
+        "page-token": "{{ page.token }}"
+      }
+    }
+  },
+  "templates": {
+    "per_project": {
+      "slices": {
+        "type": "list",
+        "values": "{{ vars.slugs }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "use": "per_project",
+      "request": {
+        "path": "/project/{{ slice.value }}"
+      },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "name": "string",
+        "organization_id": "string",
+        "organization_name": "string",
+        "organization_slug": "string",
+        "vcs_provider": {
+          "type": "string",
+          "from": "vcs_info.provider"
+        },
+        "vcs_url": {
+          "type": "string",
+          "from": "vcs_info.vcs_url"
+        },
+        "default_branch": {
+          "type": "string",
+          "from": "vcs_info.default_branch"
+        }
+      }
+    },
+    {
+      "name": "pipelines",
+      "use": "per_project",
+      "request": {
+        "path": "/project/{{ slice.value }}/pipeline"
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not start or (record.created_at | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_token }}",
+        "stop": "{{ start and page.lastRecord and (page.lastRecord.created_at | unix) < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "columns": {
+        "id": "string",
+        "project_slug": "string",
+        "number": "integer",
+        "state": {
+          "type": "string",
+          "description": "created, errored, setup-pending, setup or pending"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "trigger_type": {
+          "type": "string",
+          "from": "trigger.type",
+          "description": "scheduled_pipeline, explicit, api or webhook"
+        },
+        "trigger_received_at": {
+          "type": "timestamp",
+          "from": "trigger.received_at"
+        },
+        "trigger_actor_login": {
+          "type": "string",
+          "from": "trigger.actor.login"
+        },
+        "vcs_provider_name": {
+          "type": "string",
+          "from": "vcs.provider_name"
+        },
+        "vcs_branch": {
+          "type": "string",
+          "from": "vcs.branch"
+        },
+        "vcs_tag": {
+          "type": "string",
+          "from": "vcs.tag"
+        },
+        "vcs_revision": {
+          "type": "string",
+          "from": "vcs.revision"
+        },
+        "vcs_commit_subject": {
+          "type": "string",
+          "from": "vcs.commit.subject"
+        },
+        "vcs_target_repository_url": {
+          "type": "string",
+          "from": "vcs.target_repository_url"
+        },
+        "vcs_origin_repository_url": {
+          "type": "string",
+          "from": "vcs.origin_repository_url"
+        },
+        "vcs_review_id": {
+          "type": "string",
+          "from": "vcs.review_id"
+        },
+        "vcs_review_url": {
+          "type": "string",
+          "from": "vcs.review_url"
+        },
+        "errors": "json",
+        "trigger_parameters": "json"
+      }
+    },
+    {
+      "name": "workflows",
+      "use": "per_project",
+      "read": "readWorkflows",
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "columns": {
+        "id": "string",
+        "pipeline_id": "string",
+        "pipeline_number": "integer",
+        "project_slug": "string",
+        "name": "string",
+        "status": {
+          "type": "string",
+          "description": "success, running, not_run, failed, error, failing, on_hold, canceled or unauthorized"
+        },
+        "tag": "string",
+        "created_at": "timestamp",
+        "stopped_at": "timestamp",
+        "started_by": "string",
+        "canceled_by": "string",
+        "errored_by": "string",
+        "auto_rerun_number": "integer",
+        "max_auto_reruns": "integer"
+      }
+    },
+    {
+      "name": "jobs",
+      "use": "per_project",
+      "read": "readJobs",
+      "incremental": {
+        "cursor": "workflow_created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "columns": {
+        "id": "string",
+        "job_number": "integer",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "build or approval"
+        },
+        "status": "string",
+        "project_slug": "string",
+        "workflow_id": "string",
+        "workflow_name": "string",
+        "workflow_created_at": "timestamp",
+        "pipeline_id": "string",
+        "pipeline_number": "integer",
+        "started_at": "timestamp",
+        "stopped_at": "timestamp",
+        "dependencies": "json",
+        "requires": "json",
+        "approved_by": "string",
+        "canceled_by": "string",
+        "approval_request_id": "string"
+      }
+    },
+    {
+      "name": "schedules",
+      "use": "per_project",
+      "request": {
+        "path": "/project/{{ slice.value }}/schedule"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_token }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "project_slug": {
+          "type": "string",
+          "value": "{{ record['project-slug'] ?? record.project_slug ?? slice.value }}"
+        },
+        "timetable": "json",
+        "parameters": "json",
+        "actor_login": {
+          "type": "string",
+          "from": "actor.login"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "project_environment_variables",
+      "use": "per_project",
+      "request": {
+        "path": "/project/{{ slice.value }}/envvar"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_token }}"
+      },
+      "primaryKey": [
+        "project_slug",
+        "name"
+      ],
+      "columns": {
+        "project_slug": {
+          "type": "string",
+          "value": "{{ slice.value }}"
+        },
+        "name": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "workflow_insights",
+      "use": "per_project",
+      "request": {
+        "path": "/insights/{{ slice.value }}/workflows",
+        "query": {
+          "reporting-window": "{{ vars.insights_window }}",
+          "all-branches": true
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_token }}"
+      },
+      "primaryKey": [
+        "project_slug",
+        "name"
+      ],
+      "columns": {
+        "project_slug": {
+          "type": "string",
+          "value": "{{ slice.value }}"
+        },
+        "name": "string",
+        "project_id": "string",
+        "reporting_window": {
+          "type": "string",
+          "value": "{{ vars.insights_window }}"
+        },
+        "window_start": "timestamp",
+        "window_end": "timestamp",
+        "total_runs": {
+          "type": "integer",
+          "from": "metrics.total_runs"
+        },
+        "successful_runs": {
+          "type": "integer",
+          "from": "metrics.successful_runs"
+        },
+        "failed_runs": {
+          "type": "integer",
+          "from": "metrics.failed_runs"
+        },
+        "success_rate": {
+          "type": "number",
+          "from": "metrics.success_rate"
+        },
+        "throughput": {
+          "type": "number",
+          "from": "metrics.throughput",
+          "description": "Average runs a day"
+        },
+        "mttr_seconds": {
+          "type": "integer",
+          "from": "metrics.mttr"
+        },
+        "total_recoveries": {
+          "type": "integer",
+          "from": "metrics.total_recoveries"
+        },
+        "total_credits_used": {
+          "type": "integer",
+          "from": "metrics.total_credits_used"
+        },
+        "duration_min_seconds": {
+          "type": "integer",
+          "from": "metrics.duration_metrics.min"
+        },
+        "duration_median_seconds": {
+          "type": "integer",
+          "from": "metrics.duration_metrics.median"
+        },
+        "duration_mean_seconds": {
+          "type": "integer",
+          "from": "metrics.duration_metrics.mean"
+        },
+        "duration_p95_seconds": {
+          "type": "integer",
+          "from": "metrics.duration_metrics.p95"
+        },
+        "duration_max_seconds": {
+          "type": "integer",
+          "from": "metrics.duration_metrics.max"
+        }
+      }
+    },
+    {
+      "name": "contexts",
+      "request": {
+        "path": "/context",
+        "query": {
+          "owner-id": "{{ slice.parent.organization_id }}",
+          "owner-type": "organization"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_token }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "organization_id": {
+          "type": "string",
+          "value": "{{ slice.parent.organization_id }}"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "context_environment_variables",
+      "request": {
+        "path": "/context/{{ slice.parent.id }}/environment-variable"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_token }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "contexts"
+      },
+      "primaryKey": [
+        "context_id",
+        "variable"
+      ],
+      "columns": {
+        "context_id": {
+          "type": "string",
+          "value": "{{ record.context_id ?? slice.parent.id }}"
+        },
+        "variable": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "collaborations",
+      "request": {
+        "path": "/me/collaborations"
+      },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "slug": "string",
+        "vcs_type": {
+          "type": "string",
+          "from": "vcs-type"
+        },
+        "avatar_url": "string"
+      }
+    }
+  ]
+}

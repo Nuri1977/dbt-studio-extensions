@@ -1,0 +1,305 @@
+{
+  "inlet": 1,
+  "type": "source-workable",
+  "displayName": "Workable",
+  "description": "Reads jobs, candidates, job activities, members, external recruiters, pipeline stages, disqualification reasons, events and, if you choose, departments and requisitions of a Workable account.",
+  "icon": { "badge": "WK", "color": "#00756a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-workable",
+  "spec": {
+    "type": "object",
+    "title": "Workable",
+    "required": ["subdomain", "access_token"],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Account subdomain",
+        "description": "Your Workable account's subdomain: acme for acme.workable.com (or for apply.workable.com/acme). It is on the company profile page of Workable's settings. The whole address works too.",
+        "examples": ["acme"],
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "An API access token (Settings → Integrations → Generate new token) with the r_jobs and r_candidates scopes, and r_account for departments or r_requisitions for requisitions. Workable shows it only once. Sent as a Bearer token.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read jobs and candidates updated on or after this day, and events from this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads jobs and candidates updated this many minutes before the saved cursor, so a change saved while the last sync ran is not missed.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      },
+      "include_job_activities": {
+        "type": "boolean",
+        "title": "Read job activities",
+        "description": "Also read the job_activities stream (what happened on each job and its candidates). Workable lists activities one job at a time, so this asks one more question (or more) for each job read; an account token may ask 10 questions in 10 seconds.",
+        "default": true,
+        "order": 4
+      },
+      "include_departments": {
+        "type": "boolean",
+        "title": "Read departments",
+        "description": "Also read the departments stream. Needs the r_account scope and Workable's employee management features.",
+        "default": false,
+        "order": 5
+      },
+      "include_requisitions": {
+        "type": "boolean",
+        "title": "Read requisitions",
+        "description": "Also read the requisitions stream. Needs the r_requisitions scope and Workable's Hiring Plan.",
+        "default": false,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "raw": "{{ (config.subdomain ?? '') | trim | lower }}",
+    "from_path": "{{ vars.raw | match('^(?:https?://)?(?:apply|www)\\.workable\\.com/(?:spi/v3/accounts/)?([a-z0-9][a-z0-9-]*)', 1) }}",
+    "from_host": "{{ vars.raw | match('^(?:https?://)?([a-z0-9][a-z0-9-]*)(?:\\.workable\\.com)?(?:/.*)?$', 1) }}",
+    "subdomain": "{{ vars.from_path or vars.from_host }}",
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.subdomain }}", "message": "The account subdomain is the first part of your Workable address, for example acme for acme.workable.com." },
+    { "when": "{{ not vars.token }}", "message": "Paste a Workable access token (Settings → Integrations → Generate new token)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.subdomain }}.workable.com/spi/v3",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.error }}", "{{ response.message }}", "{{ if((response.errors ?? []) | length, response.errors | join('; '), null) }}"]
+  },
+  "check": {
+    "request": { "path": "/jobs", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "Workable refused the access token ({{ error ?? 'unauthorized' }}). Check that it was made for the {{ vars.subdomain }} account and has not been revoked." },
+      { "status": 403, "message": "Workable signed in, but the token may not read jobs ({{ error ?? 'forbidden' }}); make a token with the r_jobs and r_candidates scopes." },
+      { "status": 404, "message": "There is no Workable account {{ vars.subdomain }} ({{ error ?? 'not found' }}); check the account subdomain." }
+    ],
+    "success": "Signed in to the Workable account {{ vars.subdomain }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": { "query": { "limit": 100 } },
+    "paginate": { "type": "next_url", "url": "{{ response.paging.next }}" }
+  },
+  "templates": {
+    "changed": {
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "jobs",
+      "use": "changed",
+      "slices": { "type": "list", "values": ["draft", "published", "closed", "archived"] },
+      "request": {
+        "path": "/jobs",
+        "query": { "state": "{{ slice.value }}", "updated_after": "{{ if(start, start | unix, null) }}" }
+      },
+      "records": "jobs",
+      "columns": {
+        "id": "string",
+        "shortcode": "string",
+        "code": { "type": "string", "description": "Your own job code" },
+        "title": "string",
+        "full_title": "string",
+        "state": { "type": "string", "description": "draft, published, closed or archived" },
+        "confidential": "boolean",
+        "department": "string",
+        "department_hierarchy": "json",
+        "workplace_type": { "type": "string", "description": "on_site, hybrid or remote" },
+        "location_str": { "type": "string", "from": "location.location_str" },
+        "country": { "type": "string", "from": "location.country" },
+        "country_code": { "type": "string", "from": "location.country_code" },
+        "region": { "type": "string", "from": "location.region" },
+        "city": { "type": "string", "from": "location.city" },
+        "zip_code": { "type": "string", "from": "location.zip_code" },
+        "telecommuting": { "type": "boolean", "from": "location.telecommuting" },
+        "locations": "json",
+        "salary_from": { "type": "number", "from": "salary.salary_from" },
+        "salary_to": { "type": "number", "from": "salary.salary_to" },
+        "salary_currency": { "type": "string", "from": "salary.salary_currency" },
+        "keywords": "json",
+        "url": "string",
+        "application_url": "string",
+        "shortlink": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "candidates",
+      "use": "changed",
+      "request": { "path": "/candidates", "query": { "updated_after": "{{ if(start, start | unix, null) }}" } },
+      "records": "candidates",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "headline": "string",
+        "email": "string",
+        "phone": "string",
+        "address": "string",
+        "job_shortcode": { "type": "string", "from": "job.shortcode" },
+        "job_title": { "type": "string", "from": "job.title" },
+        "stage": "string",
+        "stage_kind": { "type": "string", "description": "sourced, applied, shortlisted, assessment, phone-screen, interview, offer or hired" },
+        "disqualified": "boolean",
+        "withdrew": "boolean",
+        "disqualification_reason": "string",
+        "sourced": { "type": "boolean", "description": "true when sourced, false when the candidate applied" },
+        "domain": { "type": "string", "description": "Where the candidate came from" },
+        "profile_url": "string",
+        "resume_metadata": "json",
+        "hired_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "job_activities",
+      "enabled": "{{ config.include_job_activities ?? true }}",
+      "slices": { "type": "parent", "stream": "jobs" },
+      "request": { "path": "/jobs/{{ slice.parent.shortcode }}/activities" },
+      "records": "activities",
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date }}", "filter": true },
+      "columns": {
+        "id": {
+          "type": "string",
+          "value": "{{ record.id ?? (slice.parent.shortcode + ':' + record.created_at + ':' + record.action + ':' + (record.candidate.id ?? '') + ':' + (record.member.id ?? '')) }}",
+          "description": "The activity's ID, or one made from the job, time, action, candidate and member when Workable gives none"
+        },
+        "job_shortcode": { "type": "string", "value": "{{ slice.parent.shortcode }}" },
+        "action": { "type": "string", "description": "applied, moved, comment, rating, disqualified, interview, offer-sent, published, archived ..." },
+        "stage_name": "string",
+        "body": "string",
+        "rating": "json",
+        "candidate_id": { "type": "string", "from": "candidate.id" },
+        "candidate_name": { "type": "string", "from": "candidate.name" },
+        "member_id": { "type": "string", "from": "member.id" },
+        "member_name": { "type": "string", "from": "member.name" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "members",
+      "request": { "path": "/members", "query": { "status": "all" } },
+      "records": { "hook": "members" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "headline": "string",
+        "email": "string",
+        "roles": { "type": "json", "description": "ats.admin, ats.simple, ats.reviewer, hris.* and permission sets" },
+        "role": { "type": "string", "description": "admin, simple or reviewer (older accounts)" },
+        "active": "boolean",
+        "collaboration_rules": "json"
+      }
+    },
+    {
+      "name": "recruiters",
+      "request": { "path": "/recruiters" },
+      "records": { "hook": "recruiters" },
+      "columns": { "id": "string", "name": "string", "email": "string" }
+    },
+    {
+      "name": "stages",
+      "request": { "path": "/stages" },
+      "records": { "hook": "stages" },
+      "primaryKey": "slug",
+      "columns": {
+        "slug": "string",
+        "name": "string",
+        "kind": { "type": "string", "description": "sourced, applied, shortlisted, assessment, phone-screen, interview, offer or hired" },
+        "position": { "type": "integer", "description": "From 0, in pipeline order" }
+      }
+    },
+    {
+      "name": "disqualification_reasons",
+      "request": { "path": "/disqualification_reasons" },
+      "records": { "hook": "disqualificationReasons" },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "candidate_withdrew": { "type": "boolean", "description": "true for a withdrew reason, false for a rejected one" },
+        "position": "integer"
+      }
+    },
+    {
+      "name": "events",
+      "request": { "path": "/events", "query": { "include_cancelled": true, "start_date": "{{ if(config.start_date, config.start_date | iso, null) }}" } },
+      "records": { "hook": "events" },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "call, interview or meeting" },
+        "starts_at": "timestamp",
+        "ends_at": "timestamp",
+        "cancelled": "boolean",
+        "job_id": { "type": "string", "from": "job.id" },
+        "job_shortcode": { "type": "string", "from": "job.shortcode" },
+        "job_title": { "type": "string", "from": "job.title" },
+        "candidate_id": { "type": "string", "from": "candidate.id" },
+        "candidate_name": { "type": "string", "from": "candidate.name" },
+        "members": "json",
+        "conference_type": { "type": "string", "from": "conference.type" },
+        "conference_url": { "type": "string", "from": "conference.url" }
+      }
+    },
+    {
+      "name": "departments",
+      "enabled": "{{ config.include_departments == true }}",
+      "request": { "path": "/departments" },
+      "records": { "hook": "departments" },
+      "columns": { "id": "string", "name": "string", "parent_id": "string" }
+    },
+    {
+      "name": "requisitions",
+      "enabled": "{{ config.include_requisitions == true }}",
+      "request": { "path": "/requisitions" },
+      "records": "requisitions",
+      "columns": {
+        "id": "string",
+        "code": "string",
+        "state": { "type": "string", "description": "processing, draft, pending, approved, open, filled, rejected, cancelled, reserved or on_hold" },
+        "job_id": { "type": "string", "from": "job.id" },
+        "job_title": { "type": "string", "from": "job.title" },
+        "department_id": { "type": "string", "from": "department.id" },
+        "department_name": { "type": "string", "from": "department.name" },
+        "location_str": { "type": "string", "from": "location.location_str" },
+        "country_code": { "type": "string", "from": "location.country_code" },
+        "city": { "type": "string", "from": "location.city" },
+        "requester_id": { "type": "string", "from": "requester.id" },
+        "hiring_manager_id": { "type": "string", "from": "hiring_manager.id" },
+        "owner_id": { "type": "string", "from": "owner.id" },
+        "plan_date": "date",
+        "start_date": "date",
+        "salary_range_from": { "type": "number", "from": "salary_range.from" },
+        "salary_range_to": { "type": "number", "from": "salary_range.to" },
+        "salary_range_frequency": { "type": "string", "from": "salary_range.frequency" },
+        "salary_range_currency_iso": { "type": "string", "from": "salary_range.currency_iso", "description": "ISO 4217 number, such as 978 for EUR" },
+        "salary_amount": { "type": "number", "from": "salary.amount", "description": "Filled requisitions only" },
+        "candidate_id": { "type": "string", "description": "Filled and reserved requisitions only" },
+        "employment_type": "string",
+        "reason": { "type": "string", "description": "new_hire, replacement or backfill" },
+        "requisition_attributes": "json",
+        "approval_groups": "json"
+      }
+    }
+  ]
+}

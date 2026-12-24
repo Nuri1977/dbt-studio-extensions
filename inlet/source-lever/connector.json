@@ -1,0 +1,299 @@
+{
+  "inlet": 1,
+  "type": "source-lever",
+  "displayName": "Lever",
+  "description": "Reads opportunities, postings, requisitions, users, stages, archive reasons, sources, tags, and each opportunity's offers, interviews and feedback from a Lever account.",
+  "icon": { "badge": "LV", "color": "#1f2a44" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lever",
+  "spec": {
+    "type": "object",
+    "title": "Lever",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Lever API key (Settings → Integrations and API → API Credentials → Generate new key), with read access to the endpoints of the streams you sync. It is sent as the user name of HTTP Basic sign-in, with an empty password.",
+        "secret": true,
+        "order": 0
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production reads your Lever account (api.lever.co); sandbox reads a Lever sandbox account (api.sandbox.lever.co). Keys work only in their own environment.",
+        "enum": ["production", "sandbox"],
+        "default": "production",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read opportunities (and their offers, interviews and feedback) updated on or after this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads opportunities updated this many minutes before the saved cursor, so a change saved while the last sync ran is not missed.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      },
+      "include_opportunity_details": {
+        "type": "boolean",
+        "title": "Read offers, interviews and feedback",
+        "description": "Also read the offers, interviews and feedback streams. Lever lists them one opportunity at a time, so this asks three more questions for each opportunity read (from the start date on), and takes longer on a large account.",
+        "default": true,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if(config.environment == 'sandbox', 'api.sandbox.lever.co', 'api.lever.co') }}",
+    "details": "{{ config.include_opportunity_details ?? true }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste a Lever API key (Settings → Integrations and API → API Credentials)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v1",
+    "auth": { "type": "basic", "username": "{{ vars.api_key }}", "password": "" },
+    "error": ["{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/opportunities", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "Lever ({{ config.environment or 'production' }}) refused the API key ({{ error ?? 'unauthorized' }}). Check the key, and that it was made in this environment." },
+      { "status": 403, "message": "Lever signed in, but the API key may not read opportunities ({{ error ?? 'forbidden' }}); give the key read access to opportunities and to the endpoints of the other streams." }
+    ],
+    "success": "Signed in to Lever ({{ config.environment or 'production' }}); {{ if(response.data | length, 'opportunities can be read', 'the account has no opportunities yet') }}."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "request": { "query": { "limit": 100, "offset": "{{ page.token }}" } },
+    "paginate": { "type": "token", "token": "{{ if(response.hasNext, response.next, null) }}" }
+  },
+  "templates": {
+    "per_opportunity": {
+      "enabled": "{{ vars.details }}",
+      "slices": { "type": "parent", "stream": "opportunities" },
+      "primaryKey": "id"
+    }
+  },
+  "streams": [
+    {
+      "name": "opportunities",
+      "request": {
+        "path": "/opportunities",
+        "query": { "updated_at_start": "{{ if(start, start | unix_ms, null) }}" }
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "headline": "string",
+        "contact": { "type": "string", "description": "The contact (person) ID; one person can have several opportunities" },
+        "emails": "json",
+        "phones": "json",
+        "links": "json",
+        "location": "string",
+        "confidentiality": { "type": "string", "description": "non-confidential or confidential" },
+        "stage": { "type": "string", "description": "The stage ID" },
+        "stage_changes": { "type": "json", "from": "stageChanges" },
+        "owner": { "type": "string", "description": "The owner's user ID" },
+        "followers": "json",
+        "tags": "json",
+        "sources": "json",
+        "origin": { "type": "string", "description": "agency, applied, internal, referred, sourced or university" },
+        "sourced_by": { "type": "string", "from": "sourcedBy" },
+        "applications": { "type": "json", "description": "Application IDs" },
+        "archived_at": { "type": "timestamp", "from": "archived.archivedAt" },
+        "archive_reason": { "type": "string", "from": "archived.reason", "description": "The archive reason ID" },
+        "snoozed_until": { "type": "timestamp", "from": "snoozedUntil" },
+        "last_interaction_at": { "type": "timestamp", "from": "lastInteractionAt" },
+        "last_advanced_at": { "type": "timestamp", "from": "lastAdvancedAt" },
+        "is_anonymized": { "type": "boolean", "from": "isAnonymized" },
+        "data_protection": { "type": "json", "from": "dataProtection" },
+        "url": { "type": "string", "from": "urls.show" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "postings",
+      "request": { "path": "/postings" },
+      "columns": {
+        "id": "string",
+        "text": { "type": "string", "description": "The job title" },
+        "state": { "type": "string", "description": "published, internal, closed, draft, pending or rejected" },
+        "confidentiality": "string",
+        "team": { "type": "string", "from": "categories.team" },
+        "department": { "type": "string", "from": "categories.department" },
+        "location": { "type": "string", "from": "categories.location" },
+        "all_locations": { "type": "json", "from": "categories.allLocations" },
+        "commitment": { "type": "string", "from": "categories.commitment" },
+        "level": { "type": "string", "from": "categories.level" },
+        "workplace_type": { "type": "string", "from": "workplaceType", "description": "onsite, remote, hybrid or unspecified" },
+        "country": "string",
+        "tags": "json",
+        "distribution_channels": { "type": "json", "from": "distributionChannels" },
+        "req_code": { "type": "string", "from": "reqCode" },
+        "requisition_codes": { "type": "json", "from": "requisitionCodes" },
+        "salary_min": { "type": "number", "from": "salaryRange.min" },
+        "salary_max": { "type": "number", "from": "salaryRange.max" },
+        "salary_currency": { "type": "string", "from": "salaryRange.currency" },
+        "salary_interval": { "type": "string", "from": "salaryRange.interval" },
+        "user": { "type": "string", "description": "The creator's user ID" },
+        "owner": { "type": "string", "description": "The owner's user ID" },
+        "hiring_manager": { "type": "string", "from": "hiringManager" },
+        "followers": "json",
+        "description": { "type": "string", "from": "content.description" },
+        "url": { "type": "string", "from": "urls.show" },
+        "apply_url": { "type": "string", "from": "urls.apply" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "requisitions",
+      "request": { "path": "/requisitions" },
+      "columns": {
+        "id": "string",
+        "requisition_code": { "type": "string", "from": "requisitionCode" },
+        "name": "string",
+        "status": { "type": "string", "description": "open, onHold, closed or draft" },
+        "backfill": "boolean",
+        "confidentiality": "string",
+        "employment_status": { "type": "string", "from": "employmentStatus" },
+        "headcount_total": { "type": "integer", "from": "headcountTotal" },
+        "headcount_hired": { "type": "integer", "from": "headcountHired" },
+        "headcount_infinite": { "type": "boolean", "from": "headcountInfinite" },
+        "location": "string",
+        "team": "string",
+        "department": "string",
+        "hiring_manager": { "type": "string", "from": "hiringManager" },
+        "owner": "string",
+        "creator": "string",
+        "compensation_band": { "type": "json", "from": "compensationBand" },
+        "postings": { "type": "json", "description": "Posting IDs" },
+        "offer_ids": { "type": "json", "from": "offerIds" },
+        "custom_fields": { "type": "json", "from": "customFields" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/users", "query": { "includeDeactivated": true } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "username": "string",
+        "email": "string",
+        "access_role": { "type": "string", "from": "accessRole", "description": "super admin, admin, team member, limited team member or interviewer" },
+        "job_title": { "type": "string", "from": "jobTitle" },
+        "manager_id": { "type": "string", "from": "managerId" },
+        "external_directory_id": { "type": "string", "from": "externalDirectoryId" },
+        "linked_contact_ids": { "type": "json", "from": "linkedContactIds" },
+        "deactivated_at": { "type": "timestamp", "from": "deactivatedAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "stages",
+      "request": { "path": "/stages" },
+      "columns": { "id": "string", "text": "string" }
+    },
+    {
+      "name": "archive_reasons",
+      "request": { "path": "/archive_reasons" },
+      "columns": {
+        "id": "string",
+        "text": "string",
+        "status": { "type": "string", "description": "active or inactive" },
+        "type": { "type": "string", "description": "hired or non-hired" }
+      }
+    },
+    {
+      "name": "sources",
+      "request": { "path": "/sources" },
+      "primaryKey": "text",
+      "columns": { "text": "string", "count": { "type": "integer", "description": "Opportunities with this source" } }
+    },
+    {
+      "name": "tags",
+      "request": { "path": "/tags" },
+      "primaryKey": "text",
+      "columns": { "text": "string", "count": { "type": "integer", "description": "Opportunities with this tag" } }
+    },
+    {
+      "name": "offers",
+      "use": "per_opportunity",
+      "request": { "path": "/opportunities/{{ slice.parent.id }}/offers" },
+      "columns": {
+        "id": "string",
+        "opportunity_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "status": { "type": "string", "description": "draft, approval-sent, approved, sent, sent-manually, opened, denied or signed" },
+        "creator": "string",
+        "posting": { "type": "string", "description": "The posting ID" },
+        "approved": "boolean",
+        "approved_at": { "type": "timestamp", "from": "approvedAt" },
+        "sent_at": { "type": "timestamp", "from": "sentAt" },
+        "fields": "json",
+        "signatures": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "interviews",
+      "use": "per_opportunity",
+      "request": { "path": "/opportunities/{{ slice.parent.id }}/interviews" },
+      "columns": {
+        "id": "string",
+        "opportunity_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "panel": { "type": "string", "description": "The interview panel ID" },
+        "subject": "string",
+        "note": "string",
+        "interviewers": "json",
+        "timezone": "string",
+        "date": { "type": "timestamp", "description": "When the interview starts" },
+        "duration": { "type": "integer", "description": "Minutes" },
+        "location": "string",
+        "feedback_template": { "type": "string", "from": "feedbackTemplate" },
+        "feedback_forms": { "type": "json", "from": "feedbackForms" },
+        "user": { "type": "string", "description": "The user who scheduled it" },
+        "stage": "string",
+        "postings": "json",
+        "canceled_at": { "type": "timestamp", "from": "canceledAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "feedback",
+      "use": "per_opportunity",
+      "request": { "path": "/opportunities/{{ slice.parent.id }}/feedback" },
+      "columns": {
+        "id": "string",
+        "opportunity_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "type": { "type": "string", "description": "interview, assignment or share" },
+        "text": "string",
+        "instructions": "string",
+        "base_template_id": { "type": "string", "from": "baseTemplateId" },
+        "interview": { "type": "string", "description": "The interview ID" },
+        "panel": "string",
+        "user": "string",
+        "fields": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" },
+        "completed_at": { "type": "timestamp", "from": "completedAt" },
+        "deleted_at": { "type": "timestamp", "from": "deletedAt" }
+      }
+    }
+  ]
+}
