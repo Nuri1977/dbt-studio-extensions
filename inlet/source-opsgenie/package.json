@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-opsgenie",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Opsgenie",
+  "description": "An Opsgenie source for Rosetta Inlet: reads alerts, incidents, users, teams and their members, schedules and their rotations, escalations, services, integrations and heartbeats of your Opsgenie account; alerts and incidents incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

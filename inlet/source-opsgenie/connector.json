@@ -1,0 +1,290 @@
+{
+  "inlet": 1,
+  "type": "source-opsgenie",
+  "displayName": "Opsgenie",
+  "description": "Reads alerts, incidents, users, teams and their members, schedules and their rotations, escalations, services, integrations and heartbeats of an Opsgenie account.",
+  "icon": { "badge": "OG", "color": "#2563eb" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-opsgenie",
+  "spec": {
+    "type": "object",
+    "title": "Opsgenie",
+    "required": ["region", "api_key"],
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your Opsgenie account lives: us for app.opsgenie.com (api.opsgenie.com), eu for app.eu.opsgenie.com (api.eu.opsgenie.com). A key works only in its own region.",
+        "enum": ["us", "eu"],
+        "default": "us",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The API key of an API integration (Settings → Integrations → Add integration → API, or Teams → a team → Integrations). Give it Read Access, and Configuration Access for users, teams, schedules, escalations, integrations and heartbeats; do not restrict it to access configurations. It is sent as the Authorization: GenieKey header.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read alerts (and incidents) changed on or after this day (YYYY-MM-DD). Empty for every alert the API can list. Opsgenie lists at most 20,000 alerts for one search, so set a start date on a busy account. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "alerts_query": {
+        "type": "string",
+        "title": "Alert search query",
+        "description": "Only read alerts that match this Opsgenie alert search query, for example teams:ops or priority:P1. Empty for all alerts.",
+        "examples": ["teams:ops"],
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads alerts (and incidents) changed this many minutes before the saved cursor, in case a change was saved while the last sync was paging.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      },
+      "include_incidents": {
+        "type": "boolean",
+        "title": "Read incidents and services",
+        "description": "Also read the incidents and services streams. Opsgenie's Incident and Service APIs need a Standard or Enterprise plan; switch this off on other plans.",
+        "default": true,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "region": "{{ config.region or 'us' }}",
+    "host": "{{ if(vars.region == 'eu', 'api.eu.opsgenie.com', 'api.opsgenie.com') }}",
+    "api_key": "{{ (config.api_key ?? '') | trim | replace('GenieKey ', '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste the API key of an Opsgenie API integration (Settings → Integrations → API)." },
+    { "when": "{{ not (vars.region in ['us', 'eu']) }}", "message": "The region is us (app.opsgenie.com) or eu (app.eu.opsgenie.com)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": { "type": "header", "name": "authorization", "value": "GenieKey {{ vars.api_key }}" },
+    "error": ["{{ response.message ?? null }}", "{{ response.result ?? null }}"]
+  },
+  "check": {
+    "request": { "path": "/v2/account" },
+    "errors": [
+      { "status": 401, "message": "Opsgenie ({{ vars.region }}) refused the API key ({{ error ?? 'could not authenticate' }}). Check that the key belongs to an enabled API integration of an account in the {{ vars.region }} region." },
+      { "status": 403, "message": "Opsgenie ({{ vars.region }}) accepted the API key but it may not read the account ({{ error ?? 'forbidden' }}). Give the API integration Read Access and Configuration Access, and do not restrict it to access configurations." },
+      { "status": 404, "message": "Opsgenie ({{ vars.region }}) did not find the account API ({{ error ?? 'not found' }}); check the region." }
+    ],
+    "success": "Signed in to the Opsgenie account {{ response.data.name }} ({{ vars.region }}, {{ response.data.plan.name ?? 'unknown' }} plan)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data"
+  },
+  "templates": {
+    "changed": {
+      "request": { "query": { "sort": "updatedAt", "order": "desc", "limit": 100, "offset": "{{ page.offset }}" } },
+      "records": { "path": "data", "where": "{{ not start or (record.updatedAt | unix_ms) >= (start | unix_ms) }}" },
+      "paginate": { "type": "offset", "size": 100 },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 5 }}m" },
+      "dedupe": true
+    },
+    "paged": {
+      "request": { "query": { "limit": 100, "offset": "{{ page.offset }}", "order": "asc" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "alerts",
+      "use": "changed",
+      "request": { "path": "/v2/alerts", "query": { "query": "{{ config.alerts_query or null }}" } },
+      "columns": {
+        "id": "string",
+        "tiny_id": { "type": "string", "from": "tinyId", "description": "The short number shown in the Opsgenie app" },
+        "alias": { "type": "string", "description": "The key Opsgenie uses to de-duplicate alerts" },
+        "message": "string",
+        "status": { "type": "string", "description": "open or closed" },
+        "acknowledged": "boolean",
+        "is_seen": { "type": "boolean", "from": "isSeen" },
+        "snoozed": "boolean",
+        "snoozed_until": { "type": "timestamp", "from": "snoozedUntil" },
+        "count": { "type": "integer", "description": "How many times the alert occurred (de-duplicated by alias)" },
+        "priority": { "type": "string", "description": "P1 (critical) to P5 (informational)" },
+        "source": "string",
+        "owner": "string",
+        "tags": "json",
+        "responders": { "type": "json", "description": "Teams, users, escalations and schedules the alert goes to ({ type, id })" },
+        "integration_id": { "type": "string", "from": "integration.id" },
+        "integration_name": { "type": "string", "from": "integration.name" },
+        "integration_type": { "type": "string", "from": "integration.type" },
+        "ack_time": { "type": "integer", "from": "report.ackTime", "description": "Milliseconds from creation to the first acknowledgement" },
+        "close_time": { "type": "integer", "from": "report.closeTime", "description": "Milliseconds from creation to closing" },
+        "acknowledged_by": { "type": "string", "from": "report.acknowledgedBy" },
+        "closed_by": { "type": "string", "from": "report.closedBy" },
+        "last_occurred_at": { "type": "timestamp", "from": "lastOccurredAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "incidents",
+      "use": "changed",
+      "enabled": "{{ config.include_incidents != false }}",
+      "request": { "path": "/v1/incidents" },
+      "columns": {
+        "id": "string",
+        "tiny_id": { "type": "string", "from": "tinyId" },
+        "message": "string",
+        "description": "string",
+        "status": { "type": "string", "description": "open, resolved or closed" },
+        "priority": { "type": "string", "description": "P1 (critical) to P5 (informational)" },
+        "tags": "json",
+        "responders": { "type": "json", "description": "Teams and users responding ({ type, id })" },
+        "impacted_services": { "type": "json", "from": "impactedServices", "description": "IDs of the services the incident affects" },
+        "extra_properties": { "type": "json", "from": "extraProperties" },
+        "impact_start_date": { "type": "timestamp", "from": "impactStartDate" },
+        "impact_detect_date": { "type": "timestamp", "from": "impactDetectDate" },
+        "impact_end_date": { "type": "timestamp", "from": "impactEndDate" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "paged",
+      "request": { "path": "/v2/users", "query": { "sort": "username" } },
+      "columns": {
+        "id": "string",
+        "username": { "type": "string", "description": "The user's e-mail address" },
+        "full_name": { "type": "string", "from": "fullName" },
+        "role_id": { "type": "string", "from": "role.id" },
+        "role_name": { "type": "string", "from": "role.name", "description": "Owner, Admin, User, Stakeholder, Observer or a custom role" },
+        "blocked": "boolean",
+        "verified": "boolean",
+        "time_zone": { "type": "string", "from": "timeZone" },
+        "locale": "string",
+        "user_address": { "type": "json", "from": "userAddress" },
+        "tags": "json",
+        "details": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "teams",
+      "request": { "path": "/v2/teams" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string"
+      }
+    },
+    {
+      "name": "team_members",
+      "slices": { "type": "parent", "stream": "teams" },
+      "request": { "path": "/v2/teams/{{ slice.parent.id }}" },
+      "records": "data.members",
+      "primaryKey": ["team_id", "user_id"],
+      "columns": {
+        "team_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "team_name": { "type": "string", "value": "{{ slice.parent.name }}" },
+        "user_id": { "type": "string", "from": "user.id" },
+        "username": { "type": "string", "from": "user.username" },
+        "role": { "type": "string", "value": "{{ record.role ?? 'user' }}", "description": "admin or user (a custom team role by name)" }
+      }
+    },
+    {
+      "name": "schedules",
+      "request": { "path": "/v2/schedules", "query": { "expand": "rotation" } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "timezone": "string",
+        "enabled": "boolean",
+        "owner_team_id": { "type": "string", "from": "ownerTeam.id" },
+        "owner_team_name": { "type": "string", "from": "ownerTeam.name" },
+        "rotation_count": { "type": "integer", "value": "{{ (record.rotations ?? []) | length }}" }
+      }
+    },
+    {
+      "name": "schedule_rotations",
+      "request": { "path": "/v2/schedules", "query": { "expand": "rotation" } },
+      "records": { "path": "data", "each": "rotations" },
+      "columns": {
+        "id": "string",
+        "schedule_id": { "type": "string", "value": "{{ parent.id }}" },
+        "schedule_name": { "type": "string", "value": "{{ parent.name }}" },
+        "name": "string",
+        "type": { "type": "string", "description": "daily, weekly, hourly or custom" },
+        "length": { "type": "integer", "description": "How many types (days, weeks, hours) one shift lasts" },
+        "start_date": { "type": "timestamp", "from": "startDate" },
+        "end_date": { "type": "timestamp", "from": "endDate" },
+        "participants": { "type": "json", "description": "Users, teams and escalations in turn ({ type, id, username or name })" },
+        "time_restriction": { "type": "json", "from": "timeRestriction" }
+      }
+    },
+    {
+      "name": "escalations",
+      "request": { "path": "/v2/escalations" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "owner_team_id": { "type": "string", "from": "ownerTeam.id" },
+        "owner_team_name": { "type": "string", "from": "ownerTeam.name" },
+        "rules": { "type": "json", "description": "Who is notified when ({ condition, notifyType, delay, recipient })" },
+        "repeat": "json"
+      }
+    },
+    {
+      "name": "services",
+      "use": "paged",
+      "enabled": "{{ config.include_incidents != false }}",
+      "request": { "path": "/v1/services", "query": { "sort": "name" } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "team_id": { "type": "string", "from": "teamId" },
+        "tags": "json",
+        "is_external": { "type": "boolean", "from": "isExternal" }
+      }
+    },
+    {
+      "name": "integrations",
+      "request": { "path": "/v2/integrations" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": { "type": "string", "description": "API, Email, Datadog, Prometheus ..." },
+        "enabled": "boolean",
+        "team_id": { "type": "string", "from": "teamId", "description": "The owning team, for a team integration" }
+      }
+    },
+    {
+      "name": "heartbeats",
+      "request": { "path": "/v2/heartbeats" },
+      "records": "data.heartbeats",
+      "primaryKey": "name",
+      "columns": {
+        "name": "string",
+        "description": "string",
+        "interval": "integer",
+        "interval_unit": { "type": "string", "from": "intervalUnit", "description": "minutes, hours or days" },
+        "enabled": "boolean",
+        "expired": "boolean",
+        "owner_team_id": { "type": "string", "from": "ownerTeam.id" },
+        "owner_team_name": { "type": "string", "from": "ownerTeam.name" },
+        "alert_message": { "type": "string", "from": "alertMessage" },
+        "alert_priority": { "type": "string", "from": "alertPriority" },
+        "alert_tags": { "type": "json", "from": "alertTags" }
+      }
+    }
+  ]
+}

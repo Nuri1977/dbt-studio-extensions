@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-netlify",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Netlify",
+  "description": "A Netlify source for Rosetta Inlet: reads the user, teams, team members, sites, deploys, builds, forms, form submissions, notification hooks, environment variable names (never their values), DNS zones and DNS records of a Netlify account; deploys, builds and submissions incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

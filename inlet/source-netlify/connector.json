@@ -1,0 +1,555 @@
+{
+  "inlet": 1,
+  "type": "source-netlify",
+  "displayName": "Netlify",
+  "description": "Reads the signed-in user, teams, team members, sites, deploys, builds, forms, form submissions, notification hooks, environment variable names (never their values), DNS zones and DNS records of a Netlify account.",
+  "icon": {
+    "badge": "NF",
+    "color": "#05bdba"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-netlify",
+  "spec": {
+    "type": "object",
+    "title": "Netlify",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A Netlify personal access token (User settings → Applications → Personal access tokens → New access token). It reads what you can read in every team you belong to; for a team that signs in with SAML SSO, tick \"Allow access to my SAML-based Netlify team\" when you make it. Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "site_ids": {
+        "type": "string",
+        "title": "Sites",
+        "description": "Only read these sites: their IDs (Project ID in the Netlify UI) or names, separated by commas. Empty for every site the token can see.",
+        "examples": [
+          "my-shop, 3970e0fe-8564-4903-9a55-c5f8de49fb8b"
+        ],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read deploys, builds and form submissions created on or after this day (YYYY-MM-DD). Empty for all of them. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads deploys and builds created this many hours before the saved cursor, so that a deploy that was still building last time is read again with its final state.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim | match('^(?:[Bb]earer\\s+)?(.*)$', 1) | trim }}",
+    "site_ids": "{{ (config.site_ids ?? '') | split(',') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Netlify personal access token (User settings → Applications → Personal access tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.netlify.com/api/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Netlify refused the personal access token ({{ error ?? 'unauthorized' }}). Check that it has not expired or been deleted; resetting your Netlify password also revokes every token made before."
+      },
+      {
+        "status": 403,
+        "message": "Netlify did not let the token read your account ({{ error ?? 'forbidden' }}). For a team that signs in with SAML SSO, make a new token with \"Allow access to my SAML-based Netlify team\" ticked."
+      }
+    ],
+    "success": "Signed in to Netlify as {{ response.email ?? response.full_name ?? response.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "templates": {
+    "per_site": {
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      }
+    },
+    "newest_first": {
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "records": {
+        "path": "",
+        "where": "{{ not start or (record.created_at | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "link_header",
+        "stop": "{{ start != null and page.lastRecord != null and (page.lastRecord.created_at | unix) < (start | unix) }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "user",
+      "request": {
+        "path": "/user"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "uid": "string",
+        "full_name": "string",
+        "email": "string",
+        "avatar_url": "string",
+        "site_count": "integer",
+        "login_providers": "json",
+        "created_at": "timestamp",
+        "last_login": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "description": "Teams (an account in the API is a team in the Netlify UI)",
+      "request": {
+        "path": "/accounts"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "slug": "string",
+        "type": {
+          "type": "string",
+          "description": "The plan, such as starter or pro"
+        },
+        "type_name": "string",
+        "owner_ids": "json",
+        "roles_allowed": "json",
+        "capabilities": {
+          "type": "json",
+          "description": "Included and used sites, collaborators ..."
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "members",
+      "description": "Members of each team",
+      "slices": {
+        "type": "parent",
+        "stream": "accounts"
+      },
+      "request": {
+        "path": "/{{ slice.parent.slug | urlencode }}/members"
+      },
+      "primaryKey": [
+        "account_id",
+        "id"
+      ],
+      "columns": {
+        "account_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "account_slug": {
+          "type": "string",
+          "value": "{{ slice.parent.slug }}"
+        },
+        "id": "string",
+        "full_name": "string",
+        "email": "string",
+        "avatar": "string",
+        "role": {
+          "type": "string",
+          "description": "Owner, Developer, Reviewer, Billing Admin ..."
+        }
+      }
+    },
+    {
+      "name": "sites",
+      "request": {
+        "path": "/sites",
+        "query": {
+          "filter": "all",
+          "per_page": 100,
+          "page": 1
+        }
+      },
+      "records": {
+        "path": "",
+        "where": "{{ not vars.site_ids or record.id in vars.site_ids or record.name in vars.site_ids }}"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "state": "string",
+        "plan": "string",
+        "url": "string",
+        "ssl_url": "string",
+        "admin_url": "string",
+        "custom_domain": "string",
+        "domain_aliases": "json",
+        "account_id": "string",
+        "account_name": "string",
+        "account_slug": "string",
+        "user_id": "string",
+        "ssl": "boolean",
+        "force_ssl": "boolean",
+        "managed_dns": "boolean",
+        "published_deploy_id": {
+          "type": "string",
+          "from": "published_deploy.id"
+        },
+        "published_deploy_at": {
+          "type": "timestamp",
+          "from": "published_deploy.published_at"
+        },
+        "repo_url": {
+          "type": "string",
+          "from": "build_settings.repo_url"
+        },
+        "repo_branch": {
+          "type": "string",
+          "from": "build_settings.repo_branch"
+        },
+        "repo_provider": {
+          "type": "string",
+          "from": "build_settings.provider"
+        },
+        "build_command": {
+          "type": "string",
+          "from": "build_settings.cmd"
+        },
+        "publish_directory": {
+          "type": "string",
+          "from": "build_settings.dir"
+        },
+        "build_image": "string",
+        "functions_region": "string",
+        "capabilities": "json",
+        "processing_settings": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "deploys",
+      "use": "newest_first",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/deploys",
+        "query": {
+          "per_page": 100,
+          "page": 1
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or null }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.site_id ?? slice.parent.id }}"
+        },
+        "build_id": "string",
+        "user_id": "string",
+        "state": {
+          "type": "string",
+          "description": "new, enqueued, building, uploading, processing, ready, error, old ..."
+        },
+        "context": {
+          "type": "string",
+          "description": "production, deploy-preview or branch-deploy"
+        },
+        "branch": "string",
+        "commit_ref": "string",
+        "commit_url": "string",
+        "title": "string",
+        "error_message": "string",
+        "name": "string",
+        "url": "string",
+        "ssl_url": "string",
+        "deploy_url": "string",
+        "deploy_ssl_url": "string",
+        "admin_url": "string",
+        "review_id": "integer",
+        "review_url": "string",
+        "draft": "boolean",
+        "locked": "boolean",
+        "skipped": "boolean",
+        "framework": "string",
+        "functions_region": "string",
+        "function_schedules": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "published_at": "timestamp"
+      }
+    },
+    {
+      "name": "builds",
+      "use": "newest_first",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/builds",
+        "query": {
+          "per_page": 100,
+          "page": 1
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or null }}",
+        "lookback": "{{ config.lookback_hours ?? 24 }}h"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "deploy_id": "string",
+        "sha": "string",
+        "done": "boolean",
+        "error": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "forms",
+      "use": "per_site",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/forms"
+      },
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.site_id ?? slice.parent.id }}"
+        },
+        "name": "string",
+        "paths": "json",
+        "submission_count": "integer",
+        "fields": {
+          "type": "json",
+          "description": "Each field's name and type"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "submissions",
+      "description": "Verified form submissions (not spam)",
+      "use": "newest_first",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/submissions",
+        "query": {
+          "per_page": 100,
+          "page": 1
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or null }}"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.site_id ?? slice.parent.id }}"
+        },
+        "form_id": "string",
+        "form_name": "string",
+        "number": "integer",
+        "title": "string",
+        "email": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "company": "string",
+        "summary": "string",
+        "body": "string",
+        "data": {
+          "type": "json",
+          "description": "Every field of the submission, as sent"
+        },
+        "site_url": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "hooks",
+      "description": "Notification hooks (webhooks, email and Slack) of each site",
+      "use": "per_site",
+      "request": {
+        "path": "/hooks",
+        "query": {
+          "site_id": "{{ slice.parent.id }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.site_id ?? slice.parent.id }}"
+        },
+        "form_id": "string",
+        "type": {
+          "type": "string",
+          "description": "url, email, slack, github_commit_status ..."
+        },
+        "event": {
+          "type": "string",
+          "description": "deploy_created, deploy_failed, submission_created ..."
+        },
+        "url": {
+          "type": "string",
+          "from": "data.url",
+          "description": "For a webhook: where it posts"
+        },
+        "email": {
+          "type": "string",
+          "from": "data.email",
+          "description": "For an email hook: who it mails"
+        },
+        "disabled": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "env_vars",
+      "description": "Environment variable names, scopes and deploy contexts of each site; their values are never read into the warehouse",
+      "use": "per_site",
+      "request": {
+        "path": "/accounts/{{ slice.parent.account_id }}/env",
+        "query": {
+          "site_id": "{{ slice.parent.id }}"
+        }
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "primaryKey": [
+        "site_id",
+        "key"
+      ],
+      "columns": {
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "account_id": {
+          "type": "string",
+          "value": "{{ slice.parent.account_id }}"
+        },
+        "key": "string",
+        "scopes": {
+          "type": "json",
+          "description": "builds, functions, runtime, post-processing"
+        },
+        "contexts": {
+          "type": "json",
+          "value": "{{ (record.values ?? []) | map('context') }}",
+          "description": "The deploy contexts that have a value (all, production, deploy-preview, branch-deploy, dev, branch)"
+        },
+        "is_secret": "boolean",
+        "updated_at": "timestamp",
+        "updated_by_id": {
+          "type": "string",
+          "from": "updated_by.id"
+        },
+        "updated_by_email": {
+          "type": "string",
+          "from": "updated_by.email"
+        }
+      }
+    },
+    {
+      "name": "dns_zones",
+      "request": {
+        "path": "/dns_zones"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "domain": "string",
+        "account_id": "string",
+        "account_slug": "string",
+        "account_name": "string",
+        "site_id": "string",
+        "user_id": "string",
+        "dns_servers": "json",
+        "supported_record_types": "json",
+        "ipv6_enabled": "boolean",
+        "dedicated": "boolean",
+        "errors": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "dns_records",
+      "slices": {
+        "type": "parent",
+        "stream": "dns_zones"
+      },
+      "request": {
+        "path": "/dns_zones/{{ slice.parent.id }}/dns_records"
+      },
+      "columns": {
+        "id": "string",
+        "dns_zone_id": {
+          "type": "string",
+          "value": "{{ record.dns_zone_id ?? slice.parent.id }}"
+        },
+        "site_id": "string",
+        "hostname": "string",
+        "type": {
+          "type": "string",
+          "description": "A, AAAA, ALIAS, CAA, CNAME, MX, NS, SPF, SRV, TXT or NETLIFY"
+        },
+        "value": "string",
+        "ttl": "integer",
+        "priority": "integer",
+        "flag": "integer",
+        "tag": "string",
+        "managed": "boolean"
+      }
+    }
+  ]
+}

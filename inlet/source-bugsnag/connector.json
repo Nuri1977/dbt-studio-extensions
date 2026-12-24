@@ -1,0 +1,374 @@
+{
+  "inlet": 1,
+  "type": "source-bugsnag",
+  "displayName": "BugSnag",
+  "description": "Reads organizations, collaborators, projects, errors, events and releases of the BugSnag organizations a personal auth token can read.",
+  "icon": {
+    "badge": "BS",
+    "color": "#4949e4"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bugsnag",
+  "spec": {
+    "type": "object",
+    "title": "BugSnag",
+    "required": [
+      "auth_token"
+    ],
+    "properties": {
+      "auth_token": {
+        "type": "string",
+        "title": "Personal auth token",
+        "description": "A personal auth token (BugSnag dashboard → your avatar → Personal auth tokens → Generate new token). It reads what you can read. Sent as Authorization: token <token>. Not a project API key: that one only reports errors.",
+        "secret": true,
+        "order": 0
+      },
+      "project_ids": {
+        "type": "string",
+        "title": "Project IDs",
+        "description": "Only read these projects (IDs, comma separated). Empty for every project of every organization the token can read.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read errors seen and events received from this day (YYYY-MM-DD). Empty for the last 30 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "include_events": {
+        "type": "boolean",
+        "title": "Read events",
+        "description": "Also read the events stream: every occurrence of every error, which can be many rows. Errors already count their events.",
+        "default": true,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.auth_token ?? '') | trim | match('^(?:[Tt]oken\\\\s+)?(.*)$', 1) | trim }}",
+    "project_ids": "{{ (config.project_ids ?? '') | replace(' ', '') | split(',') | compact }}",
+    "start": "{{ config.start_date or (now | minus_days(30) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a BugSnag personal auth token (your avatar → Personal auth tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.bugsnag.com",
+    "headers": {
+      "X-Version": "2"
+    },
+    "auth": {
+      "type": "header",
+      "name": "authorization",
+      "value": "token {{ vars.token }}"
+    },
+    "error": [
+      "{{ if((response.errors ?? []) | length, response.errors | join('; '), null) }}",
+      "{{ response.error ?? response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "BugSnag refused the personal auth token ({{ error ?? 'unauthorized' }}). Check that it is a personal auth token (not a project API key) and has not been revoked."
+      },
+      {
+        "status": 403,
+        "message": "BugSnag signed in, but the token may not read this ({{ error ?? 'forbidden' }})."
+      }
+    ],
+    "success": "Signed in to BugSnag as {{ response.email ?? response.name ?? response.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "request": {
+      "query": {
+        "per_page": 100
+      }
+    },
+    "paginate": {
+      "type": "link_header"
+    },
+    "dedupe": true
+  },
+  "templates": {
+    "per_project": {
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/user/organizations"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "slug": "string",
+        "creator_id": {
+          "type": "string",
+          "from": "creator.id"
+        },
+        "creator_email": {
+          "type": "string",
+          "from": "creator.email"
+        },
+        "collaborators_url": "string",
+        "projects_url": "string",
+        "billing_emails": "json",
+        "auto_upgrade": "boolean",
+        "managed_by_platform_services": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "collaborators",
+      "request": {
+        "path": "/organizations/{{ slice.parent.id }}/collaborators"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "organizations"
+      },
+      "primaryKey": [
+        "organization_id",
+        "id"
+      ],
+      "columns": {
+        "organization_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "is_admin": "boolean",
+        "pending_invitation": "boolean",
+        "two_factor_enabled": "boolean",
+        "password_updated_on": "timestamp",
+        "last_request_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "request": {
+        "path": "/organizations/{{ slice.parent.id }}/projects"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "organizations"
+      },
+      "records": {
+        "path": "",
+        "where": "{{ not (vars.project_ids | length) or record.id in vars.project_ids }}"
+      },
+      "columns": {
+        "id": "string",
+        "organization_id": "string",
+        "slug": "string",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "The platform: rails, js, android, ios, node, react-native ..."
+        },
+        "language": "string",
+        "is_full_view": "boolean",
+        "release_stages": "json",
+        "global_grouping": "json",
+        "location_grouping": "json",
+        "discarded_app_versions": "json",
+        "discarded_errors": "json",
+        "url_whitelist": "json",
+        "ignore_old_browsers": "boolean",
+        "resolve_on_deploy": "boolean",
+        "open_error_count": "integer",
+        "for_review_error_count": "integer",
+        "collaborators_count": "integer",
+        "teams_count": "integer",
+        "html_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "errors",
+      "use": "per_project",
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/errors",
+        "query": {
+          "sort": "last_seen",
+          "direction": "desc"
+        }
+      },
+      "paginate": {
+        "type": "link_header",
+        "stop": "{{ start != null and page.lastRecord != null and (page.lastRecord.last_seen | unix) < (start | unix) }}"
+      },
+      "records": {
+        "path": "",
+        "where": "{{ start == null or (record.last_seen | unix) >= (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "last_seen",
+        "start": "{{ vars.start }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "project_id": "string",
+        "error_class": "string",
+        "message": "string",
+        "context": "string",
+        "severity": {
+          "type": "string",
+          "description": "error, warning or info"
+        },
+        "original_severity": "string",
+        "overridden_severity": "string",
+        "status": {
+          "type": "string",
+          "description": "open, in progress, fixed, snoozed or ignored"
+        },
+        "events": {
+          "type": "integer",
+          "description": "How many events (occurrences) BugSnag kept"
+        },
+        "unthrottled_occurrence_count": "integer",
+        "users": "integer",
+        "release_stages": "json",
+        "grouping_reason": "string",
+        "grouping_fields": "json",
+        "assigned_collaborator_id": "string",
+        "created_issue": "json",
+        "comment_count": "integer",
+        "missing_dsyms": "json",
+        "url": "string",
+        "first_seen": "timestamp",
+        "last_seen": "timestamp",
+        "first_seen_unfiltered": "timestamp",
+        "last_seen_unfiltered": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "use": "per_project",
+      "enabled": "{{ config.include_events != false }}",
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/events",
+        "query": {
+          "sort": "timestamp",
+          "direction": "desc",
+          "full_reports": false
+        }
+      },
+      "paginate": {
+        "type": "link_header",
+        "stop": "{{ start != null and page.lastRecord != null and (page.lastRecord.received_at | unix) < (start | unix) }}"
+      },
+      "records": {
+        "path": "",
+        "where": "{{ start == null or (record.received_at | unix) >= (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "received_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "project_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "error_id": "string",
+        "severity": "string",
+        "unhandled": "boolean",
+        "context": "string",
+        "error_class": {
+          "type": "string",
+          "from": "exceptions[0].errorClass"
+        },
+        "message": {
+          "type": "string",
+          "from": "exceptions[0].message"
+        },
+        "release_stage": {
+          "type": "string",
+          "from": "app.releaseStage"
+        },
+        "app_version": {
+          "type": "string",
+          "from": "app.version"
+        },
+        "os_name": {
+          "type": "string",
+          "from": "device.osName"
+        },
+        "os_version": {
+          "type": "string",
+          "from": "device.osVersion"
+        },
+        "browser_name": {
+          "type": "string",
+          "from": "device.browserName"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "user.id"
+        },
+        "exceptions": "json",
+        "is_full_report": "boolean",
+        "url": "string",
+        "received_at": "timestamp"
+      }
+    },
+    {
+      "name": "releases",
+      "use": "per_project",
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/releases"
+      },
+      "columns": {
+        "id": "string",
+        "project_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "release_stage": {
+          "type": "string",
+          "from": "release_stage.name"
+        },
+        "app_version": "string",
+        "app_version_code": "string",
+        "app_bundle_version": "string",
+        "build_label": "string",
+        "builder_name": "string",
+        "release_source": "string",
+        "source_control": "json",
+        "errors_introduced_count": "integer",
+        "errors_seen_count": "integer",
+        "sessions_count_in_last_24h": "integer",
+        "total_sessions_count": "integer",
+        "unhandled_sessions_count": "integer",
+        "accumulative_daily_users_seen": "integer",
+        "accumulative_daily_users_with_unhandled": "integer",
+        "release_time": "timestamp"
+      }
+    }
+  ]
+}

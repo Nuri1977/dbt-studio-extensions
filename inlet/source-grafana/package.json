@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-grafana",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Grafana",
+  "description": "A Grafana source for Rosetta Inlet: reads the organization, dashboards, folders, library panels and annotations of a Grafana Cloud stack or self-hosted Grafana and, with an Admin service account, users, teams, data sources, service accounts, alert rules, contact points and mute timings; annotations incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

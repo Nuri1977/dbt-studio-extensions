@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-bugsnag",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: BugSnag",
+  "description": "A BugSnag source for Rosetta Inlet: reads organizations, collaborators, projects, errors, events and releases through the BugSnag Data Access API; errors and events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

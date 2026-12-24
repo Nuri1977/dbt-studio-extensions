@@ -1,0 +1,901 @@
+{
+  "inlet": 1,
+  "type": "source-launchdarkly",
+  "displayName": "LaunchDarkly",
+  "description": "Reads projects, environments, feature flags, each flag's state in each environment, segments, metrics, account members, teams, custom roles, webhooks and the audit log of a LaunchDarkly account.",
+  "icon": {
+    "badge": "LD",
+    "color": "#405bff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-launchdarkly",
+  "spec": {
+    "type": "object",
+    "title": "LaunchDarkly",
+    "required": [
+      "instance",
+      "access_token"
+    ],
+    "properties": {
+      "instance": {
+        "type": "string",
+        "title": "LaunchDarkly instance",
+        "description": "Where your account lives, as in the address you sign in at: app.launchdarkly.com (commercial), app.eu.launchdarkly.com (EU) or app.launchdarkly.us (federal). Tokens work only on their own instance.",
+        "enum": [
+          "app.launchdarkly.com",
+          "app.eu.launchdarkly.com",
+          "app.launchdarkly.us"
+        ],
+        "default": "app.launchdarkly.com",
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A personal or service access token (Account settings → Authorization → Create token), best a service token with the Reader role. SDK keys, mobile keys and client-side IDs cannot read the REST API. Sent as the Authorization header.",
+        "secret": true,
+        "order": 1
+      },
+      "project_keys": {
+        "type": "string",
+        "title": "Project keys",
+        "description": "Optional: read only these projects (their keys, separated by commas), and their environments, flags, segments and metrics. Empty for every project the token may read.",
+        "examples": [
+          "default,mobile-app"
+        ],
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read audit log entries from this day (YYYY-MM-DD). Empty for the last 90 days. The other streams are read whole on the first sync.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ config.instance or 'app.launchdarkly.com' }}",
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "project_keys": "{{ (config.project_keys ?? '') | replace(' ', '') | split(',') | compact | join('|') }}",
+    "projects_filter": "{{ if(vars.project_keys, 'keys:' + vars.project_keys, null) }}",
+    "audit_start": "{{ config.start_date or (now | minus_days(90) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a LaunchDarkly access token (Account settings → Authorization → Create token)."
+    },
+    {
+      "when": "{{ vars.token | matches('^(sdk|mob)-') }}",
+      "message": "That is an SDK or mobile key, which cannot read the REST API. Paste an access token instead (Account settings → Authorization → Create token)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v2",
+    "headers": {
+      "ld-api-version": "20240415"
+    },
+    "auth": {
+      "type": "header",
+      "name": "authorization",
+      "value": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ if(response.message, response.message + if(response.code, ' (' + response.code + ')', ''), null) }}",
+      "{{ response.code }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/projects",
+      "query": {
+        "limit": 1,
+        "filter": "{{ vars.projects_filter }}"
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "LaunchDarkly ({{ vars.host }}) refused the access token ({{ error ?? 'unauthorized' }}). Check that it is an access token of an account on {{ vars.host }}, and that it has not expired or been reset."
+      },
+      {
+        "status": 403,
+        "message": "LaunchDarkly ({{ vars.host }}) signed in, but the token may not read projects ({{ error ?? 'forbidden' }}); give it the Reader role or a custom role that can read."
+      },
+      {
+        "status": 404,
+        "message": "LaunchDarkly ({{ vars.host }}) did not find the projects API ({{ error ?? 'not found' }}); check the instance."
+      }
+    ],
+    "success": "Signed in to LaunchDarkly ({{ vars.host }}): {{ response.totalCount ?? ((response.items ?? []) | length) }} project(s) to read."
+  },
+  "defaults": {
+    "records": "items"
+  },
+  "templates": {
+    "per_project": {
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      }
+    },
+    "per_environment": {
+      "slices": {
+        "type": "parent",
+        "stream": "environments"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects",
+        "query": {
+          "limit": 20,
+          "sort": "createdOn",
+          "filter": "{{ vars.projects_filter }}"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": "key",
+      "dedupe": true,
+      "columns": {
+        "key": "string",
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "name": "string",
+        "tags": "json",
+        "include_in_snippet_by_default": {
+          "type": "boolean",
+          "from": "includeInSnippetByDefault"
+        },
+        "default_client_side_availability": {
+          "type": "json",
+          "from": "defaultClientSideAvailability",
+          "description": "usingMobileKey and usingEnvironmentId for new flags"
+        },
+        "default_release_pipeline_key": {
+          "type": "string",
+          "from": "defaultReleasePipelineKey"
+        }
+      }
+    },
+    {
+      "name": "environments",
+      "use": "per_project",
+      "request": {
+        "path": "/projects/{{ slice.parent.key }}/environments",
+        "query": {
+          "limit": 20,
+          "sort": "createdOn"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": [
+        "project_key",
+        "key"
+      ],
+      "dedupe": true,
+      "columns": {
+        "project_key": {
+          "type": "string",
+          "value": "{{ slice.parent.key }}"
+        },
+        "key": "string",
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "name": "string",
+        "color": "string",
+        "default_ttl": {
+          "type": "integer",
+          "from": "defaultTtl",
+          "description": "Minutes"
+        },
+        "secure_mode": {
+          "type": "boolean",
+          "from": "secureMode"
+        },
+        "default_track_events": {
+          "type": "boolean",
+          "from": "defaultTrackEvents"
+        },
+        "require_comments": {
+          "type": "boolean",
+          "from": "requireComments"
+        },
+        "confirm_changes": {
+          "type": "boolean",
+          "from": "confirmChanges"
+        },
+        "critical": "boolean",
+        "tags": "json",
+        "approval_settings": {
+          "type": "json",
+          "from": "approvalSettings"
+        }
+      }
+    },
+    {
+      "name": "flags",
+      "use": "per_project",
+      "request": {
+        "path": "/flags/{{ slice.parent.key }}",
+        "query": {
+          "limit": 20,
+          "sort": "creationDate"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": [
+        "project_key",
+        "key"
+      ],
+      "dedupe": true,
+      "columns": {
+        "project_key": {
+          "type": "string",
+          "value": "{{ slice.parent.key }}"
+        },
+        "key": "string",
+        "name": "string",
+        "description": "string",
+        "kind": {
+          "type": "string",
+          "description": "boolean or multivariate"
+        },
+        "version": {
+          "type": "integer",
+          "from": "_version"
+        },
+        "temporary": "boolean",
+        "archived": "boolean",
+        "archived_date": {
+          "type": "timestamp",
+          "from": "archivedDate"
+        },
+        "deprecated": "boolean",
+        "deprecated_date": {
+          "type": "timestamp",
+          "from": "deprecatedDate"
+        },
+        "tags": "json",
+        "variations": {
+          "type": "json",
+          "description": "_id, value, name and description of each variation"
+        },
+        "defaults": {
+          "type": "json",
+          "description": "onVariation and offVariation for new environments"
+        },
+        "client_side_availability": {
+          "type": "json",
+          "from": "clientSideAvailability"
+        },
+        "custom_properties": {
+          "type": "json",
+          "from": "customProperties"
+        },
+        "maintainer_id": {
+          "type": "string",
+          "from": "maintainerId"
+        },
+        "maintainer_email": {
+          "type": "string",
+          "from": "_maintainer.email"
+        },
+        "maintainer_team_key": {
+          "type": "string",
+          "from": "maintainerTeamKey"
+        },
+        "purpose": {
+          "type": "string",
+          "from": "_purpose"
+        },
+        "creation_date": {
+          "type": "timestamp",
+          "from": "creationDate"
+        }
+      }
+    },
+    {
+      "name": "flag_environments",
+      "use": "per_environment",
+      "request": {
+        "path": "/flags/{{ slice.parent.project_key }}",
+        "query": {
+          "limit": 20,
+          "sort": "creationDate",
+          "env": "{{ slice.parent.key }}"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": [
+        "project_key",
+        "environment_key",
+        "flag_key"
+      ],
+      "dedupe": true,
+      "columns": {
+        "project_key": {
+          "type": "string",
+          "value": "{{ slice.parent.project_key }}"
+        },
+        "environment_key": {
+          "type": "string",
+          "value": "{{ slice.parent.key }}"
+        },
+        "flag_key": {
+          "type": "string",
+          "from": "key"
+        },
+        "is_on": {
+          "type": "boolean",
+          "value": "{{ record.environments[slice.parent.key].on }}",
+          "description": "Whether targeting is on"
+        },
+        "archived": {
+          "type": "boolean",
+          "value": "{{ record.environments[slice.parent.key].archived }}"
+        },
+        "version": {
+          "type": "integer",
+          "value": "{{ record.environments[slice.parent.key].version }}"
+        },
+        "off_variation": {
+          "type": "integer",
+          "value": "{{ record.environments[slice.parent.key].offVariation }}",
+          "description": "The variation served when targeting is off (an index into flags.variations)"
+        },
+        "fallthrough": {
+          "type": "json",
+          "value": "{{ record.environments[slice.parent.key].fallthrough }}",
+          "description": "The default rule: a variation index or a rollout"
+        },
+        "summary": {
+          "type": "json",
+          "value": "{{ record.environments[slice.parent.key]._summary }}",
+          "description": "Targets and rules per variation, and the number of prerequisites"
+        },
+        "track_events": {
+          "type": "boolean",
+          "value": "{{ record.environments[slice.parent.key].trackEvents }}"
+        },
+        "track_events_fallthrough": {
+          "type": "boolean",
+          "value": "{{ record.environments[slice.parent.key].trackEventsFallthrough }}"
+        },
+        "debug_events_until_date": {
+          "type": "timestamp",
+          "value": "{{ record.environments[slice.parent.key]._debugEventsUntilDate }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ record.environments[slice.parent.key].lastModified }}"
+        }
+      }
+    },
+    {
+      "name": "segments",
+      "use": "per_environment",
+      "request": {
+        "path": "/segments/{{ slice.parent.project_key }}/{{ slice.parent.key }}",
+        "query": {
+          "limit": 20,
+          "sort": "-lastModified"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}",
+        "stop": "{{ start and page.lastRecord and (page.lastRecord.lastModifiedDate ?? 0) < (start | unix_ms) }}"
+      },
+      "primaryKey": [
+        "project_key",
+        "environment_key",
+        "key"
+      ],
+      "incremental": {
+        "cursor": "last_modified_date",
+        "lookback": "5m",
+        "filter": true
+      },
+      "dedupe": true,
+      "columns": {
+        "project_key": {
+          "type": "string",
+          "value": "{{ slice.parent.project_key }}"
+        },
+        "environment_key": {
+          "type": "string",
+          "value": "{{ slice.parent.key }}"
+        },
+        "key": "string",
+        "name": "string",
+        "description": "string",
+        "tags": "json",
+        "version": "integer",
+        "generation": "integer",
+        "deleted": "boolean",
+        "unbounded": {
+          "type": "boolean",
+          "description": "A big segment (synced or list-based)"
+        },
+        "unbounded_context_kind": {
+          "type": "string",
+          "from": "unboundedContextKind"
+        },
+        "external": {
+          "type": "string",
+          "from": "_external",
+          "description": "Where a synced segment comes from"
+        },
+        "included_count": {
+          "type": "integer",
+          "value": "{{ (record.included ?? []) | length }}"
+        },
+        "excluded_count": {
+          "type": "integer",
+          "value": "{{ (record.excluded ?? []) | length }}"
+        },
+        "included": {
+          "type": "json",
+          "description": "User keys targeted individually"
+        },
+        "excluded": "json",
+        "included_contexts": {
+          "type": "json",
+          "from": "includedContexts"
+        },
+        "excluded_contexts": {
+          "type": "json",
+          "from": "excludedContexts"
+        },
+        "rules": "json",
+        "creation_date": {
+          "type": "timestamp",
+          "from": "creationDate"
+        },
+        "last_modified_date": {
+          "type": "timestamp",
+          "from": "lastModifiedDate"
+        }
+      }
+    },
+    {
+      "name": "metrics",
+      "use": "per_project",
+      "request": {
+        "path": "/metrics/{{ slice.parent.key }}",
+        "query": {
+          "limit": 50,
+          "sort": "createdAt"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": [
+        "project_key",
+        "key"
+      ],
+      "dedupe": true,
+      "columns": {
+        "project_key": {
+          "type": "string",
+          "value": "{{ slice.parent.key }}"
+        },
+        "key": "string",
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "version_id": {
+          "type": "string",
+          "from": "_versionId"
+        },
+        "name": "string",
+        "kind": {
+          "type": "string",
+          "description": "pageview, click or custom"
+        },
+        "description": "string",
+        "category": "string",
+        "event_key": {
+          "type": "string",
+          "from": "eventKey"
+        },
+        "is_numeric": {
+          "type": "boolean",
+          "from": "isNumeric"
+        },
+        "unit": "string",
+        "success_criteria": {
+          "type": "string",
+          "from": "successCriteria",
+          "description": "HigherThanBaseline or LowerThanBaseline"
+        },
+        "unit_aggregation_type": {
+          "type": "string",
+          "from": "unitAggregationType",
+          "description": "average or sum"
+        },
+        "analysis_type": {
+          "type": "string",
+          "from": "analysisType",
+          "description": "mean or percentile"
+        },
+        "percentile_value": {
+          "type": "integer",
+          "from": "percentileValue"
+        },
+        "randomization_units": {
+          "type": "json",
+          "from": "randomizationUnits"
+        },
+        "event_default": {
+          "type": "json",
+          "from": "eventDefault"
+        },
+        "data_source": {
+          "type": "json",
+          "from": "dataSource"
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selectors of a click metric"
+        },
+        "urls": {
+          "type": "json",
+          "description": "The pages a click or pageview metric matches"
+        },
+        "tags": "json",
+        "attached_flag_count": {
+          "type": "integer",
+          "from": "_attachedFlagCount"
+        },
+        "maintainer_id": {
+          "type": "string",
+          "from": "maintainerId"
+        },
+        "archived": "boolean",
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "creation_date": {
+          "type": "timestamp",
+          "from": "_creationDate"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "from": "lastModified.date"
+        }
+      }
+    },
+    {
+      "name": "members",
+      "request": {
+        "path": "/members",
+        "query": {
+          "limit": 20
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": "id",
+      "dedupe": true,
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "email": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "role": {
+          "type": "string",
+          "description": "The base role: reader, writer, admin, owner, no_access ..."
+        },
+        "custom_roles": {
+          "type": "json",
+          "from": "customRoles",
+          "description": "Keys of the member's custom roles"
+        },
+        "team_keys": {
+          "type": "json",
+          "value": "{{ (record.teams ?? []) | map('key') }}"
+        },
+        "pending_invite": {
+          "type": "boolean",
+          "from": "_pendingInvite"
+        },
+        "verified": {
+          "type": "boolean",
+          "from": "_verified"
+        },
+        "pending_email": {
+          "type": "string",
+          "from": "_pendingEmail"
+        },
+        "mfa": {
+          "type": "string",
+          "description": "Whether two-factor sign-in is on"
+        },
+        "oauth_providers": {
+          "type": "json",
+          "from": "oauthProviders"
+        },
+        "permission_grants": {
+          "type": "json",
+          "from": "permissionGrants"
+        },
+        "version": "integer",
+        "creation_date": {
+          "type": "timestamp",
+          "from": "creationDate"
+        },
+        "last_seen": {
+          "type": "timestamp",
+          "value": "{{ record._lastSeen or null }}",
+          "description": "Empty when never seen"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams",
+        "query": {
+          "limit": 100,
+          "expand": "members,roles"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": "key",
+      "dedupe": true,
+      "columns": {
+        "key": "string",
+        "name": "string",
+        "description": "string",
+        "member_count": {
+          "type": "integer",
+          "from": "members.totalCount"
+        },
+        "role_keys": {
+          "type": "json",
+          "value": "{{ (record.roles.items ?? []) | map('key') }}",
+          "description": "The team's custom roles (the first page of them)"
+        },
+        "role_attributes": {
+          "type": "json",
+          "from": "roleAttributes"
+        },
+        "idp_synced": {
+          "type": "boolean",
+          "from": "_idpSynced"
+        },
+        "version": {
+          "type": "integer",
+          "from": "_version"
+        },
+        "creation_date": {
+          "type": "timestamp",
+          "from": "_creationDate"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "from": "_lastModified"
+        }
+      }
+    },
+    {
+      "name": "custom_roles",
+      "request": {
+        "path": "/roles",
+        "query": {
+          "limit": 20
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response._links.next.href }}"
+      },
+      "primaryKey": "key",
+      "dedupe": true,
+      "columns": {
+        "key": "string",
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "name": "string",
+        "description": "string",
+        "base_permissions": {
+          "type": "string",
+          "from": "basePermissions"
+        },
+        "resource_category": {
+          "type": "string",
+          "from": "resourceCategory",
+          "description": "organization, project or any"
+        },
+        "policy": {
+          "type": "json",
+          "description": "Statements: effect, resources or notResources, actions or notActions"
+        },
+        "members_count": {
+          "type": "integer",
+          "from": "assignedTo.membersCount"
+        },
+        "teams_count": {
+          "type": "integer",
+          "from": "assignedTo.teamsCount"
+        },
+        "preset_bundle_version": {
+          "type": "integer",
+          "from": "_presetBundleVersion"
+        }
+      }
+    },
+    {
+      "name": "webhooks",
+      "request": {
+        "path": "/webhooks"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "primaryKey": "id",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "name": "string",
+        "url": "string",
+        "is_on": {
+          "type": "boolean",
+          "description": "Whether the webhook is switched on",
+          "from": "on"
+        },
+        "tags": "json",
+        "statements": {
+          "type": "json",
+          "description": "The policy that picks which changes are sent"
+        }
+      }
+    },
+    {
+      "name": "audit_log",
+      "request": {
+        "path": "/auditlog",
+        "query": {
+          "limit": 20,
+          "after": "{{ (slice.start | unix_ms) - 1 }}",
+          "before": "{{ page.token ?? (slice.end | unix_ms) }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ if(page.count < 20, null, page.lastRecord.date + 1) }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "primaryKey": "id",
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.audit_start }}",
+        "lookback": "5m"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "date": "timestamp",
+        "kind": {
+          "type": "string",
+          "description": "The kind of resource changed: flag, segment, environment, member ..."
+        },
+        "name": {
+          "type": "string",
+          "description": "The resource's name"
+        },
+        "title": "string",
+        "title_verb": {
+          "type": "string",
+          "from": "titleVerb"
+        },
+        "description": "string",
+        "short_description": {
+          "type": "string",
+          "from": "shortDescription"
+        },
+        "comment": "string",
+        "accesses": {
+          "type": "json",
+          "description": "action and resource specifier of each change"
+        },
+        "member_id": {
+          "type": "string",
+          "from": "member._id"
+        },
+        "member_email": {
+          "type": "string",
+          "from": "member.email"
+        },
+        "token_id": {
+          "type": "string",
+          "from": "token._id"
+        },
+        "token_name": {
+          "type": "string",
+          "from": "token.name"
+        },
+        "app_name": {
+          "type": "string",
+          "from": "app.name"
+        },
+        "subject_name": {
+          "type": "string",
+          "from": "subject.name"
+        },
+        "target_name": {
+          "type": "string",
+          "from": "target.name"
+        },
+        "target_resources": {
+          "type": "json",
+          "from": "target.resources"
+        },
+        "parent_name": {
+          "type": "string",
+          "from": "parent.name"
+        },
+        "parent_resource": {
+          "type": "string",
+          "from": "parent.resource"
+        },
+        "account_id": {
+          "type": "string",
+          "from": "_accountId"
+        }
+      }
+    }
+  ]
+}
