@@ -1,0 +1,618 @@
+{
+  "inlet": 1,
+  "type": "source-grafana",
+  "displayName": "Grafana",
+  "description": "Reads the organization, dashboards, folders, library panels and annotations of a Grafana Cloud stack or self-hosted Grafana and, with an Admin service account, its users, teams, data sources, service accounts, alert rules, contact points and mute timings.",
+  "icon": {
+    "badge": "GF",
+    "color": "#f46800"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-grafana",
+  "spec": {
+    "type": "object",
+    "title": "Grafana",
+    "required": [
+      "url",
+      "token"
+    ],
+    "properties": {
+      "url": {
+        "type": "string",
+        "title": "Grafana address",
+        "description": "The address you open Grafana at: your Grafana Cloud stack (https://<stack>.grafana.net) or your own server, with its sub-path if it has one (https://example.com/grafana). https:// is added when you leave it out.",
+        "examples": [
+          "https://mystack.grafana.net"
+        ],
+        "order": 0
+      },
+      "token": {
+        "type": "string",
+        "title": "Service account token",
+        "description": "A token of a Grafana service account (Administration → Users and access → Service accounts → Add service account token), sent as a Bearer token. It reads what the service account's role may read; see the Admin streams setting.",
+        "secret": true,
+        "order": 1
+      },
+      "include_admin_streams": {
+        "type": "boolean",
+        "title": "Read Admin streams",
+        "description": "Also read org users, teams, data sources, service accounts, alert rules, contact points and mute timings. They need a service account with the Admin role (or, on Grafana Cloud and Enterprise, a role with their read permissions). Switch off for a Viewer service account.",
+        "default": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read annotations from this day (YYYY-MM-DD). Empty for the last 30 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "annotation_type": {
+        "type": "string",
+        "title": "Annotation type",
+        "description": "Which annotations to read: all, only those people and tools added (annotation), or only alert state changes (alert).",
+        "enum": [
+          "all",
+          "annotation",
+          "alert"
+        ],
+        "default": "all",
+        "order": 4
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads annotations from this many minutes before the saved cursor, since an annotation can be added with a time a little in the past.",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 10080,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "scheme": "{{ ((config.url ?? '') | trim | lower | match('^(https?)://', 1)) or 'https' }}",
+    "address": "{{ (config.url ?? '') | trim | match('^(?:[A-Za-z][A-Za-z0-9+.-]*://)?([^/?#\\s]+(?:/[^?#\\s]*[^/?#\\s])?)/*(?:[?#].*)?$', 1) }}",
+    "token": "{{ (config.token ?? '') | trim }}",
+    "admin": "{{ config.include_admin_streams != false }}",
+    "annotations_start": "{{ config.start_date or (now | minus_days(30) | date) }}",
+    "annotation_type": "{{ if(config.annotation_type == 'annotation' or config.annotation_type == 'alert', config.annotation_type, null) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.address }}",
+      "message": "Type your Grafana address, such as https://mystack.grafana.net."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Grafana service account token (Administration → Users and access → Service accounts)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.scheme }}://{{ vars.address }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": "{{ response.message ?? response.error }}"
+  },
+  "check": {
+    "request": {
+      "path": "/api/org"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Grafana at {{ vars.address }} refused the token ({{ error ?? 'unauthorized' }}). Check that it is a service account token of this Grafana and has not expired or been revoked."
+      },
+      {
+        "status": 403,
+        "message": "Grafana at {{ vars.address }} did not let the token read the organization ({{ error ?? 'forbidden' }}); give the service account the Viewer role or higher."
+      },
+      {
+        "status": 404,
+        "message": "Grafana's API was not found at {{ vars.address }} ({{ error ?? 'not found' }}); check the address, and add the sub-path if Grafana runs under one."
+      }
+    ],
+    "success": "Signed in to Grafana at {{ vars.address }} (organization {{ response.name ?? response.id }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "templates": {
+    "admin": {
+      "enabled": "{{ vars.admin }}"
+    },
+    "search": {
+      "request": {
+        "path": "/api/search",
+        "query": {
+          "limit": 1000,
+          "page": "{{ page.number }}"
+        }
+      },
+      "primaryKey": "uid",
+      "paginate": {
+        "type": "page_number",
+        "size": 1000,
+        "startAt": 1
+      },
+      "dedupe": true
+    },
+    "admin_pages": {
+      "enabled": "{{ vars.admin }}",
+      "request": {
+        "query": {
+          "perpage": 1000,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 1000,
+        "startAt": 1
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "organization",
+      "request": {
+        "path": "/api/org"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "address": {
+          "type": "json",
+          "description": "The organization's postal address, when one is set"
+        }
+      }
+    },
+    {
+      "name": "org_users",
+      "use": "admin",
+      "request": {
+        "path": "/api/org/users"
+      },
+      "primaryKey": "user_id",
+      "columns": {
+        "user_id": {
+          "type": "integer",
+          "from": "userId"
+        },
+        "uid": "string",
+        "org_id": {
+          "type": "integer",
+          "from": "orgId"
+        },
+        "login": "string",
+        "email": "string",
+        "name": "string",
+        "role": {
+          "type": "string",
+          "description": "Admin, Editor, Viewer or None in this organization"
+        },
+        "is_disabled": {
+          "type": "boolean",
+          "from": "isDisabled"
+        },
+        "is_externally_synced": {
+          "type": "boolean",
+          "from": "isExternallySynced"
+        },
+        "auth_labels": {
+          "type": "json",
+          "from": "authLabels",
+          "description": "How the user signs in (OAuth, LDAP, SAML ...)"
+        },
+        "last_seen_at": {
+          "type": "timestamp",
+          "from": "lastSeenAt"
+        },
+        "last_seen_at_age": {
+          "type": "string",
+          "from": "lastSeenAtAge"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "admin_pages",
+      "request": {
+        "path": "/api/teams/search"
+      },
+      "records": "teams",
+      "columns": {
+        "id": "integer",
+        "uid": "string",
+        "org_id": {
+          "type": "integer",
+          "from": "orgId"
+        },
+        "name": "string",
+        "email": "string",
+        "member_count": {
+          "type": "integer",
+          "from": "memberCount"
+        }
+      }
+    },
+    {
+      "name": "folders",
+      "use": "search",
+      "request": {
+        "query": {
+          "type": "dash-folder"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "id": "integer",
+        "title": "string",
+        "url": {
+          "type": "string",
+          "description": "The folder's path in Grafana"
+        },
+        "parent_uid": {
+          "type": "string",
+          "from": "folderUid",
+          "description": "The folder it is in, when folders are nested"
+        },
+        "parent_title": {
+          "type": "string",
+          "from": "folderTitle"
+        },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "dashboards",
+      "use": "search",
+      "request": {
+        "query": {
+          "type": "dash-db"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "id": "integer",
+        "title": "string",
+        "url": {
+          "type": "string",
+          "description": "The dashboard's path in Grafana"
+        },
+        "folder_uid": {
+          "type": "string",
+          "from": "folderUid",
+          "description": "Empty for a dashboard in the root (General)"
+        },
+        "folder_title": {
+          "type": "string",
+          "from": "folderTitle"
+        },
+        "tags": "json",
+        "is_starred": {
+          "type": "boolean",
+          "from": "isStarred",
+          "description": "Starred by the service account"
+        }
+      }
+    },
+    {
+      "name": "library_panels",
+      "request": {
+        "path": "/api/library-elements",
+        "query": {
+          "kind": 1,
+          "perPage": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": "result.elements",
+      "primaryKey": "uid",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1
+      },
+      "dedupe": true,
+      "columns": {
+        "uid": "string",
+        "id": "integer",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "The panel type: timeseries, stat, table, text ..."
+        },
+        "description": "string",
+        "folder_uid": {
+          "type": "string",
+          "value": "{{ record.folderUid or record.meta.folderUid or null }}"
+        },
+        "folder_name": {
+          "type": "string",
+          "from": "meta.folderName"
+        },
+        "version": "integer",
+        "connected_dashboards": {
+          "type": "integer",
+          "from": "meta.connectedDashboards"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "meta.createdBy.name"
+        },
+        "updated_by": {
+          "type": "string",
+          "from": "meta.updatedBy.name"
+        },
+        "created": {
+          "type": "timestamp",
+          "from": "meta.created"
+        },
+        "updated": {
+          "type": "timestamp",
+          "from": "meta.updated"
+        },
+        "model": {
+          "type": "json",
+          "description": "The panel's whole definition"
+        }
+      }
+    },
+    {
+      "name": "data_sources",
+      "use": "admin",
+      "request": {
+        "path": "/api/datasources"
+      },
+      "primaryKey": "uid",
+      "columns": {
+        "uid": "string",
+        "id": "integer",
+        "org_id": {
+          "type": "integer",
+          "from": "orgId"
+        },
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "The plugin: prometheus, loki, postgres, cloudwatch ..."
+        },
+        "type_name": {
+          "type": "string",
+          "from": "typeName"
+        },
+        "access": {
+          "type": "string",
+          "description": "proxy (server) or direct (browser)"
+        },
+        "url": "string",
+        "database": "string",
+        "user": "string",
+        "basic_auth": {
+          "type": "boolean",
+          "from": "basicAuth"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "read_only": {
+          "type": "boolean",
+          "from": "readOnly"
+        },
+        "json_data": {
+          "type": "json",
+          "from": "jsonData",
+          "description": "The data source's settings that are not secret; Grafana never lists the secure ones"
+        }
+      }
+    },
+    {
+      "name": "service_accounts",
+      "use": "admin_pages",
+      "request": {
+        "path": "/api/serviceaccounts/search"
+      },
+      "records": "serviceAccounts",
+      "columns": {
+        "id": "integer",
+        "uid": "string",
+        "name": "string",
+        "login": "string",
+        "org_id": {
+          "type": "integer",
+          "from": "orgId"
+        },
+        "role": "string",
+        "is_disabled": {
+          "type": "boolean",
+          "from": "isDisabled"
+        },
+        "tokens": {
+          "type": "integer",
+          "description": "How many tokens it has"
+        }
+      }
+    },
+    {
+      "name": "alert_rules",
+      "use": "admin",
+      "request": {
+        "path": "/api/v1/provisioning/alert-rules"
+      },
+      "primaryKey": "uid",
+      "columns": {
+        "uid": "string",
+        "id": "integer",
+        "org_id": {
+          "type": "integer",
+          "from": "orgID"
+        },
+        "folder_uid": {
+          "type": "string",
+          "from": "folderUID"
+        },
+        "rule_group": {
+          "type": "string",
+          "from": "ruleGroup"
+        },
+        "title": "string",
+        "condition": {
+          "type": "string",
+          "description": "The refId of the query or expression that fires the rule"
+        },
+        "data": {
+          "type": "json",
+          "description": "The rule's queries and expressions"
+        },
+        "for_duration": {
+          "type": "string",
+          "description": "How long the condition must hold, as 5m",
+          "from": "for"
+        },
+        "keep_firing_for": {
+          "type": "string",
+          "from": "keepFiringFor"
+        },
+        "no_data_state": {
+          "type": "string",
+          "from": "noDataState"
+        },
+        "exec_err_state": {
+          "type": "string",
+          "from": "execErrState"
+        },
+        "is_paused": {
+          "type": "boolean",
+          "from": "isPaused"
+        },
+        "labels": "json",
+        "annotations": "json",
+        "notification_settings": "json",
+        "record": {
+          "type": "json",
+          "description": "Set for a recording rule"
+        },
+        "provenance": {
+          "type": "string",
+          "description": "Empty when made in the app; api or file when provisioned"
+        },
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "contact_points",
+      "use": "admin",
+      "request": {
+        "path": "/api/v1/provisioning/contact-points"
+      },
+      "primaryKey": "uid",
+      "columns": {
+        "uid": "string",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "email, slack, webhook, pagerduty ..."
+        },
+        "disable_resolve_message": {
+          "type": "boolean",
+          "from": "disableResolveMessage"
+        },
+        "provenance": "string"
+      }
+    },
+    {
+      "name": "mute_timings",
+      "use": "admin",
+      "request": {
+        "path": "/api/v1/provisioning/mute-timings"
+      },
+      "primaryKey": "name",
+      "columns": {
+        "name": "string",
+        "time_intervals": "json",
+        "version": "string",
+        "provenance": "string"
+      }
+    },
+    {
+      "name": "annotations",
+      "request": {
+        "path": "/api/annotations",
+        "query": {
+          "from": "{{ (start | unix_ms) or 1 }}",
+          "to": "{{ page.token ?? (now | unix_ms) }}",
+          "limit": 1000,
+          "type": "{{ vars.annotation_type }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.time }}",
+        "stop": "{{ (response | length) < 1000 }}"
+      },
+      "incremental": {
+        "cursor": "time",
+        "start": "{{ vars.annotations_start }}",
+        "lookback": "{{ config.lookback_minutes ?? 60 }}m"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "time": {
+          "type": "timestamp",
+          "description": "When the annotated event happened (its start, for a region)"
+        },
+        "time_end": {
+          "type": "timestamp",
+          "from": "timeEnd",
+          "description": "The end of a region; the same as time for a point"
+        },
+        "text": "string",
+        "tags": "json",
+        "dashboard_uid": {
+          "type": "string",
+          "from": "dashboardUID"
+        },
+        "panel_id": {
+          "type": "integer",
+          "from": "panelId"
+        },
+        "alert_uid": {
+          "type": "string",
+          "from": "alertUID",
+          "description": "Set for an alert state change"
+        },
+        "alert_name": {
+          "type": "string",
+          "from": "alertName"
+        },
+        "new_state": {
+          "type": "string",
+          "from": "newState"
+        },
+        "prev_state": {
+          "type": "string",
+          "from": "prevState"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "userId"
+        },
+        "login": "string",
+        "email": "string",
+        "created": "timestamp",
+        "updated": "timestamp",
+        "data": "json"
+      }
+    }
+  ]
+}
