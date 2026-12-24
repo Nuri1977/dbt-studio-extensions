@@ -1,0 +1,141 @@
+{
+  "inlet": 1,
+  "type": "source-braze",
+  "displayName": "Braze",
+  "description": "Reads the campaigns, Canvases, segments, content blocks and email templates of a Braze workspace.",
+  "icon": { "badge": "BZ", "color": "#212124" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-braze",
+  "spec": {
+    "type": "object",
+    "title": "Braze",
+    "required": ["rest_endpoint", "api_key"],
+    "properties": {
+      "rest_endpoint": {
+        "type": "string",
+        "title": "REST endpoint",
+        "description": "The workspace's REST endpoint, as Settings → APIs and Identifiers shows it, such as https://rest.iad-01.braze.com or https://rest.fra-01.braze.eu.",
+        "examples": ["https://rest.iad-01.braze.com"],
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "REST API key",
+        "description": "A REST API key (Settings → APIs and Identifiers → API Keys) with campaigns.list, canvas.list, segments.list, content_blocks.list and templates.email.list. Sent as a bearer token.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read campaigns and Canvases last edited on or after this day (YYYY-MM-DD) on the first sync. Empty for all of them. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.rest_endpoint ?? '') | host | lower | match('^rest\\.[a-z0-9-]+\\.braze\\.(com|eu)$') }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.host }}", "message": "Paste the workspace's REST endpoint as Braze shows it in Settings → APIs and Identifiers, such as https://rest.iad-01.braze.com." },
+    { "when": "{{ not vars.key }}", "message": "Paste a Braze REST API key (Settings → APIs and Identifiers → API Keys)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": { "type": "bearer", "token": "{{ vars.key }}" },
+    "error": "{{ response.message ?? (response.errors | first) }}"
+  },
+  "check": {
+    "request": { "path": "/campaigns/list", "query": { "page": 0 } },
+    "errors": [
+      { "status": 401, "message": "Braze refused the REST API key ({{ error ?? 'invalid API key' }}). Copy it again, and check that the REST endpoint is this workspace's." },
+      { "status": 403, "message": "The Braze REST API key lacks a permission ({{ error ?? 'forbidden' }}). Give it campaigns.list, canvas.list, segments.list, content_blocks.list and templates.email.list." }
+    ],
+    "success": "Signed in to Braze at {{ vars.host }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "templates": {
+    "edited_since": {
+      "paginate": { "type": "page_number", "size": 100, "startAt": 0 },
+      "incremental": { "cursor": "last_edited", "start": "{{ config.start_date or null }}" }
+    },
+    "by_offset": {
+      "paginate": { "type": "offset", "size": 1000 }
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "use": "edited_since",
+      "request": { "path": "/campaigns/list", "query": { "page": "{{ page.number }}", "include_archived": true, "sort_direction": "asc", "last_edit.time[gt]": "{{ (start | iso) | match('^.{19}') }}" } },
+      "records": { "path": "campaigns", "where": "{{ not start or (record.last_edited | unix_ms) >= (start | unix_ms) }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_api_campaign": { "type": "boolean", "description": "Sent through the API rather than built in the dashboard" },
+        "tags": "json",
+        "last_edited": "timestamp"
+      }
+    },
+    {
+      "name": "canvases",
+      "use": "edited_since",
+      "request": { "path": "/canvas/list", "query": { "page": "{{ page.number }}", "include_archived": true, "sort_direction": "asc", "last_edit.time[gt]": "{{ (start | iso) | match('^.{19}') }}" } },
+      "records": { "path": "canvases", "where": "{{ not start or (record.last_edited | unix_ms) >= (start | unix_ms) }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "tags": "json",
+        "last_edited": "timestamp"
+      }
+    },
+    {
+      "name": "segments",
+      "request": { "path": "/segments/list", "query": { "page": "{{ page.number }}", "sort_direction": "asc" } },
+      "records": "segments",
+      "paginate": { "type": "page_number", "size": 100, "startAt": 0 },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "analytics_tracking_enabled": "boolean",
+        "tags": "json"
+      }
+    },
+    {
+      "name": "content_blocks",
+      "use": "by_offset",
+      "request": { "path": "/content_blocks/list", "query": { "limit": 1000, "offset": "{{ page.offset }}" } },
+      "records": "content_blocks",
+      "primaryKey": "content_block_id",
+      "columns": {
+        "content_block_id": "string",
+        "name": "string",
+        "content_type": { "type": "string", "description": "html or text" },
+        "liquid_tag": "string",
+        "inclusion_count": { "type": "integer", "description": "How many messages use it" },
+        "tags": "json",
+        "created_at": "timestamp",
+        "last_edited": "timestamp"
+      }
+    },
+    {
+      "name": "email_templates",
+      "use": "by_offset",
+      "request": { "path": "/templates/email/list", "query": { "limit": 1000, "offset": "{{ page.offset }}" } },
+      "records": "templates",
+      "primaryKey": "email_template_id",
+      "columns": {
+        "email_template_id": "string",
+        "template_name": "string",
+        "tags": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

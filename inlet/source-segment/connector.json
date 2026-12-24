@@ -1,0 +1,157 @@
+{
+  "inlet": 1,
+  "type": "source-segment",
+  "displayName": "Segment",
+  "description": "Reads the sources, destinations, warehouses, tracking plans, users and (on Business plans) the audit trail of a Segment workspace.",
+  "icon": { "badge": "SG", "color": "#52bd94" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-segment",
+  "spec": {
+    "type": "object",
+    "title": "Segment",
+    "required": ["token"],
+    "properties": {
+      "token": {
+        "type": "string",
+        "title": "Public API token",
+        "description": "A Public API token (Settings → Workspace settings → Access Management → Tokens) with the Workspace Member role or higher. Sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "us for workspaces in the US, eu for workspaces in the EU.",
+        "enum": ["us", "eu"],
+        "default": "us",
+        "order": 1
+      },
+      "audit_events": {
+        "type": "boolean",
+        "title": "Read the audit trail",
+        "description": "Also read the workspace's audit trail (Business plans only; other plans refuse it).",
+        "default": false,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read audit events from this day (YYYY-MM-DD) on the first sync. Empty for every one Segment keeps. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.token ?? '') | trim }}",
+    "host": "{{ if(config.region == 'eu', 'eu1.api.segmentapis.com', 'api.segmentapis.com') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Segment Public API token (Settings → Workspace settings → Access Management → Tokens)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": "{{ (response.errors | first).message ?? response.message }}"
+  },
+  "check": {
+    "request": { "path": "/" },
+    "errors": [
+      { "status": 401, "message": "Segment refused the Public API token ({{ error ?? 'unauthorized' }}). Make a new one, and check the region." },
+      { "status": 403, "message": "The Segment token may not read the workspace ({{ error ?? 'forbidden' }}). Give it the Workspace Member role or higher." }
+    ],
+    "success": "Signed in to Segment workspace {{ response.data.workspace.name ?? response.data.workspace.slug }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.data.pagination.next }}" },
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "sources",
+      "request": { "path": "/sources", "query": { "pagination.count": 200, "pagination.cursor": "{{ page.token }}" } },
+      "records": "data.sources",
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "name": "string",
+        "workspace_id": { "type": "string", "from": "workspaceId" },
+        "enabled": "boolean",
+        "catalog_id": { "type": "string", "from": "metadata.id" },
+        "catalog_name": { "type": "string", "from": "metadata.name", "description": "The kind of source, such as Javascript or HTTP API" },
+        "categories": { "type": "json", "from": "metadata.categories" },
+        "labels": "json"
+      }
+    },
+    {
+      "name": "destinations",
+      "request": { "path": "/destinations", "query": { "pagination.count": 200, "pagination.cursor": "{{ page.token }}" } },
+      "records": "data.destinations",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "enabled": "boolean",
+        "workspace_id": { "type": "string", "from": "workspaceId" },
+        "source_id": { "type": "string", "from": "sourceId" },
+        "catalog_id": { "type": "string", "from": "metadata.id" },
+        "catalog_name": { "type": "string", "from": "metadata.name" },
+        "catalog_slug": { "type": "string", "from": "metadata.slug" }
+      }
+    },
+    {
+      "name": "warehouses",
+      "request": { "path": "/warehouses", "query": { "pagination.count": 200, "pagination.cursor": "{{ page.token }}" } },
+      "records": "data.warehouses",
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "settings.name" },
+        "enabled": "boolean",
+        "workspace_id": { "type": "string", "from": "workspaceId" },
+        "catalog_id": { "type": "string", "from": "metadata.id" },
+        "catalog_name": { "type": "string", "from": "metadata.name", "description": "The kind of warehouse, such as Snowflake or BigQuery" }
+      }
+    },
+    {
+      "name": "tracking_plans",
+      "request": { "path": "/tracking-plans", "query": { "pagination.count": 200, "pagination.cursor": "{{ page.token }}" } },
+      "records": "data.trackingPlans",
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "name": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "LIVE, PROPERTY_LIBRARY, RULE_LIBRARY or TEMPLATE" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/users", "query": { "pagination.count": 200, "pagination.cursor": "{{ page.token }}" } },
+      "records": "data.users",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string"
+      }
+    },
+    {
+      "name": "audit_events",
+      "enabled": "{{ config.audit_events == true }}",
+      "request": { "path": "/audit-events", "query": { "pagination.count": 200, "pagination.cursor": "{{ page.token }}", "startTime": "{{ start | iso }}" } },
+      "records": { "path": "data.auditEvents", "where": "{{ not start or (record.timestamp | unix_ms) >= (start | unix_ms) }}" },
+      "incremental": { "cursor": "timestamp", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "string",
+        "timestamp": "timestamp",
+        "type": { "type": "string", "description": "What happened, such as Source Created or Destination Disabled" },
+        "actor": "string",
+        "actor_email": { "type": "string", "from": "actorEmail" },
+        "resource_id": { "type": "string", "from": "resourceId" },
+        "resource_type": { "type": "string", "from": "resourceType" },
+        "resource_name": { "type": "string", "from": "resourceName" }
+      }
+    }
+  ]
+}

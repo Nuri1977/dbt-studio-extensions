@@ -1,0 +1,137 @@
+{
+  "inlet": 1,
+  "type": "source-chartmogul",
+  "displayName": "ChartMogul",
+  "description": "Reads the customers (with their MRR and ARR), subscription activities (new business, expansion, contraction, churn, reactivation), plans and data sources of a ChartMogul account.",
+  "icon": { "badge": "CM", "color": "#1f5ce5" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-chartmogul",
+  "spec": {
+    "type": "object",
+    "title": "ChartMogul",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A ChartMogul API key with read access (Profile → API keys). Sent as the user name of HTTP basic sign-in, with an empty password.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read activities from this day (YYYY-MM-DD) on the first sync. Empty for every activity. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a ChartMogul API key with read access (Profile → API keys)." }
+  ],
+  "requester": {
+    "base": "https://api.chartmogul.com/v1",
+    "auth": { "type": "basic", "username": "{{ vars.key }}", "password": "" },
+    "error": "{{ response.error ?? response.message }}"
+  },
+  "check": {
+    "request": { "path": "/account" },
+    "errors": [
+      { "status": 401, "message": "ChartMogul refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Profile → API keys." },
+      { "status": 403, "message": "The ChartMogul API key may not read ({{ error ?? 'forbidden' }}); give it read access." }
+    ],
+    "success": "Signed in to ChartMogul account {{ response.name }}{{ if(response.currency, ' (' + response.currency + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "uuid",
+    "dedupe": true
+  },
+  "templates": {
+    "cursored": {
+      "paginate": { "type": "token", "token": "{{ response.cursor }}", "stop": "{{ not response.has_more }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "use": "cursored",
+      "request": { "path": "/customers", "query": { "per_page": 200, "cursor": "{{ page.token }}" } },
+      "records": "entries",
+      "columns": {
+        "uuid": "string",
+        "id": "integer",
+        "external_id": "string",
+        "name": "string",
+        "email": "string",
+        "company": "string",
+        "status": { "type": "string", "description": "New Lead, Working Lead, Qualified Lead, Unqualified Lead, Active, Past Due or Cancelled" },
+        "customer_since": { "type": "timestamp", "from": "customer-since" },
+        "lead_created_at": "timestamp",
+        "free_trial_started_at": "timestamp",
+        "mrr": { "type": "integer", "description": "Monthly recurring revenue, in cents of the account currency" },
+        "arr": { "type": "integer", "description": "Annual run rate, in cents" },
+        "currency": "string",
+        "country": "string",
+        "state": "string",
+        "city": "string",
+        "billing_system_type": { "type": "string", "from": "billing-system-type" },
+        "data_source_uuid": "string",
+        "chartmogul_url": { "type": "string", "from": "chartmogul-url" },
+        "attributes": { "type": "json", "description": "Tags and custom attributes" }
+      }
+    },
+    {
+      "name": "activities",
+      "use": "cursored",
+      "request": { "path": "/activities", "query": { "per_page": 200, "cursor": "{{ page.token }}", "start-date": "{{ start | iso }}" } },
+      "records": { "path": "entries", "where": "{{ not start or (record.date | unix_ms) >= (start | unix_ms) }}" },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "uuid": "string",
+        "date": { "type": "timestamp", "description": "When the movement happened" },
+        "type": { "type": "string", "description": "new_biz, expansion, contraction, churn or reactivation" },
+        "description": "string",
+        "activity_mrr": { "type": "integer", "from": "activity-mrr", "description": "MRR after the movement, in cents" },
+        "activity_mrr_movement": { "type": "integer", "from": "activity-mrr-movement", "description": "The change in MRR, in cents" },
+        "activity_arr": { "type": "integer", "from": "activity-arr" },
+        "currency": "string",
+        "customer_uuid": { "type": "string", "from": "customer-uuid" },
+        "customer_external_id": { "type": "string", "from": "customer-external-id" },
+        "customer_name": { "type": "string", "from": "customer-name" },
+        "subscription_external_id": { "type": "string", "from": "subscription-external-id" },
+        "plan_external_id": { "type": "string", "from": "plan-external-id" },
+        "billing_connector_uuid": { "type": "string", "from": "billing-connector-uuid" }
+      }
+    },
+    {
+      "name": "plans",
+      "use": "cursored",
+      "request": { "path": "/plans", "query": { "per_page": 200, "cursor": "{{ page.token }}" } },
+      "records": "plans",
+      "columns": {
+        "uuid": "string",
+        "name": "string",
+        "external_id": "string",
+        "interval_count": "integer",
+        "interval_unit": { "type": "string", "description": "day, month or year" },
+        "data_source_uuid": "string"
+      }
+    },
+    {
+      "name": "data_sources",
+      "request": { "path": "/data_sources" },
+      "records": "data_sources",
+      "columns": {
+        "uuid": "string",
+        "name": "string",
+        "system": { "type": "string", "description": "The billing system, such as Stripe or Import API" },
+        "status": "string",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

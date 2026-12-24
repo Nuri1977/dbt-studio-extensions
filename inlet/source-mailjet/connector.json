@@ -1,0 +1,231 @@
+{
+  "inlet": 1,
+  "type": "source-mailjet",
+  "displayName": "Mailjet",
+  "description": "Reads the messages, campaigns, contacts, contact lists and senders of a Mailjet account.",
+  "icon": {
+    "badge": "MJ",
+    "color": "#fead0d"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mailjet",
+  "spec": {
+    "type": "object",
+    "title": "Mailjet",
+    "required": [
+      "api_key",
+      "secret_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The account's API key (Account settings → REST API → API key management). Sent as the user name of HTTP basic sign-in.",
+        "order": 0
+      },
+      "secret_key": {
+        "type": "string",
+        "title": "Secret key",
+        "description": "The secret key that goes with the API key. Sent as the password of HTTP basic sign-in.",
+        "secret": true,
+        "order": 1
+      },
+      "api_host": {
+        "type": "string",
+        "title": "API host",
+        "description": "api.mailjet.com for most accounts; api.us.mailjet.com for accounts on Mailjet's US infrastructure.",
+        "enum": [
+          "api.mailjet.com",
+          "api.us.mailjet.com"
+        ],
+        "default": "api.mailjet.com",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read messages that arrived on or after this day (YYYY-MM-DD) on the first sync. Empty for every message Mailjet still keeps. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "secret": "{{ (config.secret_key ?? '') | trim }}",
+    "host": "{{ if(config.api_host == 'api.us.mailjet.com', 'api.us.mailjet.com', 'api.mailjet.com') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key or not vars.secret }}",
+      "message": "Paste the Mailjet API key and its secret key (Account settings → REST API → API key management)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v3/REST",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "{{ vars.secret }}"
+    },
+    "error": "{{ response.ErrorMessage ?? response.ErrorInfo }}"
+  },
+  "check": {
+    "request": {
+      "path": "/myprofile"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Mailjet refused the API key and secret key ({{ error ?? 'unauthorized' }}). Copy both again from Account settings → REST API, and check the API host."
+      },
+      {
+        "status": 403,
+        "message": "Mailjet did not let this API key read ({{ error ?? 'forbidden' }}); use a primary or sub-account key with full access."
+      }
+    ],
+    "success": "Signed in to Mailjet{{ if((response.Data | first).CompanyName, ' (' + (response.Data | first).CompanyName + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "Data",
+    "paginate": {
+      "type": "offset",
+      "size": 1000
+    },
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "messages",
+      "request": {
+        "path": "/message",
+        "query": {
+          "Limit": 1000,
+          "Offset": "{{ page.offset }}",
+          "Sort": "ArrivedAt",
+          "ShowSubject": true,
+          "FromTS": "{{ start | unix }}"
+        }
+      },
+      "records": {
+        "path": "Data",
+        "where": "{{ not start or (record.ArrivedAt | unix_ms) >= (start | unix_ms) }}"
+      },
+      "incremental": {
+        "cursor": "arrived_at",
+        "start": "{{ config.start_date or null }}"
+      },
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "uuid": { "type": "string", "from": "UUID" },
+        "arrived_at": { "type": "timestamp", "from": "ArrivedAt", "description": "When Mailjet received the message" },
+        "status": { "type": "string", "from": "Status", "description": "queued, sent, opened, clicked, bounce, spam, unsub, blocked, hardbounced, softbounced, deferred" },
+        "state_permanent": { "type": "boolean", "from": "StatePermanent" },
+        "campaign_id": { "type": "integer", "from": "CampaignID" },
+        "contact_id": { "type": "integer", "from": "ContactID" },
+        "sender_id": { "type": "integer", "from": "SenderID" },
+        "destination_id": { "type": "integer", "from": "DestinationID" },
+        "subject": { "type": "string", "from": "Subject" },
+        "message_size": { "type": "integer", "from": "MessageSize" },
+        "attempt_count": { "type": "integer", "from": "AttemptCount" },
+        "delay": { "type": "number", "from": "Delay" },
+        "spamassassin_score": { "type": "number", "from": "SpamassassinScore" },
+        "is_open_tracked": { "type": "boolean", "from": "IsOpenTracked" },
+        "is_click_tracked": { "type": "boolean", "from": "IsClickTracked" },
+        "is_unsub_tracked": { "type": "boolean", "from": "IsUnsubTracked" },
+        "is_html_part_included": { "type": "boolean", "from": "IsHTMLPartIncluded" },
+        "is_text_part_included": { "type": "boolean", "from": "IsTextPartIncluded" }
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/campaign",
+        "query": {
+          "Limit": 1000,
+          "Offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "campaign_type": { "type": "integer", "from": "CampaignType" },
+        "status": { "type": "integer", "from": "Status", "description": "Mailjet's campaign status code" },
+        "subject": { "type": "string", "from": "Subject" },
+        "from_email": { "type": "string", "from": "FromEmail" },
+        "from_name": { "type": "string", "from": "FromName" },
+        "from_id": { "type": "integer", "from": "FromID" },
+        "list_id": { "type": "integer", "from": "ListID" },
+        "news_letter_id": { "type": "integer", "from": "NewsLetterID" },
+        "first_message_id": { "type": "integer", "from": "FirstMessageID" },
+        "custom_value": { "type": "string", "from": "CustomValue" },
+        "open_tracked": { "type": "boolean", "from": "OpenTracked" },
+        "click_tracked": { "type": "boolean", "from": "ClickTracked" },
+        "spamass_score": { "type": "number", "from": "SpamassScore" },
+        "created_at": { "type": "timestamp", "from": "CreatedAt" },
+        "send_start_at": { "type": "timestamp", "from": "SendStartAt" },
+        "send_end_at": { "type": "timestamp", "from": "SendEndAt" }
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contact",
+        "query": {
+          "Limit": 1000,
+          "Offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "email": { "type": "string", "from": "Email" },
+        "name": { "type": "string", "from": "Name" },
+        "delivered_count": { "type": "integer", "from": "DeliveredCount" },
+        "is_excluded_from_campaigns": { "type": "boolean", "from": "IsExcludedFromCampaigns" },
+        "is_opt_in_pending": { "type": "boolean", "from": "IsOptInPending" },
+        "is_spam_complaining": { "type": "boolean", "from": "IsSpamComplaining" },
+        "created_at": { "type": "timestamp", "from": "CreatedAt" },
+        "last_activity_at": { "type": "timestamp", "from": "LastActivityAt" },
+        "last_update_at": { "type": "timestamp", "from": "LastUpdateAt" }
+      }
+    },
+    {
+      "name": "contact_lists",
+      "request": {
+        "path": "/contactslist",
+        "query": {
+          "Limit": 1000,
+          "Offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "name": { "type": "string", "from": "Name" },
+        "address": { "type": "string", "from": "Address" },
+        "subscriber_count": { "type": "integer", "from": "SubscriberCount" },
+        "is_deleted": { "type": "boolean", "from": "IsDeleted" },
+        "created_at": { "type": "timestamp", "from": "CreatedAt" }
+      }
+    },
+    {
+      "name": "senders",
+      "request": {
+        "path": "/sender",
+        "query": {
+          "Limit": 1000,
+          "Offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "email": { "type": "string", "from": "Email" },
+        "name": { "type": "string", "from": "Name" },
+        "status": { "type": "string", "from": "Status", "description": "Inactive, Active or Deleted" },
+        "email_type": { "type": "string", "from": "EmailType", "description": "transactional, bulk or unknown" },
+        "is_default_sender": { "type": "boolean", "from": "IsDefaultSender" },
+        "dns_id": { "type": "integer", "from": "DNSID" },
+        "created_at": { "type": "timestamp", "from": "CreatedAt" }
+      }
+    }
+  ]
+}
