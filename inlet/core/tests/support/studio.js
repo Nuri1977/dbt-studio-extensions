@@ -28,10 +28,15 @@ const loadDuckDB = () => {
 
 const toDisplayValue = (value) => (value !== null && typeof value === 'object' ? String(value) : value);
 
-const runDuckDB = async (duck, databasePath, sql) => {
+// options.timeZone sets DuckDB's TimeZone for this one statement. Inlet's own
+// statements run without it, in the machine's zone as in Studio; the tests'
+// own reads pass 'UTC', so a TIMESTAMPTZ shows and compares the same way in
+// any zone.
+const runDuckDB = async (duck, databasePath, sql, options = {}) => {
   const instance = await duck.DuckDBInstance.create(databasePath);
   const connection = await instance.connect();
   try {
+    if (options.timeZone) await connection.run(`SET TimeZone = '${options.timeZone.replace(/'/g, "''")}'`);
     const result = await connection.run(sql);
     const rows = await result.getRows();
     const names = result.columnNames();
@@ -250,7 +255,7 @@ const loadExtensionConnector = (type) => {
 const multiStudio = (connections) => {
   const duck = loadDuckDB();
   const query = {};
-  if (duck) query.duckdb = (conn, sql) => runDuckDB(duck, conn.database_path, sql);
+  if (duck) query.duckdb = (conn, sql, options) => runDuckDB(duck, conn.database_path, sql, options);
   for (const [type, make] of Object.entries(runners)) {
     const run = make();
     if (run) query[type] = run;
@@ -272,7 +277,8 @@ const multiStudio = (connections) => {
     dispose: () => {
       for (const ext of extensionConnectors.values()) if (ext && ext.dispose) ext.dispose();
     },
-    run: (type, conn, sql) => query[type](conn, sql),
+    // options (the tests' own reads): { timeZone } for DuckDB.
+    run: (type, conn, sql, options) => (type === 'duckdb' ? query.duckdb(conn, sql, options) : query[type](conn, sql)),
     studio: {
       ConnectorsService: {
         loadConnections: async () => models,
