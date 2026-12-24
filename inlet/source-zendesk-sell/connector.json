@@ -1,0 +1,542 @@
+{
+  "inlet": 1,
+  "type": "source-zendesk-sell",
+  "displayName": "Zendesk Sell",
+  "description": "Reads the contacts, leads, deals, tasks, users, pipelines and stages of a Zendesk Sell account.",
+  "icon": {
+    "badge": "ZS",
+    "color": "#03363d"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zendesk-sell",
+  "spec": {
+    "type": "object",
+    "title": "Zendesk Sell",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A Zendesk Sell personal access token: Settings → Integrations → OAuth → Access Tokens → Add access token (read scope is enough). It reads what its user can see.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Zendesk Sell access token (Settings → Integrations → OAuth → Access Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.getbase.com/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors[0].error.message }}",
+      "{{ response.errors[0].error.details }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/self"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Zendesk Sell refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Zendesk Sell as {{ response.data.name }} ({{ response.data.email }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "stop": "{{ not response.meta.links.next_page }}"
+    },
+    "request": {
+      "query": {
+        "page": "{{ page.number }}",
+        "per_page": 100,
+        "sort_by": "id"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "data.name"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "data.first_name"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "data.last_name"
+        },
+        "is_organization": {
+          "type": "boolean",
+          "from": "data.is_organization"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "data.contact_id"
+        },
+        "parent_organization_id": {
+          "type": "integer",
+          "from": "data.parent_organization_id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "data.owner_id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "data.creator_id"
+        },
+        "title": {
+          "type": "string",
+          "from": "data.title"
+        },
+        "email": {
+          "type": "string",
+          "from": "data.email"
+        },
+        "phone": {
+          "type": "string",
+          "from": "data.phone"
+        },
+        "mobile": {
+          "type": "string",
+          "from": "data.mobile"
+        },
+        "website": {
+          "type": "string",
+          "from": "data.website"
+        },
+        "industry": {
+          "type": "string",
+          "from": "data.industry"
+        },
+        "customer_status": {
+          "type": "string",
+          "from": "data.customer_status"
+        },
+        "prospect_status": {
+          "type": "string",
+          "from": "data.prospect_status"
+        },
+        "address": {
+          "type": "json",
+          "from": "data.address"
+        },
+        "tags": {
+          "type": "json",
+          "from": "data.tags"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "data.custom_fields"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    },
+    {
+      "name": "leads",
+      "request": {
+        "path": "/leads"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "data.first_name"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "data.last_name"
+        },
+        "organization_name": {
+          "type": "string",
+          "from": "data.organization_name"
+        },
+        "status": {
+          "type": "string",
+          "from": "data.status",
+          "description": "For users: active or inactive; for leads: the lead status"
+        },
+        "source_id": {
+          "type": "integer",
+          "from": "data.source_id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "data.owner_id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "data.creator_id"
+        },
+        "title": {
+          "type": "string",
+          "from": "data.title"
+        },
+        "email": {
+          "type": "string",
+          "from": "data.email"
+        },
+        "phone": {
+          "type": "string",
+          "from": "data.phone"
+        },
+        "mobile": {
+          "type": "string",
+          "from": "data.mobile"
+        },
+        "industry": {
+          "type": "string",
+          "from": "data.industry"
+        },
+        "address": {
+          "type": "json",
+          "from": "data.address"
+        },
+        "tags": {
+          "type": "json",
+          "from": "data.tags"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "data.custom_fields"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    },
+    {
+      "name": "deals",
+      "request": {
+        "path": "/deals"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "data.name"
+        },
+        "value": {
+          "type": "number",
+          "from": "data.value",
+          "description": "The deal's value, in its currency"
+        },
+        "currency": {
+          "type": "string",
+          "from": "data.currency"
+        },
+        "hot": {
+          "type": "boolean",
+          "from": "data.hot"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "data.stage_id"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "data.contact_id"
+        },
+        "organization_id": {
+          "type": "integer",
+          "from": "data.organization_id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "data.owner_id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "data.creator_id"
+        },
+        "source_id": {
+          "type": "integer",
+          "from": "data.source_id"
+        },
+        "loss_reason_id": {
+          "type": "integer",
+          "from": "data.loss_reason_id"
+        },
+        "estimated_close_date": {
+          "type": "date",
+          "from": "data.estimated_close_date"
+        },
+        "last_stage_change_at": {
+          "type": "timestamp",
+          "from": "data.last_stage_change_at"
+        },
+        "added_at": {
+          "type": "timestamp",
+          "from": "data.added_at"
+        },
+        "tags": {
+          "type": "json",
+          "from": "data.tags"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "data.custom_fields"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "request": {
+        "path": "/tasks"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "content": {
+          "type": "string",
+          "from": "data.content"
+        },
+        "completed": {
+          "type": "boolean",
+          "from": "data.completed"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "data.completed_at"
+        },
+        "due_date": {
+          "type": "timestamp",
+          "from": "data.due_date"
+        },
+        "overdue": {
+          "type": "boolean",
+          "from": "data.overdue"
+        },
+        "remind_at": {
+          "type": "timestamp",
+          "from": "data.remind_at"
+        },
+        "resource_type": {
+          "type": "string",
+          "from": "data.resource_type",
+          "description": "lead, contact or deal"
+        },
+        "resource_id": {
+          "type": "integer",
+          "from": "data.resource_id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "data.owner_id"
+        },
+        "creator_id": {
+          "type": "integer",
+          "from": "data.creator_id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "data.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "data.email"
+        },
+        "status": {
+          "type": "string",
+          "from": "data.status",
+          "description": "For users: active or inactive; for leads: the lead status"
+        },
+        "role": {
+          "type": "string",
+          "from": "data.role"
+        },
+        "confirmed": {
+          "type": "boolean",
+          "from": "data.confirmed"
+        },
+        "invited": {
+          "type": "boolean",
+          "from": "data.invited"
+        },
+        "phone_number": {
+          "type": "string",
+          "from": "data.phone_number"
+        },
+        "timezone": {
+          "type": "string",
+          "from": "data.timezone"
+        },
+        "team_name": {
+          "type": "string",
+          "from": "data.team_name"
+        },
+        "group": {
+          "type": "json",
+          "from": "data.group"
+        },
+        "reports_to": {
+          "type": "integer",
+          "from": "data.reports_to"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    },
+    {
+      "name": "pipelines",
+      "request": {
+        "path": "/pipelines"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "data.name"
+        },
+        "disabled": {
+          "type": "boolean",
+          "from": "data.disabled"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    },
+    {
+      "name": "stages",
+      "request": {
+        "path": "/stages"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "data.name"
+        },
+        "category": {
+          "type": "string",
+          "from": "data.category",
+          "description": "incoming, in_progress, won or lost"
+        },
+        "active": {
+          "type": "boolean",
+          "from": "data.active"
+        },
+        "position": {
+          "type": "integer",
+          "from": "data.position"
+        },
+        "likelihood": {
+          "type": "integer",
+          "from": "data.likelihood"
+        },
+        "pipeline_id": {
+          "type": "integer",
+          "from": "data.pipeline_id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "data.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "data.updated_at"
+        }
+      }
+    }
+  ]
+}

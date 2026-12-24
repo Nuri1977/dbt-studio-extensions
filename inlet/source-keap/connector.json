@@ -1,0 +1,282 @@
+{
+  "inlet": 1,
+  "type": "source-keap",
+  "displayName": "Keap",
+  "description": "Reads the contacts, companies, opportunities, orders, products and tags of a Keap account.",
+  "icon": {
+    "badge": "KP",
+    "color": "#36a635"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-keap",
+  "spec": {
+    "type": "object",
+    "title": "Keap",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Keap Personal Access Token or Service Account Key: Settings → API (Keap Pro and Max) or the developer portal. It reads what its user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts and orders updated on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Keap Personal Access Token or Service Account Key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.infusionsoft.com/crm/rest/v1",
+    "auth": {
+      "type": "header",
+      "name": "X-Keap-API-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.fault.faultstring }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/oauth/connect/userinfo"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Keap refused the API key ({{ error ?? 'unauthorized' }}). Check that it is a Personal Access Token or Service Account Key, not a legacy API key."
+      }
+    ],
+    "success": "Signed in to Keap as {{ response.given_name }} {{ response.family_name }} ({{ response.email }}) on {{ response.infusionsoft_id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "offset",
+      "size": 1000
+    },
+    "request": {
+      "query": {
+        "limit": 1000,
+        "offset": "{{ page.offset }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "since": "{{ start | iso }}",
+          "order": "date_updated",
+          "order_direction": "ascending",
+          "optional_properties": "custom_fields,lead_source_id,source_type"
+        }
+      },
+      "records": "contacts",
+      "incremental": {
+        "cursor": "last_updated",
+        "start": "{{ vars.start }}",
+        "lookback": "1m"
+      },
+      "columns": {
+        "id": "integer",
+        "given_name": "string",
+        "family_name": "string",
+        "middle_name": "string",
+        "email": {
+          "type": "string",
+          "value": "{{ ((record.email_addresses ?? []) | first).email ?? null }}"
+        },
+        "email_addresses": "json",
+        "phone_numbers": "json",
+        "addresses": "json",
+        "email_status": "string",
+        "email_opted_in": "boolean",
+        "score_value": {
+          "type": "string",
+          "from": "ScoreValue"
+        },
+        "owner_id": "integer",
+        "company_id": {
+          "type": "integer",
+          "from": "company.id"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "company.company_name"
+        },
+        "job_title": "string",
+        "lead_source_id": "integer",
+        "source_type": "string",
+        "tag_ids": "json",
+        "custom_fields": "json",
+        "date_created": "timestamp",
+        "last_updated": "timestamp"
+      }
+    },
+    {
+      "name": "companies",
+      "request": {
+        "path": "/companies",
+        "query": {
+          "optional_properties": "custom_fields"
+        }
+      },
+      "records": "companies",
+      "columns": {
+        "id": "integer",
+        "company_name": "string",
+        "email_address": "string",
+        "email_status": "string",
+        "email_opted_in": "boolean",
+        "website": "string",
+        "phone_number": {
+          "type": "string",
+          "from": "phone_number.number"
+        },
+        "address": "json",
+        "custom_fields": "json"
+      }
+    },
+    {
+      "name": "opportunities",
+      "request": {
+        "path": "/opportunities"
+      },
+      "records": "opportunities",
+      "columns": {
+        "id": "integer",
+        "opportunity_title": "string",
+        "contact_id": {
+          "type": "integer",
+          "from": "contact.id"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "user.id"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "stage.id"
+        },
+        "stage_name": {
+          "type": "string",
+          "from": "stage.name"
+        },
+        "projected_revenue_low": "number",
+        "projected_revenue_high": "number",
+        "estimated_close_date": "timestamp",
+        "next_action_date": "timestamp",
+        "next_action_notes": "string",
+        "opportunity_notes": "string",
+        "date_created": "timestamp",
+        "last_updated": "timestamp"
+      }
+    },
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "since": "{{ start | iso }}",
+          "order": "modification_date"
+        }
+      },
+      "records": "orders",
+      "incremental": {
+        "cursor": "modification_date",
+        "start": "{{ vars.start }}",
+        "lookback": "1m"
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "status": {
+          "type": "string",
+          "description": "PAID or UNPAID"
+        },
+        "order_type": "string",
+        "source_type": "string",
+        "contact_id": {
+          "type": "integer",
+          "from": "contact.id"
+        },
+        "total": "number",
+        "total_paid": "number",
+        "total_due": "number",
+        "refund_total": "number",
+        "allow_payment": "boolean",
+        "order_items": "json",
+        "shipping_information": "json",
+        "lead_affiliate_id": "integer",
+        "sales_affiliate_id": "integer",
+        "order_date": "timestamp",
+        "creation_date": "timestamp",
+        "modification_date": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products"
+      },
+      "records": "products",
+      "columns": {
+        "id": "integer",
+        "product_name": "string",
+        "product_desc": "string",
+        "product_short_desc": "string",
+        "product_price": "number",
+        "sku": "string",
+        "active": "boolean",
+        "url": "string",
+        "subscription_only": "boolean",
+        "product_options": "json",
+        "subscription_plans": "json"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags"
+      },
+      "records": "tags",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "category_id": {
+          "type": "integer",
+          "from": "category.id"
+        },
+        "category_name": {
+          "type": "string",
+          "from": "category.name"
+        }
+      }
+    }
+  ]
+}

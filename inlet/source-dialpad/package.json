@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-dialpad",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Dialpad",
+  "description": "A Dialpad source for Rosetta Inlet: reads the calls, users, offices, departments, call centers, numbers and contacts of a Dialpad company; calls incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
