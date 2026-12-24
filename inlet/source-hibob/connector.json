@@ -1,0 +1,125 @@
+{
+  "inlet": 1,
+  "type": "source-hibob",
+  "displayName": "HiBob",
+  "description": "Reads the employees, people fields, time off changes, who's out and tasks of a HiBob (Bob) company.",
+  "icon": { "badge": "BO", "color": "#e5476c" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-hibob",
+  "spec": {
+    "type": "object",
+    "title": "HiBob",
+    "required": ["service_user_id", "service_user_token"],
+    "properties": {
+      "service_user_id": { "type": "string", "title": "Service user ID", "description": "The ID of an API service user: Settings → Integrations → Automation → Service users.", "order": 0 },
+      "service_user_token": { "type": "string", "title": "Service user token", "description": "The token shown with it when the service user is made.", "secret": true, "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read time off changes made, and who's out, from this day (YYYY-MM-DD). Empty for the last 180 days.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.service_user_id ?? '') | trim }}",
+    "token": "{{ (config.service_user_token ?? '') | trim }}",
+    "start": "{{ config.start_date or (now | minus_days(180) | date) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.id }}", "message": "Paste the ID of a HiBob service user (Settings → Integrations → Automation → Service users)." },
+    { "when": "{{ not vars.token }}", "message": "Paste the token of the same service user." }
+  ],
+  "requester": {
+    "base": "https://api.hibob.com/v1",
+    "auth": { "type": "basic", "username": "{{ vars.id }}", "password": "{{ vars.token }}" },
+    "error": ["{{ response.error }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/company/people/fields" },
+    "errors": [{ "status": [401, 403], "message": "HiBob refused the service user ({{ error ?? 'Unauthorized' }}). Check its ID and token, and that its permission group may see people." }],
+    "success": "Signed in to HiBob; the service user sees {{ response | length }} people fields."
+  },
+  "defaults": { "primaryKey": "id", "dedupe": true },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "method": "POST",
+        "path": "/people/search",
+        "json": {
+          "showInactive": true,
+          "humanReadable": "REPLACE",
+          "fields": ["root.id", "root.firstName", "root.surname", "root.displayName", "root.email", "root.creationDateTime", "work.title", "work.department", "work.site", "work.startDate", "work.reportsTo", "work.isManager", "internal.status", "internal.terminationDate"]
+        }
+      },
+      "records": "employees",
+      "columns": {
+        "id": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "surname": "string",
+        "display_name": { "type": "string", "from": "displayName" },
+        "email": "string",
+        "title": { "type": "string", "from": "work.title" },
+        "department": { "type": "string", "from": "work.department" },
+        "site": { "type": "string", "from": "work.site" },
+        "start_date": { "type": "date", "from": "work.startDate" },
+        "reports_to_id": { "type": "string", "from": "work.reportsTo.id" },
+        "is_manager": { "type": "boolean", "from": "work.isManager" },
+        "status": { "type": "string", "from": "internal.status" },
+        "termination_date": { "type": "date", "from": "internal.terminationDate" },
+        "created_at": { "type": "timestamp", "from": "creationDateTime" }
+      }
+    },
+    {
+      "name": "people_fields",
+      "request": { "path": "/company/people/fields" },
+      "records": "",
+      "columns": { "id": "string", "category": "string", "name": "string", "description": "string", "json_path": { "type": "string", "from": "jsonPath" }, "type": "string", "historical": "boolean" }
+    },
+    {
+      "name": "time_off_changes",
+      "primaryKey": ["request_id", "change_type"],
+      "request": { "path": "/timeoff/requests/changes", "query": { "since": "{{ start | iso }}" } },
+      "records": "changes",
+      "columns": {
+        "request_id": { "type": "integer", "from": "requestId" },
+        "change_type": { "type": "string", "from": "changeType" },
+        "employee_id": { "type": "string", "from": "employeeId" },
+        "employee_email": { "type": "string", "from": "employeeEmail" },
+        "policy_type": { "type": "string", "from": "policyTypeDisplayName" },
+        "type": "string",
+        "start_date": { "type": "date", "from": "startDate" },
+        "start_date_portion": { "type": "string", "from": "startDatePortion" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "end_date_portion": { "type": "string", "from": "endDatePortion" },
+        "synced_at": { "type": "timestamp", "value": "{{ now }}", "description": "When the sync that read this change started (the incremental cursor)" }
+      },
+      "incremental": { "cursor": "synced_at", "start": "{{ vars.start }}", "lookback": "1d" }
+    },
+    {
+      "name": "whos_out",
+      "primaryKey": "request_id",
+      "request": { "path": "/timeoff/whosout", "query": { "from": "{{ vars.start }}", "to": "{{ now | plus_days(180) | date }}" } },
+      "records": "outs",
+      "columns": {
+        "request_id": { "type": "integer", "from": "requestId" },
+        "employee_id": { "type": "string", "from": "employeeId" },
+        "employee_email": { "type": "string", "from": "employeeEmail" },
+        "policy_type": { "type": "string", "from": "policyTypeDisplayName" },
+        "type": "string",
+        "start_date": { "type": "date", "from": "startDate" },
+        "start_portion": { "type": "string", "from": "startPortion" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "end_portion": { "type": "string", "from": "endPortion" }
+      }
+    },
+    {
+      "name": "tasks",
+      "request": { "path": "/tasks" },
+      "records": "tasks",
+      "columns": {
+        "id": "string", "title": "string", "status": "string",
+        "owner_id": { "type": "string", "from": "owner.id" },
+        "requested_for_id": { "type": "string", "from": "requestedFor.id" },
+        "flow_name": { "type": "string", "from": "workflowName" },
+        "due_date": { "type": "date", "from": "dueDate" },
+        "completion_date": { "type": "date", "from": "completionDate" }
+      }
+    }
+  ]
+}
