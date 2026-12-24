@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-zenefits",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Zenefits",
+  "description": "A Zenefits (TriNet Zenefits) source for Rosetta Inlet: reads the people, employments, departments, locations, vacation types and vacation requests of a Zenefits company; vacation requests incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

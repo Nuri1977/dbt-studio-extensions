@@ -1,0 +1,75 @@
+{
+  "inlet": 1,
+  "type": "source-namely",
+  "displayName": "Namely",
+  "description": "Reads the employee profiles, groups, group types and job titles of a Namely company.",
+  "icon": { "badge": "NA", "color": "#e35447" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-namely",
+  "spec": {
+    "type": "object",
+    "title": "Namely",
+    "required": ["company", "access_token"],
+    "properties": {
+      "company": { "type": "string", "title": "Company", "description": "The first part of your Namely address: acme for acme.namely.com.", "order": 0 },
+      "access_token": { "type": "string", "title": "Access token", "description": "A personal access token: your profile → API → Personal access tokens (its owner needs to see the profiles to read).", "secret": true, "order": 1 }
+    }
+  },
+  "vars": {
+    "company": "{{ (config.company ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.namely\\.com)?$', 1) }}",
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.company }}", "message": "The company is the first part of your Namely address: acme for acme.namely.com." },
+    { "when": "{{ not vars.token }}", "message": "Paste a Namely personal access token (your profile → API → Personal access tokens)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.company }}.namely.com/api/v1",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.message }}", "{{ response.error }}", "{{ response.meta.status }}"]
+  },
+  "check": {
+    "request": { "path": "/profiles/me" },
+    "errors": [{ "status": [401, 403], "message": "Namely ({{ vars.company }}.namely.com) refused the access token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Namely ({{ vars.company }}.namely.com) as {{ response.profiles[0].email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 50 },
+    "request": { "query": { "page": "{{ page.number }}", "per_page": 50 } }
+  },
+  "streams": [
+    {
+      "name": "profiles",
+      "request": { "path": "/profiles" },
+      "records": "profiles",
+      "columns": {
+        "id": "string", "email": "string", "first_name": "string", "last_name": "string", "user_status": "string",
+        "job_title": { "type": "string", "from": "job_title.title" },
+        "reports_to_id": { "type": "string", "value": "{{ record.reports_to[0].id ?? null }}" },
+        "employee_type": { "type": "string", "from": "employee_type.title" },
+        "start_date": "date", "departure_date": "date",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      },
+      "incremental": { "cursor": "updated_at", "start": "2000-01-01", "lookback": "1d", "filter": true }
+    },
+    {
+      "name": "groups",
+      "request": { "path": "/groups" },
+      "records": "groups",
+      "columns": { "id": "string", "title": "string", "type": "string", "is_team": "boolean", "count": "integer" }
+    },
+    {
+      "name": "group_types",
+      "request": { "path": "/group_types" },
+      "records": "group_types",
+      "columns": { "id": "string", "title": "string", "field_name": "string", "platform_type": "string" }
+    },
+    {
+      "name": "job_titles",
+      "request": { "path": "/job_titles" },
+      "records": "job_titles",
+      "columns": { "id": "string", "title": "string", "parent": "string" }
+    }
+  ]
+}

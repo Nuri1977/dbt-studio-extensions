@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-lattice",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Lattice",
+  "description": "A Lattice source for Rosetta Inlet: reads the people, departments, goals, review cycles, feedback and check-in updates of a Lattice company; updates incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

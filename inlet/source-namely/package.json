@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-namely",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Namely",
+  "description": "A Namely source for Rosetta Inlet: reads the employee profiles, groups, group types and job titles of a Namely company; profiles incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -177,6 +177,16 @@ This folder is the registry's section for Inlet, next to the database extensions
 | [Inlet source: FullStory](source-fullstory) | `rosetta-studio.inlet-source-fullstory` | `inlet/source-fullstory` | Reads the segments, users and identified users' sessions (with links to replay them) of a FullStory org (a config file) |
 | [Inlet source: Hotjar](source-hotjar) | `rosetta-studio.inlet-source-hotjar` | `inlet/source-hotjar` | Reads the surveys of a Hotjar site and their responses, with each answer (a config file) |
 | [Inlet source: ChartMogul](source-chartmogul) | `rosetta-studio.inlet-source-chartmogul` | `inlet/source-chartmogul` | Reads the customers (with their MRR and ARR), subscription activities (new business, expansion, contraction, churn, reactivation), plans and data sources of a ChartMogul account (a config file) |
+| [Inlet source: Lattice](source-lattice) | `rosetta-studio.inlet-source-lattice` | `inlet/source-lattice` | Reads the people, departments, goals, review cycles, feedback and check-in updates of a Lattice company (a config file) |
+| [Inlet source: Personio](source-personio) | `rosetta-studio.inlet-source-personio` | `inlet/source-personio` | Reads the people, employments, attendance periods, absence periods and absence types of a Personio company (a config file) |
+| [Inlet source: HiBob](source-hibob) | `rosetta-studio.inlet-source-hibob` | `inlet/source-hibob` | Reads the employees, people fields, time off changes, who's out and tasks of a HiBob (Bob) company (a config file) |
+| [Inlet source: Rippling](source-rippling) | `rosetta-studio.inlet-source-rippling` | `inlet/source-rippling` | Reads the employees, departments, teams, levels, work locations and leave requests of a Rippling company (a config file) |
+| [Inlet source: Deel](source-deel) | `rosetta-studio.inlet-source-deel` | `inlet/source-deel` | Reads the contracts, people, invoices, payments and legal entities of a Deel organization (a config file) |
+| [Inlet source: Remote](source-remote) | `rosetta-studio.inlet-source-remote` | `inlet/source-remote` | Reads the employments, time off, expenses and incentives of a Remote (remote.com) company (a config file) |
+| [Inlet source: Culture Amp](source-culture-amp) | `rosetta-studio.inlet-source-culture-amp` | `inlet/source-culture-amp` | Reads the employees, employee demographics, performance cycles and performance evaluations of a Culture Amp account (a config file) |
+| [Inlet source: 15Five](source-15five) | `rosetta-studio.inlet-source-15five` | `inlet/source-15five` | Reads the users, groups, check-ins, High Fives and objectives of a 15Five company (a config file) |
+| [Inlet source: Namely](source-namely) | `rosetta-studio.inlet-source-namely` | `inlet/source-namely` | Reads the employee profiles, groups, group types and job titles of a Namely company (a config file) |
+| [Inlet source: Zenefits](source-zenefits) | `rosetta-studio.inlet-source-zenefits` | `inlet/source-zenefits` | Reads the people, employments, departments, locations, vacation types and vacation requests of a Zenefits company (a config file) |
 
 Each source is its own extension, so a user installs only the connectors they need, and a connector can be released on its own.
 

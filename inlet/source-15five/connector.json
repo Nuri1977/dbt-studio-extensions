@@ -1,0 +1,88 @@
+{
+  "inlet": 1,
+  "type": "source-15five",
+  "displayName": "15Five",
+  "description": "Reads the users, groups, check-ins, High Fives and objectives of a 15Five company.",
+  "icon": { "badge": "15", "color": "#ec5a2a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-15five",
+  "spec": {
+    "type": "object",
+    "title": "15Five",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "A 15Five API key: Settings → Integrations → Public API (an admin makes it).", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read check-ins created on or after this day (YYYY-MM-DD). Empty for all of them.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 1 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a 15Five API key (Settings → Integrations → Public API)." }
+  ],
+  "requester": {
+    "base": "https://my.15five.com/api/public",
+    "auth": { "type": "bearer", "token": "{{ vars.key }}" },
+    "error": ["{{ response.detail }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/user/", "query": { "page_size": 1 } },
+    "errors": [{ "status": [401, 403], "message": "15Five refused the API key ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to 15Five; the company has {{ response.count }} users."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "paginate": { "type": "next_url", "url": "{{ response.next }}" },
+    "request": { "query": { "page_size": 100 } }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/user/" },
+      "columns": {
+        "id": "integer", "email": "string", "first_name": "string", "last_name": "string", "title": "string", "is_active": "boolean",
+        "reviewer_id": { "type": "integer", "from": "reviewer.id" },
+        "location": "string", "start_date": "date", "create_ts": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "request": { "path": "/group/" },
+      "columns": { "id": "integer", "name": "string", "description": "string", "create_ts": "timestamp" }
+    },
+    {
+      "name": "reports",
+      "request": { "path": "/report/", "query": { "created_on_start": "{{ start | date }}" } },
+      "columns": {
+        "id": "integer",
+        "user_id": { "type": "integer", "from": "user.id" },
+        "reviewer_id": { "type": "integer", "from": "reviewer.id" },
+        "pulse": "integer", "is_draft": "boolean",
+        "submit_ts": "timestamp", "review_ts": "timestamp", "create_ts": "timestamp"
+      },
+      "incremental": { "cursor": "create_ts", "start": "{{ vars.start }}", "lookback": "7d" }
+    },
+    {
+      "name": "high_fives",
+      "request": { "path": "/high-five/" },
+      "columns": {
+        "id": "integer", "text": "string",
+        "creator_id": { "type": "integer", "from": "creator.id" },
+        "receivers": "json", "create_ts": "timestamp"
+      }
+    },
+    {
+      "name": "objectives",
+      "request": { "path": "/objective/" },
+      "columns": {
+        "id": "integer", "description": "string",
+        "user_id": { "type": "integer", "from": "user.id" },
+        "status": "string", "percentage_complete": "number",
+        "start_ts": "timestamp", "end_ts": "timestamp", "create_ts": "timestamp"
+      }
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "inlet": 1,
+  "type": "source-personio",
+  "displayName": "Personio",
+  "description": "Reads the people, employments, attendance periods, absence periods and absence types of a Personio company.",
+  "icon": { "badge": "PE", "color": "#1d1d1b" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-personio",
+  "spec": {
+    "type": "object",
+    "title": "Personio",
+    "required": ["client_id", "client_secret"],
+    "properties": {
+      "client_id": { "type": "string", "title": "Client ID", "description": "The Client ID of API credentials: Settings → Integrations → API credentials.", "order": 0 },
+      "client_secret": { "type": "string", "title": "Client secret", "description": "The Client secret shown with it, once, when the credentials are made.", "secret": true, "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read people and attendance periods changed on or after this day (YYYY-MM-DD). Empty for all of them.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "client_id": "{{ (config.client_id ?? '') | trim }}",
+    "client_secret": "{{ (config.client_secret ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.client_id }}", "message": "Paste the Client ID of Personio API credentials (Settings → Integrations → API credentials)." },
+    { "when": "{{ not vars.client_secret }}", "message": "Paste the Client secret of the same API credentials." }
+  ],
+  "requester": {
+    "base": "https://api.personio.de/v2",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://api.personio.de/v2/auth/token",
+      "clientId": "{{ vars.client_id }}",
+      "clientSecret": "{{ vars.client_secret }}",
+      "sendAs": "body"
+    },
+    "error": ["{{ response.errors[0].detail }}", "{{ response.errors[0].title }}", "{{ response.error_description }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/persons", "query": { "limit": 1 } },
+    "errors": [{ "status": [400, 401, 403], "message": "Personio refused the API credentials ({{ error ?? 'unauthorized' }}). Check the Client ID and secret, and that the credentials may read persons." }],
+    "success": "Signed in to Personio; the credentials read the company's people."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "_data",
+    "paginate": { "type": "next_url", "url": "{{ response._meta.links.next.href }}" },
+    "request": { "query": { "limit": 50 } }
+  },
+  "streams": [
+    {
+      "name": "persons",
+      "request": { "path": "/persons", "query": { "updated_at.gte": "{{ start | iso }}" } },
+      "columns": {
+        "id": "string", "email": "string", "first_name": "string", "last_name": "string", "preferred_name": "string", "gender": "string",
+        "status": "string", "custom_attributes": "json", "employments": "json",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ vars.start }}", "lookback": "1d" }
+    },
+    {
+      "name": "employments",
+      "slices": { "type": "parent", "stream": "persons" },
+      "request": { "path": "/persons/{{ slice.parent.id }}/employments" },
+      "columns": {
+        "id": "string",
+        "person_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "status": "string", "type": "string",
+        "position_title": { "type": "string", "from": "position.title" },
+        "start_date": { "type": "date", "from": "start_date" },
+        "termination_date": { "type": "date", "from": "termination.termination_date" },
+        "legal_entity_id": { "type": "string", "from": "legal_entity.id" },
+        "supervisor_id": { "type": "string", "from": "supervisor.id" },
+        "office_id": { "type": "string", "from": "office.id" },
+        "weekly_working_hours": "number", "org_units": "json",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "attendance_periods",
+      "request": { "path": "/attendance-periods", "query": { "updated_at.gte": "{{ start | iso }}" } },
+      "columns": {
+        "id": "string",
+        "person_id": { "type": "string", "from": "person.id" },
+        "type": "string", "status": "string",
+        "start_time": { "type": "timestamp", "from": "start.date_time" },
+        "end_time": { "type": "timestamp", "from": "end.date_time" },
+        "comment": "string", "created_at": "timestamp", "updated_at": "timestamp"
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ vars.start }}", "lookback": "1d" }
+    },
+    {
+      "name": "absence_periods",
+      "request": { "path": "/absence-periods" },
+      "columns": {
+        "id": "string",
+        "person_id": { "type": "string", "from": "person.id" },
+        "absence_type_id": { "type": "string", "from": "absence_type.id" },
+        "starts_from": { "type": "timestamp", "from": "starts_from.date_time" },
+        "ends_at": { "type": "timestamp", "from": "ends_at.date_time" },
+        "timezone": "string", "status": "string", "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "absence_types",
+      "request": { "path": "/absence-types" },
+      "columns": { "id": "string", "name": "string", "category": "string", "unit": "string" }
+    }
+  ]
+}

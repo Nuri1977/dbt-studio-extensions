@@ -1,0 +1,86 @@
+{
+  "inlet": 1,
+  "type": "source-remote",
+  "displayName": "Remote",
+  "description": "Reads the employments, time off, expenses and incentives of a Remote (remote.com) company.",
+  "icon": { "badge": "RE", "color": "#624de3" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-remote",
+  "spec": {
+    "type": "object",
+    "title": "Remote",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API token", "description": "A Remote company API token: Company settings → Integrations & API → API tokens.", "secret": true, "order": 0 },
+      "environment": { "type": "string", "title": "Environment", "description": "production for your real Remote company; sandbox for the Remote sandbox (gateway.remote-sandbox.com).", "enum": ["production", "sandbox"], "default": "production", "order": 1 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "origin": "{{ if(config.environment == 'sandbox', 'https://gateway.remote-sandbox.com', 'https://gateway.remote.com') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Remote API token (Company settings → Integrations & API → API tokens)." }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/v1",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.message }}", "{{ response.errors[0].message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/employments", "query": { "page": 1, "page_size": 1 } },
+    "errors": [{ "status": [401, 403], "message": "Remote ({{ vars.origin | host }}) refused the API token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Remote ({{ vars.origin | host }}); the company has {{ response.data.total_count }} employments."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 100, "stop": "{{ response.data.current_page >= response.data.total_pages }}" },
+    "request": { "query": { "page": "{{ page.number }}", "page_size": 100 } }
+  },
+  "streams": [
+    {
+      "name": "employments",
+      "request": { "path": "/employments" },
+      "records": "data.employments",
+      "columns": {
+        "id": "string", "full_name": "string", "job_title": "string", "work_email": "string", "personal_email": "string",
+        "country_code": { "type": "string", "from": "country.code" },
+        "status": "string", "type": "string", "employment_lifecycle_stage": "string",
+        "department": { "type": "string", "from": "department.name" },
+        "provisional_start_date": "date",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "timeoff",
+      "request": { "path": "/timeoff" },
+      "records": "data.timeoffs",
+      "columns": {
+        "id": "string", "employment_id": "string", "timeoff_type": "string", "status": "string",
+        "start_date": "date", "end_date": "date", "timezone": "string", "notes": "string", "timeoff_days": "json",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "expenses",
+      "request": { "path": "/expenses" },
+      "records": "data.expenses",
+      "columns": {
+        "id": "string", "employment_id": "string", "title": "string", "category": "string", "status": "string",
+        "amount": "integer",
+        "currency": { "type": "string", "from": "currency.code" },
+        "expense_date": "date", "reviewed_at": "timestamp"
+      },
+      "incremental": { "cursor": "expense_date", "start": "2000-01-01", "lookback": "30d", "filter": true }
+    },
+    {
+      "name": "incentives",
+      "request": { "path": "/incentives" },
+      "records": "data.incentives",
+      "columns": {
+        "id": "string", "employment_id": "string", "type": "string", "status": "string", "amount": "integer",
+        "amount_tax_type": "string", "effective_date": "date", "note": "string"
+      }
+    }
+  ]
+}

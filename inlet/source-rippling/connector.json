@@ -1,0 +1,100 @@
+{
+  "inlet": 1,
+  "type": "source-rippling",
+  "displayName": "Rippling",
+  "description": "Reads the employees, departments, teams, levels, work locations and leave requests of a Rippling company.",
+  "icon": { "badge": "RP", "color": "#502d3c" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-rippling",
+  "spec": {
+    "type": "object",
+    "title": "Rippling",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API token", "description": "A Rippling API token: Settings → Company settings → API tokens (an admin makes it, with read scopes for employees, company and leave).", "secret": true, "order": 0 }
+    }
+  },
+  "vars": { "token": "{{ (config.api_token ?? '') | trim }}" },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Rippling API token (Settings → Company settings → API tokens)." }
+  ],
+  "requester": {
+    "base": "https://api.rippling.com/platform/api",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.detail }}", "{{ response.error }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/companies/current" },
+    "errors": [{ "status": [401, 403], "message": "Rippling refused the API token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Rippling as {{ response.name }}."
+  },
+  "defaults": { "primaryKey": "id", "dedupe": true, "records": "" },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "offset", "size": 100 },
+      "request": { "query": { "limit": 100, "offset": "{{ page.offset }}" } }
+    }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "use": "paged",
+      "request": { "path": "/employees/include_terminated" },
+      "columns": {
+        "id": "string", "name": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "work_email": { "type": "string", "from": "workEmail" },
+        "role_state": { "type": "string", "from": "roleState" },
+        "title": "string", "department": "string", "manager": "string",
+        "work_location": { "type": "string", "from": "workLocation" },
+        "employment_type": { "type": "string", "from": "employmentType" },
+        "flsa_status": { "type": "string", "from": "flsaStatus" },
+        "start_date": { "type": "date", "from": "startDate" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "spoke_id": { "type": "string", "from": "spokeId" }
+      }
+    },
+    {
+      "name": "departments",
+      "use": "paged",
+      "request": { "path": "/departments" },
+      "columns": { "id": "string", "name": "string", "parent": "string" }
+    },
+    {
+      "name": "teams",
+      "use": "paged",
+      "request": { "path": "/teams" },
+      "columns": { "id": "string", "name": "string", "parent": "string" }
+    },
+    {
+      "name": "levels",
+      "request": { "path": "/levels" },
+      "columns": { "id": "string", "name": "string", "parent": "string" }
+    },
+    {
+      "name": "work_locations",
+      "request": { "path": "/work_locations" },
+      "columns": { "id": "string", "nickname": "string", "address": "json" }
+    },
+    {
+      "name": "leave_requests",
+      "request": { "path": "/leave_requests" },
+      "columns": {
+        "id": "string", "role": "string",
+        "role_name": { "type": "string", "from": "roleName" },
+        "status": "string",
+        "start_date": { "type": "date", "from": "startDate" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "num_hours": { "type": "number", "from": "numHours" },
+        "leave_policy": { "type": "string", "from": "leavePolicy" },
+        "policy_display_name": { "type": "string", "from": "policyDisplayName" },
+        "reason_for_leave": { "type": "string", "from": "reasonForLeave" },
+        "processed_by": { "type": "string", "from": "processedBy" },
+        "processed_at": { "type": "timestamp", "from": "processedAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      },
+      "incremental": { "cursor": "updated_at", "start": "2000-01-01", "lookback": "1d", "filter": true }
+    }
+  ]
+}
