@@ -1,0 +1,395 @@
+{
+  "inlet": 1,
+  "type": "source-ramp",
+  "displayName": "Ramp",
+  "description": "Reads the business, users, departments, locations, cards, funds, spend programs, card transactions, reimbursements, bills, vendors, receipts, statements and transfers of a Ramp business.",
+  "icon": { "badge": "RA", "color": "#1a1a1a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-ramp",
+  "spec": {
+    "type": "object",
+    "title": "Ramp",
+    "required": ["client_id", "client_secret"],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production reads your real Ramp business (api.ramp.com); sandbox reads a Ramp sandbox (demo-api.ramp.com). The app's client ID and secret must be from the same environment.",
+        "enum": ["production", "sandbox"],
+        "default": "production",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "From a Developer API app in Ramp (Settings → Developer → Create new app), with the Client Credentials grant type and the read scopes below turned on.",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The same app's client secret.",
+        "secret": true,
+        "order": 2
+      },
+      "scopes": {
+        "type": "string",
+        "title": "Scopes",
+        "description": "The read scopes to ask for, separated by spaces or commas. Each must be turned on for the app in Ramp; a stream is read only when its scope is in this list (business:read, users:read, departments:read, locations:read, cards:read, funds:read, spend_programs:read, transactions:read, reimbursements:read, bills:read, vendors:read, receipts:read, statements:read, transfers:read).",
+        "default": "business:read users:read departments:read locations:read cards:read funds:read spend_programs:read transactions:read reimbursements:read bills:read vendors:read receipts:read statements:read transfers:read",
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read card transactions and reimbursements changed on or after this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "origin": "{{ if(config.environment == 'sandbox', 'https://demo-api.ramp.com', 'https://api.ramp.com') }}",
+    "environment": "{{ if(config.environment == 'sandbox', 'sandbox', 'production') }}",
+    "client_id": "{{ (config.client_id ?? '') | trim }}",
+    "client_secret": "{{ (config.client_secret ?? '') | trim }}",
+    "scopes": "{{ (config.scopes ?? 'business:read users:read departments:read locations:read cards:read funds:read spend_programs:read transactions:read reimbursements:read bills:read vendors:read receipts:read statements:read transfers:read') | replace(',', ' ') | split(' ') }}",
+    "scope": "{{ vars.scopes | join(' ') }}",
+    "check_path": "{{ if('business:read' in vars.scopes, '/business', '/' + ((vars.scopes | first) | before(':') | replace('_', '-'))) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.client_id }}", "message": "Paste the client ID of a Ramp Developer API app (Settings → Developer)." },
+    { "when": "{{ not vars.client_secret }}", "message": "Paste the client secret of the Ramp Developer API app." },
+    { "when": "{{ not (vars.scopes | length) }}", "message": "List at least one read scope, such as transactions:read." }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/developer/v1",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "{{ vars.origin }}/developer/v1/token",
+      "clientId": "{{ vars.client_id }}",
+      "clientSecret": "{{ vars.client_secret }}",
+      "scope": "{{ vars.scope }}",
+      "sendAs": "basic"
+    },
+    "error": [
+      "{{ response.error_v2.message }}",
+      "{{ response.error_description }}",
+      "{{ if((response.error | type) == 'text', response.error, null) }}",
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "{{ vars.check_path }}", "query": { "page_size": "{{ if(vars.check_path == '/business', null, 2) }}" } },
+    "errors": [
+      { "status": [400, 401], "message": "Ramp ({{ vars.environment }}) refused the client ID and secret or the scopes ({{ error ?? 'check them' }}). The app's credentials must be from the {{ vars.environment }} environment, and every scope listed must be turned on for the app." },
+      { "status": 403, "message": "Ramp ({{ vars.environment }}) signed in, but the token may not read {{ vars.check_path }} ({{ error ?? 'forbidden' }}). Turn the scope on for the app in Ramp, or take it out of Scopes." }
+    ],
+    "success": "{{ if(vars.check_path == '/business', 'Signed in to Ramp (' + vars.environment + ') for ' + (response.business_name_on_card ?? response.business_name_legal ?? response.id) + ', with ' + (vars.scopes | length) + ' scopes.', 'Signed in to Ramp (' + vars.environment + '), with ' + (vars.scopes | length) + ' scopes.') }}"
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "paginate": { "type": "next_url", "url": "{{ response.page.next }}" },
+    "request": { "query": { "page_size": 100 } }
+  },
+  "streams": [
+    {
+      "name": "business",
+      "enabled": "{{ 'business:read' in vars.scopes }}",
+      "request": { "path": "/business", "query": { "page_size": null } },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "business_name_legal": "string",
+        "business_name_on_card": "string",
+        "business_memo": "string",
+        "phone": "string",
+        "website": "string",
+        "active": "boolean",
+        "enforce_sso": "boolean",
+        "is_integrated_with_slack": "boolean",
+        "is_reimbursements_enabled": "boolean",
+        "limit_locked": "boolean",
+        "billing_address": "json",
+        "created_time": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "enabled": "{{ 'users:read' in vars.scopes }}",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "phone": "string",
+        "role": { "type": "string", "description": "BUSINESS_OWNER, BUSINESS_ADMIN, BUSINESS_USER, BUSINESS_BOOKKEEPER, IT_ADMIN, AUDITOR or GUEST_USER" },
+        "status": { "type": "string", "description": "USER_DRAFT, INVITE_PENDING, USER_ACTIVE, USER_INACTIVE or USER_SUSPENDED" },
+        "department_id": "string",
+        "location_id": "string",
+        "manager_id": "string",
+        "employee_id": "string",
+        "entity_id": "string",
+        "is_manager": "boolean",
+        "custom_fields": "json"
+      }
+    },
+    {
+      "name": "departments",
+      "enabled": "{{ 'departments:read' in vars.scopes }}",
+      "request": { "path": "/departments" },
+      "columns": { "id": "string", "name": "string" }
+    },
+    {
+      "name": "locations",
+      "enabled": "{{ 'locations:read' in vars.scopes }}",
+      "request": { "path": "/locations" },
+      "columns": { "id": "string", "name": "string", "entity_id": "string" }
+    },
+    {
+      "name": "cards",
+      "enabled": "{{ 'cards:read' in vars.scopes }}",
+      "request": { "path": "/cards" },
+      "columns": {
+        "id": "string",
+        "display_name": "string",
+        "last_four": "string",
+        "cardholder_id": { "type": "string", "description": "The user who holds the card" },
+        "cardholder_name": "string",
+        "card_program_id": "string",
+        "state": { "type": "string", "description": "ACTIVE, CHIP_LOCKED, SUSPENDED, TERMINATED or UNACTIVATED" },
+        "is_physical": "boolean",
+        "has_program_overridden": "boolean",
+        "entity_id": "string",
+        "fund_id": { "type": "string", "value": "{{ record.fund_id ?? record.spend_limit_id }}" },
+        "expiration": "string",
+        "spending_restrictions": "json",
+        "fulfillment": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "funds",
+      "enabled": "{{ 'funds:read' in vars.scopes }}",
+      "request": { "path": "/funds" },
+      "columns": {
+        "id": "string",
+        "display_name": "string",
+        "spend_program_id": "string",
+        "entity_id": "string",
+        "state": "string",
+        "is_shareable": "boolean",
+        "permitted_spend_types": "json",
+        "spending_restrictions": "json",
+        "balance": "json",
+        "user_ids": { "type": "json", "value": "{{ (record.users ?? []) | map('id') }}" },
+        "card_ids": { "type": "json", "value": "{{ (record.cards ?? []) | map('id') }}" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "spend_programs",
+      "enabled": "{{ 'spend_programs:read' in vars.scopes }}",
+      "request": { "path": "/spend-programs" },
+      "columns": {
+        "id": "string",
+        "display_name": "string",
+        "description": "string",
+        "icon": "string",
+        "is_shareable": "boolean",
+        "issue_physical_card_if_needed": "boolean",
+        "permitted_spend_types": "json",
+        "spending_restrictions": "json"
+      }
+    },
+    {
+      "name": "transactions",
+      "enabled": "{{ 'transactions:read' in vars.scopes }}",
+      "request": { "path": "/transactions", "query": { "updated_after": "{{ start | iso }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" },
+      "columns": {
+        "id": "string",
+        "amount": { "type": "number", "description": "In the business's currency, in major units (dollars)" },
+        "currency_code": "string",
+        "original_transaction_amount": { "type": "json", "description": "The amount in the merchant's currency" },
+        "state": { "type": "string", "description": "CLEARED, COMPLETION, DECLINED, ERROR, PENDING or PENDING_INITIATION" },
+        "user_transaction_time": "timestamp",
+        "settlement_date": "timestamp",
+        "updated_at": { "type": "timestamp", "description": "The latest of the transaction time, the settlement time and the last change of its state" },
+        "synced_at": "timestamp",
+        "sync_status": "string",
+        "card_id": "string",
+        "card_present": "boolean",
+        "user_id": { "type": "string", "from": "card_holder.user_id" },
+        "card_holder_first_name": { "type": "string", "from": "card_holder.first_name" },
+        "card_holder_last_name": { "type": "string", "from": "card_holder.last_name" },
+        "department_id": { "type": "string", "from": "card_holder.department_id" },
+        "department_name": { "type": "string", "from": "card_holder.department_name" },
+        "location_id": { "type": "string", "from": "card_holder.location_id" },
+        "location_name": { "type": "string", "from": "card_holder.location_name" },
+        "merchant_id": "string",
+        "merchant_name": "string",
+        "merchant_descriptor": "string",
+        "merchant_category_code": "string",
+        "merchant_category_code_description": "string",
+        "network_merchant_id": "string",
+        "sk_category_id": "integer",
+        "sk_category_name": "string",
+        "fund_id": { "type": "string", "value": "{{ record.fund_id ?? record.limit_id }}" },
+        "spend_program_id": "string",
+        "entity_id": "string",
+        "memo": "string",
+        "trip_id": "string",
+        "trip_name": "string",
+        "receipts": { "type": "json", "description": "Receipt IDs" },
+        "line_items": "json",
+        "accounting_field_selections": "json",
+        "policy_violations": "json",
+        "disputes": "json",
+        "merchant_location": "json"
+      }
+    },
+    {
+      "name": "reimbursements",
+      "enabled": "{{ 'reimbursements:read' in vars.scopes }}",
+      "request": { "path": "/reimbursements", "query": { "updated_after": "{{ start | iso }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" },
+      "columns": {
+        "id": "string",
+        "type": { "type": "string", "description": "OUT_OF_POCKET, MILEAGE, PER_DIEM ..." },
+        "state": { "type": "string", "description": "DRAFT, PENDING, APPROVED, REIMBURSED, REJECTED, CANCELED ..." },
+        "direction": { "type": "string", "description": "BUSINESS_TO_USER, or USER_TO_BUSINESS for money owed back" },
+        "user_id": "string",
+        "user_full_name": "string",
+        "user_email": "string",
+        "amount": { "type": "number", "description": "Deprecated by Ramp in favour of the line items' amounts" },
+        "currency": "string",
+        "original_reimbursement_amount": "json",
+        "merchant": "string",
+        "memo": "string",
+        "transaction_date": "date",
+        "accounting_date": "timestamp",
+        "created_at": "timestamp",
+        "submitted_at": "timestamp",
+        "approved_at": "timestamp",
+        "updated_at": "timestamp",
+        "synced_at": "timestamp",
+        "sync_status": { "type": "string", "description": "NOT_SYNC_READY, SYNC_READY or SYNCED" },
+        "entity_id": "string",
+        "fund_id": { "type": "string", "value": "{{ record.fund_id ?? record.spend_limit_id }}" },
+        "trip_id": "string",
+        "distance": "number",
+        "start_location": "string",
+        "end_location": "string",
+        "receipts": "json",
+        "line_items": "json",
+        "accounting_field_selections": "json"
+      }
+    },
+    {
+      "name": "bills",
+      "enabled": "{{ 'bills:read' in vars.scopes }}",
+      "request": { "path": "/bills" },
+      "columns": {
+        "id": "string",
+        "invoice_number": "string",
+        "status": { "type": "string", "description": "OPEN or PAID" },
+        "status_summary": "string",
+        "approval_status": { "type": "string", "description": "INITIALIZED, PENDING, APPROVED, REJECTED or TERMINATED" },
+        "sync_status": { "type": "string", "description": "NOT_SYNCED, BILL_SYNCED or BILL_AND_PAYMENT_SYNCED" },
+        "is_payment_sync_ready": "boolean",
+        "amount": { "type": "integer", "from": "amount.amount", "description": "In minor units (cents); divide by amount_minor_unit_conversion_rate" },
+        "currency_code": { "type": "string", "from": "amount.currency_code" },
+        "amount_minor_unit_conversion_rate": { "type": "integer", "from": "amount.minor_unit_conversion_rate" },
+        "vendor_id": { "type": "string", "from": "vendor.id" },
+        "vendor_name": { "type": "string", "from": "vendor.name" },
+        "vendor_contact_id": "string",
+        "bill_owner_id": { "type": "string", "from": "bill_owner.id" },
+        "entity_id": "string",
+        "purchase_order_id": "string",
+        "memo": "string",
+        "vendor_memo": "string",
+        "issued_at": "timestamp",
+        "due_at": "timestamp",
+        "paid_at": "timestamp",
+        "accounting_date": "timestamp",
+        "posting_date": "timestamp",
+        "created_at": "timestamp",
+        "archived_at": "timestamp",
+        "payment": "json",
+        "line_items": "json",
+        "inventory_line_items": "json",
+        "accounting_field_selections": "json",
+        "attachments": "json",
+        "invoice_urls": "json",
+        "deep_link_url": "string"
+      }
+    },
+    {
+      "name": "vendors",
+      "enabled": "{{ 'vendors:read' in vars.scopes }}",
+      "request": { "path": "/vendors" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_active": "boolean",
+        "country": "string",
+        "state": "string",
+        "vendor_owner_id": "string",
+        "parent_vendor_id": "string",
+        "accounting_vendor_remote_id": "string",
+        "address": "json",
+        "addresses": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "receipts",
+      "enabled": "{{ 'receipts:read' in vars.scopes }}",
+      "request": { "path": "/receipts" },
+      "columns": {
+        "id": "string",
+        "transaction_id": "string",
+        "user_id": "string",
+        "receipt_url": { "type": "string", "description": "A link to the receipt file; Ramp says it expires" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "statements",
+      "enabled": "{{ 'statements:read' in vars.scopes }}",
+      "request": { "path": "/statements" },
+      "columns": {
+        "id": "string",
+        "start_date": "timestamp",
+        "end_date": "timestamp",
+        "opening_balance": "json",
+        "ending_balance": "json",
+        "charges": "json",
+        "payments": "json",
+        "credits": "json",
+        "statement_url": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "transfers",
+      "enabled": "{{ 'transfers:read' in vars.scopes }}",
+      "request": { "path": "/transfers" },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "amount": { "type": "integer", "value": "{{ if((record.amount | type) == 'object', record.amount.amount, record.amount) }}", "description": "In minor units (cents)" },
+        "currency_code": { "type": "string", "value": "{{ if((record.amount | type) == 'object', record.amount.currency_code, record.currency_code) }}" },
+        "payment_id": "string",
+        "entity_id": "string",
+        "sync_status": "string",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

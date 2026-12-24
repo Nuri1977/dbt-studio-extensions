@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-etsy",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Etsy",
+  "description": "An Etsy source for Rosetta Inlet: reads the shop, shop sections, listings, receipts (orders), transactions, payment account ledger entries, reviews, shipping profiles, return policies and production partners of your Etsy shop through the Etsy Open API v3; listings, receipts, transactions, ledger entries and reviews incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

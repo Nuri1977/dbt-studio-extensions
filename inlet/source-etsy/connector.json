@@ -1,0 +1,551 @@
+{
+  "inlet": 1,
+  "type": "source-etsy",
+  "displayName": "Etsy",
+  "description": "Reads the shop, shop sections, listings, receipts (orders), transactions, payment account ledger entries, reviews, shipping profiles, return policies and production partners of an Etsy shop.",
+  "icon": {
+    "badge": "Et",
+    "color": "#f1641e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-etsy",
+  "spec": {
+    "type": "object",
+    "title": "Etsy",
+    "required": [
+      "keystring",
+      "shared_secret",
+      "refresh_token"
+    ],
+    "properties": {
+      "keystring": {
+        "type": "string",
+        "title": "Keystring",
+        "description": "Your app's keystring (its API key), from Your Apps at etsy.com/developers. It is also the OAuth client ID.",
+        "order": 0
+      },
+      "shared_secret": {
+        "type": "string",
+        "title": "Shared secret",
+        "description": "The shared secret shown with the keystring. Etsy wants both on every request, as keystring:shared secret.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "The refresh_token Etsy gave when you traded the authorization code for tokens (POST https://api.etsy.com/v3/public/oauth/token), with the scopes shops_r, listings_r and transactions_r. It lasts 90 days from its last use; if Etsy hands out a new one, the source keeps the newest, so this field does not need to change.",
+        "secret": true,
+        "order": 2
+      },
+      "shop_id": {
+        "type": "string",
+        "title": "Shop ID",
+        "description": "Your shop's numeric ID. Leave it empty and press Test source: it names the shop ID of the signed-in account.",
+        "examples": [
+          "12345678"
+        ],
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read receipts, transactions and reviews changed (reviews: written) on or after this day, and ledger entries from this day (YYYY-MM-DD). Empty for all history (ledger entries: the last two years).",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "keystring": "{{ (config.keystring ?? '') | string | trim }}",
+    "api_key": "{{ vars.keystring + ':' + ((config.shared_secret ?? '') | string | trim) }}",
+    "shop": "{{ ((config.shop_id ?? '') | string | trim) or null }}",
+    "ledger_start": "{{ config.start_date or ((now | minus_days(730)) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.keystring and config.shared_secret and config.refresh_token) }}",
+      "message": "Etsy needs your app's keystring and shared secret (Your Apps at etsy.com/developers) and a refresh token from connecting the app to your shop."
+    },
+    {
+      "when": "{{ vars.shop and not (vars.shop | matches('^\\d+$')) }}",
+      "message": "The shop ID is a number, such as 12345678. Leave it empty and press Test source to see yours."
+    }
+  ],
+  "requester": {
+    "base": "https://api.etsy.com/v3/application",
+    "headers": {
+      "x-api-key": "{{ vars.api_key }}"
+    },
+    "auth": {
+      "type": "hook",
+      "name": "etsyAuth"
+    },
+    "error": [
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Etsy refused the access token: {{ error ?? 'unauthorized' }}. Connect the app to your shop again and paste the new refresh token."
+      },
+      {
+        "status": 403,
+        "message": "Etsy refused the request: {{ error ?? 'forbidden' }}. Check the keystring and shared secret, and that the token has the shops_r, listings_r and transactions_r scopes."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.shop_id == null }}",
+        "message": "Signed in to Etsy as user {{ response.user_id }}, who has no shop."
+      },
+      {
+        "when": "{{ not vars.shop }}",
+        "message": "Signed in to Etsy as user {{ response.user_id }}. Type this account's shop ID, {{ response.shop_id }}, in Shop ID; the streams are listed once it is set."
+      },
+      {
+        "when": "{{ (response.shop_id | string) != vars.shop }}",
+        "message": "Signed in to Etsy as user {{ response.user_id }}, whose shop ID is {{ response.shop_id }}, not {{ vars.shop }}. The token reads only its own shop."
+      }
+    ],
+    "success": "Signed in to Etsy as user {{ response.user_id }}, shop {{ response.shop_id }}."
+  },
+  "defaults": {
+    "enabled": "{{ vars.shop != null }}",
+    "records": "results",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "templates": {
+    "paged": {
+      "request": {
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      }
+    },
+    "receipt_reads": {
+      "request": {
+        "path": "/shops/{{ vars.shop }}/receipts",
+        "query": {
+          "limit": 100,
+          "offset": "{{ (page.number - 1) * 100 }}",
+          "min_last_modified": "{{ start | unix }}",
+          "sort_on": "updated",
+          "sort_order": "desc"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "stop": "{{ (response.results | length) < 100 }}"
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "shop",
+      "request": {
+        "path": "/shops/{{ vars.shop }}"
+      },
+      "records": "",
+      "primaryKey": "shop_id",
+      "columns": {
+        "shop_id": "integer",
+        "user_id": "integer",
+        "shop_name": "string",
+        "title": "string",
+        "announcement": "string",
+        "currency_code": "string",
+        "is_vacation": "boolean",
+        "vacation_message": "string",
+        "sale_message": "string",
+        "digital_sale_message": "string",
+        "created_timestamp": "timestamp",
+        "updated_timestamp": "timestamp",
+        "listing_active_count": "integer",
+        "digital_listing_count": "integer",
+        "login_name": "string",
+        "accepts_custom_requests": "boolean",
+        "url": "string",
+        "num_favorers": "integer",
+        "languages": "json",
+        "is_using_structured_policies": "boolean",
+        "transaction_sold_count": "integer",
+        "shipping_from_country_iso": "string",
+        "shop_location_country_iso": "string",
+        "review_count": "integer",
+        "review_average": "number"
+      }
+    },
+    {
+      "name": "shop_sections",
+      "request": {
+        "path": "/shops/{{ vars.shop }}/sections"
+      },
+      "primaryKey": "shop_section_id",
+      "columns": {
+        "shop_section_id": "integer",
+        "title": "string",
+        "rank": "integer",
+        "user_id": "integer",
+        "active_listing_count": "integer"
+      }
+    },
+    {
+      "name": "listings",
+      "use": "paged",
+      "slices": {
+        "type": "list",
+        "values": "{{ ['active', 'inactive', 'sold_out', 'draft', 'expired'] }}"
+      },
+      "request": {
+        "path": "/shops/{{ vars.shop }}/listings",
+        "query": {
+          "state": "{{ slice.value }}",
+          "sort_on": "updated",
+          "sort_order": "desc"
+        }
+      },
+      "records": {
+        "path": "results",
+        "where": "{{ not start or record.updated_timestamp >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ start and (response.results | length) > 0 and response.results[-1].updated_timestamp < (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "updated_timestamp"
+      },
+      "dedupe": true,
+      "primaryKey": "listing_id",
+      "columns": {
+        "listing_id": "integer",
+        "user_id": "integer",
+        "shop_id": "integer",
+        "title": "string",
+        "description": "string",
+        "state": "string",
+        "quantity": "integer",
+        "price": {
+          "type": "number",
+          "value": "{{ if(record.price, record.price.amount / record.price.divisor, null) }}",
+          "description": "The price in the shop's currency"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "price.currency_code"
+        },
+        "shop_section_id": "integer",
+        "featured_rank": "integer",
+        "url": "string",
+        "num_favorers": "integer",
+        "views": "integer",
+        "is_taxable": "boolean",
+        "is_customizable": "boolean",
+        "is_personalizable": "boolean",
+        "listing_type": "string",
+        "tags": "json",
+        "materials": "json",
+        "style": "json",
+        "shipping_profile_id": "integer",
+        "return_policy_id": "integer",
+        "processing_min": "integer",
+        "processing_max": "integer",
+        "who_made": "string",
+        "when_made": "string",
+        "is_supply": "boolean",
+        "item_weight": "number",
+        "item_weight_unit": "string",
+        "item_length": "number",
+        "item_width": "number",
+        "item_height": "number",
+        "item_dimensions_unit": "string",
+        "is_private": "boolean",
+        "has_variations": "boolean",
+        "should_auto_renew": "boolean",
+        "language": "string",
+        "taxonomy_id": "integer",
+        "created_timestamp": "timestamp",
+        "ending_timestamp": "timestamp",
+        "original_creation_timestamp": "timestamp",
+        "state_timestamp": "timestamp",
+        "updated_timestamp": "timestamp"
+      }
+    },
+    {
+      "name": "receipts",
+      "use": "receipt_reads",
+      "incremental": {
+        "cursor": "updated_timestamp",
+        "start": "{{ config.start_date }}"
+      },
+      "primaryKey": "receipt_id",
+      "columns": {
+        "receipt_id": "integer",
+        "receipt_type": "integer",
+        "seller_user_id": "integer",
+        "seller_email": "string",
+        "buyer_user_id": "integer",
+        "buyer_email": "string",
+        "name": "string",
+        "first_line": "string",
+        "second_line": "string",
+        "city": "string",
+        "state": "string",
+        "zip": "string",
+        "country_iso": "string",
+        "formatted_address": "string",
+        "status": "string",
+        "payment_method": "string",
+        "message_from_buyer": "string",
+        "message_from_seller": "string",
+        "is_paid": "boolean",
+        "is_shipped": "boolean",
+        "is_gift": "boolean",
+        "gift_message": "string",
+        "grandtotal": {
+          "type": "number",
+          "value": "{{ if(record.grandtotal, record.grandtotal.amount / record.grandtotal.divisor, null) }}",
+          "description": "What the buyer paid, in the shop's currency"
+        },
+        "subtotal": {
+          "type": "number",
+          "value": "{{ if(record.subtotal, record.subtotal.amount / record.subtotal.divisor, null) }}"
+        },
+        "total_price": {
+          "type": "number",
+          "value": "{{ if(record.total_price, record.total_price.amount / record.total_price.divisor, null) }}"
+        },
+        "total_shipping_cost": {
+          "type": "number",
+          "value": "{{ if(record.total_shipping_cost, record.total_shipping_cost.amount / record.total_shipping_cost.divisor, null) }}"
+        },
+        "total_tax_cost": {
+          "type": "number",
+          "value": "{{ if(record.total_tax_cost, record.total_tax_cost.amount / record.total_tax_cost.divisor, null) }}"
+        },
+        "total_vat_cost": {
+          "type": "number",
+          "value": "{{ if(record.total_vat_cost, record.total_vat_cost.amount / record.total_vat_cost.divisor, null) }}"
+        },
+        "discount_amt": {
+          "type": "number",
+          "value": "{{ if(record.discount_amt, record.discount_amt.amount / record.discount_amt.divisor, null) }}"
+        },
+        "gift_wrap_price": {
+          "type": "number",
+          "value": "{{ if(record.gift_wrap_price, record.gift_wrap_price.amount / record.gift_wrap_price.divisor, null) }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "grandtotal.currency_code"
+        },
+        "shipments": {
+          "type": "json",
+          "description": "Tracking codes and carriers"
+        },
+        "refunds": "json",
+        "transaction_ids": {
+          "type": "json",
+          "value": "{{ (record.transactions ?? []) | map('transaction_id') }}"
+        },
+        "created_timestamp": "timestamp",
+        "updated_timestamp": "timestamp"
+      }
+    },
+    {
+      "name": "transactions",
+      "use": "receipt_reads",
+      "records": {
+        "path": "results",
+        "each": "transactions"
+      },
+      "incremental": {
+        "cursor": "receipt_updated_timestamp",
+        "start": "{{ config.start_date }}"
+      },
+      "primaryKey": "transaction_id",
+      "columns": {
+        "transaction_id": "integer",
+        "receipt_id": "integer",
+        "listing_id": "integer",
+        "product_id": "integer",
+        "title": "string",
+        "sku": "string",
+        "quantity": "integer",
+        "price": {
+          "type": "number",
+          "value": "{{ if(record.price, record.price.amount / record.price.divisor, null) }}",
+          "description": "The price of one item"
+        },
+        "shipping_cost": {
+          "type": "number",
+          "value": "{{ if(record.shipping_cost, record.shipping_cost.amount / record.shipping_cost.divisor, null) }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "price.currency_code"
+        },
+        "is_digital": "boolean",
+        "transaction_type": "string",
+        "seller_user_id": "integer",
+        "buyer_user_id": "integer",
+        "listing_image_id": "integer",
+        "shipping_profile_id": "integer",
+        "variations": "json",
+        "product_data": "json",
+        "expected_ship_date": "timestamp",
+        "created_timestamp": "timestamp",
+        "paid_timestamp": "timestamp",
+        "shipped_timestamp": "timestamp",
+        "receipt_updated_timestamp": {
+          "type": "timestamp",
+          "value": "{{ parent.updated_timestamp }}",
+          "description": "When the receipt this transaction belongs to last changed"
+        }
+      }
+    },
+    {
+      "name": "ledger_entries",
+      "use": "paged",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "request": {
+        "path": "/shops/{{ vars.shop }}/payment-account/ledger-entries",
+        "query": {
+          "min_created": "{{ slice.start | unix }}",
+          "max_created": "{{ slice.end | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created_timestamp",
+        "start": "{{ vars.ledger_start }}",
+        "sorted": true
+      },
+      "dedupe": true,
+      "primaryKey": "entry_id",
+      "columns": {
+        "entry_id": "integer",
+        "ledger_id": "integer",
+        "sequence_number": "integer",
+        "amount": {
+          "type": "integer",
+          "description": "In the smallest unit of the currency (cents)"
+        },
+        "currency": "string",
+        "balance": {
+          "type": "integer",
+          "description": "The balance after this entry, in the smallest unit of the currency"
+        },
+        "description": "string",
+        "ledger_type": "string",
+        "reference_type": "string",
+        "reference_id": "string",
+        "payment_adjustments": "json",
+        "created_timestamp": "timestamp"
+      }
+    },
+    {
+      "name": "reviews",
+      "use": "paged",
+      "request": {
+        "path": "/shops/{{ vars.shop }}/reviews",
+        "query": {
+          "min_created": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created_timestamp",
+        "start": "{{ config.start_date }}"
+      },
+      "dedupe": true,
+      "primaryKey": "transaction_id",
+      "columns": {
+        "transaction_id": "integer",
+        "shop_id": "integer",
+        "listing_id": "integer",
+        "buyer_user_id": "integer",
+        "rating": "integer",
+        "review": "string",
+        "language": "string",
+        "image_url_fullxfull": "string",
+        "created_timestamp": "timestamp",
+        "updated_timestamp": "timestamp"
+      }
+    },
+    {
+      "name": "shipping_profiles",
+      "request": {
+        "path": "/shops/{{ vars.shop }}/shipping-profiles"
+      },
+      "primaryKey": "shipping_profile_id",
+      "columns": {
+        "shipping_profile_id": "integer",
+        "title": "string",
+        "user_id": "integer",
+        "profile_type": "string",
+        "min_processing_days": "integer",
+        "max_processing_days": "integer",
+        "processing_days_display_label": "string",
+        "origin_country_iso": "string",
+        "origin_postal_code": "string",
+        "is_deleted": "boolean",
+        "domestic_handling_fee": "number",
+        "international_handling_fee": "number",
+        "shipping_profile_destinations": {
+          "type": "json",
+          "description": "Where the profile ships, with costs and delivery days"
+        },
+        "shipping_profile_upgrades": "json"
+      }
+    },
+    {
+      "name": "return_policies",
+      "request": {
+        "path": "/shops/{{ vars.shop }}/policies/return"
+      },
+      "primaryKey": "return_policy_id",
+      "columns": {
+        "return_policy_id": "integer",
+        "shop_id": "integer",
+        "accepts_returns": "boolean",
+        "accepts_exchanges": "boolean",
+        "return_deadline": {
+          "type": "integer",
+          "description": "Days the buyer has to return or exchange"
+        }
+      }
+    },
+    {
+      "name": "production_partners",
+      "request": {
+        "path": "/shops/{{ vars.shop }}/production-partners"
+      },
+      "primaryKey": "production_partner_id",
+      "columns": {
+        "production_partner_id": "integer",
+        "partner_name": "string",
+        "location": "string"
+      }
+    }
+  ]
+}

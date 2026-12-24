@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-ramp",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Ramp",
+  "description": "A Ramp source for Rosetta Inlet: reads the business, users, departments, locations, cards, spend limits, spend programs, transactions, reimbursements, bills, vendors, receipts, statements and transfers of your Ramp account; transactions and reimbursements incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
