@@ -1,0 +1,253 @@
+{
+  "inlet": 1,
+  "type": "source-contentful",
+  "displayName": "Contentful",
+  "description": "Reads the space, locales, content types and their fields, entries, assets and tags of a Contentful environment, and, if you choose, taxonomy concepts, through the Content Delivery or Content Preview API.",
+  "icon": { "badge": "CF", "color": "#0059c8" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-contentful",
+  "spec": {
+    "type": "object",
+    "title": "Contentful",
+    "required": ["space_id", "access_token"],
+    "properties": {
+      "space_id": {
+        "type": "string",
+        "title": "Space ID",
+        "description": "The space to read (Settings → General settings → Space ID, or Settings → API keys).",
+        "order": 0
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "The environment (or environment alias) to read. The API key must be allowed on it.",
+        "default": "master",
+        "order": 1
+      },
+      "api": {
+        "type": "string",
+        "title": "API",
+        "description": "delivery reads published content with a Content Delivery API token; preview reads the latest drafts too, with a Content Preview API token. Both tokens are on the same API key (Settings → API keys).",
+        "enum": ["delivery", "preview"],
+        "default": "delivery",
+        "order": 2
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "The Content Delivery API token (or the Content Preview API token, for preview) of an API key in Settings → API keys. These tokens can only read.",
+        "secret": true,
+        "order": 3
+      },
+      "region": {
+        "type": "string",
+        "title": "Data region",
+        "description": "us for the usual hosts (cdn.contentful.com), eu for a space in Contentful's EU data residency (cdn.eu.contentful.com).",
+        "enum": ["us", "eu"],
+        "default": "us",
+        "order": 4
+      },
+      "locale": {
+        "type": "string",
+        "title": "Locale",
+        "description": "The locale to read entry and asset fields in, such as en-US. Empty for the space's default locale; * for every locale (each field is then an object keyed by locale).",
+        "examples": ["en-US", "*"],
+        "order": 5
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read entries and assets changed on or after this day (YYYY-MM-DD). Empty for all of them. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 6
+      },
+      "include_taxonomy": {
+        "type": "boolean",
+        "title": "Read taxonomy concepts",
+        "description": "Also read the taxonomy_concepts stream. Only for organizations that use Contentful's Taxonomy.",
+        "default": false,
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "space": "{{ (config.space_id ?? '') | trim }}",
+    "env": "{{ (config.environment or 'master') | trim }}",
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "host": "{{ if(config.api == 'preview', 'preview', 'cdn') + if(config.region == 'eu', '.eu', '') + '.contentful.com' }}",
+    "locale": "{{ (config.locale ?? '') | trim or null }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.space }}", "message": "Fill in the Contentful space ID (Settings → General settings)." },
+    { "when": "{{ not vars.token }}", "message": "Paste a Content Delivery API token (or a Content Preview API token for preview), from Settings → API keys." },
+    { "when": "{{ vars.space | matches('[/?#\\s]') or vars.env | matches('[/?#\\s]') }}", "message": "The space ID and the environment are single words, with no slashes or spaces." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/spaces/{{ vars.space }}/environments/{{ vars.env }}",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.message }}", "{{ response.sys.id }}"]
+  },
+  "check": {
+    "request": { "path": "/locales" },
+    "errors": [
+      { "status": 401, "message": "Contentful refused the access token ({{ error ?? 'not authorized' }}). Use the Content {{ if(config.api == 'preview', 'Preview', 'Delivery') }} API token of an API key in Settings → API keys{{ if(config.region == 'eu', ' of the EU data region', '') }}." },
+      { "status": 404, "message": "Contentful found no environment {{ vars.env }} in space {{ vars.space }} ({{ error ?? 'not found' }}). Check the space ID and the environment, and that the API key is allowed on that environment." }
+    ],
+    "success": "Signed in to Contentful space {{ vars.space }} ({{ vars.env }}, {{ config.api or 'delivery' }}): {{ (response.items ?? []) | length }} locale(s), {{ (response.items ?? []) | map('code') | join(', ') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items"
+  },
+  "templates": {
+    "skip_pages": {
+      "paginate": { "type": "offset", "size": 1000 },
+      "request": { "query": { "skip": "{{ page.offset }}", "limit": 1000 } }
+    },
+    "changed_since": {
+      "request": {
+        "query": {
+          "cursor": "true",
+          "limit": 200,
+          "order": "sys.updatedAt,sys.id",
+          "sys.updatedAt[gte]": "{{ start | iso }}",
+          "locale": "{{ vars.locale }}"
+        }
+      },
+      "paginate": { "type": "next_url", "url": "{{ response.pages.next }}" },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "sorted": true }
+    }
+  },
+  "streams": [
+    {
+      "name": "space",
+      "request": { "url": "https://{{ vars.host }}/spaces/{{ vars.space }}" },
+      "records": "",
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "name": "string",
+        "locales": { "type": "json", "description": "Each locale's code, name, default and fallback" }
+      }
+    },
+    {
+      "name": "locales",
+      "use": "skip_pages",
+      "request": { "path": "/locales" },
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "code": "string",
+        "name": "string",
+        "default": "boolean",
+        "fallback_code": { "type": "string", "from": "fallbackCode" },
+        "version": { "type": "integer", "from": "sys.version" }
+      }
+    },
+    {
+      "name": "content_types",
+      "use": "skip_pages",
+      "request": { "path": "/content_types" },
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "name": "string",
+        "description": "string",
+        "display_field": { "type": "string", "from": "displayField" },
+        "field_count": { "type": "integer", "value": "{{ (record.fields ?? []) | length }}" },
+        "fields": "json",
+        "revision": { "type": "integer", "from": "sys.revision" },
+        "created_at": { "type": "timestamp", "from": "sys.createdAt" },
+        "updated_at": { "type": "timestamp", "from": "sys.updatedAt" }
+      }
+    },
+    {
+      "name": "content_type_fields",
+      "use": "skip_pages",
+      "primaryKey": ["content_type_id", "id"],
+      "request": { "path": "/content_types" },
+      "records": { "path": "items", "each": "fields" },
+      "columns": {
+        "id": "string",
+        "content_type_id": { "type": "string", "value": "{{ parent.sys.id }}" },
+        "name": "string",
+        "type": { "type": "string", "description": "Symbol, Text, RichText, Integer, Number, Date, Boolean, Location, Object, Link, Array ..." },
+        "link_type": { "type": "string", "from": "linkType", "description": "Entry or Asset, for a Link field" },
+        "items": { "type": "json", "description": "What an Array field holds" },
+        "localized": "boolean",
+        "required": "boolean",
+        "disabled": "boolean",
+        "omitted": "boolean",
+        "validations": "json"
+      }
+    },
+    {
+      "name": "entries",
+      "use": "changed_since",
+      "request": { "path": "/entries", "query": { "include": 0 } },
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "content_type_id": { "type": "string", "from": "sys.contentType.sys.id" },
+        "locale": { "type": "string", "from": "sys.locale", "description": "Empty when every locale is read" },
+        "revision": { "type": "integer", "from": "sys.revision" },
+        "fields": { "type": "json", "description": "Every field of the entry, keyed by field ID; links to other entries and assets as link objects" },
+        "tag_ids": { "type": "json", "value": "{{ (record.metadata.tags ?? []) | map('sys') | map('id') }}" },
+        "concept_ids": { "type": "json", "value": "{{ (record.metadata.concepts ?? []) | map('sys') | map('id') }}" },
+        "created_at": { "type": "timestamp", "from": "sys.createdAt" },
+        "updated_at": { "type": "timestamp", "from": "sys.updatedAt" }
+      }
+    },
+    {
+      "name": "assets",
+      "use": "changed_since",
+      "request": { "path": "/assets" },
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "locale": { "type": "string", "from": "sys.locale" },
+        "title": { "type": "string", "value": "{{ if(vars.locale == '*', null, record.fields.title) }}" },
+        "description": { "type": "string", "value": "{{ if(vars.locale == '*', null, record.fields.description) }}" },
+        "file_name": { "type": "string", "value": "{{ if(vars.locale == '*', null, record.fields.file.fileName) }}" },
+        "content_type": { "type": "string", "value": "{{ if(vars.locale == '*', null, record.fields.file.contentType) }}" },
+        "url": { "type": "string", "value": "{{ if(vars.locale == '*', null, record.fields.file.url) }}" },
+        "size": { "type": "integer", "value": "{{ if(vars.locale == '*', null, record.fields.file.details.size) }}" },
+        "width": { "type": "integer", "value": "{{ if(vars.locale == '*', null, record.fields.file.details.image.width) }}" },
+        "height": { "type": "integer", "value": "{{ if(vars.locale == '*', null, record.fields.file.details.image.height) }}" },
+        "fields": "json",
+        "revision": { "type": "integer", "from": "sys.revision" },
+        "tag_ids": { "type": "json", "value": "{{ (record.metadata.tags ?? []) | map('sys') | map('id') }}" },
+        "created_at": { "type": "timestamp", "from": "sys.createdAt" },
+        "updated_at": { "type": "timestamp", "from": "sys.updatedAt" }
+      }
+    },
+    {
+      "name": "tags",
+      "use": "skip_pages",
+      "request": { "path": "/tags" },
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "name": "string",
+        "visibility": { "type": "string", "from": "sys.visibility" },
+        "version": { "type": "integer", "from": "sys.version" },
+        "created_at": { "type": "timestamp", "from": "sys.createdAt" },
+        "updated_at": { "type": "timestamp", "from": "sys.updatedAt" }
+      }
+    },
+    {
+      "name": "taxonomy_concepts",
+      "enabled": "{{ config.include_taxonomy == true }}",
+      "request": { "path": "/taxonomy/concepts", "query": { "limit": 100 } },
+      "paginate": { "type": "next_url", "url": "{{ response.pages.next }}" },
+      "columns": {
+        "id": { "type": "string", "from": "sys.id" },
+        "pref_label": { "type": "json", "from": "prefLabel", "description": "The preferred label, keyed by locale" },
+        "alt_labels": { "type": "json", "from": "altLabels" },
+        "definition": "json",
+        "notations": "json",
+        "uri": "string",
+        "broader_ids": { "type": "json", "value": "{{ (record.broader ?? []) | map('sys') | map('id') }}" },
+        "related_ids": { "type": "json", "value": "{{ (record.related ?? []) | map('sys') | map('id') }}" },
+        "concept_scheme_ids": { "type": "json", "value": "{{ (record.conceptSchemes ?? []) | map('sys') | map('id') }}" },
+        "version": { "type": "integer", "from": "sys.version" },
+        "created_at": { "type": "timestamp", "from": "sys.createdAt" },
+        "updated_at": { "type": "timestamp", "from": "sys.updatedAt" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,863 @@
+{
+  "inlet": 1,
+  "type": "source-webflow",
+  "displayName": "Webflow",
+  "description": "Reads sites, pages, components, CMS collections, their fields and items, assets, forms, form submissions and webhooks of your Webflow sites, and, if you choose, ecommerce products, SKUs and orders.",
+  "icon": {
+    "badge": "WF",
+    "color": "#146ef5"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-webflow",
+  "spec": {
+    "type": "object",
+    "title": "Webflow",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Webflow site token (Site settings → Apps & integrations → API access → Generate API token) with read access to Sites, Pages, Components, CMS, Assets and Forms (and Ecommerce for the ecommerce streams). A workspace or OAuth token with the same read scopes works too. Sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "site_ids": {
+        "type": "string",
+        "title": "Site IDs",
+        "description": "Only read these sites: their IDs, separated by commas (Site settings → General → Site ID). Empty for every site the token can see.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read CMS items changed, and form submissions sent, on or after this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "include_ecommerce": {
+        "type": "boolean",
+        "title": "Read ecommerce",
+        "description": "Also read the products, product_skus and orders streams. Needs a site on an Ecommerce plan and a token with Ecommerce read access.",
+        "default": false,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "site_ids": "{{ (config.site_ids ?? '') | split(',') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Webflow API token (Site settings → Apps & integrations → API access)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.webflow.com/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.msg }}",
+      "{{ response.code }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/sites"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Webflow refused the token ({{ error ?? 'not authorized' }}). Check that it has not been revoked and that it can read Sites (sites:read)."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ ((response.sites ?? []) | length) == 0 }}",
+        "message": "The token can see no Webflow sites. A site token reads only its own site; check that the site still exists."
+      }
+    ],
+    "success": "Webflow answered: {{ (response.sites ?? []) | length }} site(s) the token can see ({{ (response.sites ?? []) | map('displayName') | compact | join(', ') }})."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "templates": {
+    "per_site": {
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "query": {
+          "offset": "{{ page.offset }}",
+          "limit": 100
+        }
+      }
+    },
+    "per_collection": {
+      "slices": {
+        "type": "parent",
+        "stream": "collections"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "sites",
+      "request": {
+        "path": "/sites"
+      },
+      "records": {
+        "path": "sites",
+        "where": "{{ not vars.site_ids or record.id in vars.site_ids }}"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "short_name": {
+          "type": "string",
+          "from": "shortName"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "timeZone"
+        },
+        "preview_url": {
+          "type": "string",
+          "from": "previewUrl"
+        },
+        "parent_folder_id": {
+          "type": "string",
+          "from": "parentFolderId"
+        },
+        "custom_domains": {
+          "type": "json",
+          "from": "customDomains"
+        },
+        "locales": "json",
+        "data_collection_enabled": {
+          "type": "boolean",
+          "from": "dataCollectionEnabled"
+        },
+        "data_collection_type": {
+          "type": "string",
+          "from": "dataCollectionType"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        },
+        "last_published": {
+          "type": "timestamp",
+          "from": "lastPublished"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "per_site",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/pages"
+      },
+      "records": "pages",
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.siteId ?? slice.parent.id }}"
+        },
+        "title": "string",
+        "slug": "string",
+        "parent_id": {
+          "type": "string",
+          "from": "parentId"
+        },
+        "collection_id": {
+          "type": "string",
+          "from": "collectionId",
+          "description": "Set on a CMS template page"
+        },
+        "locale_id": {
+          "type": "string",
+          "from": "localeId"
+        },
+        "published_path": {
+          "type": "string",
+          "from": "publishedPath"
+        },
+        "archived": "boolean",
+        "draft": "boolean",
+        "can_branch": {
+          "type": "boolean",
+          "from": "canBranch"
+        },
+        "is_branch": {
+          "type": "boolean",
+          "from": "isBranch"
+        },
+        "is_members_only": {
+          "type": "boolean",
+          "from": "isMembersOnly"
+        },
+        "seo": "json",
+        "open_graph": {
+          "type": "json",
+          "from": "openGraph"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "components",
+      "use": "per_site",
+      "primaryKey": [
+        "site_id",
+        "id"
+      ],
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/components"
+      },
+      "records": "components",
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "group": "string",
+        "description": "string",
+        "readonly": "boolean"
+      }
+    },
+    {
+      "name": "collections",
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/collections"
+      },
+      "records": "collections",
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "singular_name": {
+          "type": "string",
+          "from": "singularName"
+        },
+        "slug": "string",
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "collection_fields",
+      "use": "per_collection",
+      "primaryKey": [
+        "collection_id",
+        "id"
+      ],
+      "request": {
+        "path": "/collections/{{ slice.parent.id }}"
+      },
+      "records": "fields",
+      "columns": {
+        "id": "string",
+        "collection_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.site_id }}"
+        },
+        "slug": "string",
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "type": {
+          "type": "string",
+          "description": "PlainText, RichText, Image, MultiImage, Video, Link, Email, Phone, Number, DateTime, Switch, Color, Option, File, Reference, MultiReference, User ..."
+        },
+        "is_required": {
+          "type": "boolean",
+          "from": "isRequired"
+        },
+        "is_editable": {
+          "type": "boolean",
+          "from": "isEditable"
+        },
+        "help_text": {
+          "type": "string",
+          "from": "helpText"
+        },
+        "validations": "json"
+      }
+    },
+    {
+      "name": "collection_items",
+      "use": "per_collection",
+      "request": {
+        "path": "/collections/{{ slice.parent.id }}/items",
+        "query": {
+          "offset": "{{ page.token ?? 0 }}",
+          "limit": 100
+        }
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not start or (record.lastUpdated | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ if(((response.items ?? []) | length) >= 100, (page.token ?? 0) + 100, null) }}",
+        "stopOnEmpty": false
+      },
+      "incremental": {
+        "cursor": "last_updated",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "id": "string",
+        "collection_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.site_id }}"
+        },
+        "cms_locale_id": {
+          "type": "string",
+          "from": "cmsLocaleId"
+        },
+        "name": {
+          "type": "string",
+          "from": "fieldData.name"
+        },
+        "slug": {
+          "type": "string",
+          "from": "fieldData.slug"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "is_draft": {
+          "type": "boolean",
+          "from": "isDraft"
+        },
+        "field_data": {
+          "type": "json",
+          "from": "fieldData",
+          "description": "Every field of the item, keyed by field slug"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_published": {
+          "type": "timestamp",
+          "from": "lastPublished"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "assets",
+      "use": "per_site",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/assets"
+      },
+      "records": "assets",
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.siteId ?? slice.parent.id }}"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "original_file_name": {
+          "type": "string",
+          "from": "originalFileName"
+        },
+        "content_type": {
+          "type": "string",
+          "from": "contentType"
+        },
+        "size": "integer",
+        "hosted_url": {
+          "type": "string",
+          "from": "hostedUrl"
+        },
+        "alt_text": {
+          "type": "string",
+          "from": "altText"
+        },
+        "variants": "json",
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "forms",
+      "use": "per_site",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/forms"
+      },
+      "records": "forms",
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.siteId ?? slice.parent.id }}"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "page_id": {
+          "type": "string",
+          "from": "pageId"
+        },
+        "page_name": {
+          "type": "string",
+          "from": "pageName"
+        },
+        "form_element_id": {
+          "type": "string",
+          "from": "formElementId"
+        },
+        "site_domain_id": {
+          "type": "string",
+          "from": "siteDomainId"
+        },
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "fields": "json",
+        "response_settings": {
+          "type": "json",
+          "from": "responseSettings"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "form_submissions",
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/form_submissions",
+        "query": {
+          "offset": "{{ page.token ?? 0 }}",
+          "limit": 100
+        }
+      },
+      "records": {
+        "path": "formSubmissions",
+        "where": "{{ not start or (record.dateSubmitted | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ if(((response.formSubmissions ?? []) | length) >= 100, (page.token ?? 0) + 100, null) }}",
+        "stopOnEmpty": false
+      },
+      "incremental": {
+        "cursor": "date_submitted",
+        "start": "{{ config.start_date }}"
+      },
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.siteId ?? slice.parent.id }}"
+        },
+        "form_id": {
+          "type": "string",
+          "from": "formId",
+          "description": "Empty for a submission whose form was deleted"
+        },
+        "form_element_id": {
+          "type": "string",
+          "from": "formElementId"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "locale_id": {
+          "type": "string",
+          "from": "localeId"
+        },
+        "form_response": {
+          "type": "json",
+          "from": "formResponse",
+          "description": "The submitted values, keyed by field name"
+        },
+        "date_submitted": {
+          "type": "timestamp",
+          "from": "dateSubmitted"
+        }
+      }
+    },
+    {
+      "name": "webhooks",
+      "use": "per_site",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/webhooks"
+      },
+      "records": "webhooks",
+      "columns": {
+        "id": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ record.siteId ?? slice.parent.id }}"
+        },
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "trigger_type": {
+          "type": "string",
+          "from": "triggerType"
+        },
+        "url": "string",
+        "filter": "json",
+        "last_triggered": {
+          "type": "timestamp",
+          "from": "lastTriggered"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        }
+      }
+    },
+    {
+      "name": "products",
+      "use": "per_site",
+      "enabled": "{{ config.include_ecommerce == true }}",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/products"
+      },
+      "records": "items",
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "product.id"
+        },
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "cms_locale_id": {
+          "type": "string",
+          "from": "product.cmsLocaleId"
+        },
+        "name": {
+          "type": "string",
+          "from": "product.fieldData.name"
+        },
+        "slug": {
+          "type": "string",
+          "from": "product.fieldData.slug"
+        },
+        "description": {
+          "type": "string",
+          "from": "product.fieldData.description"
+        },
+        "product_type": {
+          "type": "string",
+          "value": "{{ record.product.fieldData['ec-product-type'] }}"
+        },
+        "default_sku_id": {
+          "type": "string",
+          "value": "{{ record.product.fieldData['default-sku'] }}"
+        },
+        "shippable": {
+          "type": "boolean",
+          "from": "product.fieldData.shippable"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "product.isArchived"
+        },
+        "is_draft": {
+          "type": "boolean",
+          "from": "product.isDraft"
+        },
+        "field_data": {
+          "type": "json",
+          "from": "product.fieldData"
+        },
+        "sku_count": {
+          "type": "integer",
+          "value": "{{ (record.skus ?? []) | length }}"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "product.createdOn"
+        },
+        "last_published": {
+          "type": "timestamp",
+          "from": "product.lastPublished"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "product.lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "product_skus",
+      "use": "per_site",
+      "enabled": "{{ config.include_ecommerce == true }}",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/products"
+      },
+      "records": {
+        "path": "items",
+        "each": "skus"
+      },
+      "columns": {
+        "id": "string",
+        "product_id": {
+          "type": "string",
+          "value": "{{ parent.product.id }}"
+        },
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": {
+          "type": "string",
+          "from": "fieldData.name"
+        },
+        "sku": {
+          "type": "string",
+          "from": "fieldData.sku"
+        },
+        "price_value": {
+          "type": "integer",
+          "from": "fieldData.price.value",
+          "description": "In the currency's smallest unit (cents)"
+        },
+        "price_unit": {
+          "type": "string",
+          "from": "fieldData.price.unit"
+        },
+        "compare_at_price_value": {
+          "type": "integer",
+          "value": "{{ record.fieldData['compare-at-price'].value }}"
+        },
+        "sku_values": {
+          "type": "json",
+          "value": "{{ record.fieldData['sku-values'] }}"
+        },
+        "billing_method": {
+          "type": "string",
+          "value": "{{ record.fieldData['ec-sku-billing-method'] }}"
+        },
+        "field_data": {
+          "type": "json",
+          "from": "fieldData"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "last_published": {
+          "type": "timestamp",
+          "from": "lastPublished"
+        },
+        "last_updated": {
+          "type": "timestamp",
+          "from": "lastUpdated"
+        }
+      }
+    },
+    {
+      "name": "orders",
+      "use": "per_site",
+      "enabled": "{{ config.include_ecommerce == true }}",
+      "primaryKey": "order_id",
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/orders"
+      },
+      "records": "orders",
+      "columns": {
+        "order_id": {
+          "type": "string",
+          "from": "orderId"
+        },
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "status": {
+          "type": "string",
+          "description": "pending, unfulfilled, fulfilled, disputed, dispute-lost or refunded"
+        },
+        "customer_paid_value": {
+          "type": "integer",
+          "from": "customerPaid.value",
+          "description": "In the currency's smallest unit (cents)"
+        },
+        "customer_paid_unit": {
+          "type": "string",
+          "from": "customerPaid.unit"
+        },
+        "net_amount_value": {
+          "type": "integer",
+          "from": "netAmount.value"
+        },
+        "customer_name": {
+          "type": "string",
+          "from": "customerInfo.fullName"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customerInfo.email"
+        },
+        "purchased_items_count": {
+          "type": "integer",
+          "from": "purchasedItemsCount"
+        },
+        "purchased_items": {
+          "type": "json",
+          "from": "purchasedItems"
+        },
+        "totals": "json",
+        "shipping_address": {
+          "type": "json",
+          "from": "shippingAddress"
+        },
+        "billing_address": {
+          "type": "json",
+          "from": "billingAddress"
+        },
+        "shipping_provider": {
+          "type": "string",
+          "from": "shippingProvider"
+        },
+        "shipping_tracking": {
+          "type": "string",
+          "from": "shippingTracking"
+        },
+        "payment_processor": {
+          "type": "string",
+          "from": "paymentProcessor"
+        },
+        "is_customer_deleted": {
+          "type": "boolean",
+          "from": "isCustomerDeleted"
+        },
+        "is_shipping_required": {
+          "type": "boolean",
+          "from": "isShippingRequired"
+        },
+        "comment": "string",
+        "order_comment": {
+          "type": "string",
+          "from": "orderComment"
+        },
+        "custom_data": {
+          "type": "json",
+          "from": "customData"
+        },
+        "metadata": "json",
+        "accepted_on": {
+          "type": "timestamp",
+          "from": "acceptedOn"
+        },
+        "fulfilled_on": {
+          "type": "timestamp",
+          "from": "fulfilledOn"
+        },
+        "refunded_on": {
+          "type": "timestamp",
+          "from": "refundedOn"
+        },
+        "disputed_on": {
+          "type": "timestamp",
+          "from": "disputedOn"
+        }
+      }
+    }
+  ]
+}

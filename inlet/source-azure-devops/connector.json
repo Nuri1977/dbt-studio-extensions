@@ -1,0 +1,330 @@
+{
+  "inlet": 1,
+  "type": "source-azure-devops",
+  "displayName": "Azure DevOps",
+  "description": "Reads projects, teams, team iterations, Git repositories, pull requests, commits, pushes, pipeline definitions, completed builds, work items and users of an Azure DevOps organization.",
+  "icon": { "badge": "AZ", "color": "#0078d4" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-azure-devops",
+  "spec": {
+    "type": "object",
+    "title": "Azure DevOps",
+    "required": ["organization", "personal_access_token"],
+    "properties": {
+      "organization": {
+        "type": "string",
+        "title": "Organization",
+        "description": "The organization's name, as in https://dev.azure.com/<organization> (an address like that, or an older https://<organization>.visualstudio.com one, works too).",
+        "examples": ["acme"],
+        "order": 0
+      },
+      "personal_access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A personal access token for this organization (User settings → Personal access tokens), with the read scopes Project and Team, Code, Build, Work Items and Graph. It is sent with HTTP basic sign-in.",
+        "secret": true,
+        "order": 1
+      },
+      "projects": {
+        "type": "string",
+        "title": "Projects",
+        "description": "Only read these projects (names, separated by commas or new lines). Empty for every project the token can see.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read commits, pushes, completed builds and work items changed on or after this day (YYYY-MM-DD). Empty for the last 365 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "org": "{{ organization(config.organization) }}",
+    "token": "{{ (config.personal_access_token ?? '') | trim }}",
+    "projects": "{{ names(config.projects) }}",
+    "start": "{{ config.start_date or (now | minus_days(365) | date) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.org }}", "message": "The organization is the name in your Azure DevOps address, https://dev.azure.com/<organization>." },
+    { "when": "{{ not vars.token }}", "message": "Paste an Azure DevOps personal access token (User settings → Personal access tokens)." }
+  ],
+  "requester": {
+    "base": "https://dev.azure.com/{{ vars.org }}",
+    "auth": { "type": "basic", "username": "", "password": "{{ vars.token }}" },
+    "error": ["{{ response.message }}", "{{ response.value.Message }}"]
+  },
+  "check": {
+    "request": { "path": "/_apis/connectionData" },
+    "errors": [
+      { "status": [401, 403], "message": "Azure DevOps refused the personal access token for the organization {{ vars.org }} ({{ error ?? 'unauthorized' }}). Check that it was made for this organization, has not expired, and has the read scopes this source needs." },
+      { "status": 404, "message": "Azure DevOps has no organization named {{ vars.org }} ({{ error ?? 'not found' }}); check the name in your https://dev.azure.com/<organization> address." }
+    ],
+    "fail": [
+      { "when": "{{ status == 203 or not response.authenticatedUser or ((response.authenticatedUser.descriptor ?? '') | lower | matches('anonymous')) }}", "message": "Azure DevOps did not take the personal access token for the organization {{ vars.org }}; it answered as if no one had signed in. Check the token." }
+    ],
+    "success": "Signed in to the Azure DevOps organization {{ vars.org }} as {{ response.authenticatedUser.providerDisplayName ?? response.authenticatedUser.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "value",
+    "request": { "query": { "api-version": "7.1" } }
+  },
+  "templates": {
+    "per_project": {
+      "slices": { "type": "parent", "stream": "projects", "where": "{{ wanted(record.name, vars.projects) }}" }
+    },
+    "per_repository": {
+      "slices": { "type": "parent", "stream": "repositories", "where": "{{ not record.is_disabled and record.default_branch }}" },
+      "paginate": { "type": "offset", "size": 100 }
+    },
+    "continuation": {
+      "paginate": { "type": "token", "token": "{{ headers['x-ms-continuationtoken'] }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "use": "continuation",
+      "request": { "path": "/_apis/projects", "query": { "$top": 100, "continuationToken": "{{ page.token }}" } },
+      "records": { "path": "value", "where": "{{ wanted(record.name, vars.projects) }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "state": { "type": "string", "description": "wellFormed, createPending, deleting, new or all" },
+        "visibility": { "type": "string", "description": "private or public" },
+        "revision": "integer",
+        "last_update_time": { "type": "timestamp", "from": "lastUpdateTime" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "teams",
+      "use": "per_project",
+      "request": { "path": "/_apis/projects/{{ slice.parent.id }}/teams", "query": { "$top": 100, "$skip": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "project_id": { "type": "string", "value": "{{ record.projectId ?? slice.parent.id }}" },
+        "project_name": { "type": "string", "value": "{{ record.projectName ?? slice.parent.name }}" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "team_iterations",
+      "request": { "path": "/{{ slice.parent.project_id }}/{{ slice.parent.id }}/_apis/work/teamsettings/iterations" },
+      "slices": { "type": "parent", "stream": "teams" },
+      "primaryKey": ["team_id", "id"],
+      "columns": {
+        "team_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "id": "string",
+        "project_id": { "type": "string", "value": "{{ slice.parent.project_id }}" },
+        "name": "string",
+        "path": "string",
+        "start_date": { "type": "timestamp", "from": "attributes.startDate" },
+        "finish_date": { "type": "timestamp", "from": "attributes.finishDate" },
+        "time_frame": { "type": "string", "from": "attributes.timeFrame", "description": "past, current or future" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "repositories",
+      "request": { "path": "/_apis/git/repositories" },
+      "records": { "path": "value", "where": "{{ wanted(record.project.name, vars.projects) }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "project_id": { "type": "string", "from": "project.id" },
+        "project_name": { "type": "string", "from": "project.name" },
+        "default_branch": { "type": "string", "from": "defaultBranch" },
+        "size": "integer",
+        "is_disabled": { "type": "boolean", "from": "isDisabled" },
+        "is_fork": { "type": "boolean", "from": "isFork" },
+        "remote_url": { "type": "string", "from": "remoteUrl" },
+        "ssh_url": { "type": "string", "from": "sshUrl" },
+        "web_url": { "type": "string", "from": "webUrl" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "pull_requests",
+      "use": "per_project",
+      "request": { "path": "/{{ slice.parent.id }}/_apis/git/pullrequests", "query": { "searchCriteria.status": "all", "$top": 100, "$skip": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 100 },
+      "primaryKey": "pull_request_id",
+      "columns": {
+        "pull_request_id": { "type": "integer", "from": "pullRequestId" },
+        "repository_id": { "type": "string", "from": "repository.id" },
+        "repository_name": { "type": "string", "from": "repository.name" },
+        "project_id": { "type": "string", "value": "{{ record.repository.project.id ?? slice.parent.id }}" },
+        "title": "string",
+        "description": { "type": "string", "description": "Azure DevOps cuts it to 400 characters in lists" },
+        "status": { "type": "string", "description": "active, abandoned or completed" },
+        "is_draft": { "type": "boolean", "from": "isDraft" },
+        "merge_status": { "type": "string", "from": "mergeStatus" },
+        "source_ref_name": { "type": "string", "from": "sourceRefName" },
+        "target_ref_name": { "type": "string", "from": "targetRefName" },
+        "created_by_id": { "type": "string", "from": "createdBy.id" },
+        "created_by_name": { "type": "string", "from": "createdBy.displayName" },
+        "created_by_unique_name": { "type": "string", "from": "createdBy.uniqueName" },
+        "creation_date": { "type": "timestamp", "from": "creationDate" },
+        "closed_date": { "type": "timestamp", "from": "closedDate" },
+        "closed_by_name": { "type": "string", "from": "closedBy.displayName" },
+        "last_merge_source_commit": { "type": "string", "from": "lastMergeSourceCommit.commitId" },
+        "last_merge_target_commit": { "type": "string", "from": "lastMergeTargetCommit.commitId" },
+        "last_merge_commit": { "type": "string", "from": "lastMergeCommit.commitId" },
+        "reviewers": "json",
+        "labels": "json",
+        "completion_options": { "type": "json", "from": "completionOptions" }
+      }
+    },
+    {
+      "name": "commits",
+      "use": "per_repository",
+      "request": { "path": "/{{ slice.parent.project_id }}/_apis/git/repositories/{{ slice.parent.id }}/commits", "query": { "searchCriteria.fromDate": "{{ start | iso }}", "searchCriteria.$top": 100, "searchCriteria.$skip": "{{ page.offset }}" } },
+      "incremental": { "cursor": "committer_date", "start": "{{ vars.start }}", "lookback": "1d" },
+      "dedupe": true,
+      "primaryKey": ["repository_id", "commit_id"],
+      "columns": {
+        "repository_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "commit_id": { "type": "string", "from": "commitId" },
+        "project_id": { "type": "string", "value": "{{ slice.parent.project_id }}" },
+        "author_name": { "type": "string", "from": "author.name" },
+        "author_email": { "type": "string", "from": "author.email" },
+        "author_date": { "type": "timestamp", "from": "author.date" },
+        "committer_name": { "type": "string", "from": "committer.name" },
+        "committer_email": { "type": "string", "from": "committer.email" },
+        "committer_date": { "type": "timestamp", "from": "committer.date" },
+        "comment": "string",
+        "comment_truncated": { "type": "boolean", "from": "commentTruncated" },
+        "adds": { "type": "integer", "from": "changeCounts.Add" },
+        "edits": { "type": "integer", "from": "changeCounts.Edit" },
+        "deletes": { "type": "integer", "from": "changeCounts.Delete" },
+        "remote_url": { "type": "string", "from": "remoteUrl" }
+      }
+    },
+    {
+      "name": "pushes",
+      "use": "per_repository",
+      "request": { "path": "/{{ slice.parent.project_id }}/_apis/git/repositories/{{ slice.parent.id }}/pushes", "query": { "searchCriteria.fromDate": "{{ start | iso }}", "$top": 100, "$skip": "{{ page.offset }}" } },
+      "incremental": { "cursor": "date", "start": "{{ vars.start }}" },
+      "primaryKey": ["repository_id", "push_id"],
+      "columns": {
+        "repository_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "push_id": { "type": "integer", "from": "pushId" },
+        "project_id": { "type": "string", "value": "{{ slice.parent.project_id }}" },
+        "date": "timestamp",
+        "pushed_by_id": { "type": "string", "from": "pushedBy.id" },
+        "pushed_by_name": { "type": "string", "from": "pushedBy.displayName" },
+        "pushed_by_unique_name": { "type": "string", "from": "pushedBy.uniqueName" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "build_definitions",
+      "use": "per_project",
+      "request": { "path": "/{{ slice.parent.id }}/_apis/build/definitions", "query": { "$top": 100, "continuationToken": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ headers['x-ms-continuationtoken'] }}" },
+      "primaryKey": ["project_id", "id"],
+      "columns": {
+        "project_id": { "type": "string", "value": "{{ record.project.id ?? slice.parent.id }}" },
+        "id": "integer",
+        "name": "string",
+        "path": "string",
+        "type": { "type": "string", "description": "build (YAML or classic) or xaml" },
+        "queue_status": { "type": "string", "from": "queueStatus", "description": "enabled, paused or disabled" },
+        "revision": "integer",
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "authored_by_name": { "type": "string", "from": "authoredBy.displayName" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "builds",
+      "use": "per_project",
+      "request": { "path": "/{{ slice.parent.id }}/_apis/build/builds", "query": { "statusFilter": "completed", "queryOrder": "finishTimeAscending", "minTime": "{{ start | iso }}", "$top": 100, "continuationToken": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ headers['x-ms-continuationtoken'] }}" },
+      "incremental": { "cursor": "finish_time", "start": "{{ vars.start }}" },
+      "primaryKey": ["project_id", "id"],
+      "columns": {
+        "project_id": { "type": "string", "value": "{{ record.project.id ?? slice.parent.id }}" },
+        "id": "integer",
+        "build_number": { "type": "string", "from": "buildNumber" },
+        "status": "string",
+        "result": { "type": "string", "description": "succeeded, partiallySucceeded, failed or canceled" },
+        "reason": "string",
+        "definition_id": { "type": "integer", "from": "definition.id" },
+        "definition_name": { "type": "string", "from": "definition.name" },
+        "queue_time": { "type": "timestamp", "from": "queueTime" },
+        "start_time": { "type": "timestamp", "from": "startTime" },
+        "finish_time": { "type": "timestamp", "from": "finishTime" },
+        "source_branch": { "type": "string", "from": "sourceBranch" },
+        "source_version": { "type": "string", "from": "sourceVersion" },
+        "repository_id": { "type": "string", "from": "repository.id" },
+        "repository_name": { "type": "string", "from": "repository.name" },
+        "repository_type": { "type": "string", "from": "repository.type" },
+        "requested_for_name": { "type": "string", "from": "requestedFor.displayName" },
+        "requested_for_unique_name": { "type": "string", "from": "requestedFor.uniqueName" },
+        "priority": "string",
+        "retained_by_release": { "type": "boolean", "from": "retainedByRelease" },
+        "tags": "json",
+        "trigger_info": { "type": "json", "from": "triggerInfo" },
+        "url": "string"
+      }
+    },
+    {
+      "name": "work_items",
+      "use": "per_project",
+      "read": "readWorkItems",
+      "incremental": { "cursor": "changed_date", "start": "{{ vars.start }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "rev": "integer",
+        "project_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "title": { "type": "string", "value": "{{ record.fields['System.Title'] }}" },
+        "work_item_type": { "type": "string", "value": "{{ record.fields['System.WorkItemType'] }}" },
+        "state": { "type": "string", "value": "{{ record.fields['System.State'] }}" },
+        "reason": { "type": "string", "value": "{{ record.fields['System.Reason'] }}" },
+        "area_path": { "type": "string", "value": "{{ record.fields['System.AreaPath'] }}" },
+        "iteration_path": { "type": "string", "value": "{{ record.fields['System.IterationPath'] }}" },
+        "assigned_to_name": { "type": "string", "value": "{{ record.fields['System.AssignedTo'].displayName }}" },
+        "assigned_to_unique_name": { "type": "string", "value": "{{ record.fields['System.AssignedTo'].uniqueName }}" },
+        "created_by_name": { "type": "string", "value": "{{ record.fields['System.CreatedBy'].displayName }}" },
+        "changed_by_name": { "type": "string", "value": "{{ record.fields['System.ChangedBy'].displayName }}" },
+        "created_date": { "type": "timestamp", "value": "{{ record.fields['System.CreatedDate'] }}" },
+        "changed_date": { "type": "timestamp", "value": "{{ record.fields['System.ChangedDate'] }}" },
+        "closed_date": { "type": "timestamp", "value": "{{ record.fields['Microsoft.VSTS.Common.ClosedDate'] }}" },
+        "priority": { "type": "integer", "value": "{{ record.fields['Microsoft.VSTS.Common.Priority'] }}" },
+        "story_points": { "type": "number", "value": "{{ record.fields['Microsoft.VSTS.Scheduling.StoryPoints'] }}" },
+        "tags": { "type": "string", "value": "{{ record.fields['System.Tags'] }}", "description": "Separated by '; '" },
+        "parent_id": { "type": "integer", "value": "{{ record.fields['System.Parent'] }}" },
+        "fields": "json",
+        "url": "string"
+      }
+    },
+    {
+      "name": "users",
+      "use": "continuation",
+      "request": { "url": "https://vssps.dev.azure.com/{{ vars.org }}/_apis/graph/users", "query": { "api-version": "7.1-preview.1", "continuationToken": "{{ page.token }}" } },
+      "primaryKey": "descriptor",
+      "columns": {
+        "descriptor": "string",
+        "display_name": { "type": "string", "from": "displayName" },
+        "principal_name": { "type": "string", "from": "principalName" },
+        "mail_address": { "type": "string", "from": "mailAddress" },
+        "origin": { "type": "string", "description": "aad, msa, vsts ..." },
+        "origin_id": { "type": "string", "from": "originId" },
+        "subject_kind": { "type": "string", "from": "subjectKind" },
+        "domain": "string",
+        "directory_alias": { "type": "string", "from": "directoryAlias" },
+        "meta_type": { "type": "string", "from": "metaType", "description": "member or guest" },
+        "url": "string"
+      }
+    }
+  ]
+}

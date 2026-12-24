@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-todoist",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Todoist",
+  "description": "A Todoist source for Rosetta Inlet: reads projects, archived projects, collaborators, sections, active tasks, completed tasks, labels, project comments and (if chosen) task comments and the activity log of your Todoist account; completed tasks and the activity log incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
