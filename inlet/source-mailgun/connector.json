@@ -1,0 +1,327 @@
+{
+  "inlet": 1,
+  "type": "source-mailgun",
+  "displayName": "Mailgun",
+  "description": "Reads the domains, events, bounces, unsubscribes, complaints and mailing lists of a Mailgun account.",
+  "icon": {
+    "badge": "MG",
+    "color": "#f06b66"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mailgun",
+  "spec": {
+    "type": "object",
+    "title": "Mailgun",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Mailgun private API key (Account settings → API security). A domain sending key is not enough: it cannot list domains or events.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your Mailgun account lives: us (api.mailgun.net) or eu (api.eu.mailgun.net).",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 1
+      },
+      "domains": {
+        "type": "string",
+        "title": "Domains",
+        "description": "Only read these sending domains (names separated by commas). Empty for every domain of the account.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read events from this day (YYYY-MM-DD). Empty for the last 30 days. Mailgun keeps events for a few days to a month, depending on the plan.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if((config.region or 'us') == 'eu', 'api.eu.mailgun.net', 'api.mailgun.net') }}",
+    "domains": "{{ (config.domains ?? '') | string | replace(' ', '') | lower | split(',') | compact }}",
+    "events_start": "{{ config.start_date or (now | minus_days(30) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Mailgun private API key (Account settings → API security)."
+    },
+    {
+      "when": "{{ not ((config.region or 'us') in ['us', 'eu']) }}",
+      "message": "Pick the region: us or eu."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": {
+      "type": "basic",
+      "username": "api",
+      "password": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v4/domains",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Mailgun ({{ vars.host }}) refused the API key ({{ error ?? 'forbidden' }}). Check the key, and that the region is the one your account uses."
+      }
+    ],
+    "success": "Signed in to Mailgun ({{ vars.host }}); the account has {{ response.total_count }} domains."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items",
+    "dedupe": true
+  },
+  "templates": {
+    "in_domain": {
+      "slices": {
+        "type": "parent",
+        "stream": "domains"
+      },
+      "request": {
+        "query": {
+          "limit": 1000
+        }
+      },
+      "primaryKey": [
+        "domain",
+        "address"
+      ],
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.paging.next }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "domains",
+      "request": {
+        "path": "/v4/domains",
+        "query": {
+          "limit": 1000,
+          "skip": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 1000
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not (vars.domains | length) or (record.name | lower) in vars.domains }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "state": {
+          "type": "string",
+          "description": "active, unverified or disabled"
+        },
+        "type": {
+          "type": "string",
+          "description": "custom or sandbox"
+        },
+        "created_at": "timestamp",
+        "smtp_login": "string",
+        "spam_action": "string",
+        "wildcard": "boolean",
+        "is_disabled": "boolean",
+        "require_tls": "boolean",
+        "skip_verification": "boolean",
+        "web_scheme": "string",
+        "web_prefix": "string"
+      }
+    },
+    {
+      "name": "events",
+      "slices": {
+        "type": "parent",
+        "stream": "domains"
+      },
+      "request": {
+        "path": "/v3/{{ slice.parent.name }}/events",
+        "query": {
+          "begin": "{{ start | unix }}",
+          "ascending": "yes",
+          "limit": 300
+        }
+      },
+      "incremental": {
+        "cursor": "timestamp",
+        "start": "{{ vars.events_start }}",
+        "lookback": "30m",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "domain": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "event": {
+          "type": "string",
+          "description": "accepted, delivered, failed, opened, clicked, unsubscribed, complained or stored"
+        },
+        "timestamp": "timestamp",
+        "recipient": "string",
+        "recipient_domain": {
+          "type": "string",
+          "from": "recipient-domain"
+        },
+        "severity": {
+          "type": "string",
+          "description": "temporary or permanent, for failed"
+        },
+        "reason": "string",
+        "log_level": {
+          "type": "string",
+          "from": "log-level"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "message.headers.message-id"
+        },
+        "subject": {
+          "type": "string",
+          "from": "message.headers.subject"
+        },
+        "from": {
+          "type": "string",
+          "from": "message.headers.from"
+        },
+        "message_size": {
+          "type": "integer",
+          "from": "message.size"
+        },
+        "delivery_status_code": {
+          "type": "integer",
+          "from": "delivery-status.code"
+        },
+        "delivery_status_message": {
+          "type": "string",
+          "from": "delivery-status.message"
+        },
+        "url": "string",
+        "ip": "string",
+        "tags": "json",
+        "user_variables": {
+          "type": "json",
+          "from": "user-variables"
+        },
+        "geolocation": "json",
+        "client_info": {
+          "type": "json",
+          "from": "client-info"
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.paging.next }}"
+      }
+    },
+    {
+      "name": "bounces",
+      "use": "in_domain",
+      "request": {
+        "path": "/v3/{{ slice.parent.name }}/bounces"
+      },
+      "columns": {
+        "domain": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "address": "string",
+        "code": "string",
+        "error": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "unsubscribes",
+      "use": "in_domain",
+      "request": {
+        "path": "/v3/{{ slice.parent.name }}/unsubscribes"
+      },
+      "columns": {
+        "domain": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "address": "string",
+        "tags": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "complaints",
+      "use": "in_domain",
+      "request": {
+        "path": "/v3/{{ slice.parent.name }}/complaints"
+      },
+      "columns": {
+        "domain": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "address": "string",
+        "count": "integer",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "mailing_lists",
+      "request": {
+        "path": "/v3/lists/pages",
+        "query": {
+          "limit": 100
+        }
+      },
+      "primaryKey": "address",
+      "columns": {
+        "address": "string",
+        "name": "string",
+        "description": "string",
+        "access_level": {
+          "type": "string",
+          "description": "readonly, members or everyone"
+        },
+        "reply_preference": "string",
+        "members_count": "integer",
+        "created_at": "timestamp"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.paging.next }}"
+      }
+    }
+  ]
+}
