@@ -1,0 +1,397 @@
+{
+  "inlet": 1,
+  "type": "source-apollo",
+  "displayName": "Apollo",
+  "description": "Reads contacts, accounts, deals, sequences, tasks, users, email accounts, lists, stages and, if you choose, calls of an Apollo.io team.",
+  "icon": { "badge": "AP", "color": "#1f1d2b" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-apollo",
+  "spec": {
+    "type": "object",
+    "title": "Apollo",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An Apollo API key (Settings → Integrations → API Keys → Create new key). Give it the endpoints this source reads (see the README), or make it a master key. It is sent as the x-api-key header.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts changed, and calls made, on or after this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads contacts changed this many hours before the saved cursor, because Apollo's contact search can take a moment to show a change.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 2
+      },
+      "include_calls": {
+        "type": "boolean",
+        "title": "Read calls",
+        "description": "Also read the team's phone calls. Apollo lets only a master API key search calls, so leave this off with a key limited to some endpoints.",
+        "default": false,
+        "order": 3
+      }
+    }
+  },
+  "vars": { "api_key": "{{ (config.api_key ?? '') | trim }}" },
+  "assert": [{ "when": "{{ not vars.api_key }}", "message": "Paste an Apollo API key (Settings → Integrations → API Keys)." }],
+  "requester": {
+    "base": "https://api.apollo.io/api/v1",
+    "auth": { "type": "header", "name": "x-api-key", "value": "{{ vars.api_key }}" },
+    "headers": { "cache-control": "no-cache" },
+    "error": [
+      "{{ if(response.error_details.message, response.error_details.message + if(response.error_details.code, ' (' + response.error_details.code + ')', ''), null) }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/users/api_profile" },
+    "errors": [
+      { "status": 401, "message": "Apollo refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Integrations → API Keys, or make a new one." },
+      {
+        "status": 403,
+        "message": "Apollo signed in, but the API key may not call this ({{ error ?? 'forbidden' }}). In Settings → Integrations → API Keys, give the key the endpoints this source reads (users/api_profile among them), or make it a master key; some endpoints need a paid plan."
+      },
+      { "status": 429, "message": "Apollo's rate limit for your plan was reached ({{ error ?? 'too many requests' }}). Try again later." }
+    ],
+    "success": "Signed in to Apollo as {{ response.first_name }} {{ response.last_name }} ({{ response.email }}), team {{ response.team_id }}."
+  },
+  "defaults": { "primaryKey": "id" },
+  "templates": {
+    "paged": {
+      "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } },
+      "paginate": { "type": "page_number", "size": 100, "stop": "{{ (response.pagination.page | int) >= (response.pagination.total_pages | int) }}" }
+    },
+    "searched": {
+      "request": { "method": "POST", "json": { "page": "{{ page.number }}", "per_page": 100 } },
+      "paginate": { "type": "page_number", "size": 100, "stop": "{{ (response.pagination.page | int) >= (response.pagination.total_pages | int) }}" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "use": "searched",
+      "request": { "path": "/contacts/search", "json": { "page": "{{ page.number }}", "per_page": 100, "sort_by_field": "contact_updated_at", "sort_ascending": false } },
+      "records": { "path": "contacts", "where": "{{ not start or (record.updated_at | unix) >= (start | unix) }}" },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.pagination.page | int) >= (response.pagination.total_pages | int) or (start and (response.contacts | length) > 0 and (response.contacts[-1].updated_at | unix) < (start | unix)) }}"
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "filter": true },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "name": "string",
+        "title": "string",
+        "headline": "string",
+        "email": "string",
+        "email_status": { "type": "string", "description": "verified, unverified, likely to engage, unavailable ..." },
+        "email_unsubscribed": "boolean",
+        "linkedin_url": "string",
+        "organization_name": "string",
+        "organization_id": { "type": "string", "description": "The company in Apollo's database" },
+        "account_id": { "type": "string", "description": "The account in your team" },
+        "person_id": { "type": "string", "description": "The person in Apollo's database" },
+        "contact_stage_id": "string",
+        "owner_id": "string",
+        "creator_id": "string",
+        "source": "string",
+        "original_source": "string",
+        "present_raw_address": "string",
+        "city": "string",
+        "state": "string",
+        "country": "string",
+        "sanitized_phone": "string",
+        "phone_numbers": "json",
+        "contact_emails": "json",
+        "label_ids": { "type": "json", "description": "Lists the contact is on" },
+        "emailer_campaign_ids": { "type": "json", "description": "Sequences the contact is in" },
+        "contact_campaign_statuses": { "type": "json", "description": "The contact's status in each sequence" },
+        "typed_custom_fields": { "type": "json", "description": "Custom field values, keyed by custom field ID" },
+        "crm_id": "string",
+        "salesforce_id": "string",
+        "hubspot_vid": "string",
+        "last_activity_date": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "searched",
+      "request": { "path": "/accounts/search", "json": { "page": "{{ page.number }}", "per_page": 100, "sort_by_field": "account_created_at", "sort_ascending": true } },
+      "records": "accounts",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "domain": "string",
+        "website_url": "string",
+        "linkedin_url": "string",
+        "phone": "string",
+        "sanitized_phone": "string",
+        "organization_id": { "type": "string", "description": "The company in Apollo's database" },
+        "account_stage_id": "string",
+        "owner_id": "string",
+        "creator_id": "string",
+        "parent_account_id": "string",
+        "source": "string",
+        "original_source": "string",
+        "source_display_name": "string",
+        "num_contacts": "integer",
+        "label_ids": { "type": "json", "description": "Lists the account is on" },
+        "typed_custom_fields": { "type": "json", "description": "Custom field values, keyed by custom field ID" },
+        "crm_record_url": "string",
+        "salesforce_id": "string",
+        "hubspot_id": "string",
+        "last_activity_date": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "deals",
+      "use": "paged",
+      "request": { "path": "/opportunities/search", "query": { "page": "{{ page.number }}", "per_page": 100, "sort_by_field": "opportunity_created_at", "sort_ascending": true } },
+      "records": "opportunities",
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "account_id": "string",
+        "owner_id": "string",
+        "created_by_id": "string",
+        "opportunity_stage_id": "string",
+        "opportunity_pipeline_id": "string",
+        "amount": "number",
+        "currency": { "type": "string", "value": "{{ record.currency.iso_code ?? record.exchange_rate_code ?? null }}", "description": "ISO currency code" },
+        "amount_in_team_currency": "number",
+        "forecasted_revenue": "number",
+        "deal_probability": { "type": "integer", "description": "0 to 100" },
+        "forecast_category": "string",
+        "is_closed": "boolean",
+        "is_won": "boolean",
+        "closed_date": { "type": "timestamp", "description": "The expected close date" },
+        "actual_close_date": "timestamp",
+        "closed_lost_reason": "string",
+        "closed_won_reason": "string",
+        "description": "string",
+        "next_step": "string",
+        "next_step_date": "timestamp",
+        "source": "string",
+        "stage_updated_at": "timestamp",
+        "last_activity_date": "timestamp",
+        "typed_custom_fields": { "type": "json", "description": "Custom field values, keyed by custom field ID" },
+        "opportunity_contact_roles": "json",
+        "crm_id": "string",
+        "salesforce_id": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "sequences",
+      "use": "paged",
+      "request": { "method": "POST", "path": "/emailer_campaigns/search" },
+      "records": "emailer_campaigns",
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "user_id": { "type": "string", "description": "The owner" },
+        "active": "boolean",
+        "archived": "boolean",
+        "num_steps": "integer",
+        "creation_type": "string",
+        "emailer_schedule_id": "string",
+        "label_ids": "json",
+        "unique_scheduled": "integer",
+        "unique_delivered": "integer",
+        "unique_bounced": "integer",
+        "unique_opened": "integer",
+        "unique_replied": "integer",
+        "unique_clicked": "integer",
+        "unique_unsubscribed": "integer",
+        "bounce_rate": "number",
+        "open_rate": "number",
+        "click_rate": "number",
+        "reply_rate": "number",
+        "visibility": { "type": "string", "from": "sharing_permission.visibility", "description": "restricted or everyone" },
+        "last_used_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "paged",
+      "request": { "method": "POST", "path": "/tasks/search", "query": { "page": "{{ page.number }}", "per_page": 100, "sort_by_field": "task_due_at" } },
+      "records": "tasks",
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "user_id": { "type": "string", "description": "Assigned to" },
+        "creator_id": "string",
+        "type": { "type": "string", "description": "call, action_item, outreach_manual_email, linkedin_step_connect ..." },
+        "priority": "string",
+        "status": { "type": "string", "description": "scheduled, completed, skipped ..." },
+        "adherence_status": { "type": "string", "description": "open, overdue, on_time, late, skipped, failed, not_applicable" },
+        "title": "string",
+        "note": "string",
+        "contact_id": "string",
+        "account_id": "string",
+        "opportunity_id": "string",
+        "emailer_campaign_id": { "type": "string", "description": "The sequence that made it" },
+        "due_at": "timestamp",
+        "due_date": { "type": "date", "description": "In the owner's time zone" },
+        "completed_at": "timestamp",
+        "skipped_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "calls",
+      "use": "paged",
+      "enabled": "{{ config.include_calls == true }}",
+      "request": { "path": "/phone_calls/search", "query": { "page": "{{ page.number }}", "per_page": 100, "date_range[min]": "{{ if(start, start | date, null) }}" } },
+      "records": "phone_calls",
+      "incremental": { "cursor": "start_time", "start": "{{ config.start_date }}", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "user_id": "string",
+        "contact_id": "string",
+        "account_id": "string",
+        "opportunity_id": "string",
+        "inbound": "boolean",
+        "from_number": "string",
+        "to_number": "string",
+        "status": { "type": "string", "description": "completed, no-answer, busy, failed ..." },
+        "duration": { "type": "integer", "description": "Seconds" },
+        "phone_call_outcome_id": { "type": "string", "description": "The disposition" },
+        "phone_call_purpose_id": "string",
+        "note_text": "string",
+        "logged": "boolean",
+        "voicemail_dropped": "boolean",
+        "transcribed": "boolean",
+        "recording_url": "string",
+        "conversation_id": "string",
+        "start_time": "timestamp",
+        "end_time": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "paged",
+      "request": { "path": "/users/search" },
+      "records": "users",
+      "columns": {
+        "id": "string",
+        "team_id": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "name": "string",
+        "title": "string",
+        "deleted": "boolean",
+        "permission_set_id": "string",
+        "subteam_ids": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "email_accounts",
+      "request": { "path": "/email_accounts" },
+      "records": "email_accounts",
+      "columns": {
+        "id": "string",
+        "user_id": "string",
+        "email": "string",
+        "type": { "type": "string", "description": "gmail, outlook ..." },
+        "provider_display_name": "string",
+        "active": "boolean",
+        "default": "boolean",
+        "aliases": "json",
+        "email_daily_threshold": "integer",
+        "max_outbound_emails_per_hour": "integer",
+        "seconds_delay_between_emails": "integer",
+        "active_campaigns_count": "integer",
+        "mailwarming_status": "string",
+        "deliverability_score": { "type": "integer", "from": "deliverability_score.deliverability_score" },
+        "last_synced_at": "timestamp",
+        "revoked_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "lists",
+      "request": { "path": "/labels" },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "modality": { "type": "string", "description": "contacts, accounts or emailer_campaigns" },
+        "cached_count": { "type": "integer", "description": "Records on the list, as Apollo last counted them" },
+        "user_id": "string",
+        "team_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contact_stages",
+      "request": { "path": "/contact_stages" },
+      "records": "contact_stages",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": "string",
+        "display_order": "integer",
+        "category": { "type": "string", "description": "in_progress, succeeded, failed or null" },
+        "team_id": "string"
+      }
+    },
+    {
+      "name": "account_stages",
+      "request": { "path": "/account_stages" },
+      "records": "account_stages",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "display_name": "string",
+        "display_order": "integer",
+        "category": { "type": "string", "description": "in_progress, succeeded, failed or null" },
+        "default_exclude_for_leadgen": "boolean",
+        "team_id": "string"
+      }
+    },
+    {
+      "name": "deal_stages",
+      "request": { "path": "/opportunity_stages" },
+      "records": "opportunity_stages",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "display_order": "integer",
+        "opportunity_pipeline_id": "string",
+        "probability": { "type": "integer", "description": "0 to 100" },
+        "forecast_category_cd": "string",
+        "is_won": "boolean",
+        "is_closed": "boolean",
+        "type": "string",
+        "team_id": "string"
+      }
+    }
+  ]
+}

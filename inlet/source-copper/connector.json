@@ -1,0 +1,343 @@
+{
+  "inlet": 1,
+  "type": "source-copper",
+  "displayName": "Copper",
+  "description": "Reads people, companies, leads, opportunities, projects, tasks, activities, users, pipelines and their stages, custom field definitions, customer sources and loss reasons of a Copper CRM account.",
+  "icon": { "badge": "CP", "color": "#ff6b4a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-copper",
+  "spec": {
+    "type": "object",
+    "title": "Copper",
+    "required": ["api_key", "user_email"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Copper API key (Settings → Integrations → API Keys → Generate API Key; only Copper admins can make one). It is sent as the X-PW-AccessToken header.",
+        "secret": true,
+        "order": 0
+      },
+      "user_email": {
+        "type": "string",
+        "title": "Email of the key's owner",
+        "description": "The email address of the Copper user who made the API key. Copper needs it with every request (the X-PW-UserEmail header) and refuses the key with any other address.",
+        "format": "email",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read people, companies, leads, opportunities, projects and tasks changed, and activities dated, on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_hours": {
+        "type": "integer",
+        "title": "Hours to read again",
+        "description": "Each incremental sync also reads records changed (and activities dated) this many hours before the saved cursor, because Copper's search can take a moment to show a change and activities are often logged after they happened.",
+        "default": 24,
+        "minimum": 0,
+        "maximum": 720,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "email": "{{ (config.user_email ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste a Copper API key (Settings → Integrations → API Keys)." },
+    { "when": "{{ not (vars.email | matches('^[^@\\s]+@[^@\\s]+$')) }}", "message": "Fill in the email address of the Copper user who made the API key; Copper needs it with the key." }
+  ],
+  "requester": {
+    "base": "https://api.copper.com/developer_api/v1",
+    "headers": {
+      "X-PW-Application": "developer_api",
+      "X-PW-UserEmail": "{{ vars.email }}",
+      "content-type": "application/json"
+    },
+    "auth": { "type": "header", "name": "X-PW-AccessToken", "value": "{{ vars.api_key }}" },
+    "error": ["{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [
+      { "status": 401, "message": "Copper refused the API key and email ({{ error ?? 'unauthorized' }}). Check that the key was copied whole from Settings → Integrations → API Keys and that the email is the address of the user who made it." },
+      { "status": 403, "message": "Copper signed in, but the API key may not read this ({{ error ?? 'forbidden' }}). Make the key as a Copper admin." }
+    ],
+    "success": "Signed in to Copper as {{ response.name }} ({{ response.email }})."
+  },
+  "defaults": { "primaryKey": "id", "records": "" },
+  "templates": {
+    "search": {
+      "request": { "method": "POST", "json": { "page_size": 200, "page_number": "{{ page.number }}" } },
+      "paginate": { "type": "page_number", "size": 200 },
+      "dedupe": true
+    },
+    "changed": {
+      "request": {
+        "method": "POST",
+        "json": {
+          "page_size": 200,
+          "page_number": "{{ page.number }}",
+          "sort_by": "date_modified",
+          "sort_direction": "asc",
+          "minimum_modified_date": "{{ (start | unix) ?? 0 }}"
+        }
+      },
+      "paginate": { "type": "page_number", "size": 200 },
+      "incremental": { "cursor": "date_modified", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "sorted": true },
+      "dedupe": true
+    },
+    "newest_first": {
+      "request": {
+        "method": "POST",
+        "json": { "page_size": 200, "page_number": "{{ page.number }}", "sort_by": "date_modified", "sort_direction": "desc" }
+      },
+      "records": { "path": "", "where": "{{ not start or record.date_modified >= (start | unix) }}" },
+      "paginate": { "type": "page_number", "size": 200 },
+      "incremental": { "cursor": "date_modified", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h", "filter": true },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "people",
+      "use": "newest_first",
+      "request": { "path": "/people/search" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "prefix": "string",
+        "first_name": "string",
+        "middle_name": "string",
+        "last_name": "string",
+        "suffix": "string",
+        "title": "string",
+        "company_id": "integer",
+        "company_name": "string",
+        "assignee_id": { "type": "integer", "description": "The owner (a user ID)" },
+        "contact_type_id": "integer",
+        "details": "string",
+        "email": { "type": "string", "value": "{{ record.emails[0].email ?? null }}", "description": "The first email address" },
+        "emails": "json",
+        "phone_numbers": "json",
+        "address": "json",
+        "socials": "json",
+        "websites": "json",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "A list of { custom_field_definition_id, value }" },
+        "interaction_count": "integer",
+        "leads_converted_from": "json",
+        "date_lead_created": "timestamp",
+        "date_last_contacted": "timestamp",
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "companies",
+      "use": "newest_first",
+      "request": { "path": "/companies/search" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email_domain": "string",
+        "assignee_id": { "type": "integer", "description": "The owner (a user ID)" },
+        "contact_type_id": "integer",
+        "primary_contact_id": "integer",
+        "details": "string",
+        "address": "json",
+        "phone_numbers": "json",
+        "socials": "json",
+        "websites": "json",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "A list of { custom_field_definition_id, value }" },
+        "interaction_count": "integer",
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "leads",
+      "use": "changed",
+      "request": { "path": "/leads/search", "json": { "include_converted_leads": true } },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "prefix": "string",
+        "first_name": "string",
+        "middle_name": "string",
+        "last_name": "string",
+        "suffix": "string",
+        "title": "string",
+        "company_name": "string",
+        "status": "string",
+        "status_id": "integer",
+        "assignee_id": { "type": "integer", "description": "The owner (a user ID)" },
+        "customer_source_id": "integer",
+        "details": "string",
+        "email": { "type": "string", "value": "{{ record.email.email ?? null }}" },
+        "phone_numbers": "json",
+        "address": "json",
+        "socials": "json",
+        "websites": "json",
+        "tags": "json",
+        "monetary_value": "number",
+        "monetary_unit": "string",
+        "custom_fields": { "type": "json", "description": "A list of { custom_field_definition_id, value }" },
+        "interaction_count": "integer",
+        "converted_opportunity_id": "integer",
+        "converted_contact_id": "integer",
+        "converted_at": "timestamp",
+        "date_last_contacted": "timestamp",
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "opportunities",
+      "use": "changed",
+      "request": { "path": "/opportunities/search" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": { "type": "string", "description": "Open, Won, Lost or Abandoned" },
+        "pipeline_id": "integer",
+        "pipeline_stage_id": "integer",
+        "pipeline_type": "string",
+        "pipeline_is_revenue": "boolean",
+        "assignee_id": { "type": "integer", "description": "The owner (a user ID)" },
+        "company_id": "integer",
+        "company_name": "string",
+        "primary_contact_id": "integer",
+        "customer_source_id": "integer",
+        "loss_reason_id": "integer",
+        "priority": "string",
+        "monetary_value": "number",
+        "monetary_unit": "string",
+        "converted_value": "number",
+        "converted_unit": "string",
+        "win_probability": { "type": "integer", "description": "0 to 100" },
+        "close_date": { "type": "string", "description": "As Copper writes it (for example 1/15/2018)" },
+        "details": "string",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "A list of { custom_field_definition_id, value }" },
+        "interaction_count": "integer",
+        "leads_converted_from": "json",
+        "date_lead_created": "timestamp",
+        "date_stage_changed": "timestamp",
+        "date_last_contacted": "timestamp",
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "use": "changed",
+      "request": { "path": "/projects/search" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": "string",
+        "assignee_id": { "type": "integer", "description": "The owner (a user ID)" },
+        "related_resource_id": { "type": "integer", "from": "related_resource.id" },
+        "related_resource_type": { "type": "string", "from": "related_resource.type" },
+        "details": "string",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "A list of { custom_field_definition_id, value }" },
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "changed",
+      "request": { "path": "/tasks/search" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": { "type": "string", "description": "Open or Completed" },
+        "priority": "string",
+        "assignee_id": { "type": "integer", "description": "The owner (a user ID)" },
+        "related_resource_id": { "type": "integer", "from": "related_resource.id" },
+        "related_resource_type": { "type": "string", "from": "related_resource.type" },
+        "custom_activity_type_id": "integer",
+        "due_date": "timestamp",
+        "reminder_date": "timestamp",
+        "completed_date": "timestamp",
+        "details": "string",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "A list of { custom_field_definition_id, value }" },
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "activities",
+      "use": "search",
+      "request": { "path": "/activities/search", "json": { "minimum_activity_date": "{{ (start | unix) ?? 0 }}" } },
+      "incremental": { "cursor": "activity_date", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_hours ?? 24 }}h" },
+      "columns": {
+        "id": "integer",
+        "parent_id": { "type": "integer", "from": "parent.id" },
+        "parent_type": { "type": "string", "from": "parent.type", "description": "lead, person, company, opportunity, project or task" },
+        "activity_type_id": { "type": "integer", "from": "type.id" },
+        "activity_category": { "type": "string", "from": "type.category", "description": "user (logged by a person) or system" },
+        "user_id": "integer",
+        "details": "string",
+        "old_value": "json",
+        "new_value": "json",
+        "activity_date": { "type": "timestamp", "description": "When it happened (the incremental cursor)" },
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "search",
+      "request": { "path": "/users/search" },
+      "columns": { "id": "integer", "name": "string", "email": "string" }
+    },
+    {
+      "name": "pipelines",
+      "request": { "path": "/pipelines" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": { "type": "string", "description": "opportunity, project or item" },
+        "is_revenue": "boolean",
+        "stages": { "type": "json", "description": "The stages in order (id, name, win_probability)" }
+      }
+    },
+    {
+      "name": "pipeline_stages",
+      "request": { "path": "/pipelines" },
+      "records": { "path": "", "each": "stages" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "pipeline_id": { "type": "integer", "value": "{{ parent.id }}" },
+        "pipeline_name": { "type": "string", "value": "{{ parent.name }}" },
+        "win_probability": { "type": "integer", "description": "0 to 100" }
+      }
+    },
+    {
+      "name": "custom_field_definitions",
+      "request": { "path": "/custom_field_definitions" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "data_type": { "type": "string", "description": "String, Text, Dropdown, Date, Checkbox, Float, URL, Percentage, Currency, Connect or MultiSelect" },
+        "available_on": { "type": "json", "description": "lead, person, opportunity, company, project, task" },
+        "is_filterable": "boolean",
+        "currency": "string",
+        "options": { "type": "json", "description": "Dropdown and MultiSelect choices (id, name, rank)" }
+      }
+    },
+    { "name": "customer_sources", "request": { "path": "/customer_sources" }, "columns": { "id": "integer", "name": "string" } },
+    { "name": "loss_reasons", "request": { "path": "/loss_reasons" }, "columns": { "id": "integer", "name": "string" } }
+  ]
+}

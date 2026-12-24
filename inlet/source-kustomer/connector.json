@@ -1,0 +1,782 @@
+{
+  "inlet": 1,
+  "type": "source-kustomer",
+  "displayName": "Kustomer",
+  "description": "Reads customers, conversations, messages, notes, companies, users, teams, queues and custom object types (klasses) of a Kustomer organization.",
+  "icon": {
+    "badge": "KU",
+    "color": "#1f2b5c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-kustomer",
+  "spec": {
+    "type": "object",
+    "title": "Kustomer",
+    "required": [
+      "organization",
+      "api_key"
+    ],
+    "properties": {
+      "organization": {
+        "type": "string",
+        "title": "Organization",
+        "description": "Your Kustomer organization name: the first part of the address you sign in at (acme in acme.kustomerapp.com). Requests go to <organization>.api.kustomerapp.com, which sends them to your region (US, EU or India).",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Kustomer API key (Settings → Security → API Keys → Add API Key) with read roles for customers, conversations, messages, notes, companies, users, teams, queues and klasses (org.permission.*.read, or the older org.user.*.read), and org.user.search.read for search.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read customers, conversations and messages changed on or after this day (YYYY-MM-DD). Empty for all customers, and for conversations and messages of the last two years (Kustomer's search reaches back two years).",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per window",
+        "description": "Customers, conversations and messages are read in windows of this many days, because Kustomer returns at most 10,000 records for one list or search. Make it smaller if a sync stops saying a window has more than 10,000 records.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365,
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads records changed this many minutes before the saved cursor, because Kustomer's search index can take a moment to show a change.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "org": "{{ (config.organization ?? '') | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.api)?(\\.kustomerapp\\.com)?$', 1) }}",
+    "days": "{{ config.window_days ?? 30 }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.org }}",
+      "message": "Type your Kustomer organization name: the first part of the address you sign in at (acme in acme.kustomerapp.com)."
+    },
+    {
+      "when": "{{ not vars.api_key }}",
+      "message": "Paste a Kustomer API key (Settings → Security → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.org }}.api.kustomerapp.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.api_key }}"
+    },
+    "error": [
+      "{{ if(response.errors[0].source.parameter == 'roles', 'the API key lacks a role; one of these is needed: ' + (response.errors[0].detail ?? '?'), null) }}",
+      "{{ if(status == 400 and response.errors[0].source.parameter == 'page', 'more than 10,000 records changed in one window, and Kustomer returns at most 10,000; set fewer Days per window (' + (response.errors[0].detail ?? response.errors[0].title ?? 'badparam') + ')', null) }}",
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].message }}",
+      "{{ response.errors[0].title }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/current"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Kustomer refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Security → API Keys, and check that it has not expired and that its IP range allows this computer."
+      },
+      {
+        "status": 403,
+        "message": "Kustomer signed in, but refused the request ({{ error ?? 'forbidden' }}). Check the organization name; a key used on another region's host, or a plan without API access, is refused."
+      },
+      {
+        "status": 404,
+        "message": "Kustomer did not find the organization {{ vars.org }} ({{ error ?? 'not found' }}). Check the organization name."
+      }
+    ],
+    "success": "Signed in to Kustomer organization {{ vars.org }} as {{ response.data.attributes.name ?? response.data.attributes.displayName }}{{ if(response.data.attributes.email, ' (' + response.data.attributes.email + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data"
+  },
+  "templates": {
+    "whole": {
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}"
+      }
+    },
+    "windowed": {
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ vars.days }}d"
+      },
+      "paginate": {
+        "type": "page_number",
+        "startAt": 1,
+        "size": 500,
+        "stop": "{{ page.number >= (response.meta.totalPages ?? 0) or not response.links.next }}"
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "use": "windowed",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "filter": "{{ '{\"updatedAt\":{\"gte\":\"' + (slice.start | iso) + '\",\"lt\":\"' + (slice.end | iso) + '\"}' + '}' }}",
+          "sort": "updatedAt",
+          "page": "{{ page.number }}",
+          "pageSize": 500
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2015-01-01' }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "attributes.displayName"
+        },
+        "external_id": {
+          "type": "string",
+          "from": "attributes.externalId"
+        },
+        "email": {
+          "type": "string",
+          "value": "{{ record.attributes.emails[0].email ?? null }}",
+          "description": "The first email address"
+        },
+        "phone": {
+          "type": "string",
+          "value": "{{ record.attributes.phones[0].phone ?? null }}",
+          "description": "The first phone number"
+        },
+        "emails": {
+          "type": "json",
+          "from": "attributes.emails"
+        },
+        "phones": {
+          "type": "json",
+          "from": "attributes.phones"
+        },
+        "socials": {
+          "type": "json",
+          "from": "attributes.socials"
+        },
+        "external_ids": {
+          "type": "json",
+          "from": "attributes.externalIds"
+        },
+        "locale": {
+          "type": "string",
+          "from": "attributes.locale"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "attributes.timeZone"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags",
+          "description": "Tag IDs"
+        },
+        "sentiment": {
+          "type": "json",
+          "from": "attributes.sentiment"
+        },
+        "conversation_counts": {
+          "type": "json",
+          "from": "attributes.conversationCounts",
+          "description": "open, snoozed, done and all"
+        },
+        "open_conversations": {
+          "type": "integer",
+          "from": "attributes.conversationCounts.open"
+        },
+        "company_id": {
+          "type": "string",
+          "from": "relationships.company.data.id"
+        },
+        "custom": {
+          "type": "json",
+          "from": "attributes.custom",
+          "description": "Custom attributes (names end in their type: Str, Num, At, Bool ...)"
+        },
+        "last_activity_at": {
+          "type": "timestamp",
+          "from": "attributes.lastActivityAt"
+        },
+        "last_seen_at": {
+          "type": "timestamp",
+          "from": "attributes.lastSeenAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt",
+          "description": "The incremental cursor"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "attributes.modifiedAt",
+          "description": "When a person or API key last changed the customer"
+        }
+      }
+    },
+    {
+      "name": "conversations",
+      "use": "windowed",
+      "request": {
+        "method": "POST",
+        "path": "/customers/search",
+        "query": {
+          "page": "{{ page.number }}",
+          "pageSize": 500
+        },
+        "json": {
+          "queryContext": "conversation",
+          "and": [
+            {
+              "conversation_updated_at": {
+                "gte": "{{ slice.start | iso }}"
+              }
+            },
+            {
+              "conversation_updated_at": {
+                "lt": "{{ slice.end | iso }}"
+              }
+            }
+          ],
+          "timeZone": "UTC"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or (now | minus_days(730) | date) }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m"
+      },
+      "columns": {
+        "id": "string",
+        "customer_id": {
+          "type": "string",
+          "from": "relationships.customer.data.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status",
+          "description": "open, snoozed or done"
+        },
+        "sub_status": {
+          "type": "string",
+          "from": "attributes.subStatus"
+        },
+        "priority": {
+          "type": "integer",
+          "from": "attributes.priority",
+          "description": "1 to 5"
+        },
+        "direction": {
+          "type": "string",
+          "from": "attributes.direction",
+          "description": "in or out"
+        },
+        "channels": {
+          "type": "json",
+          "from": "attributes.channels"
+        },
+        "message_count": {
+          "type": "integer",
+          "from": "attributes.messageCount"
+        },
+        "outbound_message_count": {
+          "type": "integer",
+          "from": "attributes.outboundMessageCount"
+        },
+        "note_count": {
+          "type": "integer",
+          "from": "attributes.noteCount"
+        },
+        "satisfaction": {
+          "type": "integer",
+          "from": "attributes.satisfaction"
+        },
+        "sentiment": {
+          "type": "json",
+          "from": "attributes.sentiment"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags",
+          "description": "Tag IDs"
+        },
+        "assigned_users": {
+          "type": "json",
+          "from": "attributes.assignedUsers",
+          "description": "User IDs"
+        },
+        "assigned_teams": {
+          "type": "json",
+          "from": "attributes.assignedTeams",
+          "description": "Team IDs"
+        },
+        "queue_id": {
+          "type": "string",
+          "value": "{{ record.attributes.queue.id ?? record.relationships.queue.data.id ?? null }}"
+        },
+        "external_id": {
+          "type": "string",
+          "from": "attributes.externalId"
+        },
+        "first_response": {
+          "type": "json",
+          "from": "attributes.firstResponse"
+        },
+        "last_message_in": {
+          "type": "json",
+          "from": "attributes.lastMessageIn"
+        },
+        "sla": {
+          "type": "json",
+          "from": "attributes.sla"
+        },
+        "custom": {
+          "type": "json",
+          "from": "attributes.custom"
+        },
+        "ended_at": {
+          "type": "timestamp",
+          "from": "attributes.endedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt",
+          "description": "The incremental cursor"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "attributes.modifiedAt"
+        }
+      }
+    },
+    {
+      "name": "messages",
+      "use": "windowed",
+      "request": {
+        "method": "POST",
+        "path": "/customers/search",
+        "query": {
+          "page": "{{ page.number }}",
+          "pageSize": 500
+        },
+        "json": {
+          "queryContext": "message",
+          "and": [
+            {
+              "message_updated_at": {
+                "gte": "{{ slice.start | iso }}"
+              }
+            },
+            {
+              "message_updated_at": {
+                "lt": "{{ slice.end | iso }}"
+              }
+            }
+          ],
+          "timeZone": "UTC"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or (now | minus_days(730) | date) }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m"
+      },
+      "columns": {
+        "id": "string",
+        "conversation_id": {
+          "type": "string",
+          "from": "relationships.conversation.data.id"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "relationships.customer.data.id"
+        },
+        "channel": {
+          "type": "string",
+          "from": "attributes.channel",
+          "description": "email, sms, chat ..."
+        },
+        "app": {
+          "type": "string",
+          "from": "attributes.app"
+        },
+        "direction": {
+          "type": "string",
+          "from": "attributes.direction",
+          "description": "in from the customer, out to the customer"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status",
+          "description": "received, sent or error"
+        },
+        "subject": {
+          "type": "string",
+          "from": "attributes.subject"
+        },
+        "preview": {
+          "type": "string",
+          "from": "attributes.preview",
+          "description": "The message text"
+        },
+        "auto": {
+          "type": "boolean",
+          "from": "attributes.auto",
+          "description": "An automated message"
+        },
+        "size": {
+          "type": "integer",
+          "from": "attributes.size"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "relationships.createdBy.data.id"
+        },
+        "sent_at": {
+          "type": "timestamp",
+          "from": "attributes.sentAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt",
+          "description": "The incremental cursor"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "attributes.modifiedAt"
+        }
+      }
+    },
+    {
+      "name": "notes",
+      "use": "whole",
+      "request": {
+        "path": "/notes",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "conversation_id": {
+          "type": "string",
+          "from": "relationships.conversation.data.id"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "relationships.customer.data.id"
+        },
+        "body": {
+          "type": "string",
+          "from": "attributes.body"
+        },
+        "user_mentions": {
+          "type": "json",
+          "from": "attributes.userMentions"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "relationships.createdBy.data.id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "attributes.modifiedAt"
+        }
+      }
+    },
+    {
+      "name": "companies",
+      "use": "whole",
+      "request": {
+        "path": "/companies",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "external_id": {
+          "type": "string",
+          "from": "attributes.externalId"
+        },
+        "domains": {
+          "type": "json",
+          "from": "attributes.domains"
+        },
+        "emails": {
+          "type": "json",
+          "from": "attributes.emails"
+        },
+        "phones": {
+          "type": "json",
+          "from": "attributes.phones"
+        },
+        "urls": {
+          "type": "json",
+          "from": "attributes.urls"
+        },
+        "locations": {
+          "type": "json",
+          "from": "attributes.locations"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "custom": {
+          "type": "json",
+          "from": "attributes.custom"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "attributes.modifiedAt"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "use": "whole",
+      "request": {
+        "path": "/users",
+        "query": {
+          "pageSize": 500
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "attributes.displayName"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "user_type": {
+          "type": "string",
+          "from": "attributes.userType",
+          "description": "user, machine or limited"
+        },
+        "role_groups": {
+          "type": "json",
+          "from": "attributes.roleGroups"
+        },
+        "roles": {
+          "type": "json",
+          "from": "attributes.roles"
+        },
+        "avatar_url": {
+          "type": "string",
+          "from": "attributes.avatarUrl"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "whole",
+      "request": {
+        "path": "/teams",
+        "query": {
+          "pageSize": 500
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "attributes.displayName"
+        },
+        "icon": {
+          "type": "string",
+          "from": "attributes.icon"
+        },
+        "members": {
+          "type": "json",
+          "from": "attributes.members",
+          "description": "User IDs"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "attributes.modifiedAt"
+        }
+      }
+    },
+    {
+      "name": "queues",
+      "use": "whole",
+      "request": {
+        "path": "/routing/queues",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "attributes.displayName"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "priority": {
+          "type": "integer",
+          "from": "attributes.priority"
+        },
+        "enabled": {
+          "type": "boolean",
+          "from": "attributes.enabled"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "klasses",
+      "use": "whole",
+      "request": {
+        "path": "/klasses",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name",
+          "description": "The custom object type's name, used in /v1/klasses/<name>"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "attributes.displayName"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "icon": {
+          "type": "string",
+          "from": "attributes.icon"
+        },
+        "attributes": {
+          "type": "json",
+          "from": "attributes.attributes",
+          "description": "The type's attribute definitions"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updatedAt"
+        }
+      }
+    }
+  ]
+}

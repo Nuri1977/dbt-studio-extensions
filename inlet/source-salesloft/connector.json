@@ -1,0 +1,328 @@
+{
+  "inlet": 1,
+  "type": "source-salesloft",
+  "displayName": "Salesloft",
+  "description": "Reads people, accounts, cadences, cadence memberships, calls, emails, notes, users, steps and person stages of a Salesloft team.",
+  "icon": { "badge": "SL", "color": "#0e3c56" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-salesloft",
+  "spec": {
+    "type": "object",
+    "title": "Salesloft",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Salesloft API key (Your Applications → API Keys → Create New; it starts with ak_). It reads what the user who made it can see, so make it as a user who sees the whole team. Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read people, accounts, cadences, cadence memberships, calls, emails and notes changed on or after this day (YYYY-MM-DD). Empty for all history. Users, steps and person stages are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": { "api_key": "{{ (config.api_key ?? '') | trim }}" },
+  "assert": [{ "when": "{{ not vars.api_key }}", "message": "Paste a Salesloft API key (Your Applications → API Keys)." }],
+  "requester": {
+    "base": "https://api.salesloft.com/v2",
+    "auth": { "type": "bearer", "token": "{{ vars.api_key }}" },
+    "error": [
+      "{{ response.error }}",
+      "{{ if(response.errors, response.errors | json, null) }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/me" },
+    "errors": [
+      { "status": 401, "message": "Salesloft refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Your Applications → API Keys, or make a new one there." },
+      { "status": 403, "message": "Salesloft signed in, but the API key may not read this ({{ error ?? 'forbidden' }}). The key reads what the user who made it may see; make it as a user (or admin) with access to the team's data." }
+    ],
+    "success": "Signed in to Salesloft as {{ response.data.name }} ({{ response.data.email }})."
+  },
+  "defaults": { "primaryKey": "id", "records": "data" },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "per_page": 100,
+          "sort_by": "updated_at",
+          "sort_direction": "ASC",
+          "updated_at[gte]": "{{ page.token ?? if(start, start | iso, null) }}"
+        }
+      },
+      "paginate": { "type": "token", "token": "{{ response.data[-1].updated_at }}", "stop": "{{ (response.data | length) < 100 }}" },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "sorted": true },
+      "dedupe": true
+    },
+    "paged": {
+      "request": { "query": { "per_page": 100, "page": "{{ page.number }}" } },
+      "paginate": { "type": "page_number", "size": 100, "stop": "{{ response.metadata.paging.next_page == null }}" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "people",
+      "use": "changed",
+      "request": { "path": "/people" },
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "display_name": "string",
+        "email_address": "string",
+        "secondary_email_address": "string",
+        "personal_email_address": "string",
+        "phone": "string",
+        "mobile_phone": "string",
+        "home_phone": "string",
+        "title": "string",
+        "job_seniority": "string",
+        "linkedin_url": "string",
+        "city": "string",
+        "state": "string",
+        "country": "string",
+        "work_city": "string",
+        "work_state": "string",
+        "work_country": "string",
+        "person_company_name": "string",
+        "person_company_website": "string",
+        "person_company_industry": "string",
+        "do_not_contact": "boolean",
+        "bouncing": "boolean",
+        "eu_resident": "boolean",
+        "locale": "string",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "Custom field values, keyed by field name" },
+        "account_id": { "type": "integer", "from": "account.id" },
+        "owner_id": { "type": "integer", "from": "owner.id" },
+        "person_stage_id": { "type": "integer", "from": "person_stage.id" },
+        "most_recent_cadence_id": { "type": "integer", "from": "most_recent_cadence.id" },
+        "last_contacted_by_id": { "type": "integer", "from": "last_contacted_by.id" },
+        "last_contacted_type": { "type": "string", "description": "Call, Email, Other" },
+        "last_contacted_at": "timestamp",
+        "last_replied_at": "timestamp",
+        "counts": { "type": "json", "description": "Emails sent, viewed, clicked, replied to and bounced, and calls" },
+        "crm_id": "string",
+        "crm_object_type": "string",
+        "crm_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "changed",
+      "request": { "path": "/accounts" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "domain": "string",
+        "website": "string",
+        "description": "string",
+        "phone": "string",
+        "industry": "string",
+        "company_type": "string",
+        "size": "string",
+        "revenue_range": "string",
+        "founded": "string",
+        "linkedin_url": "string",
+        "twitter_handle": "string",
+        "street": "string",
+        "city": "string",
+        "state": "string",
+        "postal_code": "string",
+        "country": "string",
+        "locale": "string",
+        "do_not_contact": "boolean",
+        "tags": "json",
+        "custom_fields": { "type": "json", "description": "Custom field values, keyed by field name" },
+        "people_count": { "type": "integer", "from": "counts.people" },
+        "owner_id": { "type": "integer", "from": "owner.id" },
+        "creator_id": { "type": "integer", "from": "creator.id" },
+        "account_stage_id": { "type": "integer", "from": "company_stage.id" },
+        "account_tier_id": { "type": "integer", "from": "account_tier.id" },
+        "last_contacted_at": "timestamp",
+        "last_contacted_type": "string",
+        "crm_id": "string",
+        "crm_object_type": "string",
+        "crm_url": "string",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "cadences",
+      "use": "changed",
+      "request": { "path": "/cadences" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "team_cadence": "boolean",
+        "shared": "boolean",
+        "draft": "boolean",
+        "cadence_function": { "type": "string", "description": "outbound, inbound, event, other" },
+        "tags": "json",
+        "owner_id": { "type": "integer", "from": "owner.id" },
+        "creator_id": { "type": "integer", "from": "creator.id" },
+        "people_count": { "type": "integer", "from": "counts.cadence_people" },
+        "meetings_booked": { "type": "integer", "from": "counts.meetings_booked" },
+        "opportunities_created": { "type": "integer", "from": "counts.opportunities_created" },
+        "counts": "json",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "cadence_memberships",
+      "use": "changed",
+      "request": { "path": "/cadence_memberships" },
+      "columns": {
+        "id": "integer",
+        "cadence_id": { "type": "integer", "from": "cadence.id" },
+        "person_id": { "type": "integer", "from": "person.id" },
+        "user_id": { "type": "integer", "from": "user.id" },
+        "current_state": { "type": "string", "description": "staged, active, scheduled, completed, removed, removed_no_action, reassigned" },
+        "currently_on_cadence": "boolean",
+        "person_deleted": "boolean",
+        "latest_action_id": { "type": "integer", "from": "latest_action.id" },
+        "counts": { "type": "json", "description": "Views, clicks, replies, calls, sent emails and bounces on this cadence" },
+        "added_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "calls",
+      "use": "changed",
+      "request": { "path": "/activities/calls" },
+      "columns": {
+        "id": "integer",
+        "to": { "type": "string", "description": "The number called" },
+        "duration": { "type": "integer", "description": "Seconds" },
+        "sentiment": "string",
+        "disposition": "string",
+        "user_id": { "type": "integer", "from": "user.id" },
+        "called_person_id": { "type": "integer", "from": "called_person.id" },
+        "cadence_id": { "type": "integer", "from": "cadence.id" },
+        "step_id": { "type": "integer", "from": "step.id" },
+        "action_id": { "type": "integer", "from": "action.id" },
+        "task_id": { "type": "integer", "from": "task.id" },
+        "note_id": { "type": "integer", "from": "note.id" },
+        "crm_activity_id": { "type": "integer", "from": "crm_activity.id" },
+        "recordings": { "type": "json", "description": "Recording URLs and their status" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "emails",
+      "use": "changed",
+      "request": { "path": "/activities/emails" },
+      "columns": {
+        "id": "integer",
+        "recipient_email_address": "string",
+        "status": { "type": "string", "description": "sent, scheduled, failed, cancelled, pending ..." },
+        "bounced": "boolean",
+        "subject": { "type": "string", "description": "Only with the key's access to email contents" },
+        "personalization": "string",
+        "view_tracking": "boolean",
+        "click_tracking": "boolean",
+        "views": { "type": "integer", "from": "counts.views" },
+        "clicks": { "type": "integer", "from": "counts.clicks" },
+        "replies": { "type": "integer", "from": "counts.replies" },
+        "attachments": { "type": "integer", "from": "counts.attachments" },
+        "user_id": { "type": "integer", "from": "user.id" },
+        "recipient_id": { "type": "integer", "from": "recipient.id" },
+        "cadence_id": { "type": "integer", "from": "cadence.id" },
+        "step_id": { "type": "integer", "from": "step.id" },
+        "action_id": { "type": "integer", "from": "action.id" },
+        "task_id": { "type": "integer", "from": "task.id" },
+        "email_template_id": { "type": "integer", "from": "email_template.id" },
+        "mailing_id": { "type": "integer", "from": "mailing.id" },
+        "crm_activity_id": { "type": "integer", "from": "crm_activity.id" },
+        "headers": { "type": "json", "description": "cc and bcc" },
+        "send_after": "timestamp",
+        "sent_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "notes",
+      "use": "changed",
+      "request": { "path": "/notes" },
+      "columns": {
+        "id": "integer",
+        "content": "string",
+        "associated_type": { "type": "string", "from": "associated_with.type", "description": "person or account" },
+        "associated_id": { "type": "integer", "from": "associated_with.id" },
+        "user_id": { "type": "integer", "from": "user.id" },
+        "call_id": { "type": "integer", "from": "call.id" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "paged",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "integer",
+        "guid": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "job_role": "string",
+        "active": "boolean",
+        "time_zone": "string",
+        "work_country": "string",
+        "team_id": { "type": "integer", "from": "team.id" },
+        "group_id": { "type": "integer", "from": "group.id" },
+        "role_id": { "type": "string", "from": "role.id" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "steps",
+      "use": "paged",
+      "request": { "path": "/steps" },
+      "columns": {
+        "id": "integer",
+        "cadence_id": { "type": "integer", "from": "cadence.id" },
+        "name": "string",
+        "display_name": "string",
+        "type": { "type": "string", "description": "email, phone, other, integration" },
+        "day": "integer",
+        "step_number": "integer",
+        "disabled": "boolean",
+        "multitouch_enabled": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "person_stages",
+      "use": "paged",
+      "request": { "path": "/person_stages" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "order": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

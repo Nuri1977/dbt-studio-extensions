@@ -1,0 +1,256 @@
+{
+  "inlet": 1,
+  "type": "source-zoho-desk",
+  "displayName": "Zoho Desk",
+  "description": "Reads tickets, contacts, accounts, agents, departments, products and tasks of a Zoho Desk organization.",
+  "icon": { "badge": "ZD", "color": "#089949" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zoho-desk",
+  "spec": {
+    "type": "object",
+    "title": "Zoho Desk",
+    "required": ["data_center", "org_id", "client_id", "client_secret", "refresh_token"],
+    "properties": {
+      "data_center": {
+        "type": "string",
+        "title": "Data center",
+        "description": "Where your Zoho account is hosted: the end of the address you sign in at (desk.zoho.com is us, desk.zoho.eu is eu, desk.zoho.in is in, desk.zoho.com.au is au, desk.zoho.jp is jp, desk.zohocloud.ca is ca, desk.zoho.sa is sa, desk.zoho.uk is uk, desk.zoho.com.cn is cn).",
+        "enum": ["us", "eu", "uk", "in", "au", "jp", "ca", "sa", "cn"],
+        "default": "us",
+        "order": 0
+      },
+      "org_id": {
+        "type": "string",
+        "title": "Organization ID",
+        "description": "Your Zoho Desk organization ID (Setup → Developer Space → API shows it). Sent as the orgId header on every request.",
+        "order": 1
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of a Self Client made in the Zoho API Console (api-console.zoho.<your data center> → Add Client → Self Client).",
+        "order": 2
+      },
+      "client_secret": { "type": "string", "title": "Client secret", "description": "The Self Client's client secret (Client Secret tab).", "secret": true, "order": 3 },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "A refresh token for the Self Client, made from a grant code with the scopes Desk.tickets.READ, Desk.contacts.READ, Desk.basic.READ, Desk.settings.READ, Desk.products.READ, Desk.activities.READ and Desk.search.READ (see the README). It reads what the Zoho Desk agent who made it can see.",
+        "secret": true,
+        "order": 4
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read tickets changed on or after this day (YYYY-MM-DD). Empty reads tickets changed since 2010. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per search",
+        "description": "Tickets are searched this many days of changes at a time, so no one search grows too long.",
+        "default": 30,
+        "minimum": 1,
+        "maximum": 365,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "suffix": "{{ if(not config.data_center or config.data_center == 'us', 'com', if(config.data_center == 'au', 'com.au', if(config.data_center == 'cn', 'com.cn', config.data_center | lower))) }}",
+    "accounts": "{{ if(config.data_center == 'ca', 'https://accounts.zohocloud.ca', 'https://accounts.zoho.' + vars.suffix) }}",
+    "desk": "{{ if(config.data_center == 'ca', 'https://desk.zohocloud.ca', 'https://desk.zoho.' + vars.suffix) }}",
+    "org_id": "{{ (config.org_id ?? '') | string | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not (vars.suffix in ['com', 'eu', 'uk', 'in', 'com.au', 'jp', 'ca', 'sa', 'com.cn']) }}", "message": "The data center is one of us, eu, uk, in, au, jp, ca, sa or cn." },
+    { "when": "{{ not (vars.org_id | matches('^[0-9]+$')) }}", "message": "The organization ID is a number: Zoho Desk shows it in Setup → Developer Space → API." }
+  ],
+  "requester": {
+    "base": "{{ vars.desk }}/api/v1",
+    "headers": { "orgId": "{{ vars.org_id }}" },
+    "auth": { "type": "hook", "name": "zohoDeskAuth" },
+    "error": [
+      "{{ if(response.errorCode, response.errorCode + if(response.message, ': ' + response.message, ''), null) }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/myinfo" },
+    "errors": [
+      { "status": 401, "message": "Zoho Desk refused the access token: {{ error ?? 'INVALID_OAUTH' }}. Check that the data center is the one your Zoho account is in." },
+      { "status": 403, "message": "Zoho Desk refused: {{ error ?? 'FORBIDDEN' }}. The refresh token needs the scopes listed in the form, and the agent who made it must belong to the organization." },
+      { "status": 422, "message": "Zoho Desk did not take the request: {{ error ?? 'UNPROCESSABLE_ENTITY' }}. Check the organization ID (Setup → Developer Space → API)." }
+    ],
+    "success": "Signed in to Zoho Desk as {{ response.firstName }} {{ response.lastName }} ({{ response.emailId }})."
+  },
+  "defaults": { "primaryKey": "id", "records": "data" },
+  "templates": {
+    "list": {
+      "paginate": { "type": "offset", "size": 100 },
+      "request": { "query": { "from": "{{ page.offset }}", "limit": 100 } }
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "request": {
+        "path": "/tickets/search",
+        "query": {
+          "modifiedTimeRange": "{{ (slice.start | iso) + ',' + (slice.end | iso) }}",
+          "sortBy": "modifiedTime",
+          "from": "{{ page.offset }}",
+          "limit": 100
+        }
+      },
+      "paginate": { "type": "offset", "size": 100 },
+      "slices": { "type": "time_windows", "from": "{{ start }}", "to": "{{ now }}", "step": "{{ config.window_days ?? 30 }}d" },
+      "incremental": { "cursor": "modified_time", "start": "{{ config.start_date or '2010-01-01' }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "ticket_number": { "type": "string", "from": "ticketNumber" },
+        "subject": "string",
+        "status": "string",
+        "status_type": { "type": "string", "from": "statusType", "description": "Open, On Hold or Closed" },
+        "priority": "string",
+        "channel": "string",
+        "classification": "string",
+        "category": "string",
+        "sub_category": { "type": "string", "from": "subCategory" },
+        "language": "string",
+        "email": "string",
+        "phone": "string",
+        "contact_id": { "type": "string", "from": "contactId" },
+        "account_id": { "type": "string", "from": "accountId" },
+        "department_id": { "type": "string", "from": "departmentId" },
+        "assignee_id": { "type": "string", "from": "assigneeId" },
+        "team_id": { "type": "string", "from": "teamId" },
+        "product_id": { "type": "string", "from": "productId" },
+        "thread_count": { "type": "integer", "from": "threadCount" },
+        "comment_count": { "type": "integer", "from": "commentCount" },
+        "is_spam": { "type": "boolean", "from": "isSpam" },
+        "is_overdue": { "type": "boolean", "from": "isOverDue" },
+        "is_escalated": { "type": "boolean", "from": "isEscalated" },
+        "due_date": { "type": "timestamp", "from": "dueDate" },
+        "response_due_date": { "type": "timestamp", "from": "responseDueDate" },
+        "customer_response_time": { "type": "timestamp", "from": "customerResponseTime" },
+        "closed_time": { "type": "timestamp", "from": "closedTime" },
+        "web_url": { "type": "string", "from": "webUrl" },
+        "custom_fields": { "type": "json", "from": "cf", "description": "Custom field values, keyed by their API names (cf_...)" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "modified_time": { "type": "timestamp", "from": "modifiedTime" }
+      }
+    },
+    {
+      "name": "contacts",
+      "use": "list",
+      "request": { "path": "/contacts" },
+      "columns": {
+        "id": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "email": "string",
+        "secondary_email": { "type": "string", "from": "secondaryEmail" },
+        "phone": "string",
+        "mobile": "string",
+        "title": "string",
+        "type": "string",
+        "account_id": { "type": "string", "from": "accountId" },
+        "owner_id": { "type": "string", "from": "ownerId" },
+        "is_anonymous": { "type": "boolean", "from": "isAnonymous" },
+        "is_spam": { "type": "boolean", "from": "isSpam" },
+        "web_url": { "type": "string", "from": "webUrl" },
+        "custom_fields": { "type": "json", "from": "cf" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "modified_time": { "type": "timestamp", "from": "modifiedTime" }
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "list",
+      "request": { "path": "/accounts" },
+      "columns": {
+        "id": "string",
+        "account_name": { "type": "string", "from": "accountName" },
+        "email": "string",
+        "website": "string",
+        "phone": "string",
+        "industry": "string",
+        "owner_id": { "type": "string", "from": "ownerId" },
+        "web_url": { "type": "string", "from": "webUrl" },
+        "custom_fields": { "type": "json", "from": "cf" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "modified_time": { "type": "timestamp", "from": "modifiedTime" }
+      }
+    },
+    {
+      "name": "agents",
+      "use": "list",
+      "request": { "path": "/agents" },
+      "columns": {
+        "id": "string",
+        "first_name": { "type": "string", "from": "firstName" },
+        "last_name": { "type": "string", "from": "lastName" },
+        "name": "string",
+        "email_id": { "type": "string", "from": "emailId" },
+        "status": { "type": "string", "description": "ACTIVE or DISABLED" },
+        "role_id": { "type": "string", "from": "roleId" },
+        "profile_id": { "type": "string", "from": "profileId" },
+        "is_confirmed": { "type": "boolean", "from": "isConfirmed" },
+        "zuid": "string",
+        "department_ids": { "type": "json", "from": "associatedDepartmentIds" }
+      }
+    },
+    {
+      "name": "departments",
+      "use": "list",
+      "request": { "path": "/departments" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "name_in_customer_portal": { "type": "string", "from": "nameInCustomerPortal" },
+        "is_enabled": { "type": "boolean", "from": "isEnabled" },
+        "is_default": { "type": "boolean", "from": "isDefault" },
+        "creator_id": { "type": "string", "from": "creatorId" },
+        "created_time": { "type": "timestamp", "from": "createdTime" }
+      }
+    },
+    {
+      "name": "products",
+      "use": "list",
+      "request": { "path": "/products" },
+      "columns": {
+        "id": "string",
+        "product_name": { "type": "string", "from": "productName" },
+        "product_code": { "type": "string", "from": "productCode" },
+        "unit_price": { "type": "number", "from": "unitPrice" },
+        "owner_id": { "type": "string", "from": "ownerId" },
+        "department_ids": { "type": "json", "from": "departmentIds" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "modified_time": { "type": "timestamp", "from": "modifiedTime" }
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "list",
+      "request": { "path": "/tasks" },
+      "columns": {
+        "id": "string",
+        "subject": "string",
+        "status": "string",
+        "priority": "string",
+        "category": "string",
+        "ticket_id": { "type": "string", "from": "ticketId" },
+        "owner_id": { "type": "string", "from": "ownerId" },
+        "department_id": { "type": "string", "from": "departmentId" },
+        "due_date": { "type": "timestamp", "from": "dueDate" },
+        "completed_time": { "type": "timestamp", "from": "completedTime" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "modified_time": { "type": "timestamp", "from": "modifiedTime" }
+      }
+    }
+  ]
+}
