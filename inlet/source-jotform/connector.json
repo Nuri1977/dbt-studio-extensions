@@ -1,0 +1,224 @@
+{
+  "inlet": 1,
+  "type": "source-jotform",
+  "displayName": "Jotform",
+  "description": "Reads the account, forms, form questions, submissions and reports of a Jotform account.",
+  "icon": { "badge": "JF", "color": "#ff6100" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-jotform",
+  "spec": {
+    "type": "object",
+    "title": "Jotform",
+    "required": ["api_key", "api_host"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Jotform API key (My Account → API → Create New Key), with Read Access. It is sent in the APIKEY header.",
+        "secret": true,
+        "order": 0
+      },
+      "api_host": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your account's data is kept: api.jotform.com (standard), eu-api.jotform.com (EU) or hipaa-api.jotform.com (HIPAA). An account answers only at its own address.",
+        "enum": ["api.jotform.com", "eu-api.jotform.com", "hipaa-api.jotform.com"],
+        "default": "api.jotform.com",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read submissions created (or edited) after this day (YYYY-MM-DD). Empty for every submission. Forms, questions and reports are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "read_edits": {
+        "type": "boolean",
+        "title": "Read edited submissions",
+        "description": "On incremental syncs, also ask for submissions edited since the last sync (Jotform's updated_at filter), not only new ones.",
+        "default": true,
+        "order": 3
+      },
+      "time_zone": {
+        "type": "string",
+        "title": "Jotform API time zone",
+        "description": "Jotform's API writes times without a zone, in its server's time (US Eastern, Jotform's support says). Change this only if your times come out shifted.",
+        "default": "America/New_York",
+        "order": 4
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads submissions created or edited this many minutes before the saved cursor, since Jotform's filter works in whole seconds of local time.",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ config.api_host or 'api.jotform.com' }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "tz": "{{ (config.time_zone or 'America/New_York') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a Jotform API key." },
+    {
+      "when": "{{ not (vars.host in ['api.jotform.com', 'eu-api.jotform.com', 'hipaa-api.jotform.com']) }}",
+      "message": "Pick the region: api.jotform.com, eu-api.jotform.com or hipaa-api.jotform.com."
+    },
+    { "when": "{{ not validZone(vars.tz) }}", "message": "{{ vars.tz }} is not a time zone; use a name like America/New_York." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v1",
+    "auth": { "type": "header", "name": "APIKEY", "value": "{{ vars.key }}" },
+    "error": "{{ response.message | trim }}"
+  },
+  "check": {
+    "request": { "path": "/user" },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Jotform refused the API key ({{ error ?? 'not authorized' }}). Check the key, and that your account is at {{ vars.host }} (EU and HIPAA accounts answer only at their own address)."
+      },
+      { "status": 403, "message": "Jotform signed in, but the key may not read this ({{ error ?? 'forbidden' }}). Give the key Read Access." },
+      { "status": 429, "message": "Jotform says this account used up its API calls for today ({{ error ?? 'limit reached' }}); try again tomorrow." }
+    ],
+    "success": "Signed in to Jotform as {{ response.content.username }} ({{ response.content.email }}) at {{ vars.host }}."
+  },
+  "defaults": { "records": "content", "primaryKey": "id" },
+  "templates": {
+    "paged": {
+      "request": { "query": { "limit": 1000, "offset": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 1000 },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "user",
+      "request": { "path": "/user" },
+      "primaryKey": "username",
+      "columns": {
+        "username": "string",
+        "name": "string",
+        "email": "string",
+        "website": "string",
+        "company": "string",
+        "industry": "string",
+        "time_zone": "string",
+        "language": "string",
+        "account_type": { "type": "string", "description": "The plan, as a link to it (…/system/plan/FREE, BRONZE, SILVER, GOLD …)" },
+        "status": "string",
+        "avatar_url": { "type": "string", "from": "avatarUrl" },
+        "created_at": { "type": "timestamp", "value": "{{ jotformTime(record.created_at, vars.tz) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ jotformTime(record.updated_at, vars.tz) }}" }
+      }
+    },
+    {
+      "name": "forms",
+      "use": "paged",
+      "request": { "path": "/user/forms", "query": { "orderby": "created_at" } },
+      "columns": {
+        "id": "string",
+        "username": "string",
+        "title": "string",
+        "status": { "type": "string", "description": "ENABLED, DISABLED or DELETED" },
+        "type": "string",
+        "url": "string",
+        "height": { "type": "integer", "value": "{{ record.height | int }}" },
+        "count": { "type": "integer", "value": "{{ record.count | int }}", "description": "Submissions to the form" },
+        "new": { "type": "integer", "value": "{{ record.new | int }}", "description": "Submissions not yet read" },
+        "favorite": { "type": "boolean", "value": "{{ if(record.favorite == null, null, record.favorite == '1' or record.favorite == 1) }}" },
+        "archived": { "type": "boolean", "value": "{{ if(record.archived == null, null, record.archived == '1' or record.archived == 1) }}" },
+        "created_at": { "type": "timestamp", "value": "{{ jotformTime(record.created_at, vars.tz) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ jotformTime(record.updated_at, vars.tz) }}" },
+        "last_submission": { "type": "timestamp", "value": "{{ jotformTime(record.last_submission, vars.tz) }}" }
+      }
+    },
+    {
+      "name": "questions",
+      "slices": { "type": "parent", "stream": "forms", "where": "{{ record.status != 'DELETED' }}" },
+      "request": { "path": "/form/{{ slice.parent.id }}/questions" },
+      "records": "{{ response.content | values }}",
+      "primaryKey": ["form_id", "qid"],
+      "columns": {
+        "form_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "qid": { "type": "string", "value": "{{ record.qid | string }}" },
+        "name": { "type": "string", "description": "The field's unique name, which submissions' answers carry" },
+        "order": { "type": "integer", "value": "{{ record.order | int }}" },
+        "type": { "type": "string", "description": "control_textbox, control_email, control_dropdown, control_head …" },
+        "text": { "type": "string", "description": "The question's label" },
+        "required": { "type": "boolean", "value": "{{ if(record.required == null, null, record.required == 'Yes') }}" },
+        "properties": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "Every property of the question (options, validation, sub-labels …)"
+        }
+      }
+    },
+    {
+      "name": "submissions",
+      "use": "paged",
+      "slices": { "type": "list", "values": "{{ if(start and (config.read_edits ?? true), ['created', 'updated'], ['created']) }}" },
+      "request": {
+        "path": "/user/submissions",
+        "query": { "orderby": "created_at", "filter": "{{ submissionFilter(slice.value, start, vars.tz) }}" }
+      },
+      "incremental": { "cursor": "changed_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 60 }}m" },
+      "columns": {
+        "id": "string",
+        "form_id": "string",
+        "ip": "string",
+        "status": { "type": "string", "description": "ACTIVE, OVERQUOTA, DELETED …" },
+        "new": {
+          "type": "boolean",
+          "value": "{{ if(record.new == null, null, record.new == '1' or record.new == 1) }}",
+          "description": "Not yet read in Jotform"
+        },
+        "flag": {
+          "type": "boolean",
+          "value": "{{ if(record.flag == null, null, record.flag == '1' or record.flag == 1) }}",
+          "description": "Starred in Jotform"
+        },
+        "notes": "string",
+        "created_at": { "type": "timestamp", "value": "{{ jotformTime(record.created_at, vars.tz) }}" },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ jotformTime(record.updated_at, vars.tz) }}",
+          "description": "Null when the submission was never edited"
+        },
+        "changed_at": {
+          "type": "timestamp",
+          "value": "{{ jotformTime(coalesce(record.updated_at, record.created_at), vars.tz) }}",
+          "description": "updated_at, or created_at when the submission was never edited"
+        },
+        "answers": {
+          "type": "json",
+          "description": "The answers, keyed by question ID (see questions), each with name, text, type, answer and prettyFormat"
+        }
+      }
+    },
+    {
+      "name": "reports",
+      "request": { "path": "/user/reports" },
+      "columns": {
+        "id": "string",
+        "form_id": "string",
+        "title": "string",
+        "list_type": { "type": "string", "description": "excel, csv, grid, table, calendar, rss, visual …" },
+        "status": "string",
+        "url": "string",
+        "fields": { "type": "string", "description": "The fields the report shows, comma separated" },
+        "is_protected": {
+          "type": "boolean",
+          "value": "{{ if(record.isProtected == null, null, record.isProtected == true or record.isProtected == '1' or record.isProtected == 'true') }}"
+        },
+        "created_at": { "type": "timestamp", "value": "{{ jotformTime(record.created_at, vars.tz) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ jotformTime(record.updated_at, vars.tz) }}" }
+      }
+    }
+  ]
+}

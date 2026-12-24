@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-delighted",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Delighted",
+  "description": "A Delighted source for Rosetta Inlet: reads survey responses, people, unsubscribes and bounces of your Delighted account; survey responses (new and changed), unsubscribes and bounces incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

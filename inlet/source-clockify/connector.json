@@ -1,0 +1,482 @@
+{
+  "inlet": 1,
+  "type": "source-clockify",
+  "displayName": "Clockify",
+  "description": "Reads the user, workspaces, users, user groups, clients, projects, tasks, tags and time entries of a Clockify account.",
+  "icon": {
+    "badge": "CL",
+    "color": "#03a9f4"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-clockify",
+  "spec": {
+    "type": "object",
+    "title": "Clockify",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Clockify API key: Profile settings → Preferences → Advanced → Manage API keys (or the API section of your profile). It reads what its user can see, so use a workspace admin's key to read every user's time entries.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Data region",
+        "description": "Where your workspace's data is kept: global (api.clockify.me) unless you chose a region when you made the workspace. A key works only with its own region.",
+        "enum": [
+          "global",
+          "euc1",
+          "use2",
+          "euw2",
+          "apse2"
+        ],
+        "default": "global",
+        "order": 1
+      },
+      "workspace_ids": {
+        "type": "string",
+        "title": "Workspace IDs",
+        "description": "Only read these workspaces (their IDs, separated by commas). Empty for every workspace the key's user belongs to.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read time entries that started on or after this day (YYYY-MM-DD). Empty for the last 365 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync reads time entries that started this many days before the newest one already read again, so entries that were edited or stopped later are picked up.",
+        "default": 7,
+        "minimum": 0,
+        "maximum": 90,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if((config.region or 'global') == 'global', 'api.clockify.me', config.region + '.clockify.me') }}",
+    "workspace_ids": "{{ (config.workspace_ids ?? '') | string | replace(' ', '') | split(',') | compact }}",
+    "entries_start": "{{ config.start_date or (now | minus_days(365) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Clockify API key (Profile settings → Preferences → Advanced)."
+    },
+    {
+      "when": "{{ not ((config.region or 'global') in ['global', 'euc1', 'use2', 'euw2', 'apse2']) }}",
+      "message": "Pick the data region: global, euc1, use2, euw2 or apse2."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v1",
+    "auth": {
+      "type": "header",
+      "name": "X-Api-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Clockify ({{ vars.host }}) refused the API key ({{ error ?? 'unauthorized' }}). Check the key, and that the data region is the one your workspace uses."
+      }
+    ],
+    "success": "Signed in to Clockify ({{ vars.host }}) as {{ response.name }} ({{ response.email }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "dedupe": true
+  },
+  "templates": {
+    "in_workspace": {
+      "slices": {
+        "type": "parent",
+        "stream": "workspaces"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 200
+      },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "page-size": 200
+        }
+      }
+    },
+    "paged": {
+      "paginate": {
+        "type": "page_number",
+        "size": 200
+      },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "page-size": 200
+        }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "user",
+      "request": {
+        "path": "/user"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "status": "string",
+        "active_workspace": {
+          "type": "string",
+          "from": "activeWorkspace"
+        },
+        "default_workspace": {
+          "type": "string",
+          "from": "defaultWorkspace"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "settings.timeZone"
+        },
+        "profile_picture": {
+          "type": "string",
+          "from": "profilePicture"
+        },
+        "settings": "json"
+      }
+    },
+    {
+      "name": "workspaces",
+      "request": {
+        "path": "/workspaces"
+      },
+      "records": {
+        "path": "",
+        "where": "{{ not (vars.workspace_ids | length) or record.id in vars.workspace_ids }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "currency_code": {
+          "type": "string",
+          "value": "{{ ((record.currencies ?? []) | first).code ?? null }}"
+        },
+        "hourly_rate": {
+          "type": "number",
+          "value": "{{ if(record.hourlyRate, (record.hourlyRate.amount | number) / 100, null) }}",
+          "description": "In the currency's major unit (Clockify sends cents)"
+        },
+        "cost_rate": {
+          "type": "number",
+          "value": "{{ if(record.costRate, (record.costRate.amount | number) / 100, null) }}"
+        },
+        "subdomain": {
+          "type": "string",
+          "from": "workspaceSettings.subdomain.name"
+        },
+        "feature_subscription_type": {
+          "type": "string",
+          "from": "featureSubscriptionType"
+        },
+        "memberships": "json",
+        "workspace_settings": {
+          "type": "json",
+          "from": "workspaceSettings"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "use": "in_workspace",
+      "request": {
+        "path": "/workspaces/{{ slice.parent.id }}/users"
+      },
+      "primaryKey": [
+        "workspace_id",
+        "id"
+      ],
+      "columns": {
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "status": {
+          "type": "string",
+          "description": "ACTIVE, PENDING_EMAIL_VERIFICATION, DELETED, NOT_REGISTERED, LIMITED or INACTIVE"
+        },
+        "active_workspace": {
+          "type": "string",
+          "from": "activeWorkspace"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "settings.timeZone"
+        },
+        "memberships": "json"
+      }
+    },
+    {
+      "name": "user_groups",
+      "use": "in_workspace",
+      "request": {
+        "path": "/workspaces/{{ slice.parent.id }}/user-groups"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ record.workspaceId ?? slice.parent.id }}"
+        },
+        "name": "string",
+        "user_ids": {
+          "type": "json",
+          "from": "userIds"
+        }
+      }
+    },
+    {
+      "name": "clients",
+      "use": "in_workspace",
+      "request": {
+        "path": "/workspaces/{{ slice.parent.id }}/clients"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ record.workspaceId ?? slice.parent.id }}"
+        },
+        "name": "string",
+        "email": "string",
+        "address": "string",
+        "note": "string",
+        "archived": "boolean"
+      }
+    },
+    {
+      "name": "projects",
+      "use": "in_workspace",
+      "request": {
+        "path": "/workspaces/{{ slice.parent.id }}/projects"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ record.workspaceId ?? slice.parent.id }}"
+        },
+        "name": "string",
+        "client_id": {
+          "type": "string",
+          "from": "clientId"
+        },
+        "client_name": {
+          "type": "string",
+          "from": "clientName"
+        },
+        "billable": "boolean",
+        "archived": "boolean",
+        "public": "boolean",
+        "template": "boolean",
+        "color": "string",
+        "note": "string",
+        "duration": {
+          "type": "string",
+          "description": "Time tracked on the project, as an ISO 8601 duration (PT12H30M)"
+        },
+        "hourly_rate": {
+          "type": "number",
+          "value": "{{ if(record.hourlyRate, (record.hourlyRate.amount | number) / 100, null) }}"
+        },
+        "cost_rate": {
+          "type": "number",
+          "value": "{{ if(record.costRate, (record.costRate.amount | number) / 100, null) }}"
+        },
+        "currency": {
+          "type": "string",
+          "value": "{{ record.hourlyRate.currency ?? null }}"
+        },
+        "estimate": {
+          "type": "json",
+          "from": "timeEstimate"
+        },
+        "budget": {
+          "type": "json",
+          "from": "budgetEstimate"
+        },
+        "memberships": "json"
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "paged",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/workspaces/{{ slice.parent.workspace_id }}/projects/{{ slice.parent.id }}/tasks"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ slice.parent.workspace_id }}"
+        },
+        "project_id": {
+          "type": "string",
+          "from": "projectId"
+        },
+        "name": "string",
+        "status": {
+          "type": "string",
+          "description": "ACTIVE or DONE"
+        },
+        "billable": "boolean",
+        "assignee_ids": {
+          "type": "json",
+          "from": "assigneeIds"
+        },
+        "user_group_ids": {
+          "type": "json",
+          "from": "userGroupIds"
+        },
+        "estimate": {
+          "type": "string",
+          "description": "As an ISO 8601 duration"
+        },
+        "duration": "string",
+        "hourly_rate": {
+          "type": "number",
+          "value": "{{ if(record.hourlyRate, (record.hourlyRate.amount | number) / 100, null) }}"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "use": "in_workspace",
+      "request": {
+        "path": "/workspaces/{{ slice.parent.id }}/tags"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "value": "{{ record.workspaceId ?? slice.parent.id }}"
+        },
+        "name": "string",
+        "archived": "boolean"
+      }
+    },
+    {
+      "name": "time_entries",
+      "use": "paged",
+      "slices": {
+        "type": "parent",
+        "stream": "users",
+        "where": "{{ record.status != 'DELETED' }}"
+      },
+      "request": {
+        "path": "/workspaces/{{ slice.parent.workspace_id }}/user/{{ slice.parent.id }}/time-entries",
+        "query": {
+          "start": "{{ if(start, ((start | iso) | match('^(.{19})', 1)) + 'Z', null) }}"
+        }
+      },
+      "incremental": {
+        "cursor": "start",
+        "start": "{{ vars.entries_start }}",
+        "lookback": "{{ config.lookback_days ?? 7 }}d"
+      },
+      "columns": {
+        "id": "string",
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "project_id": {
+          "type": "string",
+          "from": "projectId"
+        },
+        "task_id": {
+          "type": "string",
+          "from": "taskId"
+        },
+        "description": "string",
+        "billable": "boolean",
+        "is_locked": {
+          "type": "boolean",
+          "from": "isLocked"
+        },
+        "type": {
+          "type": "string",
+          "description": "REGULAR, BREAK or HOLIDAY ..."
+        },
+        "start": {
+          "type": "timestamp",
+          "from": "timeInterval.start"
+        },
+        "end": {
+          "type": "timestamp",
+          "from": "timeInterval.end",
+          "description": "Null while the timer runs"
+        },
+        "duration": {
+          "type": "string",
+          "from": "timeInterval.duration",
+          "description": "As an ISO 8601 duration (PT1H30M)"
+        },
+        "tag_ids": {
+          "type": "json",
+          "from": "tagIds"
+        },
+        "hourly_rate": {
+          "type": "number",
+          "value": "{{ if(record.hourlyRate, (record.hourlyRate.amount | number) / 100, null) }}"
+        },
+        "cost_rate": {
+          "type": "number",
+          "value": "{{ if(record.costRate, (record.costRate.amount | number) / 100, null) }}"
+        },
+        "currency": {
+          "type": "string",
+          "value": "{{ record.hourlyRate.currency ?? null }}"
+        },
+        "custom_field_values": {
+          "type": "json",
+          "from": "customFieldValues"
+        }
+      }
+    }
+  ]
+}

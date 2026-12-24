@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-toggl",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Toggl Track",
+  "description": "A Toggl Track source for Rosetta Inlet: reads the user, organizations, workspaces, workspace users, groups, projects, clients, tags, tasks and time entries (whole workspaces, through the Reports API) of a Toggl Track account; projects, tasks and time entries incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

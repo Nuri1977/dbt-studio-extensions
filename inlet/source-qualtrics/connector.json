@@ -1,0 +1,685 @@
+{
+  "inlet": 1,
+  "type": "source-qualtrics",
+  "displayName": "Qualtrics",
+  "description": "Reads surveys, survey questions, survey responses, distributions and, if you choose, users, groups, XM Directory directories, mailing lists and contacts of a Qualtrics account.",
+  "icon": {
+    "badge": "QX",
+    "color": "#21417e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-qualtrics",
+  "spec": {
+    "type": "object",
+    "title": "Qualtrics",
+    "required": [
+      "datacenter",
+      "credentials"
+    ],
+    "properties": {
+      "datacenter": {
+        "type": "string",
+        "title": "Datacenter ID or host",
+        "description": "Your datacenter ID, as Account Settings → Qualtrics IDs shows it in the User box (for example iad1, fra1, ca1 or co1), or your organization's Qualtrics host (yourorg.iad1.qualtrics.com). Tokens work only on their own datacenter.",
+        "examples": [
+          "iad1"
+        ],
+        "order": 0
+      },
+      "credentials": {
+        "title": "Sign in with",
+        "type": "object",
+        "order": 1,
+        "oneOf": [
+          {
+            "title": "API token",
+            "required": [
+              "auth_type",
+              "api_token"
+            ],
+            "properties": {
+              "auth_type": {
+                "type": "string",
+                "const": "api_token",
+                "order": 0
+              },
+              "api_token": {
+                "type": "string",
+                "title": "API token",
+                "description": "Account Settings → Qualtrics IDs → API → Generate Token (your organization must have the API turned on for you). Sent as the X-API-TOKEN header; it reads what its user can read.",
+                "secret": true,
+                "order": 1
+              }
+            }
+          },
+          {
+            "title": "OAuth client (client credentials)",
+            "required": [
+              "auth_type",
+              "client_id",
+              "client_secret"
+            ],
+            "properties": {
+              "auth_type": {
+                "type": "string",
+                "const": "oauth_client",
+                "order": 0
+              },
+              "client_id": {
+                "type": "string",
+                "title": "Client ID",
+                "description": "An OAuth client made in Account Settings → Qualtrics IDs → OAuth Client Manager (Brand Administrators), with the client credentials grant, on the same datacenter.",
+                "order": 1
+              },
+              "client_secret": {
+                "type": "string",
+                "title": "Client secret",
+                "description": "That client's secret, shown once when it is made.",
+                "secret": true,
+                "order": 2
+              },
+              "scope": {
+                "type": "string",
+                "title": "Scopes",
+                "description": "The scopes to ask for, separated by spaces. Qualtrics does not give a token the client's scopes by itself; leave out the ones of streams you do not sync.",
+                "default": "read:surveys read:survey_responses read:distributions read:users read:groups read:directories read:mailing_lists read:directory_contacts",
+                "order": 3
+              }
+            }
+          }
+        ]
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read survey responses changed on or after this day (YYYY-MM-DD). Empty for every response. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "survey_ids": {
+        "type": "string",
+        "title": "Survey IDs",
+        "description": "Only read these surveys (and their questions, responses and distributions), by ID (SV_...), separated by commas. Empty for every survey the user can see.",
+        "examples": [
+          "SV_0123456789abcde, SV_edcba9876543210"
+        ],
+        "order": 3
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads responses changed this many minutes before the saved cursor, since a response can take a moment to reach the export.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 4
+      },
+      "include_users_and_groups": {
+        "type": "boolean",
+        "title": "Read users and groups",
+        "description": "Also read the users and groups streams. Listing users needs a Brand Administrator's token (or the read:users and read:groups scopes).",
+        "default": false,
+        "order": 5
+      },
+      "include_directory": {
+        "type": "boolean",
+        "title": "Read XM Directory",
+        "description": "Also read directories, mailing lists and directory contacts. Only for accounts with XM Directory.",
+        "default": false,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "datacenter": "{{ (config.datacenter ?? '') | trim | lower }}",
+    "host": "{{ if(vars.datacenter | matches('^[a-z0-9]+$'), vars.datacenter + '.qualtrics.com', vars.datacenter | match('^(?:https?://)?([a-z0-9][a-z0-9.-]*\\.qualtrics\\.com)(?:[:/?#].*)?$', 1)) }}",
+    "auth_type": "{{ config.credentials.auth_type ?? 'api_token' }}",
+    "survey_ids": "{{ (config.survey_ids ?? '') | split(',') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "Type your Qualtrics datacenter ID (Account Settings → Qualtrics IDs → User box, for example iad1) or your Qualtrics host (yourorg.iad1.qualtrics.com)."
+    },
+    {
+      "when": "{{ vars.auth_type == 'api_token' and not ((config.credentials.api_token ?? '') | trim) }}",
+      "message": "Paste a Qualtrics API token (Account Settings → Qualtrics IDs → API)."
+    },
+    {
+      "when": "{{ vars.auth_type == 'oauth_client' and not (((config.credentials.client_id ?? '') | trim) and ((config.credentials.client_secret ?? '') | trim)) }}",
+      "message": "Type the OAuth client's ID and paste its secret (Account Settings → Qualtrics IDs → OAuth Client Manager)."
+    },
+    {
+      "when": "{{ vars.survey_ids | length and (vars.survey_ids | join(',') | matches('(^|,)(?!SV_)[^,]*')) }}",
+      "message": "Survey IDs start with SV_ (Survey → Tools → or the survey's address); separate them with commas."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/API/v3",
+    "auth": {
+      "type": "hook",
+      "name": "qualtricsAuth"
+    },
+    "error": [
+      "{{ response.meta.error.errorMessage }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ],
+    "timeoutSeconds": 120
+  },
+  "check": {
+    "request": {
+      "path": "/whoami"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Qualtrics ({{ vars.host }}) refused the sign-in ({{ error ?? 'unauthorized' }}). Check the token or client, and that the datacenter is the one in Account Settings → Qualtrics IDs."
+      },
+      {
+        "status": 404,
+        "message": "There is no Qualtrics API at {{ vars.host }} ({{ error ?? 'not found' }}); check the datacenter ID."
+      }
+    ],
+    "success": "Signed in to Qualtrics ({{ vars.host }}) as {{ response.result.userName ?? response.result.email ?? response.result.userId }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "result.elements",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.result.nextPage }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "surveys",
+      "request": {
+        "path": "/surveys"
+      },
+      "records": {
+        "path": "result.elements",
+        "where": "{{ not (vars.survey_ids | length) or record.id in vars.survey_ids }}"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "owner_id": {
+          "type": "string",
+          "from": "ownerId"
+        },
+        "is_active": {
+          "type": "boolean",
+          "from": "isActive"
+        },
+        "creation_date": {
+          "type": "timestamp",
+          "from": "creationDate"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "from": "lastModified"
+        }
+      }
+    },
+    {
+      "name": "survey_questions",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "request": {
+        "path": "/survey-definitions/{{ slice.parent.id }}/questions"
+      },
+      "primaryKey": [
+        "survey_id",
+        "question_id"
+      ],
+      "columns": {
+        "survey_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "question_id": {
+          "type": "string",
+          "from": "QuestionID"
+        },
+        "data_export_tag": {
+          "type": "string",
+          "from": "DataExportTag",
+          "description": "The question's name in response exports"
+        },
+        "question_type": {
+          "type": "string",
+          "from": "QuestionType",
+          "description": "MC, Matrix, TE, Slider, DB, RO, SBS ..."
+        },
+        "selector": {
+          "type": "string",
+          "from": "Selector"
+        },
+        "sub_selector": {
+          "type": "string",
+          "from": "SubSelector"
+        },
+        "question_text": {
+          "type": "string",
+          "from": "QuestionText",
+          "description": "As shown to respondents (may hold HTML)"
+        },
+        "question_description": {
+          "type": "string",
+          "from": "QuestionDescription"
+        },
+        "choices": {
+          "type": "json",
+          "from": "Choices"
+        },
+        "choice_order": {
+          "type": "json",
+          "from": "ChoiceOrder"
+        },
+        "answers": {
+          "type": "json",
+          "from": "Answers",
+          "description": "A matrix question's scale points"
+        },
+        "recode_values": {
+          "type": "json",
+          "from": "RecodeValues"
+        },
+        "validation": {
+          "type": "json",
+          "from": "Validation"
+        },
+        "configuration": {
+          "type": "json",
+          "from": "Configuration"
+        }
+      }
+    },
+    {
+      "name": "responses",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "read": "readResponses",
+      "primaryKey": "response_id",
+      "dedupe": true,
+      "incremental": {
+        "cursor": "last_modified_date",
+        "start": "{{ config.start_date or null }}",
+        "lookback": "{{ config.lookback_minutes ?? 5 }}m"
+      },
+      "columns": {
+        "response_id": {
+          "type": "string",
+          "from": "responseId"
+        },
+        "survey_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "last_modified_date": {
+          "type": "timestamp",
+          "value": "{{ record.values.lastModifiedDate ?? record.values.LastModifiedDate ?? record.values.recordedDate }}",
+          "description": "When the response was last changed (the export's last modified date; the recorded date if the export has none)"
+        },
+        "recorded_date": {
+          "type": "timestamp",
+          "from": "values.recordedDate"
+        },
+        "start_date": {
+          "type": "timestamp",
+          "from": "values.startDate"
+        },
+        "end_date": {
+          "type": "timestamp",
+          "from": "values.endDate"
+        },
+        "status": {
+          "type": "integer",
+          "from": "values.status",
+          "description": "0 IP address, 1 survey preview, 2 survey test, 4 imported, 8 spam, 9 survey preview spam, 12 imported spam, 16 offline, 17 offline preview"
+        },
+        "finished": {
+          "type": "boolean",
+          "value": "{{ if(record.values.finished == null, null, record.values.finished == 1 or record.values.finished == true) }}"
+        },
+        "progress": {
+          "type": "integer",
+          "from": "values.progress",
+          "description": "Percent"
+        },
+        "duration": {
+          "type": "integer",
+          "from": "values.duration",
+          "description": "Seconds"
+        },
+        "ip_address": {
+          "type": "string",
+          "from": "values.ipAddress"
+        },
+        "location_latitude": {
+          "type": "number",
+          "value": "{{ record.values.locationLatitude | number }}",
+          "description": "Qualtrics writes it as text; read as a number"
+        },
+        "location_longitude": {
+          "type": "number",
+          "value": "{{ record.values.locationLongitude | number }}"
+        },
+        "distribution_channel": {
+          "type": "string",
+          "from": "values.distributionChannel",
+          "description": "anonymous, email, sms, preview, test ..."
+        },
+        "user_language": {
+          "type": "string",
+          "from": "values.userLanguage"
+        },
+        "recipient_email": {
+          "type": "string",
+          "from": "values.recipientEmail"
+        },
+        "recipient_first_name": {
+          "type": "string",
+          "from": "values.recipientFirstName"
+        },
+        "recipient_last_name": {
+          "type": "string",
+          "from": "values.recipientLastName"
+        },
+        "external_reference": {
+          "type": "string",
+          "from": "values.externalDataReference"
+        },
+        "values": {
+          "type": "json",
+          "description": "Every value of the response: the metadata above, the answers by export name (QID1, QID2_TEXT ...) and embedded data"
+        },
+        "labels": {
+          "type": "json",
+          "description": "The text of coded answers, by export name"
+        },
+        "displayed_fields": {
+          "type": "json",
+          "from": "displayedFields"
+        },
+        "displayed_values": {
+          "type": "json",
+          "from": "displayedValues"
+        }
+      }
+    },
+    {
+      "name": "distributions",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "request": {
+        "path": "/distributions",
+        "query": {
+          "surveyId": "{{ slice.parent.id }}"
+        }
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "survey_id": {
+          "type": "string",
+          "value": "{{ record.surveyLink.surveyId ?? slice.parent.id }}"
+        },
+        "parent_distribution_id": {
+          "type": "string",
+          "from": "parentDistributionId"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "ownerId"
+        },
+        "organization_id": {
+          "type": "string",
+          "from": "organizationId"
+        },
+        "request_status": {
+          "type": "string",
+          "from": "requestStatus",
+          "description": "Pending, Done, Generated ..."
+        },
+        "request_type": {
+          "type": "string",
+          "from": "requestType",
+          "description": "Invite, Reminder, ThankYou, GeneratedInvite ..."
+        },
+        "mailing_list_id": {
+          "type": "string",
+          "from": "recipients.mailingListId"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "recipients.contactId"
+        },
+        "from_email": {
+          "type": "string",
+          "from": "headers.fromEmail"
+        },
+        "from_name": {
+          "type": "string",
+          "from": "headers.fromName"
+        },
+        "reply_to_email": {
+          "type": "string",
+          "from": "headers.replyToEmail"
+        },
+        "subject": {
+          "type": "string",
+          "from": "headers.subject"
+        },
+        "message_id": {
+          "type": "string",
+          "from": "message.messageId"
+        },
+        "link_type": {
+          "type": "string",
+          "from": "surveyLink.linkType"
+        },
+        "link_expiration_date": {
+          "type": "timestamp",
+          "from": "surveyLink.expirationDate"
+        },
+        "stats": {
+          "type": "json",
+          "description": "sent, failed, started, bounced, opened, skipped, finished, complaints, blocked"
+        },
+        "embedded_data": {
+          "type": "json",
+          "from": "embeddedData"
+        },
+        "send_date": {
+          "type": "timestamp",
+          "from": "sendDate"
+        },
+        "created_date": {
+          "type": "timestamp",
+          "from": "createdDate"
+        },
+        "modified_date": {
+          "type": "timestamp",
+          "from": "modifiedDate"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "enabled": "{{ config.include_users_and_groups == true }}",
+      "request": {
+        "path": "/users"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "username": "string",
+        "email": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "user_type": {
+          "type": "string",
+          "from": "userType",
+          "description": "The user type's ID (UT_...)"
+        },
+        "division_id": {
+          "type": "string",
+          "from": "divisionId"
+        },
+        "account_status": {
+          "type": "string",
+          "from": "accountStatus",
+          "description": "active, disabled or notVerified"
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "enabled": "{{ config.include_users_and_groups == true }}",
+      "request": {
+        "path": "/groups"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "directories",
+      "enabled": "{{ config.include_directory == true }}",
+      "request": {
+        "path": "/directories"
+      },
+      "primaryKey": "directory_id",
+      "columns": {
+        "directory_id": {
+          "type": "string",
+          "from": "directoryId",
+          "description": "The directory's pool ID (POOL_...)"
+        },
+        "name": "string",
+        "contact_count": {
+          "type": "integer",
+          "from": "contactCount"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "deduplication_criteria": {
+          "type": "json",
+          "from": "deduplicationCriteria"
+        }
+      }
+    },
+    {
+      "name": "mailing_lists",
+      "enabled": "{{ config.include_directory == true }}",
+      "slices": {
+        "type": "parent",
+        "stream": "directories"
+      },
+      "request": {
+        "path": "/directories/{{ slice.parent.directory_id }}/mailinglists",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "primaryKey": "mailing_list_id",
+      "dedupe": true,
+      "columns": {
+        "mailing_list_id": {
+          "type": "string",
+          "from": "mailingListId"
+        },
+        "directory_id": {
+          "type": "string",
+          "value": "{{ slice.parent.directory_id }}"
+        },
+        "name": "string",
+        "owner_id": {
+          "type": "string",
+          "from": "ownerId"
+        },
+        "contact_count": {
+          "type": "integer",
+          "from": "contactCount",
+          "description": "Approximate, as Qualtrics says"
+        },
+        "creation_date": {
+          "type": "timestamp",
+          "from": "creationDate"
+        },
+        "last_modified_date": {
+          "type": "timestamp",
+          "from": "lastModifiedDate"
+        }
+      }
+    },
+    {
+      "name": "contacts",
+      "enabled": "{{ config.include_directory == true }}",
+      "slices": {
+        "type": "parent",
+        "stream": "directories"
+      },
+      "request": {
+        "path": "/directories/{{ slice.parent.directory_id }}/contacts",
+        "query": {
+          "pageSize": 100
+        }
+      },
+      "primaryKey": [
+        "directory_id",
+        "contact_id"
+      ],
+      "dedupe": true,
+      "columns": {
+        "directory_id": {
+          "type": "string",
+          "value": "{{ slice.parent.directory_id }}"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "contactId"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "phone": "string",
+        "ext_ref": {
+          "type": "string",
+          "from": "extRef",
+          "description": "The contact's external data reference"
+        },
+        "language": "string",
+        "unsubscribed": "boolean"
+      }
+    }
+  ]
+}

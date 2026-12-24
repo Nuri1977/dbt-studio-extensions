@@ -1,0 +1,261 @@
+{
+  "inlet": 1,
+  "type": "source-hubstaff",
+  "displayName": "Hubstaff",
+  "description": "Reads organizations, members, projects, tasks, clients, teams, activities and daily activities of a Hubstaff account.",
+  "icon": { "badge": "HS", "color": "#2a6cd7" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-hubstaff",
+  "spec": {
+    "type": "object",
+    "title": "Hubstaff",
+    "required": ["personal_access_token"],
+    "properties": {
+      "personal_access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A personal access token from the Hubstaff developer portal (developer.hubstaff.com → Personal access tokens), with the hubstaff:read scope. It is a refresh token: Inlet exchanges it for short-lived access tokens and keeps any newer refresh token Hubstaff gives back.",
+        "secret": true,
+        "order": 0
+      },
+      "organization_ids": {
+        "type": "string",
+        "title": "Organization IDs",
+        "description": "Only read these organizations (their numbers, separated by commas). Empty for every organization the token's user belongs to.",
+        "examples": ["123456"],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read activities and daily activities from this day (YYYY-MM-DD). Empty for the last 30 days. Activities are asked for 7 days at a time and daily activities 31 days at a time, so a long history takes many requests.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync reads activities from this many days before the newest one already read again, since time can be added or edited later.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 31,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.personal_access_token ?? '') | trim }}",
+    "org_ids": "{{ (config.organization_ids ?? '') | string | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Hubstaff personal access token (developer.hubstaff.com → Personal access tokens)." },
+    { "when": "{{ (vars.org_ids | length) and not ((vars.org_ids | join(',')) | matches('^\\d+(,\\d+)*$')) }}", "message": "Organization IDs are numbers separated by commas." }
+  ],
+  "requester": {
+    "base": "https://api.hubstaff.com/v2",
+    "auth": { "type": "hook", "name": "hubstaffAuth" },
+    "error": ["{{ response.error }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/users/me" },
+    "errors": [
+      { "status": [401, 403], "message": "Hubstaff refused the sign-in ({{ error ?? 'unauthorized' }}). Make a new personal access token with the hubstaff:read scope and paste it." }
+    ],
+    "success": "Signed in to Hubstaff as {{ response.user.name }} ({{ response.user.email }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.pagination.next_page_start_id ?? null }}" },
+    "dedupe": true
+  },
+  "templates": {
+    "org_list": {
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "query": { "page_limit": 500, "page_start_id": "{{ page.token }}" } }
+    },
+    "windowed": {
+      "slices": { "type": "parent", "stream": "organizations" },
+      "read": "readWindows",
+      "incremental": { "cursor": "starts_at", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_days ?? 3 }}d" }
+    }
+  },
+  "streams": [
+    {
+      "name": "organizations",
+      "request": { "path": "/organizations", "query": { "page_limit": 500, "page_start_id": "{{ page.token }}" } },
+      "records": { "path": "organizations", "where": "{{ not (vars.org_ids | length) or (record.id | string) in vars.org_ids }}" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": "string",
+        "invite_url": "string",
+        "metadata": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "members",
+      "use": "org_list",
+      "request": { "path": "/organizations/{{ slice.parent.id }}/members", "query": { "include": "users" } },
+      "records": "members",
+      "primaryKey": ["organization_id", "user_id"],
+      "columns": {
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "user_id": "integer",
+        "membership_role": { "type": "string", "description": "owner, manager, user, viewer ..." },
+        "membership_status": "string",
+        "effective_role": "string",
+        "has_pending_invite": "boolean",
+        "trackable": "boolean",
+        "pay_rate": "number",
+        "bill_rate": "number",
+        "last_client_activity": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "org_list",
+      "request": { "path": "/organizations/{{ slice.parent.id }}/members", "query": { "include": "users" } },
+      "records": "users",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "time_zone": "string",
+        "status": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "use": "org_list",
+      "request": { "path": "/organizations/{{ slice.parent.id }}/projects", "query": { "status": "all" } },
+      "records": "projects",
+      "columns": {
+        "id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "status": { "type": "string", "description": "active or archived" },
+        "billable": "boolean",
+        "description": "string",
+        "client_id": "integer",
+        "budget": "json",
+        "metadata": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "org_list",
+      "request": { "path": "/organizations/{{ slice.parent.id }}/tasks", "query": { "status": "active,completed" } },
+      "records": "tasks",
+      "columns": {
+        "id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "project_id": "integer",
+        "integration_id": "integer",
+        "status": "string",
+        "summary": "string",
+        "details": "string",
+        "remote_id": "string",
+        "remote_alternate_id": "string",
+        "assignee_id": "integer",
+        "due_at": "timestamp",
+        "completed_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "clients",
+      "use": "org_list",
+      "request": { "path": "/organizations/{{ slice.parent.id }}/clients", "query": { "status": "all" } },
+      "records": "clients",
+      "columns": {
+        "id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "status": "string",
+        "emails": "json",
+        "phone": "string",
+        "address": "string",
+        "budget": "json",
+        "invoice_notes": "string",
+        "net_terms": "integer",
+        "project_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "use": "org_list",
+      "request": { "path": "/organizations/{{ slice.parent.id }}/teams" },
+      "records": "teams",
+      "columns": {
+        "id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "activities",
+      "use": "windowed",
+      "columns": {
+        "id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "user_id": "integer",
+        "project_id": "integer",
+        "task_id": "integer",
+        "date": "date",
+        "starts_at": { "type": "timestamp", "description": "The start of the 10-minute time slot" },
+        "time_slot": "timestamp",
+        "tracked": { "type": "integer", "description": "Seconds tracked in the slot" },
+        "keyboard": { "type": "integer", "description": "Seconds with keyboard activity" },
+        "mouse": { "type": "integer", "description": "Seconds with mouse activity" },
+        "overall": { "type": "integer", "description": "Seconds with any activity" },
+        "input_tracked": "integer",
+        "billable": "boolean",
+        "paid": "boolean",
+        "immutable": "boolean",
+        "time_type": "string",
+        "client": { "type": "string", "description": "The app the time was tracked in (desktop, mobile, web ...)" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "daily_activities",
+      "use": "windowed",
+      "incremental": { "cursor": "date" },
+      "columns": {
+        "id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "user_id": "integer",
+        "project_id": "integer",
+        "task_id": "integer",
+        "date": "date",
+        "tracked": "integer",
+        "keyboard": "integer",
+        "mouse": "integer",
+        "overall": "integer",
+        "input_tracked": "integer",
+        "manual": { "type": "integer", "description": "Seconds added by hand" },
+        "idle": "integer",
+        "resumed": "integer",
+        "billable": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

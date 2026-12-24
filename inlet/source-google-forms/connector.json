@@ -1,0 +1,293 @@
+{
+  "inlet": 1,
+  "type": "source-google-forms",
+  "displayName": "Google Forms",
+  "description": "Reads forms, their items and questions, responses and one row per answer from the Google Forms API, with the forms found through Google Drive or given by ID.",
+  "icon": { "badge": "GF", "color": "#673ab7" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-google-forms",
+  "spec": {
+    "type": "object",
+    "title": "Google Forms",
+    "required": ["credentials"],
+    "properties": {
+      "credentials": {
+        "title": "Sign in with",
+        "type": "object",
+        "order": 0,
+        "oneOf": [
+          {
+            "title": "Service account key",
+            "required": ["auth_type", "service_account_key"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "service_account", "order": 0 },
+              "service_account_key": {
+                "type": "string",
+                "title": "Service account key (JSON)",
+                "description": "The whole JSON key file of a Google Cloud service account, in a project with the Google Forms API and the Google Drive API turned on. Share each form with the service account's email (Share in the form's editor; Viewer is not offered for forms, so add it as an editor), or give its ID below.",
+                "secret": true,
+                "multiline": true,
+                "order": 1
+              }
+            }
+          },
+          {
+            "title": "OAuth refresh token",
+            "required": ["auth_type", "client_id", "client_secret", "refresh_token"],
+            "properties": {
+              "auth_type": { "type": "string", "const": "oauth", "order": 0 },
+              "client_id": { "type": "string", "title": "OAuth client ID", "description": "An OAuth client of your Google Cloud project (APIs & Services → Credentials), in a project with the Google Forms API and the Google Drive API turned on.", "order": 1 },
+              "client_secret": { "type": "string", "title": "OAuth client secret", "secret": true, "order": 2 },
+              "refresh_token": {
+                "type": "string",
+                "title": "Refresh token",
+                "description": "From a user who can open the forms, authorizing the client with the scopes https://www.googleapis.com/auth/forms.body.readonly, https://www.googleapis.com/auth/forms.responses.readonly and https://www.googleapis.com/auth/drive.metadata.readonly.",
+                "secret": true,
+                "order": 3
+              }
+            }
+          }
+        ]
+      },
+      "form_ids": {
+        "type": "string",
+        "title": "Form IDs",
+        "description": "Only these forms: their IDs or edit links (https://docs.google.com/forms/d/<form ID>/edit), separated by commas. Not the responder link (/forms/d/e/.../viewform), which has another ID. Empty for every form in Google Drive that the account can open (not in the trash).",
+        "multiline": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read responses submitted on or after this day (YYYY-MM-DD). Empty for every response.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads responses submitted this many minutes before the saved cursor, for responses that were being sent while the last sync ran.",
+        "default": 5,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "form_ids": "{{ formIds(config.form_ids) }}",
+    "bad_form_ids": "{{ badFormIds(config.form_ids) }}",
+    "drive": "https://www.googleapis.com/drive/v3/files",
+    "form_query": "mimeType = 'application/vnd.google-apps.form' and trashed = false",
+    "file_fields": "id,name,mimeType,createdTime,modifiedTime,owners(displayName,emailAddress),lastModifyingUser(displayName,emailAddress),webViewLink,shared,starred,trashed,driveId,parents"
+  },
+  "assert": [
+    { "when": "{{ vars.bad_form_ids }}", "message": "These are not form IDs or edit links: {{ vars.bad_form_ids }}. Open the form in its editor and copy the ID from the address (docs.google.com/forms/d/<form ID>/edit); a responder link (/forms/d/e/...) has another ID." }
+  ],
+  "requester": {
+    "base": "https://forms.googleapis.com/v1",
+    "auth": {
+      "type": "switch",
+      "on": "{{ config.credentials.auth_type }}",
+      "cases": {
+        "service_account": {
+          "type": "google_service_account",
+          "key": "{{ config.credentials.service_account_key }}",
+          "scopes": [
+            "https://www.googleapis.com/auth/forms.body.readonly",
+            "https://www.googleapis.com/auth/forms.responses.readonly",
+            "https://www.googleapis.com/auth/drive.metadata.readonly"
+          ]
+        },
+        "oauth": {
+          "type": "oauth_refresh",
+          "tokenUrl": "https://oauth2.googleapis.com/token",
+          "clientId": "{{ config.credentials.client_id | trim }}",
+          "clientSecret": "{{ config.credentials.client_secret | trim }}",
+          "refreshToken": "{{ config.credentials.refresh_token | trim }}"
+        }
+      }
+    },
+    "error": ["{{ response.error.message }}", "{{ response.error_description }}"],
+    "retry": { "when": "{{ status == 403 and response.error.errors[0].reason in ['rateLimitExceeded', 'userRateLimitExceeded'] }}", "max": 5 }
+  },
+  "check": {
+    "request": {
+      "url": "{{ if(vars.form_ids, 'https://forms.googleapis.com/v1/forms/' + vars.form_ids[0], vars.drive) }}",
+      "query": {
+        "q": "{{ if(vars.form_ids, null, vars.form_query) }}",
+        "pageSize": "{{ if(vars.form_ids, null, 1) }}",
+        "fields": "{{ if(vars.form_ids, 'formId,info(title)', 'files(id,name)') }}",
+        "supportsAllDrives": "{{ if(vars.form_ids, null, true) }}",
+        "includeItemsFromAllDrives": "{{ if(vars.form_ids, null, true) }}"
+      }
+    },
+    "errors": [
+      { "status": 401, "message": "Google refused the sign-in: {{ error ?? 'unauthorized' }}." },
+      { "status": 403, "message": "Google refused access: {{ error ?? 'forbidden' }}. Turn on the Google Forms API and the Google Drive API in the Google Cloud project, sign in with the scopes forms.body.readonly, forms.responses.readonly and drive.metadata.readonly, and share the forms with the account." },
+      { "status": 404, "message": "Google found no form {{ vars.form_ids[0] ?? '' }} that the account can open ({{ error ?? 'not found' }}). Check the ID, and share the form with the account." }
+    ],
+    "fail": [
+      { "when": "{{ not vars.form_ids and not ((response.files ?? []) | length) }}", "message": "Signed in, but the account can open no form in Google Drive. Share the forms with it (a service account by its email), or give their IDs." }
+    ],
+    "success": "{{ if(vars.form_ids, 'Signed in to Google Forms; read form \"' + (response.info.title ?? response.formId) + '\".', 'Signed in to Google Forms; the account can open forms in Google Drive, such as \"' + response.files[0].name + '\".') }}"
+  },
+  "templates": {
+    "form": {
+      "slices": { "type": "parent", "stream": "form_files" },
+      "request": { "path": "/forms/{{ slice.parent.id }}" },
+      "paginate": { "type": "none" }
+    },
+    "responses": {
+      "slices": { "type": "parent", "stream": "form_files" },
+      "request": {
+        "path": "/forms/{{ slice.parent.id }}/responses",
+        "query": {
+          "filter": "{{ if(start and not ((slice.parent.created_time | unix) > (start | unix)), 'timestamp > ' + (start | iso), null) }}",
+          "pageSize": 5000,
+          "pageToken": "{{ page.token }}"
+        }
+      },
+      "paginate": { "type": "token", "token": "{{ response.nextPageToken }}" },
+      "incremental": { "cursor": "last_submitted_time", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 5 }}m" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "form_files",
+      "slices": { "type": "list", "values": "{{ vars.form_ids or [null] }}" },
+      "request": {
+        "url": "{{ if(slice.value, vars.drive + '/' + slice.value, vars.drive) }}",
+        "query": {
+          "q": "{{ if(slice.value, null, vars.form_query) }}",
+          "pageSize": "{{ if(slice.value, null, 1000) }}",
+          "orderBy": "{{ if(slice.value, null, 'createdTime') }}",
+          "pageToken": "{{ page.token }}",
+          "fields": "{{ if(slice.value, vars.file_fields, 'nextPageToken,incompleteSearch,files(' + vars.file_fields + ')') }}",
+          "supportsAllDrives": true,
+          "includeItemsFromAllDrives": "{{ if(slice.value, null, true) }}"
+        }
+      },
+      "records": { "path": "{{ if(slice.value, [response], response.files) }}", "where": "{{ record.mimeType == 'application/vnd.google-apps.form' }}" },
+      "paginate": { "type": "token", "token": "{{ response.nextPageToken }}" },
+      "primaryKey": "id",
+      "columns": {
+        "id": { "type": "string", "description": "The form's ID (the same in Drive and the Forms API)" },
+        "name": "string",
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "modified_time": { "type": "timestamp", "from": "modifiedTime", "description": "When the form's file last changed (not a new response)" },
+        "owner_name": { "type": "string", "value": "{{ record.owners[0].displayName }}" },
+        "owner_email": { "type": "string", "value": "{{ record.owners[0].emailAddress }}" },
+        "last_modifying_user_email": { "type": "string", "from": "lastModifyingUser.emailAddress" },
+        "web_view_link": { "type": "string", "from": "webViewLink" },
+        "shared": "boolean",
+        "starred": "boolean",
+        "trashed": "boolean",
+        "drive_id": { "type": "string", "from": "driveId", "description": "The shared drive it is in, if any" },
+        "parents": { "type": "json", "description": "The folders it is in" },
+        "owners": "json"
+      }
+    },
+    {
+      "name": "forms",
+      "use": "form",
+      "records": "",
+      "primaryKey": "form_id",
+      "columns": {
+        "form_id": { "type": "string", "from": "formId" },
+        "title": { "type": "string", "from": "info.title" },
+        "document_title": { "type": "string", "from": "info.documentTitle", "description": "The file's name in Drive" },
+        "description": { "type": "string", "from": "info.description" },
+        "is_quiz": { "type": "boolean", "value": "{{ record.settings.quizSettings.isQuiz ?? false }}" },
+        "email_collection_type": { "type": "string", "from": "settings.emailCollectionType", "description": "DO_NOT_COLLECT, VERIFIED or RESPONDER_INPUT" },
+        "is_published": { "type": "boolean", "from": "publishSettings.publishState.isPublished", "description": "Empty for older forms without publish settings" },
+        "is_accepting_responses": { "type": "boolean", "from": "publishSettings.publishState.isAcceptingResponses" },
+        "responder_uri": { "type": "string", "from": "responderUri" },
+        "linked_sheet_id": { "type": "string", "from": "linkedSheetId", "description": "The Google Sheet responses go to, if any" },
+        "revision_id": { "type": "string", "from": "revisionId" },
+        "item_count": { "type": "integer", "value": "{{ (record.items ?? []) | length }}" },
+        "question_count": { "type": "integer", "value": "{{ questionsOf(record.items) | length }}" },
+        "created_time": { "type": "timestamp", "value": "{{ slice.parent.created_time }}" },
+        "modified_time": { "type": "timestamp", "value": "{{ slice.parent.modified_time }}" },
+        "settings": "json"
+      }
+    },
+    {
+      "name": "items",
+      "use": "form",
+      "records": { "path": "{{ itemsOf(response.items) }}" },
+      "primaryKey": ["form_id", "item_id"],
+      "columns": {
+        "form_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "item_id": { "type": "string", "from": "itemId" },
+        "position": { "type": "integer", "description": "The item's place in the form, from 0" },
+        "kind": { "type": "string", "description": "questionItem, questionGroupItem (a grid), pageBreakItem (a new section), textItem, imageItem or videoItem" },
+        "title": "string",
+        "description": "string",
+        "question_id": { "type": "string", "from": "questionItem.question.questionId", "description": "For a question item: the key of its answers" },
+        "question_ids": { "type": "json", "value": "{{ if(record.questionGroupItem, record.questionGroupItem.questions | map('questionId'), null) }}", "description": "For a grid: the question of each row" },
+        "details": { "type": "json", "value": "{{ record.questionItem ?? record.questionGroupItem ?? record.pageBreakItem ?? record.textItem ?? record.imageItem ?? record.videoItem }}" }
+      }
+    },
+    {
+      "name": "questions",
+      "use": "form",
+      "records": { "path": "{{ questionsOf(response.items) }}" },
+      "primaryKey": ["form_id", "question_id"],
+      "columns": {
+        "form_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "question_id": { "type": "string", "description": "The key of the question's answers (see answers)" },
+        "item_id": "string",
+        "position": { "type": "integer", "description": "The item's place in the form, from 0" },
+        "row": { "type": "integer", "description": "For a grid row: its place in the grid, from 0" },
+        "title": { "type": "string", "description": "The item's title; for a grid row, with the row's title in brackets" },
+        "item_title": "string",
+        "item_description": "string",
+        "row_title": "string",
+        "question_type": { "type": "string", "description": "RADIO, CHECKBOX, DROP_DOWN, TEXT, PARAGRAPH_TEXT, SCALE, DATE, TIME, FILE_UPLOAD, RATING, GRID_RADIO or GRID_CHECKBOX" },
+        "required": { "type": "boolean", "value": "{{ record.question.required ?? false }}" },
+        "options": { "type": "json", "description": "The choices of a choice question or grid (__other_option__ for Other)" },
+        "point_value": { "type": "integer", "from": "question.grading.pointValue", "description": "Quizzes only" },
+        "correct_answers": { "type": "json", "value": "{{ (record.question.grading.correctAnswers.answers ?? null) | map('value') }}", "description": "Quizzes only" },
+        "question": { "type": "json", "description": "The whole question, as the API gives it" }
+      }
+    },
+    {
+      "name": "responses",
+      "use": "responses",
+      "records": "responses",
+      "primaryKey": ["form_id", "response_id"],
+      "columns": {
+        "form_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "response_id": { "type": "string", "from": "responseId" },
+        "create_time": { "type": "timestamp", "from": "createTime", "description": "When the response was first sent" },
+        "last_submitted_time": { "type": "timestamp", "from": "lastSubmittedTime", "description": "When it was last sent (an edited response is sent again)" },
+        "respondent_email": { "type": "string", "from": "respondentEmail", "description": "Only when the form collects emails" },
+        "total_score": { "type": "number", "from": "totalScore", "description": "Quizzes only" },
+        "answer_count": { "type": "integer", "value": "{{ ((record.answers | keys) ?? []) | length }}" },
+        "answers": { "type": "json", "description": "Every answer, keyed by question ID, as the API gives them" }
+      }
+    },
+    {
+      "name": "answers",
+      "use": "responses",
+      "records": { "path": "{{ answersOf(response.responses) }}" },
+      "primaryKey": ["form_id", "response_id", "question_id"],
+      "columns": {
+        "form_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "response_id": "string",
+        "question_id": "string",
+        "value": { "type": "string", "description": "The answer's first text value (a choice, the text typed, a scale number, a date or a time) or, for a file upload, the first file's name" },
+        "values": { "type": "json", "description": "Every text value (one per box ticked)" },
+        "value_count": "integer",
+        "file_uploads": { "type": "json", "description": "For a file upload question: each file's Drive ID, name and type" },
+        "score": { "type": "number", "from": "grade.score", "description": "Quizzes only" },
+        "correct": { "type": "boolean", "from": "grade.correct", "description": "Quizzes only" },
+        "feedback": { "type": "json", "from": "grade.feedback" },
+        "create_time": { "type": "timestamp" },
+        "last_submitted_time": { "type": "timestamp" }
+      }
+    }
+  ]
+}

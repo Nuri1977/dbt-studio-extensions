@@ -1,0 +1,577 @@
+{
+  "inlet": 1,
+  "type": "source-productboard",
+  "displayName": "Productboard",
+  "description": "Reads products, components, features, subfeatures, initiatives, objectives, key results, releases, release groups, users, companies, notes, members, teams and team members of a Productboard workspace.",
+  "icon": {
+    "badge": "PB",
+    "color": "#1d4ed8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-productboard",
+  "spec": {
+    "type": "object",
+    "title": "Productboard",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Productboard access token (Settings → Integrations → Public APIs → Access Token → +). Needs the Pro plan or higher. It is sent as Authorization: Bearer <token>.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read entities and notes updated on or after this day (YYYY-MM-DD). Empty for all of them. Members and teams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "entity_types": {
+        "type": "array",
+        "title": "Entity types",
+        "description": "Which entity types to read, one stream each. Leave out a type your workspace does not have (for example objectives and key results, or releases, on some plans): Productboard refuses a type the workspace does not have.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "product",
+            "component",
+            "feature",
+            "subfeature",
+            "initiative",
+            "objective",
+            "keyResult",
+            "release",
+            "releaseGroup",
+            "user",
+            "company"
+          ]
+        },
+        "default": [
+          "product",
+          "component",
+          "feature",
+          "subfeature",
+          "initiative",
+          "objective",
+          "keyResult",
+          "release",
+          "releaseGroup",
+          "user",
+          "company"
+        ],
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads entities and notes updated this many minutes before the saved cursor, in case a change was still being saved.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim | replace('Bearer ', '') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Productboard API token (Settings → Integrations → Public APIs → Access Token)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.productboard.com/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ if(response.errors[0].title and response.errors[0].detail, response.errors[0].title + ': ' + response.errors[0].detail, null) }}",
+      "{{ response.errors[0].detail ?? response.errors[0].title }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/entities/configurations"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Productboard refused the API token ({{ error ?? 'unauthorized' }}). Check that it was copied whole and has not been deleted."
+      },
+      {
+        "status": 403,
+        "message": "Productboard signed in, but the token may not read entities ({{ error ?? 'forbidden' }}). API tokens need the Pro plan or higher, and a token made by a member who may read the workspace's data."
+      }
+    ],
+    "success": "Signed in to Productboard: the workspace has {{ (response.data ?? []) | length }} entity types ({{ (response.data ?? []) | map('type') | join(', ') }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ pageCursor(response.links.next) }}"
+    }
+  },
+  "templates": {
+    "entity": {
+      "request": {
+        "method": "POST",
+        "path": "/entities/search",
+        "query": {
+          "pageCursor": "{{ page.token }}"
+        },
+        "json": "{{ entitySearch(stream.name, start) }}"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "type": {
+          "type": "string",
+          "description": "The entity type (feature, component, user ...)"
+        },
+        "name": {
+          "type": "string",
+          "from": "fields.name"
+        },
+        "description": {
+          "type": "string",
+          "from": "fields.description",
+          "description": "HTML"
+        },
+        "status_id": {
+          "type": "string",
+          "from": "fields.status.id"
+        },
+        "status_name": {
+          "type": "string",
+          "from": "fields.status.name"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "fields.owner.id",
+          "description": "The member who owns it (see members)"
+        },
+        "owner_email": {
+          "type": "string",
+          "from": "fields.owner.email",
+          "description": "[redacted] unless the token may read members' personal data"
+        },
+        "timeframe_start_date": {
+          "type": "date",
+          "from": "fields.timeframe.startDate"
+        },
+        "timeframe_end_date": {
+          "type": "date",
+          "from": "fields.timeframe.endDate"
+        },
+        "timeframe_granularity": {
+          "type": "string",
+          "from": "fields.timeframe.granularity",
+          "description": "year, quarter, month or day"
+        },
+        "teams": {
+          "type": "json",
+          "from": "fields.teams",
+          "description": "[{ id, name }]"
+        },
+        "archived": {
+          "type": "boolean",
+          "from": "fields.archived"
+        },
+        "health_status": {
+          "type": "string",
+          "from": "fields.health.status",
+          "description": "notSet, onTrack, atRisk or offTrack"
+        },
+        "health": {
+          "type": "json",
+          "from": "fields.health"
+        },
+        "work_progress": {
+          "type": "number",
+          "from": "fields.workProgress.value",
+          "description": "0 to 100"
+        },
+        "work_progress_mode": {
+          "type": "string",
+          "from": "fields.workProgress.mode",
+          "description": "manual, statusBased or calculated"
+        },
+        "parent_id": {
+          "type": "string",
+          "value": "{{ related(record.relationships, 'parent') }}",
+          "description": "The parent entity, from the relationships in the answer"
+        },
+        "parent_type": {
+          "type": "string",
+          "value": "{{ related(record.relationships, 'parent', 'type') }}"
+        },
+        "relationships": {
+          "type": "json",
+          "from": "relationships.data",
+          "description": "The relationships in the answer: parent, child, link, isBlockedBy, isBlocking"
+        },
+        "fields": {
+          "type": "json",
+          "description": "Every field with a value, custom fields included (keyed by field ID)"
+        },
+        "source_system": {
+          "type": "string",
+          "from": "metadata.source.system"
+        },
+        "source_record_id": {
+          "type": "string",
+          "from": "metadata.source.recordId"
+        },
+        "source_url": {
+          "type": "string",
+          "from": "metadata.source.url"
+        },
+        "html_url": {
+          "type": "string",
+          "from": "links.html"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "products",
+      "use": "entity",
+      "description": "Products, the top level of the product hierarchy",
+      "enabled": "{{ 'product' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "components",
+      "use": "entity",
+      "description": "Components, under a product or another component",
+      "enabled": "{{ 'component' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "features",
+      "use": "entity",
+      "description": "Features, under a component",
+      "enabled": "{{ 'feature' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "subfeatures",
+      "use": "entity",
+      "description": "Subfeatures, under a feature",
+      "enabled": "{{ 'subfeature' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "initiatives",
+      "use": "entity",
+      "description": "Initiatives",
+      "enabled": "{{ 'initiative' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "objectives",
+      "use": "entity",
+      "description": "Objectives",
+      "enabled": "{{ 'objective' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "key_results",
+      "use": "entity",
+      "description": "Key results, under an objective",
+      "enabled": "{{ 'keyResult' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "releases",
+      "use": "entity",
+      "description": "Releases, in a release group",
+      "enabled": "{{ 'release' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "release_groups",
+      "use": "entity",
+      "description": "Release groups",
+      "enabled": "{{ 'releaseGroup' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "users",
+      "use": "entity",
+      "description": "Users (the people who give feedback), under a company",
+      "enabled": "{{ 'user' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}",
+      "columns": {
+        "email": {
+          "type": "string",
+          "from": "fields.email",
+          "description": "[redacted] unless the token may read users' personal data"
+        }
+      }
+    },
+    {
+      "name": "companies",
+      "use": "entity",
+      "description": "Companies",
+      "enabled": "{{ 'company' in (config.entity_types ?? ['product', 'component', 'feature', 'subfeature', 'initiative', 'objective', 'keyResult', 'release', 'releaseGroup', 'user', 'company']) }}"
+    },
+    {
+      "name": "notes",
+      "description": "Notes (feedback), newest first",
+      "request": {
+        "path": "/notes",
+        "query": {
+          "pageCursor": "{{ page.token }}",
+          "updatedFrom": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}",
+        "lookback": "{{ config.lookback_minutes ?? 10 }}m"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "type": {
+          "type": "string",
+          "description": "textNote, conversationNote or opportunityNote"
+        },
+        "name": {
+          "type": "string",
+          "from": "fields.name"
+        },
+        "content": {
+          "type": "string",
+          "value": "{{ if(record.fields.content | type == 'text', record.fields.content, null) }}",
+          "description": "The text of a text note (HTML)"
+        },
+        "conversation": {
+          "type": "json",
+          "value": "{{ if(record.fields.content | type == 'array', record.fields.content, null) }}",
+          "description": "The parts of a conversation note: [{ externalId, authorName, authorType, content, timestamp }]"
+        },
+        "tags": {
+          "type": "json",
+          "from": "fields.tags",
+          "description": "[{ name }]"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "fields.owner.id"
+        },
+        "owner_email": {
+          "type": "string",
+          "from": "fields.owner.email"
+        },
+        "creator_id": {
+          "type": "string",
+          "from": "fields.creator.id"
+        },
+        "creator_email": {
+          "type": "string",
+          "from": "fields.creator.email"
+        },
+        "source_origin": {
+          "type": "string",
+          "from": "fields.source.origin"
+        },
+        "source_record_id": {
+          "type": "string",
+          "from": "fields.source.recordId"
+        },
+        "source_url": {
+          "type": "string",
+          "from": "fields.source.url"
+        },
+        "processed": {
+          "type": "boolean",
+          "from": "fields.processed"
+        },
+        "archived": {
+          "type": "boolean",
+          "from": "fields.archived"
+        },
+        "customer_id": {
+          "type": "string",
+          "value": "{{ related(record.relationships, 'customer') }}",
+          "description": "The user or company the note is from"
+        },
+        "customer_type": {
+          "type": "string",
+          "value": "{{ related(record.relationships, 'customer', 'type') }}",
+          "description": "user or company"
+        },
+        "relationships": {
+          "type": "json",
+          "from": "relationships.data",
+          "description": "The customer and the entities (features ...) linked to the note"
+        },
+        "fields": {
+          "type": "json",
+          "description": "Every field with a value, custom fields included"
+        },
+        "metadata_source_system": {
+          "type": "string",
+          "from": "metadata.source.system"
+        },
+        "metadata_source_record_id": {
+          "type": "string",
+          "from": "metadata.source.recordId"
+        },
+        "html_url": {
+          "type": "string",
+          "from": "links.html"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "members",
+      "description": "Workspace members, disabled and invited ones too",
+      "request": {
+        "path": "/members",
+        "query": {
+          "pageCursor": "{{ page.token }}",
+          "includeDisabled": true,
+          "includeInvitationPending": true
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "fields.name"
+        },
+        "username": {
+          "type": "string",
+          "from": "fields.username"
+        },
+        "email": {
+          "type": "string",
+          "from": "fields.email",
+          "description": "[redacted] unless the token may read members' personal data"
+        },
+        "role": {
+          "type": "string",
+          "from": "fields.role",
+          "description": "admin, maker, viewer or contributor"
+        },
+        "disabled": {
+          "type": "boolean",
+          "from": "fields.disabled"
+        },
+        "invitation_pending": {
+          "type": "boolean",
+          "from": "fields.invitationPending"
+        },
+        "teams": {
+          "type": "json",
+          "value": "{{ (record.fields.teams ?? []) | map('id') }}",
+          "description": "The IDs of the member's teams"
+        },
+        "html_url": {
+          "type": "string",
+          "from": "links.html"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams",
+        "query": {
+          "pageCursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "fields.name"
+        },
+        "handle": {
+          "type": "string",
+          "from": "fields.handle"
+        },
+        "description": {
+          "type": "string",
+          "from": "fields.description"
+        },
+        "avatar_url": {
+          "type": "string",
+          "from": "fields.avatarUrl"
+        },
+        "html_url": {
+          "type": "string",
+          "from": "links.html"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "team_members",
+      "slices": {
+        "type": "parent",
+        "stream": "teams"
+      },
+      "request": {
+        "path": "/teams/{{ slice.parent.id }}/members",
+        "query": {
+          "pageCursor": "{{ page.token }}"
+        }
+      },
+      "primaryKey": [
+        "team_id",
+        "member_id"
+      ],
+      "columns": {
+        "team_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "member_id": {
+          "type": "string",
+          "from": "id"
+        },
+        "name": {
+          "type": "string",
+          "from": "fields.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "fields.email"
+        }
+      }
+    }
+  ]
+}

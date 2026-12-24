@@ -1,0 +1,121 @@
+{
+  "inlet": 1,
+  "type": "source-delighted",
+  "displayName": "Delighted",
+  "description": "Reads survey responses, people, unsubscribes and bounces of a Delighted account.",
+  "icon": { "badge": "DL", "color": "#1f7a5c" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-delighted",
+  "spec": {
+    "type": "object",
+    "title": "Delighted",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The API key of the Delighted project to read (each project has its own; your account admin can give it to you). It is sent as the user name of HTTP basic auth, with an empty password.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read survey responses created or changed on or after this day, and unsubscribes and bounces from this day (YYYY-MM-DD). Empty for everything. People are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": { "key": "{{ (config.api_key ?? '') | trim }}" },
+  "assert": [{ "when": "{{ not vars.key }}", "message": "Paste your Delighted API key." }],
+  "requester": {
+    "base": "https://api.delighted.com/v1",
+    "auth": { "type": "basic", "username": "{{ vars.key }}", "password": "" },
+    "error": [
+      "{{ if(response.errors and (response.errors | keys | length), response.message + ': ' + (response.errors | json), null) }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/people.json", "query": { "per_page": 1 } },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Delighted refused the API key ({{ error ?? 'invalid API key' }}). Check that it is the key of the project you want (each project has its own)."
+      },
+      { "status": 403, "message": "Delighted signed in, but this account's plan does not include the API ({{ error ?? 'forbidden' }})." }
+    ],
+    "success": "Signed in to Delighted; the API key reads this account."
+  },
+  "defaults": { "records": "", "primaryKey": "id", "request": { "query": { "per_page": 100, "page": "{{ page.number }}" } } },
+  "streams": [
+    {
+      "name": "survey_responses",
+      "slices": { "type": "list", "values": "{{ if(start, ['created', 'updated'], ['created']) }}" },
+      "request": {
+        "path": "/survey_responses.json",
+        "query": {
+          "since": "{{ if(slice.value == 'created', start | unix, null) }}",
+          "until": "{{ if(slice.value == 'created', now | unix, null) }}",
+          "updated_since": "{{ if(slice.value == 'updated', start | unix, null) }}",
+          "updated_until": "{{ if(slice.value == 'updated', now | unix, null) }}",
+          "order": "{{ if(slice.value == 'updated', 'asc:updated_at', 'asc') }}"
+        }
+      },
+      "paginate": { "type": "page_number", "size": 100 },
+      "incremental": { "cursor": "changed_at", "start": "{{ config.start_date }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "person_id": { "type": "string", "from": "person", "description": "The person who answered (see people)" },
+        "survey_type": { "type": "string", "description": "nps, csat, ces, smileys, thumbs, enps, pmf ..." },
+        "score": "integer",
+        "comment": "string",
+        "permalink": "string",
+        "created_at": "timestamp",
+        "updated_at": { "type": "timestamp", "description": "Null when the response was never changed" },
+        "changed_at": {
+          "type": "timestamp",
+          "value": "{{ coalesce(record.updated_at, record.created_at) }}",
+          "description": "updated_at, or created_at when the response was never changed"
+        },
+        "person_properties": { "type": "json", "description": "The properties sent with the survey" },
+        "notes": "json",
+        "tags": "json",
+        "additional_answers": { "type": "json", "description": "Answers to the survey's extra questions, each with its question" }
+      }
+    },
+    {
+      "name": "people",
+      "request": { "path": "/people.json", "query": { "page": null } },
+      "paginate": { "type": "link_header" },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "name": "string",
+        "phone_number": { "type": "string", "description": "E.164" },
+        "created_at": "timestamp",
+        "last_sent_at": "timestamp",
+        "last_responded_at": "timestamp",
+        "next_survey_scheduled_at": "timestamp"
+      }
+    },
+    {
+      "name": "unsubscribes",
+      "request": { "path": "/unsubscribes.json", "query": { "since": "{{ start | unix }}", "until": "{{ now | unix }}" } },
+      "paginate": { "type": "page_number", "size": 100 },
+      "primaryKey": "person_id",
+      "incremental": { "cursor": "unsubscribed_at", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": { "person_id": "string", "email": "string", "name": "string", "unsubscribed_at": "timestamp" }
+    },
+    {
+      "name": "bounces",
+      "request": { "path": "/bounces.json", "query": { "since": "{{ start | unix }}", "until": "{{ now | unix }}" } },
+      "paginate": { "type": "page_number", "size": 100 },
+      "primaryKey": ["person_id", "bounced_at"],
+      "incremental": { "cursor": "bounced_at", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": { "person_id": "string", "email": "string", "name": "string", "bounced_at": "timestamp" }
+    }
+  ]
+}
