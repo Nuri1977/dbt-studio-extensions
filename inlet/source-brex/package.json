@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-brex",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Brex",
+  "description": "A Brex source for Rosetta Inlet: reads users, departments, locations, cost centers, cards, card and business accounts, card statements, card and business account transactions, expenses, budgets, spend limits, vendors and transfers of your Brex account; card and business account transactions and expenses incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,474 @@
+{
+  "inlet": 1,
+  "type": "source-magento",
+  "displayName": "Magento (Adobe Commerce)",
+  "description": "Reads orders, invoices, credit memos, shipments, customers, products, categories, customer groups, websites, store views, CMS pages and blocks, inventory sources, cart price rules and coupons of a Magento Open Source or Adobe Commerce store.",
+  "icon": { "badge": "MA", "color": "#475569" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-magento",
+  "spec": {
+    "type": "object",
+    "title": "Magento (Adobe Commerce)",
+    "required": ["store_url", "access_token"],
+    "properties": {
+      "store_url": {
+        "type": "string",
+        "title": "Store address",
+        "description": "The address of your store, for example https://shop.example.com (or https://example.com/shop when the store lives in a folder). The REST API is read at <address>/rest/<store code>/V1; a pasted /rest/... path is dropped.",
+        "examples": ["https://shop.example.com"],
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "The Access Token of an integration (System → Extensions → Integrations, Activate). In Magento 2.4.4 and later it works as a Bearer token only when Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens is Yes. Sent as Authorization: Bearer.",
+        "secret": true,
+        "order": 1
+      },
+      "store_code": {
+        "type": "string",
+        "title": "Store code",
+        "description": "The store view the API answers as (it picks store-specific product, category and CMS values). default for the default store view; or a store view's code (Stores → All Stores).",
+        "default": "default",
+        "pattern": "^([a-z][a-z0-9_]*)?$",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders, invoices, credit memos, shipments, customers and products changed on or after this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "page_size": {
+        "type": "integer",
+        "title": "Records per page",
+        "description": "searchCriteria[pageSize] of each request. Magento 2.4.7 and later refuse more than the store's Web API maximum page size (300 by default).",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 300,
+        "order": 4
+      },
+      "include_inventory_sources": {
+        "type": "boolean",
+        "title": "Read inventory sources",
+        "description": "Also read the inventory_sources stream (Inventory Management, MSI). Switch it off on a store without the Inventory modules, where /V1/inventory/sources does not exist.",
+        "default": true,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "store_base": "{{ storeBase(config.store_url) }}",
+    "store_code": "{{ ((config.store_code ?? '') | trim) or 'default' }}",
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "page_size": "{{ config.page_size or 100 }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.store_base }}", "message": "Fill in the store address, for example https://shop.example.com." },
+    { "when": "{{ not (vars.store_code | matches('^[a-z][a-z0-9_]*$')) }}", "message": "The store code is a store view's code: lowercase letters, digits and _, starting with a letter (default for the default store view)." },
+    { "when": "{{ not vars.token }}", "message": "Paste an integration's Access Token (System → Extensions → Integrations)." }
+  ],
+  "requester": {
+    "base": "{{ vars.store_base }}/rest/{{ vars.store_code }}/V1",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": "{{ mageError(response) }}"
+  },
+  "check": {
+    "request": { "path": "/store/storeConfigs" },
+    "errors": [
+      { "status": [401, 403], "message": "Magento ({{ vars.store_base }}) refused the access token ({{ error ?? 'unauthorized' }}). Use an active integration's Access Token; on Magento 2.4.4 and later switch on Stores → Configuration → Services → OAuth → Consumer Settings → Allow OAuth Access Tokens to be used as standalone Bearer tokens, and give the integration the API resources of the streams you sync." },
+      { "status": 404, "message": "{{ vars.store_base }} has no Magento REST API at /rest/{{ vars.store_code }}/V1 ({{ error ?? 'not found' }}); check the store address and the store code." }
+    ],
+    "fail": [{ "when": "{{ (response | type) != 'array' }}", "message": "{{ vars.store_base }}/rest/{{ vars.store_code }}/V1 did not answer like Magento's REST API; check the store address." }],
+    "success": "Signed in to Magento at {{ vars.store_base }} (store code {{ vars.store_code }}, {{ response | length }} store views, base currency {{ (response | first).base_currency_code ?? 'unknown' }})."
+  },
+  "defaults": {
+    "records": "items"
+  },
+  "templates": {
+    "search": {
+      "request": { "query": { "searchCriteria[pageSize]": "{{ vars.page_size }}", "searchCriteria[currentPage]": "{{ page.number }}" } },
+      "paginate": { "type": "page_number", "size": "{{ vars.page_size }}", "startAt": 1, "stop": "{{ page.number * vars.page_size >= (response.total_count ?? 0) }}" }
+    },
+    "changed": {
+      "request": {
+        "query": {
+          "searchCriteria[filter_groups][0][filters][0][field]": "{{ if(start, 'updated_at', null) }}",
+          "searchCriteria[filter_groups][0][filters][0][value]": "{{ mageTime(start) }}",
+          "searchCriteria[filter_groups][0][filters][0][condition_type]": "{{ if(start, 'gteq', null) }}",
+          "searchCriteria[sortOrders][0][field]": "updated_at",
+          "searchCriteria[sortOrders][0][direction]": "ASC",
+          "searchCriteria[sortOrders][1][field]": "entity_id",
+          "searchCriteria[sortOrders][1][direction]": "ASC",
+          "searchCriteria[pageSize]": "{{ vars.page_size }}",
+          "searchCriteria[currentPage]": "{{ page.number }}"
+        }
+      },
+      "paginate": { "type": "page_number", "size": "{{ vars.page_size }}", "startAt": 1, "stop": "{{ page.number * vars.page_size >= (response.total_count ?? 0) }}" },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "sorted": true }
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "use": "changed",
+      "request": { "path": "/orders" },
+      "primaryKey": "entity_id",
+      "columns": {
+        "entity_id": "integer",
+        "increment_id": { "type": "string", "description": "The order number customers see" },
+        "state": { "type": "string", "description": "new, pending_payment, processing, complete, closed, canceled, holded, payment_review" },
+        "status": "string",
+        "store_id": "integer",
+        "store_name": "string",
+        "customer_id": "integer",
+        "customer_email": "string",
+        "customer_firstname": "string",
+        "customer_lastname": "string",
+        "customer_group_id": "integer",
+        "customer_is_guest": { "type": "boolean", "value": "{{ if(record.customer_is_guest == null, null, record.customer_is_guest in [1, '1', true]) }}" },
+        "base_currency_code": "string",
+        "order_currency_code": "string",
+        "grand_total": "number",
+        "base_grand_total": "number",
+        "subtotal": "number",
+        "tax_amount": "number",
+        "shipping_amount": "number",
+        "discount_amount": "number",
+        "total_paid": "number",
+        "total_refunded": "number",
+        "total_qty_ordered": "number",
+        "total_item_count": "integer",
+        "coupon_code": "string",
+        "shipping_description": "string",
+        "payment_method": { "type": "string", "from": "payment.method" },
+        "quote_id": "integer",
+        "remote_ip": "string",
+        "items": { "type": "json", "description": "The order's items (sku, name, qty_ordered, price, row_total ...)" },
+        "billing_address": "json",
+        "shipping_address": { "type": "json", "value": "{{ ((record.extension_attributes.shipping_assignments ?? []) | first).shipping.address ?? null }}" },
+        "payment": "json",
+        "status_histories": "json",
+        "extension_attributes": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "invoices",
+      "use": "changed",
+      "request": { "path": "/invoices" },
+      "primaryKey": "entity_id",
+      "columns": {
+        "entity_id": "integer",
+        "increment_id": "string",
+        "order_id": "integer",
+        "state": { "type": "integer", "description": "1 open, 2 paid, 3 canceled" },
+        "store_id": "integer",
+        "base_currency_code": "string",
+        "order_currency_code": "string",
+        "grand_total": "number",
+        "base_grand_total": "number",
+        "subtotal": "number",
+        "tax_amount": "number",
+        "shipping_amount": "number",
+        "discount_amount": "number",
+        "total_qty": "number",
+        "transaction_id": "string",
+        "items": "json",
+        "comments": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "credit_memos",
+      "use": "changed",
+      "request": { "path": "/creditmemos" },
+      "primaryKey": "entity_id",
+      "columns": {
+        "entity_id": "integer",
+        "increment_id": "string",
+        "order_id": "integer",
+        "invoice_id": "integer",
+        "state": { "type": "integer", "description": "1 open, 2 refunded, 3 canceled" },
+        "creditmemo_status": "integer",
+        "store_id": "integer",
+        "base_currency_code": "string",
+        "order_currency_code": "string",
+        "grand_total": "number",
+        "base_grand_total": "number",
+        "subtotal": "number",
+        "adjustment": "number",
+        "adjustment_positive": "number",
+        "adjustment_negative": "number",
+        "shipping_amount": "number",
+        "tax_amount": "number",
+        "items": "json",
+        "comments": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "shipments",
+      "use": "changed",
+      "request": { "path": "/shipments" },
+      "primaryKey": "entity_id",
+      "columns": {
+        "entity_id": "integer",
+        "increment_id": "string",
+        "order_id": "integer",
+        "store_id": "integer",
+        "customer_id": "integer",
+        "total_qty": "number",
+        "total_weight": "number",
+        "email_sent": { "type": "boolean", "value": "{{ if(record.email_sent == null, null, record.email_sent in [1, '1', true]) }}" },
+        "items": "json",
+        "tracks": { "type": "json", "description": "Tracking numbers (carrier_code, title, track_number)" },
+        "comments": "json",
+        "packages": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "customers",
+      "use": "changed",
+      "request": { "path": "/customers/search" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "firstname": "string",
+        "middlename": "string",
+        "lastname": "string",
+        "prefix": "string",
+        "suffix": "string",
+        "dob": "date",
+        "gender": { "type": "integer", "description": "0 not specified, 1 male, 2 female, 3 not specified" },
+        "group_id": "integer",
+        "store_id": "integer",
+        "website_id": "integer",
+        "created_in": "string",
+        "default_billing": "string",
+        "default_shipping": "string",
+        "taxvat": "string",
+        "confirmation": { "type": "string", "description": "Set while the account waits for e-mail confirmation" },
+        "disable_auto_group_change": "integer",
+        "addresses": "json",
+        "custom_attributes": "json",
+        "extension_attributes": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "products",
+      "use": "changed",
+      "request": { "path": "/products" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "sku": "string",
+        "name": "string",
+        "type_id": { "type": "string", "description": "simple, configurable, grouped, bundle, virtual, downloadable" },
+        "attribute_set_id": "integer",
+        "price": "number",
+        "status": { "type": "integer", "description": "1 enabled, 2 disabled" },
+        "visibility": { "type": "integer", "description": "1 not visible, 2 catalog, 3 search, 4 catalog and search" },
+        "weight": "number",
+        "website_ids": { "type": "json", "from": "extension_attributes.website_ids" },
+        "category_ids": { "type": "json", "value": "{{ (record.extension_attributes.category_links ?? []) | map('category_id') }}" },
+        "qty": { "type": "number", "from": "extension_attributes.stock_item.qty" },
+        "is_in_stock": { "type": "boolean", "from": "extension_attributes.stock_item.is_in_stock" },
+        "custom_attributes": { "type": "json", "description": "Every other attribute, as [{ attribute_code, value }]" },
+        "extension_attributes": "json",
+        "product_links": "json",
+        "options": "json",
+        "media_gallery_entries": "json",
+        "tier_prices": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "categories",
+      "use": "search",
+      "request": { "path": "/categories/list" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "parent_id": "integer",
+        "name": "string",
+        "is_active": "boolean",
+        "position": "integer",
+        "level": { "type": "integer", "description": "0 the root, 1 a store's root category, 2 and up the categories shoppers see" },
+        "path": { "type": "string", "description": "IDs from the root, as 1/2/5" },
+        "children": { "type": "string", "description": "IDs of the child categories, comma-separated" },
+        "include_in_menu": "boolean",
+        "available_sort_by": "json",
+        "custom_attributes": "json",
+        "extension_attributes": "json",
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "updated_at": { "type": "timestamp", "value": "{{ utc(record.updated_at) }}" }
+      }
+    },
+    {
+      "name": "customer_groups",
+      "use": "search",
+      "request": { "path": "/customerGroups/search" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "code": "string",
+        "tax_class_id": "integer",
+        "tax_class_name": "string",
+        "extension_attributes": "json"
+      }
+    },
+    {
+      "name": "websites",
+      "request": { "path": "/store/websites" },
+      "records": "",
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "code": "string",
+        "name": "string",
+        "default_group_id": "integer",
+        "extension_attributes": "json"
+      }
+    },
+    {
+      "name": "store_views",
+      "request": { "path": "/store/storeViews" },
+      "records": "",
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "code": "string",
+        "name": "string",
+        "website_id": "integer",
+        "store_group_id": "integer",
+        "is_active": { "type": "boolean", "value": "{{ if(record.is_active == null, null, record.is_active in [1, '1', true]) }}" },
+        "extension_attributes": "json"
+      }
+    },
+    {
+      "name": "cms_pages",
+      "use": "search",
+      "request": { "path": "/cmsPage/search" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "identifier": { "type": "string", "description": "The URL key" },
+        "title": "string",
+        "active": "boolean",
+        "page_layout": "string",
+        "content_heading": "string",
+        "content": "string",
+        "meta_title": "string",
+        "meta_keywords": "string",
+        "meta_description": "string",
+        "sort_order": "string",
+        "creation_time": { "type": "timestamp", "value": "{{ utc(record.creation_time) }}" },
+        "update_time": { "type": "timestamp", "value": "{{ utc(record.update_time) }}" }
+      }
+    },
+    {
+      "name": "cms_blocks",
+      "use": "search",
+      "request": { "path": "/cmsBlock/search" },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer",
+        "identifier": "string",
+        "title": "string",
+        "active": "boolean",
+        "content": "string",
+        "creation_time": { "type": "timestamp", "value": "{{ utc(record.creation_time) }}" },
+        "update_time": { "type": "timestamp", "value": "{{ utc(record.update_time) }}" }
+      }
+    },
+    {
+      "name": "inventory_sources",
+      "use": "search",
+      "enabled": "{{ config.include_inventory_sources ?? true }}",
+      "request": { "path": "/inventory/sources" },
+      "primaryKey": "source_code",
+      "columns": {
+        "source_code": "string",
+        "name": "string",
+        "enabled": "boolean",
+        "description": "string",
+        "contact_name": "string",
+        "email": "string",
+        "phone": "string",
+        "country_id": "string",
+        "region_id": "integer",
+        "region": "string",
+        "city": "string",
+        "street": "string",
+        "postcode": "string",
+        "latitude": "number",
+        "longitude": "number",
+        "use_default_carrier_config": "boolean",
+        "carrier_links": "json",
+        "extension_attributes": "json"
+      }
+    },
+    {
+      "name": "sales_rules",
+      "use": "search",
+      "request": { "path": "/salesRules/search" },
+      "primaryKey": "rule_id",
+      "columns": {
+        "rule_id": "integer",
+        "name": "string",
+        "description": "string",
+        "is_active": "boolean",
+        "website_ids": "json",
+        "customer_group_ids": "json",
+        "from_date": "date",
+        "to_date": "date",
+        "coupon_type": { "type": "string", "description": "NO_COUPON, SPECIFIC_COUPON or AUTO" },
+        "use_auto_generation": "boolean",
+        "uses_per_customer": "integer",
+        "uses_per_coupon": "integer",
+        "times_used": "integer",
+        "simple_action": { "type": "string", "description": "by_percent, by_fixed, cart_fixed, buy_x_get_y" },
+        "discount_amount": "number",
+        "discount_qty": "number",
+        "discount_step": "integer",
+        "apply_to_shipping": "boolean",
+        "stop_rules_processing": "boolean",
+        "sort_order": "integer",
+        "simple_free_shipping": "string",
+        "store_labels": "json",
+        "condition": "json",
+        "action_condition": "json",
+        "extension_attributes": "json"
+      }
+    },
+    {
+      "name": "coupons",
+      "use": "search",
+      "request": { "path": "/coupons/search" },
+      "primaryKey": "coupon_id",
+      "columns": {
+        "coupon_id": "integer",
+        "rule_id": "integer",
+        "code": "string",
+        "usage_limit": "integer",
+        "usage_per_customer": "integer",
+        "times_used": "integer",
+        "is_primary": "boolean",
+        "type": { "type": "integer", "description": "0 manual, 1 generated" },
+        "created_at": { "type": "timestamp", "value": "{{ utc(record.created_at) }}" },
+        "expiration_date": { "type": "timestamp", "value": "{{ utc(record.expiration_date) }}" }
+      }
+    }
+  ]
+}

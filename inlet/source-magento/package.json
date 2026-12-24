@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-magento",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Magento (Adobe Commerce)",
+  "description": "A Magento (Adobe Commerce) source for Rosetta Inlet: reads orders, invoices, credit memos, shipments, customers, products, categories, customer groups, websites, store views, CMS pages and blocks, inventory sources, cart price rules and coupons of a Magento Open Source or Adobe Commerce store through its REST API; orders, invoices, credit memos, shipments, customers and products incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

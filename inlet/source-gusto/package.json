@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-gusto",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Gusto",
+  "description": "A Gusto source for Rosetta Inlet: reads the company, locations, departments, employees, jobs, contractors, pay schedules, payrolls, employees' pay in each payroll, contractor payments, time off policies, earning types, company benefits and admins of a Gusto company; payrolls, employees' pay and contractor payments incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

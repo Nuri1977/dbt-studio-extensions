@@ -1,0 +1,354 @@
+{
+  "inlet": 1,
+  "type": "source-paddle",
+  "displayName": "Paddle",
+  "description": "Reads products, prices, discounts, discount groups, customers (with their addresses and businesses, if you choose), subscriptions, transactions, adjustments, events and notification destinations of a Paddle Billing account.",
+  "icon": { "badge": "P", "color": "#1d1d1f" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-paddle",
+  "spec": {
+    "type": "object",
+    "title": "Paddle",
+    "required": ["environment", "api_key"],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "live reads your real account (https://api.paddle.com); sandbox reads your sandbox account (https://sandbox-api.paddle.com). A key works only in the environment it was made in.",
+        "enum": ["live", "sandbox"],
+        "default": "live",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Paddle Billing API key (Paddle → My account → Settings → Authentication → API keys → New API key). Live keys start pdl_live_apikey_, sandbox keys pdl_sdbx_apikey_. Give it the read permissions of the streams you sync (product.read, price.read, discount.read, customer.read, address.read, business.read, subscription.read, transaction.read, adjustment.read, notification.read, notification_setting.read). Sent as a Bearer token.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read transactions changed on or after this day, and events from this day (YYYY-MM-DD). Empty for all transactions and the last 89 days of events. Paddle keeps events 90 days, so events are never read from further back. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "include_customer_details": {
+        "type": "boolean",
+        "title": "Read addresses and businesses",
+        "description": "Also read the addresses and businesses streams. Paddle lists them one customer at a time, so this takes two requests for every customer (Paddle allows 240 requests a minute).",
+        "default": false,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "environment": "{{ config.environment or 'live' }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if(vars.environment == 'sandbox', 'sandbox-api.paddle.com', 'api.paddle.com') }}",
+    "events_floor": "{{ now | minus('89d') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste a Paddle API key (Paddle → My account → Settings → Authentication → API keys)." },
+    { "when": "{{ vars.environment == 'live' and (vars.api_key | matches('^pdl_sdbx_')) }}", "message": "This is a sandbox API key (pdl_sdbx_apikey_...). Pick the sandbox environment, or paste a live key." },
+    { "when": "{{ vars.environment == 'sandbox' and (vars.api_key | matches('^pdl_live_')) }}", "message": "This is a live API key (pdl_live_apikey_...). Pick the live environment, or paste a sandbox key." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "headers": { "Paddle-Version": "1" },
+    "auth": { "type": "bearer", "token": "{{ vars.api_key }}" },
+    "error": [
+      "{{ if((response.error.errors ?? []) | length, (response.error.detail ?? '') + ' (' + ((response.error.errors | map('message') | compact) | join('; ')) + ')', null) }}",
+      "{{ response.error.detail }}",
+      "{{ response.error.code }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/event-types" },
+    "errors": [
+      { "status": [401, 403], "message": "Paddle ({{ vars.environment }}) refused the API key ({{ (error ?? 'forbidden') | match('^(.*?)\\.?$', 1) }}). Check that it is a Paddle Billing key of the {{ vars.environment }} environment and has not been revoked or expired." }
+    ],
+    "success": "Paddle ({{ vars.environment }}) accepted the API key."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "paginate": { "type": "next_url", "url": "{{ response.meta.pagination.next }}", "stop": "{{ not response.meta.pagination.has_more }}" },
+    "request": { "query": { "per_page": 200, "order_by": "id[ASC]" } }
+  },
+  "templates": {
+    "customer_child": {
+      "enabled": "{{ config.include_customer_details == true }}",
+      "slices": { "type": "parent", "stream": "customers" },
+      "request": { "query": { "status": "active,archived" } }
+    }
+  },
+  "streams": [
+    {
+      "name": "products",
+      "request": { "path": "/products", "query": { "status": "active,archived" } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "standard or custom" },
+        "tax_category": "string",
+        "image_url": "string",
+        "status": { "type": "string", "description": "active or archived" },
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "prices",
+      "request": { "path": "/prices", "query": { "status": "active,archived" } },
+      "columns": {
+        "id": "string",
+        "product_id": "string",
+        "description": "string",
+        "name": "string",
+        "type": { "type": "string", "description": "standard or custom" },
+        "billing_cycle_interval": { "type": "string", "from": "billing_cycle.interval", "description": "day, week, month or year; empty for a one-time price" },
+        "billing_cycle_frequency": { "type": "integer", "from": "billing_cycle.frequency" },
+        "trial_period_interval": { "type": "string", "from": "trial_period.interval" },
+        "trial_period_frequency": { "type": "integer", "from": "trial_period.frequency" },
+        "tax_mode": { "type": "string", "description": "account_setting, external, internal or location" },
+        "unit_price_amount": { "type": "integer", "value": "{{ record.unit_price.amount | int }}", "description": "In the currency's lowest unit (cents)" },
+        "unit_price_currency_code": { "type": "string", "from": "unit_price.currency_code" },
+        "unit_price_overrides": { "type": "json", "description": "Prices for some countries" },
+        "quantity_minimum": { "type": "integer", "from": "quantity.minimum" },
+        "quantity_maximum": { "type": "integer", "from": "quantity.maximum" },
+        "requires_payment_method": "boolean",
+        "status": { "type": "string", "description": "active or archived" },
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "discounts",
+      "request": { "path": "/discounts", "query": { "status": "active,archived" } },
+      "columns": {
+        "id": "string",
+        "status": { "type": "string", "description": "active or archived" },
+        "description": "string",
+        "code": "string",
+        "type": { "type": "string", "description": "flat, flat_per_seat or percentage" },
+        "mode": { "type": "string", "description": "standard or custom" },
+        "amount": { "type": "string", "description": "A percentage, or an amount in the currency's lowest unit, as text" },
+        "currency_code": "string",
+        "enabled_for_checkout": "boolean",
+        "recur": "boolean",
+        "maximum_recurring_intervals": "integer",
+        "usage_limit": "integer",
+        "times_used": "integer",
+        "restrict_to": { "type": "json", "description": "Product and price IDs; empty for all" },
+        "discount_group_id": "string",
+        "expires_at": "timestamp",
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "discount_groups",
+      "request": { "path": "/discount-groups" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": { "type": "string", "description": "active or archived" },
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "customers",
+      "request": { "path": "/customers", "query": { "status": "active,archived" } },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "marketing_consent": "boolean",
+        "status": { "type": "string", "description": "active or archived" },
+        "locale": "string",
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "addresses",
+      "use": "customer_child",
+      "request": { "path": "/customers/{{ slice.parent.id }}/addresses" },
+      "columns": {
+        "id": "string",
+        "customer_id": "string",
+        "description": "string",
+        "first_line": "string",
+        "second_line": "string",
+        "city": "string",
+        "postal_code": "string",
+        "region": "string",
+        "country_code": "string",
+        "status": { "type": "string", "description": "active or archived" },
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "businesses",
+      "use": "customer_child",
+      "request": { "path": "/customers/{{ slice.parent.id }}/businesses" },
+      "columns": {
+        "id": "string",
+        "customer_id": "string",
+        "name": "string",
+        "company_number": "string",
+        "tax_identifier": "string",
+        "status": { "type": "string", "description": "active or archived" },
+        "contacts": { "type": "json", "description": "Each contact's name and email" },
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": { "path": "/subscriptions", "query": { "status": "active,canceled,past_due,paused,trialing" } },
+      "columns": {
+        "id": "string",
+        "status": { "type": "string", "description": "active, canceled, past_due, paused or trialing" },
+        "customer_id": "string",
+        "address_id": "string",
+        "business_id": "string",
+        "currency_code": "string",
+        "collection_mode": { "type": "string", "description": "automatic or manual" },
+        "billing_cycle_interval": { "type": "string", "from": "billing_cycle.interval" },
+        "billing_cycle_frequency": { "type": "integer", "from": "billing_cycle.frequency" },
+        "current_billing_period_starts_at": { "type": "timestamp", "from": "current_billing_period.starts_at" },
+        "current_billing_period_ends_at": { "type": "timestamp", "from": "current_billing_period.ends_at" },
+        "scheduled_change_action": { "type": "string", "from": "scheduled_change.action", "description": "cancel, pause or resume, when one is scheduled" },
+        "scheduled_change_effective_at": { "type": "timestamp", "from": "scheduled_change.effective_at" },
+        "discount_id": { "type": "string", "from": "discount.id" },
+        "discount": "json",
+        "billing_details": "json",
+        "items": { "type": "json", "description": "Each item's price, quantity, status and billing dates" },
+        "price_ids": { "type": "json", "value": "{{ (record.items ?? []) | map('price') | map('id') }}" },
+        "custom_data": "json",
+        "import_meta": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "started_at": "timestamp",
+        "first_billed_at": "timestamp",
+        "next_billed_at": "timestamp",
+        "paused_at": "timestamp",
+        "canceled_at": "timestamp"
+      }
+    },
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/transactions",
+        "query": { "per_page": 30, "order_by": "updated_at[ASC]", "updated_at[GTE]": "{{ start | iso }}" }
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "sorted": true },
+      "columns": {
+        "id": "string",
+        "status": { "type": "string", "description": "draft, ready, billed, paid, completed, canceled or past_due" },
+        "customer_id": "string",
+        "address_id": "string",
+        "business_id": "string",
+        "subscription_id": "string",
+        "discount_id": "string",
+        "invoice_number": "string",
+        "currency_code": "string",
+        "origin": { "type": "string", "description": "web, api, subscription_recurring, subscription_charge, subscription_update ..." },
+        "collection_mode": { "type": "string", "description": "automatic or manual" },
+        "billing_period_starts_at": { "type": "timestamp", "from": "billing_period.starts_at" },
+        "billing_period_ends_at": { "type": "timestamp", "from": "billing_period.ends_at" },
+        "subtotal": { "type": "integer", "value": "{{ record.details.totals.subtotal | int }}", "description": "In the currency's lowest unit (cents)" },
+        "discount": { "type": "integer", "value": "{{ record.details.totals.discount | int }}" },
+        "tax": { "type": "integer", "value": "{{ record.details.totals.tax | int }}" },
+        "total": { "type": "integer", "value": "{{ record.details.totals.total | int }}" },
+        "grand_total": { "type": "integer", "value": "{{ record.details.totals.grand_total | int }}" },
+        "fee": { "type": "integer", "value": "{{ record.details.totals.fee | int }}", "description": "Paddle's fee; empty until paid" },
+        "earnings": { "type": "integer", "value": "{{ record.details.totals.earnings | int }}" },
+        "totals": { "type": "json", "from": "details.totals" },
+        "payout_totals": { "type": "json", "from": "details.payout_totals", "description": "In the payout currency; empty until completed" },
+        "line_items": { "type": "json", "from": "details.line_items" },
+        "items": "json",
+        "payments": { "type": "json", "description": "Payment attempts, newest first" },
+        "billing_details": "json",
+        "checkout_url": { "type": "string", "from": "checkout.url" },
+        "custom_data": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "billed_at": "timestamp",
+        "revised_at": "timestamp"
+      }
+    },
+    {
+      "name": "adjustments",
+      "request": { "path": "/adjustments", "query": { "per_page": 50 } },
+      "columns": {
+        "id": "string",
+        "action": { "type": "string", "description": "credit, refund, chargeback, chargeback_reverse, chargeback_warning, chargeback_warning_reverse or credit_reverse" },
+        "type": { "type": "string", "description": "full or partial" },
+        "transaction_id": "string",
+        "subscription_id": "string",
+        "customer_id": "string",
+        "reason": "string",
+        "status": { "type": "string", "description": "pending_approval, approved, rejected or reversed" },
+        "credit_applied_to_balance": "boolean",
+        "currency_code": "string",
+        "total": { "type": "integer", "value": "{{ record.totals.total | int }}", "description": "In the currency's lowest unit (cents)" },
+        "tax": { "type": "integer", "value": "{{ record.totals.tax | int }}" },
+        "totals": "json",
+        "payout_totals": "json",
+        "items": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "primaryKey": "event_id",
+      "request": {
+        "path": "/events",
+        "query": { "from": "{{ if(start and (start | unix) > (vars.events_floor | unix), start | iso, vars.events_floor) }}" }
+      },
+      "incremental": { "cursor": "occurred_at", "start": "{{ config.start_date or vars.events_floor }}" },
+      "columns": {
+        "event_id": "string",
+        "event_type": { "type": "string", "description": "As entity.event, like transaction.completed or subscription.updated" },
+        "occurred_at": "timestamp",
+        "entity_id": { "type": "string", "from": "data.id", "description": "The ID of the entity the event is about" },
+        "data": { "type": "json", "description": "The new or changed entity" }
+      }
+    },
+    {
+      "name": "notification_settings",
+      "request": { "path": "/notification-settings" },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "url or email" },
+        "destination": "string",
+        "active": "boolean",
+        "api_version": "integer",
+        "include_sensitive_fields": "boolean",
+        "traffic_source": { "type": "string", "description": "platform, simulation or all" },
+        "subscribed_events": { "type": "json", "value": "{{ (record.subscribed_events ?? []) | map('name') }}", "description": "The event types it gets" }
+      }
+    }
+  ]
+}

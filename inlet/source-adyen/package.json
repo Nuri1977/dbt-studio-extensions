@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-adyen",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Adyen",
+  "description": "An Adyen source for Rosetta Inlet: reads company and merchant accounts, stores, payment terminals, terminal actions, webhooks, payment method settings and (if chosen) users and API credentials of your Adyen account through the Management API, and (for a balance platform) its transactions and transfers through the Transfers API; transactions and transfers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
