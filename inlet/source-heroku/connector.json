@@ -1,0 +1,114 @@
+{
+  "inlet": 1,
+  "type": "source-heroku",
+  "displayName": "Heroku",
+  "description": "Reads the apps, releases, dynos, add-ons, pipelines and teams of a Heroku account.",
+  "icon": { "badge": "HK", "color": "#6762a6" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-heroku",
+  "spec": {
+    "type": "object",
+    "title": "Heroku",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key or authorization token", "description": "A Heroku API key (Account settings → API Key) or an authorization made with heroku authorizations:create.", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "format": "date", "title": "Releases from", "description": "The first sync keeps releases made on or after this day.", "default": "2024-01-01", "order": 1 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a Heroku API key (Account settings → API Key)." }
+  ],
+  "requester": {
+    "base": "https://api.heroku.com",
+    "headers": { "accept": "application/vnd.heroku+json; version=3" },
+    "auth": { "type": "bearer", "token": "{{ vars.key }}" },
+    "error": ["{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/account" },
+    "errors": [{ "status": [401, 403], "message": "Heroku refused the API key ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Heroku as {{ response.name ?? 'the account' }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": { "type": "token", "token": "{{ headers['next-range'] }}", "stop": "{{ not headers['next-range'] }}" },
+    "request": { "headers": { "range": "{{ page.token ?? 'id ..; max=1000' }}" } }
+  },
+  "streams": [
+    {
+      "name": "apps",
+      "request": { "path": "/apps" },
+      "columns": {
+        "id": "string", "name": "string", "stack": { "type": "string", "from": "build_stack.name" },
+        "region": { "type": "string", "from": "region.name" },
+        "space": { "type": "string", "from": "space.name" },
+        "team": { "type": "string", "from": "team.name" },
+        "owner_id": { "type": "string", "from": "owner.id" },
+        "web_url": "string", "git_url": "string", "maintenance": "boolean", "acm": "boolean",
+        "slug_size": "integer", "repo_size": "integer",
+        "created_at": "timestamp", "released_at": "timestamp", "updated_at": "timestamp", "archived_at": "timestamp"
+      }
+    },
+    {
+      "name": "releases",
+      "request": { "path": "/apps/{{ slice.parent.id }}/releases" },
+      "slices": { "type": "parent", "stream": "apps" },
+      "columns": {
+        "id": "string",
+        "app_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "version": "integer", "description": "string", "status": "string", "current": "boolean",
+        "user_id": { "type": "string", "from": "user.id" },
+        "slug_id": { "type": "string", "from": "slug.id" },
+        "addon_plan_names": "json",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      },
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date ?? '2024-01-01' }}", "lookback": "1d", "filter": true }
+    },
+    {
+      "name": "dynos",
+      "request": { "path": "/apps/{{ slice.parent.id }}/dynos" },
+      "slices": { "type": "parent", "stream": "apps" },
+      "columns": {
+        "id": "string",
+        "app_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string", "type": "string", "size": "string", "state": "string", "command": "string",
+        "release_version": { "type": "integer", "from": "release.version" },
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "addons",
+      "request": { "path": "/addons" },
+      "columns": {
+        "id": "string", "name": "string", "state": "string",
+        "app_id": { "type": "string", "from": "app.id" },
+        "service": { "type": "string", "from": "addon_service.name" },
+        "plan": { "type": "string", "from": "plan.name" },
+        "price_cents": { "type": "integer", "from": "billed_price.cents" },
+        "price_unit": { "type": "string", "from": "billed_price.unit" },
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "pipelines",
+      "request": { "path": "/pipelines" },
+      "columns": {
+        "id": "string", "name": "string",
+        "owner_id": { "type": "string", "from": "owner.id" },
+        "owner_type": { "type": "string", "from": "owner.type" },
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": { "path": "/teams" },
+      "columns": {
+        "id": "string", "name": "string", "role": "string", "default": "boolean", "membership_limit": "number",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    }
+  ]
+}

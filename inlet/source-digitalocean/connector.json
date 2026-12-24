@@ -1,0 +1,114 @@
+{
+  "inlet": 1,
+  "type": "source-digitalocean",
+  "displayName": "DigitalOcean",
+  "description": "Reads the droplets, volumes, managed databases, apps, domains, projects and actions of a DigitalOcean team.",
+  "icon": { "badge": "DO", "color": "#0069ff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-digitalocean",
+  "spec": {
+    "type": "object",
+    "title": "DigitalOcean",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "Personal access token", "description": "A DigitalOcean personal access token with read scope: API → Tokens → Generate New Token.", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "format": "date", "title": "Actions from", "description": "The first sync keeps actions started on or after this day.", "default": "2024-01-01", "order": 1 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a DigitalOcean personal access token (API → Tokens)." }
+  ],
+  "requester": {
+    "base": "https://api.digitalocean.com/v2",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/account" },
+    "errors": [{ "status": [401, 403], "message": "DigitalOcean refused the token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to DigitalOcean; the token reads the {{ response.account.team.name ?? 'account' }} team."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "next_url", "url": "{{ response.links.pages.next }}" },
+    "request": { "query": { "per_page": 200 } }
+  },
+  "streams": [
+    {
+      "name": "droplets",
+      "request": { "path": "/droplets" },
+      "records": "droplets",
+      "columns": {
+        "id": "integer", "name": "string", "status": "string", "memory": "integer", "vcpus": "integer", "disk": "integer", "locked": "boolean",
+        "region": { "type": "string", "from": "region.slug" },
+        "size": { "type": "string", "from": "size_slug" },
+        "image": { "type": "string", "from": "image.slug" },
+        "vpc_uuid": "string", "tags": "json", "volume_ids": "json", "features": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "volumes",
+      "request": { "path": "/volumes" },
+      "records": "volumes",
+      "columns": {
+        "id": "string", "name": "string", "description": "string", "size_gigabytes": "integer", "filesystem_type": "string",
+        "region": { "type": "string", "from": "region.slug" },
+        "droplet_ids": "json", "tags": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "databases",
+      "request": { "path": "/databases" },
+      "records": "databases",
+      "columns": {
+        "id": "string", "name": "string", "engine": "string", "version": "string", "status": "string", "size": "string",
+        "region": "string", "num_nodes": "integer", "project_id": "string", "private_network_uuid": "string", "tags": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "apps",
+      "request": { "path": "/apps" },
+      "records": "apps",
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "spec.name" },
+        "owner_uuid": "string", "project_id": "string", "default_ingress": "string", "live_url": "string",
+        "region": { "type": "string", "from": "region.slug" },
+        "tier_slug": "string",
+        "active_deployment_id": { "type": "string", "from": "active_deployment.id" },
+        "created_at": "timestamp", "updated_at": "timestamp", "last_deployment_created_at": "timestamp"
+      }
+    },
+    {
+      "name": "domains",
+      "request": { "path": "/domains" },
+      "records": "domains",
+      "primaryKey": "name",
+      "columns": { "name": "string", "ttl": "integer" }
+    },
+    {
+      "name": "projects",
+      "request": { "path": "/projects" },
+      "records": "projects",
+      "columns": {
+        "id": "string", "name": "string", "description": "string", "purpose": "string", "environment": "string", "owner_uuid": "string", "is_default": "boolean",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "actions",
+      "request": { "path": "/actions" },
+      "records": "actions",
+      "columns": {
+        "id": "integer", "status": "string", "type": "string", "resource_id": "integer", "resource_type": "string", "region_slug": "string",
+        "started_at": "timestamp", "completed_at": "timestamp"
+      },
+      "incremental": { "cursor": "started_at", "start": "{{ config.start_date ?? '2024-01-01' }}", "lookback": "1d", "filter": true }
+    }
+  ]
+}

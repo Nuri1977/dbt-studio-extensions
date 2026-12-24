@@ -1,0 +1,109 @@
+{
+  "inlet": 1,
+  "type": "source-sanity",
+  "displayName": "Sanity",
+  "description": "Reads the documents and assets of a Sanity dataset, and the project's datasets.",
+  "icon": { "badge": "SY", "color": "#f03e2f" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sanity",
+  "spec": {
+    "type": "object",
+    "title": "Sanity",
+    "required": ["project_id", "api_token"],
+    "properties": {
+      "project_id": { "type": "string", "title": "Project ID", "description": "On the project's page in sanity.io/manage, or projectId in sanity.config.", "order": 0 },
+      "dataset": { "type": "string", "title": "Dataset", "description": "The dataset to read documents and assets from.", "default": "production", "order": 1 },
+      "api_token": { "type": "string", "title": "API token", "description": "A token with the Viewer role: sanity.io/manage → the project → API → Tokens → Add API token.", "secret": true, "order": 2 }
+    }
+  },
+  "vars": {
+    "project": "{{ (config.project_id ?? '') | trim | lower }}",
+    "dataset": "{{ (config.dataset ?? 'production') | trim }}",
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not (vars.project | matches('^[a-z0-9]{4,20}$')) }}", "message": "The project ID is the short code on the project's page in sanity.io/manage, such as abc123de." },
+    { "when": "{{ not (vars.dataset | matches('^[a-z0-9][a-z0-9_-]*$')) }}", "message": "A dataset name has lowercase letters, digits, - and _, such as production." },
+    { "when": "{{ not vars.token }}", "message": "Paste a Sanity API token (sanity.io/manage → API → Tokens)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.project }}.api.sanity.io/v2021-10-21",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.error.description }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/data/query/{{ vars.dataset }}", "query": { "query": "count(*)" } },
+    "errors": [
+      { "status": [401, 403], "message": "Sanity refused the API token ({{ error ?? 'Unauthorized' }})." },
+      { "status": 404, "message": "Sanity has no dataset {{ vars.dataset }} in project {{ vars.project }} ({{ error ?? 'Not found' }})." }
+    ],
+    "success": "Signed in to Sanity; the {{ vars.dataset }} dataset has {{ response.result }} documents."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "result"
+  },
+  "templates": {
+    "groq": { "paginate": { "type": "token", "token": "{{ page.lastRecord._id }}", "stop": "{{ (response.result | length) < 1000 }}" } }
+  },
+  "streams": [
+    {
+      "name": "documents",
+      "use": "groq",
+      "request": {
+        "path": "/data/query/{{ vars.dataset }}",
+        "query": {
+          "query": "*[!(_type match \"sanity.*\") && _updatedAt >= $since && _id > $after] | order(_id) [0...1000]",
+          "$since": "{{ start | iso | json }}",
+          "$after": "{{ (page.token ?? '') | json }}"
+        }
+      },
+      "columns": {
+        "id": { "type": "string", "from": "_id" },
+        "type": { "type": "string", "from": "_type" },
+        "rev": { "type": "string", "from": "_rev" },
+        "is_draft": { "type": "boolean", "value": "{{ (record._id | split('.') | first) == 'drafts' }}" },
+        "created_at": { "type": "timestamp", "from": "_createdAt" },
+        "updated_at": { "type": "timestamp", "from": "_updatedAt" },
+        "document": { "type": "json", "value": "{{ record }}" }
+      },
+      "incremental": { "cursor": "updated_at", "start": "2000-01-01" }
+    },
+    {
+      "name": "assets",
+      "use": "groq",
+      "request": {
+        "path": "/data/query/{{ vars.dataset }}",
+        "query": {
+          "query": "*[_type in [\"sanity.imageAsset\", \"sanity.fileAsset\"] && _id > $after] | order(_id) [0...1000]",
+          "$after": "{{ (page.token ?? '') | json }}"
+        }
+      },
+      "columns": {
+        "id": { "type": "string", "from": "_id" },
+        "type": { "type": "string", "from": "_type" },
+        "url": "string",
+        "original_filename": { "type": "string", "from": "originalFilename" },
+        "mime_type": { "type": "string", "from": "mimeType" },
+        "extension": "string", "size": "integer",
+        "width": { "type": "integer", "from": "metadata.dimensions.width" },
+        "height": { "type": "integer", "from": "metadata.dimensions.height" },
+        "created_at": { "type": "timestamp", "from": "_createdAt" },
+        "updated_at": { "type": "timestamp", "from": "_updatedAt" }
+      }
+    },
+    {
+      "name": "datasets",
+      "request": { "url": "https://api.sanity.io/v2021-06-07/projects/{{ vars.project }}/datasets" },
+      "records": "",
+      "primaryKey": "name",
+      "columns": {
+        "name": "string",
+        "acl_mode": { "type": "string", "from": "aclMode" },
+        "profile": { "type": "string", "from": "datasetProfile" },
+        "addon_for": { "type": "string", "from": "addonFor" },
+        "tags": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    }
+  ]
+}

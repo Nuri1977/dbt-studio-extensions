@@ -1,0 +1,89 @@
+{
+  "inlet": 1,
+  "type": "source-uptimerobot",
+  "displayName": "UptimeRobot",
+  "description": "Reads the monitors, monitor logs (up and down events), alert contacts, maintenance windows and status pages of an UptimeRobot account.",
+  "icon": { "badge": "UR", "color": "#3bd671" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-uptimerobot",
+  "spec": {
+    "type": "object",
+    "title": "UptimeRobot",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "The account's main API key or read-only API key: Integrations & API → API.", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "format": "date", "title": "Logs from", "description": "The first sync reads monitor logs from this day (UptimeRobot keeps them for a limited time, by plan).", "default": "2026-01-01", "order": 1 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste an UptimeRobot API key (Integrations & API → API)." }
+  ],
+  "requester": {
+    "base": "https://api.uptimerobot.com/v2",
+    "auth": { "type": "none" },
+    "error": ["{{ response.error.message }}"]
+  },
+  "check": {
+    "request": { "method": "POST", "path": "/getAccountDetails", "form": { "api_key": "{{ vars.key }}", "format": "json" } },
+    "fail": [{ "when": "{{ response.stat != 'ok' }}", "message": "UptimeRobot refused the API key ({{ response.error.message ?? 'stat: fail' }})." }],
+    "success": "Signed in to UptimeRobot; the account has {{ response.account.up_monitors + response.account.down_monitors + response.account.paused_monitors }} monitors."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": { "method": "POST", "form": { "api_key": "{{ vars.key }}", "format": "json", "offset": "{{ (page.number - 1) * 50 }}", "limit": 50 } },
+    "paginate": { "type": "page_number", "stopOnEmpty": false, "stop": "{{ response.stat != 'ok' or response.pagination.offset + response.pagination.limit >= response.pagination.total }}" }
+  },
+  "streams": [
+    {
+      "name": "monitors",
+      "request": { "path": "/getMonitors" },
+      "records": "monitors",
+      "columns": {
+        "id": "integer", "friendly_name": "string", "url": "string", "type": "integer", "sub_type": "string",
+        "keyword_type": "integer", "keyword_value": "string", "port": "string", "interval": "integer", "timeout": "integer",
+        "status": "integer",
+        "created_at": { "type": "timestamp", "from": "create_datetime" }
+      }
+    },
+    {
+      "name": "monitor_logs",
+      "request": { "path": "/getMonitors", "form": { "logs": 1, "logs_start_date": "{{ start | unix }}", "logs_end_date": "{{ now | unix }}" } },
+      "records": { "path": "monitors", "each": "logs" },
+      "columns": {
+        "id": "integer",
+        "monitor_id": { "type": "integer", "value": "{{ parent.id }}" },
+        "type": "integer", "duration": "integer",
+        "reason_code": { "type": "string", "from": "reason.code" },
+        "reason_detail": { "type": "string", "from": "reason.detail" },
+        "datetime": "timestamp"
+      },
+      "incremental": { "cursor": "datetime", "start": "{{ config.start_date ?? '2026-01-01' }}", "lookback": "1d" }
+    },
+    {
+      "name": "alert_contacts",
+      "request": { "path": "/getAlertContacts" },
+      "records": "alert_contacts",
+      "columns": { "id": "string", "friendly_name": "string", "type": "integer", "status": "integer" }
+    },
+    {
+      "name": "maintenance_windows",
+      "request": { "path": "/getMWindows" },
+      "records": "mwindows",
+      "columns": {
+        "id": "integer", "friendly_name": "string", "type": "integer", "value": "string", "status": "integer",
+        "start_time": "string", "duration": "integer"
+      }
+    },
+    {
+      "name": "status_pages",
+      "request": { "path": "/getPSPs" },
+      "records": "psps",
+      "columns": {
+        "id": "integer", "friendly_name": "string", "monitors": "json", "sort": "integer", "status": "integer",
+        "standard_url": "string", "custom_url": "string"
+      }
+    }
+  ]
+}

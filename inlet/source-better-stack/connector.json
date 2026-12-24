@@ -1,0 +1,115 @@
+{
+  "inlet": 1,
+  "type": "source-better-stack",
+  "displayName": "Better Stack",
+  "description": "Reads the monitors, heartbeats, incidents, monitor groups and status pages of a Better Stack Uptime team.",
+  "icon": { "badge": "BS", "color": "#5b63d3" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-better-stack",
+  "spec": {
+    "type": "object",
+    "title": "Better Stack",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "Uptime API token", "description": "A team's Uptime API token: Settings → API tokens → Team-based tokens (or a global token for a single team).", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "format": "date", "title": "Incidents from", "description": "The first sync reads incidents started on or after this day.", "default": "2024-01-01", "order": 1 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Better Stack Uptime API token (Settings → API tokens)." }
+  ],
+  "requester": {
+    "base": "https://uptime.betterstack.com/api",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.errors }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/v2/monitors", "query": { "per_page": 1 } },
+    "errors": [{ "status": [401, 403], "message": "Better Stack refused the API token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Better Stack; the token reads the team's monitors."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "paginate": { "type": "next_url", "url": "{{ response.pagination.next }}" },
+    "request": { "query": { "per_page": 50 } }
+  },
+  "streams": [
+    {
+      "name": "monitors",
+      "request": { "path": "/v2/monitors" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.pronounceable_name" },
+        "url": { "type": "string", "from": "attributes.url" },
+        "monitor_type": { "type": "string", "from": "attributes.monitor_type" },
+        "status": { "type": "string", "from": "attributes.status" },
+        "check_frequency": { "type": "integer", "from": "attributes.check_frequency" },
+        "regions": { "type": "json", "from": "attributes.regions" },
+        "paused": { "type": "boolean", "value": "{{ record.attributes.paused_at != null }}" },
+        "monitor_group_id": { "type": "string", "from": "attributes.monitor_group_id" },
+        "last_checked_at": { "type": "timestamp", "from": "attributes.last_checked_at" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "updated_at": { "type": "timestamp", "from": "attributes.updated_at" }
+      }
+    },
+    {
+      "name": "heartbeats",
+      "request": { "path": "/v2/heartbeats" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "period": { "type": "integer", "from": "attributes.period" },
+        "grace": { "type": "integer", "from": "attributes.grace" },
+        "status": { "type": "string", "from": "attributes.status" },
+        "heartbeat_group_id": { "type": "string", "from": "attributes.heartbeat_group_id" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "updated_at": { "type": "timestamp", "from": "attributes.updated_at" }
+      }
+    },
+    {
+      "name": "incidents",
+      "request": { "path": "/v3/incidents", "query": { "from": "{{ start | date }}" } },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "cause": { "type": "string", "from": "attributes.cause" },
+        "status": { "type": "string", "from": "attributes.status" },
+        "url": { "type": "string", "from": "attributes.url" },
+        "regions": { "type": "json", "from": "attributes.regions" },
+        "monitor_id": { "type": "string", "from": "relationships.monitor.data.id" },
+        "started_at": { "type": "timestamp", "from": "attributes.started_at" },
+        "acknowledged_at": { "type": "timestamp", "from": "attributes.acknowledged_at" },
+        "resolved_at": { "type": "timestamp", "from": "attributes.resolved_at" }
+      },
+      "incremental": { "cursor": "started_at", "start": "{{ config.start_date ?? '2024-01-01' }}", "lookback": "1d", "filter": true }
+    },
+    {
+      "name": "monitor_groups",
+      "request": { "path": "/v2/monitor-groups" },
+      "columns": {
+        "id": "string",
+        "name": { "type": "string", "from": "attributes.name" },
+        "sort_index": { "type": "integer", "from": "attributes.sort_index" },
+        "paused": { "type": "boolean", "from": "attributes.paused" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "updated_at": { "type": "timestamp", "from": "attributes.updated_at" }
+      }
+    },
+    {
+      "name": "status_pages",
+      "request": { "path": "/v2/status-pages" },
+      "columns": {
+        "id": "string",
+        "company_name": { "type": "string", "from": "attributes.company_name" },
+        "subdomain": { "type": "string", "from": "attributes.subdomain" },
+        "custom_domain": { "type": "string", "from": "attributes.custom_domain" },
+        "aggregate_state": { "type": "string", "from": "attributes.aggregate_state" },
+        "created_at": { "type": "timestamp", "from": "attributes.created_at" },
+        "updated_at": { "type": "timestamp", "from": "attributes.updated_at" }
+      }
+    }
+  ]
+}
