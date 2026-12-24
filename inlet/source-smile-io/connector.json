@@ -1,0 +1,192 @@
+{
+  "inlet": 1,
+  "type": "source-smile-io",
+  "displayName": "Smile.io",
+  "description": "Reads the customers, points transactions, reward fulfillments and points products of a Smile.io loyalty program.",
+  "icon": {
+    "badge": "SM",
+    "color": "#7e3bed"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-smile-io",
+  "spec": {
+    "type": "object",
+    "title": "Smile.io",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "Private API key",
+        "description": "In Smile.io: Settings → Developer tools → API keys (the private key; Plus plan and up).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read records changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2014-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste the Smile.io private API key (Settings → Developer tools → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.smile.io/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/customers",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Smile.io refused the API key ({{ error ?? 'unauthorized' }}). Check that it is the whole private key."
+      }
+    ],
+    "success": "Signed in to Smile.io; the key reads the program's customers."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "request": {
+      "query": {
+        "limit": 250,
+        "cursor": "{{ page.token }}"
+      }
+    },
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.metadata.next_cursor }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "records": "customers",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "updated_at_min": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "date_of_birth": "date",
+        "points_balance": "integer",
+        "referral_url": "string",
+        "vip_tier_id": "integer",
+        "state": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "points_transactions",
+      "records": "points_transactions",
+      "request": {
+        "path": "/points_transactions",
+        "query": {
+          "updated_at_min": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "customer_id": "integer",
+        "points_change": "integer",
+        "description": "string",
+        "internal_note": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "reward_fulfillments",
+      "records": "reward_fulfillments",
+      "request": {
+        "path": "/reward_fulfillments",
+        "query": {
+          "updated_at_min": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "customer_id": "integer",
+        "fulfillment_status": "string",
+        "name": "string",
+        "code": "string",
+        "image_url": "string",
+        "action_text": "string",
+        "action_url": "string",
+        "usage_instructions": "string",
+        "expires_at": "timestamp",
+        "used_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "points_products",
+      "records": "points_products",
+      "request": {
+        "path": "/points_products"
+      },
+      "columns": {
+        "id": "integer",
+        "exchange_type": "string",
+        "exchange_description": "string",
+        "points_price": "integer",
+        "variable_points_step": "integer",
+        "variable_points_step_reward_value": "number",
+        "variable_points_min": "integer",
+        "variable_points_max": "integer",
+        "reward": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
