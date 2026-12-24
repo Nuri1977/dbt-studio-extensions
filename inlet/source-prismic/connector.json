@@ -1,0 +1,83 @@
+{
+  "inlet": 1,
+  "type": "source-prismic",
+  "displayName": "Prismic",
+  "description": "Reads the published documents, refs and releases, and languages of a Prismic repository.",
+  "icon": { "badge": "PR", "color": "#5163ba" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-prismic",
+  "spec": {
+    "type": "object",
+    "title": "Prismic",
+    "required": ["repository"],
+    "properties": {
+      "repository": { "type": "string", "title": "Repository name", "description": "The first part of the repository's address, such as acme in acme.prismic.io.", "order": 0 },
+      "access_token": { "type": "string", "title": "Access token", "description": "Needed only when the API is private: Settings → API & Security → Generate an Access Token.", "secret": true, "order": 1 },
+      "start_date": { "type": "string", "format": "date", "title": "Documents published from", "description": "The first sync reads documents last published on or after this day.", "default": "2015-01-01", "order": 2 }
+    }
+  },
+  "vars": {
+    "repo": "{{ (config.repository ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.(cdn\\.)?prismic\\.io)?$', 1) }}",
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.repo }}", "message": "The repository name is the first part of its address, such as acme in acme.prismic.io." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.repo }}.cdn.prismic.io/api",
+    "auth": { "type": "none" },
+    "error": ["{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/v2", "query": { "access_token": "{{ vars.token or null }}" } },
+    "errors": [
+      { "status": [401, 403], "message": "Prismic refused the request ({{ error ?? 'Unauthorized' }}). For a private API, check the access token." },
+      { "status": 404, "message": "Prismic has no repository {{ vars.repo }}." }
+    ],
+    "success": "Read the {{ vars.repo }} repository; it has {{ response.refs | length }} refs."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": { "query": { "access_token": "{{ vars.token or null }}" } }
+  },
+  "streams": [
+    {
+      "name": "refs",
+      "request": { "path": "/v2" },
+      "records": "refs",
+      "columns": {
+        "id": "string", "ref": "string", "label": "string",
+        "is_master_ref": { "type": "boolean", "value": "{{ record.isMasterRef ?? false }}" },
+        "scheduled_at": { "type": "timestamp", "from": "scheduledAt" }
+      }
+    },
+    {
+      "name": "languages",
+      "request": { "path": "/v2" },
+      "records": "languages",
+      "columns": { "id": "string", "name": "string" }
+    },
+    {
+      "name": "documents",
+      "request": {
+        "path": "/v2/documents/search",
+        "query": {
+          "ref": "{{ slice.parent.ref }}",
+          "q": "[[date.after(document.last_publication_date,\"{{ start | minus('1d') | date }}\")]]",
+          "orderings": "[document.last_publication_date,document.id]",
+          "lang": "*",
+          "pageSize": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "slices": { "type": "parent", "stream": "refs", "where": "{{ record.is_master_ref }}" },
+      "records": "results",
+      "paginate": { "type": "page_number", "size": 100, "stop": "{{ response.page >= response.total_pages }}" },
+      "columns": {
+        "id": "string", "uid": "string", "type": "string", "lang": "string", "tags": "json",
+        "first_publication_date": "timestamp", "last_publication_date": "timestamp",
+        "alternate_languages": "json", "data": "json"
+      },
+      "incremental": { "cursor": "last_publication_date", "start": "{{ config.start_date ?? '2015-01-01' }}", "filter": true }
+    }
+  ]
+}
