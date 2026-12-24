@@ -1,0 +1,512 @@
+{
+  "inlet": 1,
+  "type": "source-sage-intacct",
+  "displayName": "Sage Intacct",
+  "description": "Reads the customers, vendors, general ledger accounts, AR invoices, AP bills and journal entries of a Sage Intacct company.",
+  "icon": {
+    "badge": "SI",
+    "color": "#00d639"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sage-intacct",
+  "spec": {
+    "type": "object",
+    "title": "Sage Intacct",
+    "required": [
+      "client_id",
+      "client_secret",
+      "user_id",
+      "company_id"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of your app in the Sage Developer Portal (Apps → your app).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The app's client secret.",
+        "secret": true,
+        "order": 1
+      },
+      "user_id": {
+        "type": "string",
+        "title": "Web Services user",
+        "description": "The user ID of a Web Services user of the company that the app runs as; it reads what that user's role allows.",
+        "order": 2
+      },
+      "company_id": {
+        "type": "string",
+        "title": "Company ID",
+        "description": "The company ID you sign in to Sage Intacct with.",
+        "order": 3
+      },
+      "entity_id": {
+        "type": "string",
+        "title": "Entity ID",
+        "description": "An entity of a multi-entity company to read; empty for the top level.",
+        "order": 4
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read records changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "company": "{{ (config.company_id ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.client_id ?? '') | trim) or not ((config.client_secret ?? '') | trim) }}",
+      "message": "Fill in the client ID and client secret of your Sage Intacct app."
+    },
+    {
+      "when": "{{ not ((config.user_id ?? '') | trim) or not vars.company }}",
+      "message": "Fill in the Web Services user and the company ID."
+    }
+  ],
+  "requester": {
+    "base": "https://api.intacct.com/ia/api/v1",
+    "auth": {
+      "type": "hook",
+      "name": "intacctAuth"
+    },
+    "error": [
+      "{{ response['ia::result']['ia::error'].message }}",
+      "{{ response['ia::result']['ia::error'].code }}",
+      "{{ response.error_description }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/services/core/query",
+      "json": {
+        "object": "general-ledger/account",
+        "fields": [
+          "key",
+          "id"
+        ],
+        "start": 1,
+        "size": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Sage Intacct refused the request ({{ error ?? 'unauthorized' }}). Check that the Web Services user may read general ledger accounts."
+      }
+    ],
+    "success": "Signed in to Sage Intacct company {{ vars.company }}; it has {{ response['ia::meta'].totalCount }} general ledger accounts."
+  },
+  "defaults": {
+    "primaryKey": "key",
+    "dedupe": true,
+    "records": "ia::result",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response['ia::meta'].next }}"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/services/core/query",
+      "json": {
+        "filters": [
+          {
+            "$gte": {
+              "audit.modifiedDateTime": "{{ (start | iso | match('^(.{19})', 1)) + 'Z' }}"
+            }
+          }
+        ],
+        "orderBy": [
+          {
+            "audit.modifiedDateTime": "asc"
+          }
+        ],
+        "start": "{{ page.token ?? 1 }}",
+        "size": 1000
+      }
+    },
+    "incremental": {
+      "cursor": "modified_at",
+      "start": "{{ vars.start }}",
+      "lookback": "1m"
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": {
+        "json": {
+          "object": "accounts-receivable/customer",
+          "fields": [
+            "key",
+            "id",
+            "name",
+            "status",
+            "customerType.id",
+            "currency",
+            "creditLimit",
+            "totalDue",
+            "contacts.default.email1",
+            "audit.createdDateTime",
+            "audit.modifiedDateTime"
+          ]
+        }
+      },
+      "columns": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "customer_type": {
+          "type": "string",
+          "value": "{{ record['customerType.id'] ?? record.customerType.id }}"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "credit_limit": {
+          "type": "number",
+          "from": "creditLimit"
+        },
+        "total_due": {
+          "type": "number",
+          "from": "totalDue"
+        },
+        "email": {
+          "type": "string",
+          "value": "{{ record['contacts.default.email1'] ?? record.contacts.default.email1 }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.createdDateTime'] ?? record.audit.createdDateTime }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.modifiedDateTime'] ?? record.audit.modifiedDateTime }}"
+        }
+      }
+    },
+    {
+      "name": "vendors",
+      "request": {
+        "json": {
+          "object": "accounts-payable/vendor",
+          "fields": [
+            "key",
+            "id",
+            "name",
+            "status",
+            "vendorType.id",
+            "currency",
+            "totalDue",
+            "contacts.default.email1",
+            "audit.createdDateTime",
+            "audit.modifiedDateTime"
+          ]
+        }
+      },
+      "columns": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "vendor_type": {
+          "type": "string",
+          "value": "{{ record['vendorType.id'] ?? record.vendorType.id }}"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "total_due": {
+          "type": "number",
+          "from": "totalDue"
+        },
+        "email": {
+          "type": "string",
+          "value": "{{ record['contacts.default.email1'] ?? record.contacts.default.email1 }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.createdDateTime'] ?? record.audit.createdDateTime }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.modifiedDateTime'] ?? record.audit.modifiedDateTime }}"
+        }
+      }
+    },
+    {
+      "name": "gl_accounts",
+      "request": {
+        "json": {
+          "object": "general-ledger/account",
+          "fields": [
+            "key",
+            "id",
+            "name",
+            "accountType",
+            "normalBalance",
+            "closingType",
+            "status",
+            "audit.createdDateTime",
+            "audit.modifiedDateTime"
+          ]
+        }
+      },
+      "columns": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "account_type": {
+          "type": "string",
+          "from": "accountType"
+        },
+        "normal_balance": {
+          "type": "string",
+          "from": "normalBalance"
+        },
+        "closing_type": {
+          "type": "string",
+          "from": "closingType"
+        },
+        "status": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.createdDateTime'] ?? record.audit.createdDateTime }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.modifiedDateTime'] ?? record.audit.modifiedDateTime }}"
+        }
+      }
+    },
+    {
+      "name": "ar_invoices",
+      "request": {
+        "json": {
+          "object": "accounts-receivable/invoice",
+          "fields": [
+            "key",
+            "id",
+            "invoiceNumber",
+            "state",
+            "customer.id",
+            "invoiceDate",
+            "dueDate",
+            "currency.txnCurrency",
+            "totalTxnAmount",
+            "totalTxnAmountDue",
+            "audit.createdDateTime",
+            "audit.modifiedDateTime"
+          ]
+        }
+      },
+      "columns": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "invoice_number": {
+          "type": "string",
+          "from": "invoiceNumber"
+        },
+        "state": {
+          "type": "string"
+        },
+        "customer_id": {
+          "type": "string",
+          "value": "{{ record['customer.id'] ?? record.customer.id }}"
+        },
+        "invoice_date": {
+          "type": "date",
+          "from": "invoiceDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "currency": {
+          "type": "string",
+          "value": "{{ record['currency.txnCurrency'] ?? record.currency.txnCurrency }}"
+        },
+        "total_amount": {
+          "type": "number",
+          "from": "totalTxnAmount"
+        },
+        "total_due": {
+          "type": "number",
+          "from": "totalTxnAmountDue"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.createdDateTime'] ?? record.audit.createdDateTime }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.modifiedDateTime'] ?? record.audit.modifiedDateTime }}"
+        }
+      }
+    },
+    {
+      "name": "ap_bills",
+      "request": {
+        "json": {
+          "object": "accounts-payable/bill",
+          "fields": [
+            "key",
+            "id",
+            "billNumber",
+            "state",
+            "vendor.id",
+            "createdDate",
+            "dueDate",
+            "currency.txnCurrency",
+            "totalTxnAmount",
+            "totalTxnAmountDue",
+            "audit.createdDateTime",
+            "audit.modifiedDateTime"
+          ]
+        }
+      },
+      "columns": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "bill_number": {
+          "type": "string",
+          "from": "billNumber"
+        },
+        "state": {
+          "type": "string"
+        },
+        "vendor_id": {
+          "type": "string",
+          "value": "{{ record['vendor.id'] ?? record.vendor.id }}"
+        },
+        "created_date": {
+          "type": "date",
+          "from": "createdDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "currency": {
+          "type": "string",
+          "value": "{{ record['currency.txnCurrency'] ?? record.currency.txnCurrency }}"
+        },
+        "total_amount": {
+          "type": "number",
+          "from": "totalTxnAmount"
+        },
+        "total_due": {
+          "type": "number",
+          "from": "totalTxnAmountDue"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.createdDateTime'] ?? record.audit.createdDateTime }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.modifiedDateTime'] ?? record.audit.modifiedDateTime }}"
+        }
+      }
+    },
+    {
+      "name": "journal_entries",
+      "request": {
+        "json": {
+          "object": "general-ledger/journal-entry",
+          "fields": [
+            "key",
+            "id",
+            "txnNumber",
+            "glJournal.id",
+            "postingDate",
+            "description",
+            "state",
+            "audit.createdDateTime",
+            "audit.modifiedDateTime"
+          ]
+        }
+      },
+      "columns": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "txn_number": {
+          "type": "string",
+          "from": "txnNumber"
+        },
+        "journal_id": {
+          "type": "string",
+          "value": "{{ record['glJournal.id'] ?? record.glJournal.id }}"
+        },
+        "posting_date": {
+          "type": "date",
+          "from": "postingDate"
+        },
+        "description": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.createdDateTime'] ?? record.audit.createdDateTime }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ record['audit.modifiedDateTime'] ?? record.audit.modifiedDateTime }}"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-chargify",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Chargify (Maxio)",
+  "description": "A Chargify (Maxio Advanced Billing) source for Rosetta Inlet: reads the customers, subscriptions, products, invoices and transactions of a site; customers, subscriptions, invoices and transactions incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

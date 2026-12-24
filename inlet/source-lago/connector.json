@@ -1,0 +1,121 @@
+{
+  "inlet": 1,
+  "type": "source-lago",
+  "displayName": "Lago",
+  "description": "Reads the customers, subscriptions, invoices, credit notes, plans, billable metrics and coupons of a Lago billing organization.",
+  "icon": { "badge": "LG", "color": "#19212e" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lago",
+  "spec": {
+    "type": "object",
+    "title": "Lago",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "An API key of your Lago organization: Developers → API keys.", "secret": true, "order": 0 },
+      "api_url": { "type": "string", "title": "API address", "description": "Empty for Lago Cloud (api.getlago.com; the EU region is api.eu.getlago.com). A self-hosted Lago: the address of its API, such as https://lago-api.example.com.", "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read invoices issued on or after this day (YYYY-MM-DD). Empty for all of them.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "origin": "{{ if(((config.api_url ?? '') | trim) == '', 'https://api.getlago.com', ((config.api_url | trim | match('^(https?://[^/?#]+)', 1)) ?? ('https://' + (config.api_url | trim | host)))) }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a Lago API key (Developers → API keys)." },
+    { "when": "{{ not (vars.origin | matches('^https?://[a-z0-9.-]+(:[0-9]+)?$')) }}", "message": "The API address is a web address such as https://lago-api.example.com, or empty for Lago Cloud." }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/api/v1",
+    "auth": { "type": "bearer", "token": "{{ vars.key }}" },
+    "error": ["{{ response.error }}", "{{ response.code }}"]
+  },
+  "check": {
+    "request": { "path": "/customers", "query": { "page": 1, "per_page": 1 } },
+    "errors": [{ "status": [401, 403], "message": "Lago ({{ vars.origin | host }}) refused the API key ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Lago ({{ vars.origin | host }}); the organization has {{ response.meta.total_count }} customers."
+  },
+  "defaults": {
+    "primaryKey": "lago_id",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 100, "stop": "{{ not response.meta.next_page }}" },
+    "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": { "path": "/customers" },
+      "records": "customers",
+      "columns": {
+        "lago_id": "string", "external_id": "string", "name": "string", "firstname": "string", "lastname": "string", "email": "string",
+        "customer_type": "string", "account_type": "string", "currency": "string", "country": "string", "city": "string", "timezone": "string",
+        "billing_entity_code": "string", "metadata": "json", "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": { "path": "/subscriptions", "query": { "status[]": ["active", "pending", "canceled", "terminated"] } },
+      "records": "subscriptions",
+      "columns": {
+        "lago_id": "string", "external_id": "string", "name": "string", "status": "string", "plan_code": "string",
+        "lago_customer_id": "string", "external_customer_id": "string", "billing_time": "string",
+        "subscription_at": "timestamp", "started_at": "timestamp", "ending_at": "timestamp", "canceled_at": "timestamp", "terminated_at": "timestamp",
+        "trial_ended_at": "timestamp", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "request": { "path": "/invoices", "query": { "issuing_date_from": "{{ start | date }}" } },
+      "records": "invoices",
+      "columns": {
+        "lago_id": "string", "sequential_id": "integer", "number": "string", "issuing_date": "date", "payment_due_date": "date",
+        "invoice_type": "string", "status": "string", "payment_status": "string", "payment_overdue": "boolean", "currency": "string",
+        "fees_amount_cents": "integer", "taxes_amount_cents": "integer", "credit_notes_amount_cents": "integer", "prepaid_credit_amount_cents": "integer",
+        "total_amount_cents": "integer", "total_due_amount_cents": "integer",
+        "lago_customer_id": { "type": "string", "from": "customer.lago_id" },
+        "external_customer_id": { "type": "string", "from": "customer.external_id" },
+        "created_at": "timestamp", "updated_at": "timestamp"
+      },
+      "incremental": { "cursor": "issuing_date", "start": "{{ vars.start }}", "lookback": "7d" }
+    },
+    {
+      "name": "credit_notes",
+      "request": { "path": "/credit_notes" },
+      "records": "credit_notes",
+      "columns": {
+        "lago_id": "string", "number": "string", "lago_invoice_id": "string", "invoice_number": "string", "issuing_date": "date",
+        "credit_status": "string", "refund_status": "string", "reason": "string", "currency": "string",
+        "total_amount_cents": "integer", "credit_amount_cents": "integer", "refund_amount_cents": "integer", "balance_amount_cents": "integer",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "plans",
+      "request": { "path": "/plans" },
+      "records": "plans",
+      "columns": {
+        "lago_id": "string", "name": "string", "code": "string", "interval": "string", "description": "string", "amount_cents": "integer",
+        "amount_currency": "string", "trial_period": "number", "pay_in_advance": "boolean", "active_subscriptions_count": "integer",
+        "charges": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "billable_metrics",
+      "request": { "path": "/billable_metrics" },
+      "records": "billable_metrics",
+      "columns": {
+        "lago_id": "string", "name": "string", "code": "string", "description": "string", "aggregation_type": "string", "field_name": "string",
+        "recurring": "boolean", "filters": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "coupons",
+      "request": { "path": "/coupons" },
+      "records": "coupons",
+      "columns": {
+        "lago_id": "string", "name": "string", "code": "string", "coupon_type": "string", "amount_cents": "integer", "amount_currency": "string",
+        "percentage_rate": "number", "frequency": "string", "frequency_duration": "integer", "expiration": "string", "expiration_at": "timestamp",
+        "terminated_at": "timestamp", "created_at": "timestamp"
+      }
+    }
+  ]
+}

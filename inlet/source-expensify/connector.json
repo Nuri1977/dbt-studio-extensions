@@ -1,0 +1,227 @@
+{
+  "inlet": 1,
+  "type": "source-expensify",
+  "displayName": "Expensify",
+  "description": "Reads the policies (workspaces), expense reports and expenses of an Expensify account.",
+  "icon": {
+    "badge": "EX",
+    "color": "#03d47c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-expensify",
+  "spec": {
+    "type": "object",
+    "title": "Expensify",
+    "required": [
+      "partner_user_id",
+      "partner_user_secret"
+    ],
+    "properties": {
+      "partner_user_id": {
+        "type": "string",
+        "title": "Partner user ID",
+        "description": "From expensify.com/tools/integrations (signed in as a workspace admin): the partnerUserID, starting with aa_.",
+        "order": 0
+      },
+      "partner_user_secret": {
+        "type": "string",
+        "title": "Partner user secret",
+        "description": "The partnerUserSecret shown with it; Expensify shows it once.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read reports created on or after this day (YYYY-MM-DD), and their expenses. Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.partner_user_id ?? '') | trim) or not ((config.partner_user_secret ?? '') | trim) }}",
+      "message": "Fill in the partner user ID and secret from expensify.com/tools/integrations."
+    }
+  ],
+  "requester": {
+    "base": "https://integrations.expensify.com/Integration-Server",
+    "auth": {
+      "type": "none"
+    },
+    "error": [
+      "{{ response.responseMessage }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/ExpensifyIntegrations",
+      "form": {
+        "requestJobDescription": "{{ expensifyJob('policyList', config) }}"
+      }
+    },
+    "fail": [
+      {
+        "when": "{{ response.responseCode != 200 }}",
+        "message": "Expensify refused the partner credentials ({{ response.responseCode }}: {{ response.responseMessage }})."
+      }
+    ],
+    "success": "Signed in to Expensify; the credentials see {{ response.policyList | length }} workspaces."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "policies",
+      "primaryKey": "id",
+      "request": {
+        "method": "POST",
+        "path": "/ExpensifyIntegrations",
+        "form": {
+          "requestJobDescription": "{{ expensifyJob('policyList', config) }}"
+        }
+      },
+      "records": {
+        "hook": "policyRecords"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "team, corporate, personal ..."
+        },
+        "role": "string",
+        "owner": "string",
+        "output_currency": {
+          "type": "string",
+          "from": "outputCurrency"
+        }
+      }
+    },
+    {
+      "name": "reports",
+      "primaryKey": "report_id",
+      "read": "readReports",
+      "columns": {
+        "report_id": {
+          "type": "string",
+          "from": "reportID"
+        },
+        "report_name": {
+          "type": "string",
+          "from": "reportName"
+        },
+        "status": "string",
+        "total": {
+          "type": "number",
+          "value": "{{ record.total / 100 }}",
+          "description": "In the report's currency (Expensify sends cents)"
+        },
+        "currency": "string",
+        "policy_id": {
+          "type": "string",
+          "from": "policyID"
+        },
+        "policy_name": {
+          "type": "string",
+          "from": "policyName"
+        },
+        "account_email": {
+          "type": "string",
+          "from": "accountEmail"
+        },
+        "manager_email": {
+          "type": "string",
+          "from": "managerEmail"
+        },
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, (record.created | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "submitted": {
+          "type": "timestamp",
+          "value": "{{ if(record.submitted, (record.submitted | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "approved": {
+          "type": "timestamp",
+          "value": "{{ if(record.approved, (record.approved | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "reimbursed": {
+          "type": "timestamp",
+          "value": "{{ if(record.reimbursed, (record.reimbursed | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created",
+        "start": "{{ vars.start }}",
+        "lookback": "30d"
+      }
+    },
+    {
+      "name": "expenses",
+      "primaryKey": "transaction_id",
+      "read": "readExpenses",
+      "columns": {
+        "transaction_id": {
+          "type": "string",
+          "from": "transactionID"
+        },
+        "report_id": {
+          "type": "string",
+          "from": "reportID"
+        },
+        "merchant": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount / 100 }}",
+          "description": "In the expense's currency (Expensify sends cents)"
+        },
+        "currency": "string",
+        "converted_amount": {
+          "type": "number",
+          "value": "{{ record.convertedAmount / 100 }}",
+          "description": "In the report's currency"
+        },
+        "category": "string",
+        "tag": "string",
+        "comment": "string",
+        "expense_date": {
+          "type": "date",
+          "value": "{{ record.created | match('^(\\\\d{4}-\\\\d{2}-\\\\d{2})', 1) }}"
+        },
+        "inserted": {
+          "type": "timestamp",
+          "value": "{{ if(record.inserted, (record.inserted | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "billable": {
+          "type": "boolean",
+          "value": "{{ if(record.billable == '', null, record.billable == 'true') }}"
+        },
+        "reimbursable": {
+          "type": "boolean",
+          "value": "{{ if(record.reimbursable == '', null, record.reimbursable == 'true') }}"
+        },
+        "receipt_id": {
+          "type": "string",
+          "from": "receiptID"
+        },
+        "report_created": {
+          "type": "timestamp",
+          "value": "{{ if(record.reportCreated, (record.reportCreated | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      },
+      "incremental": {
+        "cursor": "report_created",
+        "start": "{{ vars.start }}",
+        "lookback": "30d"
+      }
+    }
+  ]
+}

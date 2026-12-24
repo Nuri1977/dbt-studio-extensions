@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-wave",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Wave",
+  "description": "A Wave source for Rosetta Inlet: reads the businesses, customers, invoices, products and services, chart of accounts and vendors of a Wave account through its GraphQL API; invoices incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

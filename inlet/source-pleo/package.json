@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-pleo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Pleo",
+  "description": "A Pleo source for Rosetta Inlet: reads the employees, tag groups, tags, export jobs and export items (accounting entries as exported) of a Pleo company; every stream full refresh.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

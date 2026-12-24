@@ -1,0 +1,392 @@
+{
+  "inlet": 1,
+  "type": "source-netsuite",
+  "displayName": "NetSuite",
+  "description": "Reads the customers, vendors, employees, items, accounts and transactions of a NetSuite account with SuiteQL.",
+  "icon": {
+    "badge": "NS",
+    "color": "#125580"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-netsuite",
+  "spec": {
+    "type": "object",
+    "title": "NetSuite",
+    "required": [
+      "account_id",
+      "client_id",
+      "certificate_id",
+      "private_key"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "Your NetSuite account ID: Setup → Company → Company Information → Account ID, such as 1234567 or 1234567_SB1 for a sandbox.",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID (consumer key) of an integration record with Client Credentials (machine to machine) and REST web services turned on.",
+        "order": 1
+      },
+      "certificate_id": {
+        "type": "string",
+        "title": "Certificate ID",
+        "description": "The ID NetSuite gave the certificate on Setup → Integration → OAuth 2.0 Client Credentials (M2M) Setup.",
+        "order": 2
+      },
+      "private_key": {
+        "type": "string",
+        "title": "Private key",
+        "description": "The private key of that certificate, as a PEM file (RSA or EC). It never leaves Studio; only the signed sign-in request does.",
+        "secret": true,
+        "multiline": true,
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read records changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ ((config.account_id ?? '') | trim | lower | replace('_', '-') | match('^([a-z0-9-]+)$', 1)) + '.suitetalk.api.netsuite.com' }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.account_id ?? '') | trim | matches('^[A-Za-z0-9_-]+$')) }}",
+      "message": "The account ID is on Setup → Company → Company Information, such as 1234567 or 1234567_SB1."
+    },
+    {
+      "when": "{{ not ((config.client_id ?? '') | trim) or not ((config.certificate_id ?? '') | trim) }}",
+      "message": "Fill in the client ID of the integration and the certificate ID."
+    },
+    {
+      "when": "{{ not ((config.private_key ?? '') | matches('PRIVATE KEY')) }}",
+      "message": "Paste the certificate's private key as a PEM file (-----BEGIN PRIVATE KEY----- ...)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/services/rest",
+    "headers": {
+      "prefer": "transient"
+    },
+    "auth": {
+      "type": "hook",
+      "name": "netsuiteAuth"
+    },
+    "error": [
+      "{{ response['o:errorDetails'][0].detail }}",
+      "{{ response.title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/query/v1/suiteql",
+      "query": {
+        "limit": 1
+      },
+      "json": {
+        "q": "SELECT id, companyname FROM subsidiary"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "NetSuite refused the query ({{ error ?? 'unauthorized' }}). Check that the role mapped to the certificate has the REST Web Services and SuiteAnalytics Workbook permissions."
+      }
+    ],
+    "success": "Signed in to NetSuite ({{ vars.host }}): {{ response.items[0].companyname ?? 'signed in' }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "items",
+    "paginate": {
+      "type": "offset",
+      "size": 1000,
+      "stop": "{{ not response.hasMore }}"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/query/v1/suiteql",
+      "query": {
+        "limit": 1000,
+        "offset": "{{ page.offset }}"
+      }
+    },
+    "incremental": {
+      "cursor": "last_modified",
+      "start": "{{ vars.start }}",
+      "lookback": "1d"
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": {
+        "json": {
+          "q": "SELECT id, entityid, companyname, email, phone, isperson, isinactive, currency, subsidiary, TO_CHAR(datecreated, 'YYYY-MM-DD HH24:MI:SS') AS created_at, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS last_modified FROM customer WHERE lastmodifieddate >= TO_TIMESTAMP('{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}', 'YYYY-MM-DD HH24:MI:SS') ORDER BY lastmodifieddate, id"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "entity_id": {
+          "type": "string",
+          "from": "entityid"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "companyname"
+        },
+        "email": "string",
+        "phone": "string",
+        "is_person": {
+          "type": "boolean",
+          "value": "{{ if(record.isperson == null, null, record.isperson == 'T') }}"
+        },
+        "is_inactive": {
+          "type": "boolean",
+          "value": "{{ if(record.isinactive == null, null, record.isinactive == 'T') }}"
+        },
+        "currency_id": {
+          "type": "integer",
+          "from": "currency"
+        },
+        "subsidiary_id": {
+          "type": "integer",
+          "from": "subsidiary"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_modified, (record.last_modified | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "vendors",
+      "request": {
+        "json": {
+          "q": "SELECT id, entityid, companyname, email, phone, isinactive, currency, subsidiary, TO_CHAR(datecreated, 'YYYY-MM-DD HH24:MI:SS') AS created_at, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS last_modified FROM vendor WHERE lastmodifieddate >= TO_TIMESTAMP('{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}', 'YYYY-MM-DD HH24:MI:SS') ORDER BY lastmodifieddate, id"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "entity_id": {
+          "type": "string",
+          "from": "entityid"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "companyname"
+        },
+        "email": "string",
+        "phone": "string",
+        "is_inactive": {
+          "type": "boolean",
+          "value": "{{ if(record.isinactive == null, null, record.isinactive == 'T') }}"
+        },
+        "currency_id": {
+          "type": "integer",
+          "from": "currency"
+        },
+        "subsidiary_id": {
+          "type": "integer",
+          "from": "subsidiary"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_modified, (record.last_modified | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "employees",
+      "request": {
+        "json": {
+          "q": "SELECT id, entityid, firstname, lastname, email, title, isinactive, department, subsidiary, TO_CHAR(datecreated, 'YYYY-MM-DD HH24:MI:SS') AS created_at, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS last_modified FROM employee WHERE lastmodifieddate >= TO_TIMESTAMP('{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}', 'YYYY-MM-DD HH24:MI:SS') ORDER BY lastmodifieddate, id"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "entity_id": {
+          "type": "string",
+          "from": "entityid"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstname"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastname"
+        },
+        "email": "string",
+        "title": "string",
+        "is_inactive": {
+          "type": "boolean",
+          "value": "{{ if(record.isinactive == null, null, record.isinactive == 'T') }}"
+        },
+        "department_id": {
+          "type": "integer",
+          "from": "department"
+        },
+        "subsidiary_id": {
+          "type": "integer",
+          "from": "subsidiary"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_modified, (record.last_modified | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "items",
+      "request": {
+        "json": {
+          "q": "SELECT id, itemid, displayname, itemtype, description, isinactive, TO_CHAR(createddate, 'YYYY-MM-DD HH24:MI:SS') AS created_at, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS last_modified FROM item WHERE lastmodifieddate >= TO_TIMESTAMP('{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}', 'YYYY-MM-DD HH24:MI:SS') ORDER BY lastmodifieddate, id"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "item_id": {
+          "type": "string",
+          "from": "itemid"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "displayname"
+        },
+        "item_type": {
+          "type": "string",
+          "from": "itemtype",
+          "description": "InvtPart, NonInvtPart, Service ..."
+        },
+        "description": "string",
+        "is_inactive": {
+          "type": "boolean",
+          "value": "{{ if(record.isinactive == null, null, record.isinactive == 'T') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_modified, (record.last_modified | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "accounts",
+      "request": {
+        "json": {
+          "q": "SELECT id, acctnumber, accountsearchdisplayname, accttype, isinactive, parent, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS created_at, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS last_modified FROM account WHERE lastmodifieddate >= TO_TIMESTAMP('{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}', 'YYYY-MM-DD HH24:MI:SS') ORDER BY lastmodifieddate, id"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "account_number": {
+          "type": "string",
+          "from": "acctnumber"
+        },
+        "name": {
+          "type": "string",
+          "from": "accountsearchdisplayname"
+        },
+        "account_type": {
+          "type": "string",
+          "from": "accttype"
+        },
+        "is_inactive": {
+          "type": "boolean",
+          "value": "{{ if(record.isinactive == null, null, record.isinactive == 'T') }}"
+        },
+        "parent_id": {
+          "type": "integer",
+          "from": "parent"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_modified, (record.last_modified | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "transactions",
+      "request": {
+        "json": {
+          "q": "SELECT id, tranid, type, TO_CHAR(trandate, 'YYYY-MM-DD') AS trandate, status, entity, currency, foreigntotal, memo, postingperiod, TO_CHAR(createddate, 'YYYY-MM-DD HH24:MI:SS') AS created_at, TO_CHAR(lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS') AS last_modified FROM transaction WHERE lastmodifieddate >= TO_TIMESTAMP('{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}', 'YYYY-MM-DD HH24:MI:SS') ORDER BY lastmodifieddate, id"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "tran_id": {
+          "type": "string",
+          "from": "tranid"
+        },
+        "type": {
+          "type": "string",
+          "description": "CustInvc, VendBill, SalesOrd, Journal ..."
+        },
+        "tran_date": {
+          "type": "date",
+          "from": "trandate"
+        },
+        "status": "string",
+        "entity_id": {
+          "type": "integer",
+          "from": "entity"
+        },
+        "currency_id": {
+          "type": "integer",
+          "from": "currency"
+        },
+        "foreign_total": {
+          "type": "number",
+          "from": "foreigntotal"
+        },
+        "memo": "string",
+        "posting_period_id": {
+          "type": "integer",
+          "from": "postingperiod"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "last_modified": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_modified, (record.last_modified | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    }
+  ]
+}

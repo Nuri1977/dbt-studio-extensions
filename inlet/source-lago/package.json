@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-lago",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Lago",
+  "description": "A Lago source for Rosetta Inlet: reads the customers, subscriptions, invoices, credit notes, plans, billable metrics and coupons of a Lago organization, Lago Cloud or self-hosted; invoices incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
