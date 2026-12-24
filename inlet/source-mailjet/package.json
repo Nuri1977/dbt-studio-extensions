@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-mailjet",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Mailjet",
+  "description": "A Mailjet source for Rosetta Inlet: reads an account's messages, campaigns, contacts, contact lists and senders; messages incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

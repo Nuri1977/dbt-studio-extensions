@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-sparkpost",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: SparkPost",
+  "description": "A SparkPost source for Rosetta Inlet: reads an account's message events (deliveries, opens, clicks, bounces ...), templates, sending domains, recipient lists and suppression list; events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

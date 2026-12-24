@@ -1,0 +1,123 @@
+{
+  "inlet": 1,
+  "type": "source-onesignal",
+  "displayName": "OneSignal",
+  "description": "Reads the notifications (with their delivery, click and failure counts), templates and segments of a OneSignal app.",
+  "icon": { "badge": "OS", "color": "#e54b4d" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-onesignal",
+  "spec": {
+    "type": "object",
+    "title": "OneSignal",
+    "required": ["app_id", "api_key"],
+    "properties": {
+      "app_id": {
+        "type": "string",
+        "title": "App ID",
+        "description": "The app's ID (Settings → Keys & IDs), a UUID.",
+        "pattern": "^\\s*[0-9a-fA-F-]{36}\\s*$",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "App API key",
+        "description": "An App API key (REST API key) of that app (Settings → Keys & IDs). Sent as the Authorization header: Key for os_v2_ keys, Basic for older keys.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read notifications queued on or after this day (YYYY-MM-DD) on the first sync. Empty for every notification OneSignal still lists. Templates and segments are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "app_id": "{{ ((config.app_id ?? '') | trim | lower) or null }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "scheme": "{{ if(vars.key | matches('^os_v2_'), 'Key', 'Basic') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.app_id }}", "message": "Paste the OneSignal app ID (Settings → Keys & IDs)." },
+    { "when": "{{ not vars.key }}", "message": "Paste an App API key of the OneSignal app (Settings → Keys & IDs)." }
+  ],
+  "requester": {
+    "base": "https://api.onesignal.com",
+    "auth": { "type": "header", "name": "authorization", "value": "{{ vars.scheme }} {{ vars.key }}" },
+    "error": "{{ if(response.errors, (response.errors | first) ?? response.errors, null) }}"
+  },
+  "check": {
+    "request": { "path": "/notifications", "query": { "app_id": "{{ vars.app_id }}", "limit": 1 } },
+    "errors": [
+      { "status": 400, "message": "OneSignal did not accept the app ID ({{ error ?? 'bad request' }}). Copy it again from Settings → Keys & IDs." },
+      { "status": 403, "message": "OneSignal refused the App API key ({{ error ?? 'forbidden' }}). Use an App API key of this app, not an organization key." }
+    ],
+    "success": "Signed in to the OneSignal app; it lists {{ response.total_count ?? 0 }} notifications."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "notifications",
+      "request": { "path": "/notifications", "query": { "app_id": "{{ vars.app_id }}", "limit": 50, "offset": "{{ page.offset }}" } },
+      "records": { "path": "notifications", "where": "{{ not start or (record.queued_at | unix_ms) >= (start | unix_ms) }}" },
+      "paginate": { "type": "offset", "size": 50, "stop": "{{ start != null and page.lastRecord != null and (page.lastRecord.queued_at | unix_ms) < (start | unix_ms) }}" },
+      "incremental": { "cursor": "queued_at", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "queued_at": { "type": "timestamp", "description": "When the notification was made; OneSignal lists notifications newest first" },
+        "send_after": "timestamp",
+        "completed_at": "timestamp",
+        "canceled": "boolean",
+        "template_id": "string",
+        "successful": { "type": "integer", "description": "Sent to the push services" },
+        "failed": "integer",
+        "errored": "integer",
+        "converted": { "type": "integer", "description": "Clicked" },
+        "received": "integer",
+        "remaining": "integer",
+        "included_segments": "json",
+        "excluded_segments": "json",
+        "heading": { "type": "string", "from": "headings.en" },
+        "content": { "type": "string", "from": "contents.en" },
+        "url": "string",
+        "headings": "json",
+        "contents": "json",
+        "platform_delivery_stats": "json"
+      }
+    },
+    {
+      "name": "templates",
+      "request": { "path": "/templates", "query": { "app_id": "{{ vars.app_id }}", "limit": 50, "offset": "{{ page.offset }}" } },
+      "records": "templates",
+      "paginate": { "type": "offset", "size": 50 },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "channel": { "type": "string", "description": "push, email or sms" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "segments",
+      "request": { "path": "/apps/{{ vars.app_id }}/segments", "query": { "limit": 300, "offset": "{{ page.offset }}" } },
+      "records": "segments",
+      "paginate": { "type": "offset", "size": 300 },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "app_id": "string",
+        "is_active": "boolean",
+        "read_only": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

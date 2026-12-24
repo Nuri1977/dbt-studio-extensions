@@ -1,0 +1,107 @@
+{
+  "inlet": 1,
+  "type": "source-fullstory",
+  "displayName": "FullStory",
+  "description": "Reads the segments, users and identified users' sessions (with links to replay them) of a FullStory org.",
+  "icon": { "badge": "FS", "color": "#3c2ed1" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-fullstory",
+  "spec": {
+    "type": "object",
+    "title": "FullStory",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A FullStory API key (Settings → API Keys) with the Standard or Admin permission. Sent as the Authorization header, as FullStory asks: Basic followed by the key.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "us for app.fullstory.com orgs, eu for app.eu1.fullstory.com orgs.",
+        "enum": ["us", "eu"],
+        "default": "us",
+        "order": 1
+      },
+      "sessions": {
+        "type": "boolean",
+        "title": "Read sessions",
+        "description": "Also read each identified user's recent sessions (one request per user).",
+        "default": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if(config.region == 'eu', 'api.eu1.fullstory.com', 'api.fullstory.com') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a FullStory API key (Settings → API Keys)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": { "type": "header", "name": "authorization", "value": "Basic {{ vars.key }}" },
+    "error": "{{ response.message ?? response.error }}"
+  },
+  "check": {
+    "request": { "path": "/segments/v1", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "FullStory refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → API Keys, and check the region." },
+      { "status": 403, "message": "The FullStory API key may not read this ({{ error ?? 'forbidden' }}); use a key with the Standard or Admin permission." }
+    ],
+    "success": "Signed in to FullStory at {{ vars.host }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "segments",
+      "request": { "path": "/segments/v1", "query": { "limit": 100, "pagination_token": "{{ page.token }}" } },
+      "records": "segments",
+      "paginate": { "type": "token", "token": "{{ response.next_pagination_token }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "creator": { "type": "string", "description": "Who made it, or FullStory for built-in segments" },
+        "created": "timestamp",
+        "url": { "type": "string", "description": "The segment in FullStory" }
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/v2/users", "query": { "page_token": "{{ page.token }}" } },
+      "records": "results",
+      "paginate": { "type": "token", "token": "{{ response.next_page_token }}" },
+      "columns": {
+        "id": { "type": "string", "description": "FullStory's ID of the user" },
+        "uid": { "type": "string", "description": "Your ID of the user, as your site set it; empty for anonymous users" },
+        "display_name": "string",
+        "email": "string",
+        "is_being_deleted": "boolean",
+        "properties": { "type": "json", "description": "The custom properties your site set" },
+        "app_url": { "type": "string", "description": "The user in FullStory" }
+      }
+    },
+    {
+      "name": "sessions",
+      "enabled": "{{ config.sessions != false }}",
+      "request": { "path": "/sessions/v2", "query": { "uid": "{{ slice.parent.uid }}", "limit": 20 } },
+      "slices": { "type": "parent", "stream": "users", "where": "{{ record.uid != null and record.uid != '' }}" },
+      "records": "sessions",
+      "paginate": { "type": "none" },
+      "primaryKey": "session_id",
+      "columns": {
+        "session_id": { "type": "string", "from": "sessionId" },
+        "user_id": { "type": "string", "from": "userId" },
+        "uid": { "type": "string", "value": "{{ slice.parent.uid }}" },
+        "created_time": { "type": "timestamp", "from": "createdTime" },
+        "fs_url": { "type": "string", "from": "fsUrl", "description": "A link that replays the session in FullStory" }
+      }
+    }
+  ]
+}

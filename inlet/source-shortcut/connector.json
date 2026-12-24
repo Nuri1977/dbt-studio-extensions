@@ -1,0 +1,181 @@
+{
+  "inlet": 1,
+  "type": "source-shortcut",
+  "displayName": "Shortcut",
+  "description": "Reads the stories, epics, iterations, workflows, labels and members of a Shortcut workspace.",
+  "icon": { "badge": "SC", "color": "#58b1e4" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-shortcut",
+  "spec": {
+    "type": "object",
+    "title": "Shortcut",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Shortcut API token (Settings → Your Account → API Tokens). It reads what its member can see in the workspace. Sent as the Shortcut-Token header.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read stories updated on or after this day (YYYY-MM-DD) on the first sync. Empty for every story. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Shortcut API token (Settings → Your Account → API Tokens)." }
+  ],
+  "requester": {
+    "base": "https://api.app.shortcut.com/api/v3",
+    "headers": { "shortcut-token": "{{ vars.token }}" },
+    "auth": { "type": "none" },
+    "error": "{{ response.message ?? response.error }}"
+  },
+  "check": {
+    "request": { "path": "/member" },
+    "errors": [
+      { "status": 401, "message": "Shortcut refused the API token ({{ error ?? 'unauthorized' }}). Make a new one in Settings → Your Account → API Tokens." },
+      { "status": 429, "message": "Shortcut's rate limit was reached ({{ error ?? 'too many requests' }}); try again in a minute." }
+    ],
+    "success": "Signed in to Shortcut as {{ response.mention_name ?? response.name }}{{ if(response.workspace2.url_slug, ' (workspace ' + response.workspace2.url_slug + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "none" }
+  },
+  "streams": [
+    {
+      "name": "stories",
+      "request": {
+        "path": "/search/stories",
+        "query": { "query": "{{ concat('updated:', (start | date) ?? '1970-01-01', '..*') }}", "page_size": 25, "detail": "full" }
+      },
+      "records": "data",
+      "paginate": { "type": "next_url", "url": "{{ if(response.next, 'https://api.app.shortcut.com' + response.next, null) }}" },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date or null }}", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "story_type": { "type": "string", "description": "feature, bug or chore" },
+        "workflow_id": "integer",
+        "workflow_state_id": "integer",
+        "epic_id": "integer",
+        "iteration_id": "integer",
+        "group_id": "string",
+        "requested_by_id": "string",
+        "owner_ids": "json",
+        "label_names": { "type": "json", "value": "{{ (record.labels ?? []) | map('name') }}" },
+        "estimate": "integer",
+        "started": "boolean",
+        "completed": "boolean",
+        "blocked": "boolean",
+        "blocker": "boolean",
+        "archived": "boolean",
+        "deadline": "timestamp",
+        "started_at": "timestamp",
+        "completed_at": "timestamp",
+        "moved_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "app_url": "string",
+        "description": "string"
+      }
+    },
+    {
+      "name": "epics",
+      "request": { "path": "/epics" },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "state": { "type": "string", "description": "to do, in progress or done" },
+        "epic_state_id": "integer",
+        "group_id": "string",
+        "owner_ids": "json",
+        "archived": "boolean",
+        "started": "boolean",
+        "completed": "boolean",
+        "deadline": "timestamp",
+        "num_stories_total": { "type": "integer", "from": "stats.num_stories_total" },
+        "num_stories_done": { "type": "integer", "from": "stats.num_stories_done" },
+        "num_points": { "type": "integer", "from": "stats.num_points" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "app_url": "string"
+      }
+    },
+    {
+      "name": "iterations",
+      "request": { "path": "/iterations" },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": { "type": "string", "description": "unstarted, started or done" },
+        "start_date": "date",
+        "end_date": "date",
+        "group_ids": "json",
+        "num_stories_done": { "type": "integer", "from": "stats.num_stories_done" },
+        "num_points_done": { "type": "integer", "from": "stats.num_points_done" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "app_url": "string"
+      }
+    },
+    {
+      "name": "workflows",
+      "request": { "path": "/workflows" },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "team_id": "integer",
+        "default_state_id": "integer",
+        "states": { "type": "json", "description": "The workflow's states, each with its id, name, type (unstarted, started, done) and position" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "labels",
+      "request": { "path": "/labels", "query": { "slim": true } },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "color": "string",
+        "archived": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "members",
+      "request": { "path": "/members" },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "role": { "type": "string", "description": "admin, member, observer or owner" },
+        "state": "string",
+        "disabled": "boolean",
+        "name": { "type": "string", "from": "profile.name" },
+        "mention_name": { "type": "string", "from": "profile.mention_name" },
+        "email_address": { "type": "string", "from": "profile.email_address" },
+        "deactivated": { "type": "boolean", "from": "profile.deactivated" },
+        "group_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
