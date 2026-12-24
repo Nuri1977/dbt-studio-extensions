@@ -1,0 +1,301 @@
+{
+  "inlet": 1,
+  "type": "source-chargify",
+  "displayName": "Chargify (Maxio)",
+  "description": "Reads the customers, subscriptions, products, invoices and transactions of a Chargify site (Maxio Advanced Billing).",
+  "icon": {
+    "badge": "CF",
+    "color": "#2f6fe4"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-chargify",
+  "spec": {
+    "type": "object",
+    "title": "Chargify (Maxio)",
+    "required": [
+      "site",
+      "api_key"
+    ],
+    "properties": {
+      "site": {
+        "type": "string",
+        "title": "Site",
+        "description": "Your site's address, such as acme.chargify.com (or just acme). A site in the EU region: the full address, such as acme.ebilling.maxio.com.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A private API key of the site: Config → Integrations → API keys → New API key.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read customers, subscriptions, invoices and transactions changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if((config.site ?? '') | trim | lower | host | matches('^[a-z0-9][a-z0-9-]*$'), ((config.site | trim | lower | host) + '.chargify.com'), ((config.site ?? '') | trim | lower | host | match('^([a-z0-9.-]+\\.[a-z]{2,})$', 1))) }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "The site is your Chargify address, such as acme.chargify.com."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Chargify API key (Config → Integrations → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "x"
+    },
+    "error": [
+      "{{ response.errors | join('; ') }}",
+      "{{ response.text | trim }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/customers.json",
+      "query": {
+        "page": 1,
+        "per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Chargify ({{ vars.host }}) refused the API key ({{ error ?? 'HTTP Basic: Access denied.' }})."
+      }
+    ],
+    "success": "Signed in to Chargify ({{ vars.host }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": {
+      "hook": "unwrap"
+    },
+    "paginate": {
+      "type": "page_number",
+      "size": 200
+    },
+    "request": {
+      "query": {
+        "page": "{{ page.number }}",
+        "per_page": 200
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "date_field": "updated_at",
+          "start_datetime": "{{ start | iso | replace('T', ' ') | match('^(.{19})', 1) }}",
+          "direction": "asc"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d",
+        "filter": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "use": "changed",
+      "request": {
+        "path": "/customers.json"
+      },
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "cc_emails": "string",
+        "organization": "string",
+        "reference": "string",
+        "phone": "string",
+        "city": "string",
+        "state": "string",
+        "zip": "string",
+        "country": "string",
+        "vat_number": "string",
+        "tax_exempt": "boolean",
+        "locale": "string",
+        "parent_id": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "use": "changed",
+      "request": {
+        "path": "/subscriptions.json"
+      },
+      "columns": {
+        "id": "integer",
+        "state": "string",
+        "customer_id": {
+          "type": "integer",
+          "from": "customer.id"
+        },
+        "product_id": {
+          "type": "integer",
+          "from": "product.id"
+        },
+        "product_handle": {
+          "type": "string",
+          "from": "product.handle"
+        },
+        "balance_in_cents": "integer",
+        "total_revenue_in_cents": "integer",
+        "product_price_in_cents": "integer",
+        "currency": "string",
+        "payment_collection_method": "string",
+        "coupon_code": "string",
+        "reference": "string",
+        "activated_at": "timestamp",
+        "trial_started_at": "timestamp",
+        "trial_ended_at": "timestamp",
+        "current_period_started_at": "timestamp",
+        "current_period_ends_at": "timestamp",
+        "next_assessment_at": "timestamp",
+        "canceled_at": "timestamp",
+        "cancellation_message": "string",
+        "expires_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products.json",
+        "query": {
+          "include_archived": "true"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "handle": "string",
+        "description": "string",
+        "price_in_cents": "integer",
+        "interval": "integer",
+        "interval_unit": "string",
+        "initial_charge_in_cents": "integer",
+        "trial_price_in_cents": "integer",
+        "trial_interval": "integer",
+        "trial_interval_unit": "string",
+        "taxable": "boolean",
+        "product_family_id": {
+          "type": "integer",
+          "from": "product_family.id"
+        },
+        "product_family_name": {
+          "type": "string",
+          "from": "product_family.name"
+        },
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "primaryKey": "uid",
+      "records": "invoices",
+      "request": {
+        "path": "/invoices.json",
+        "query": {
+          "date_field": "updated_at",
+          "start_date": "{{ start | date }}",
+          "direction": "asc"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "number": "string",
+        "status": "string",
+        "role": "string",
+        "issue_date": "date",
+        "due_date": "date",
+        "paid_date": "date",
+        "customer_id": "integer",
+        "subscription_id": "integer",
+        "currency": "string",
+        "subtotal_amount": "number",
+        "discount_amount": "number",
+        "tax_amount": "number",
+        "total_amount": "number",
+        "credit_amount": "number",
+        "paid_amount": "number",
+        "refund_amount": "number",
+        "due_amount": "number",
+        "collection_method": "string",
+        "memo": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d",
+        "filter": true
+      }
+    },
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/transactions.json",
+        "query": {
+          "since_date": "{{ start | date }}",
+          "direction": "asc"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "transaction_type": "string",
+        "kind": "string",
+        "amount_in_cents": "integer",
+        "ending_balance_in_cents": "integer",
+        "success": "boolean",
+        "memo": "string",
+        "customer_id": "integer",
+        "subscription_id": "integer",
+        "product_id": "integer",
+        "payment_id": "integer",
+        "gateway_transaction_id": "string",
+        "card_type": "string",
+        "created_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d",
+        "filter": true
+      }
+    }
+  ]
+}
