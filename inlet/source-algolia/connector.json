@@ -1,0 +1,104 @@
+{
+  "inlet": 1,
+  "type": "source-algolia",
+  "displayName": "Algolia",
+  "description": "Reads the indices, daily search counts, top searches and API logs of an Algolia application, and the records of one index.",
+  "icon": { "badge": "AL", "color": "#003dff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-algolia",
+  "spec": {
+    "type": "object",
+    "title": "Algolia",
+    "required": ["application_id", "api_key"],
+    "properties": {
+      "application_id": { "type": "string", "title": "Application ID", "description": "Settings → API Keys in the Algolia dashboard.", "order": 0 },
+      "api_key": { "type": "string", "title": "API key", "description": "An API key with the listIndexes, logs, analytics and browse rights (the Admin API key has all of them): Settings → API Keys.", "secret": true, "order": 1 },
+      "analytics_region": { "type": "string", "title": "Analytics region", "description": "Where the application's analytics are kept: Settings → Team and Access → Infrastructure → Analytics region.", "enum": ["us", "de"], "default": "us", "order": 2 },
+      "browse_index": { "type": "string", "title": "Index to read records from", "description": "Leave empty to skip the records stream; the key needs the browse right on this index.", "order": 3 },
+      "start_date": { "type": "string", "format": "date", "title": "Search counts from", "description": "The first sync reads daily search counts from this day (Algolia keeps 90 days on most plans).", "default": "2026-01-01", "order": 4 }
+    }
+  },
+  "vars": {
+    "app": "{{ (config.application_id ?? '') | trim | upper }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "analytics": "https://analytics.{{ config.analytics_region ?? 'us' }}.algolia.com/2",
+    "browse": "{{ (config.browse_index ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not (vars.app | matches('^[A-Z0-9]{6,12}$')) }}", "message": "The application ID is the short code in Settings → API Keys, such as ABC123DEF4." },
+    { "when": "{{ not vars.key }}", "message": "Paste an Algolia API key (Settings → API Keys)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.app }}.algolia.net",
+    "headers": { "x-algolia-application-id": "{{ vars.app }}" },
+    "auth": { "type": "header", "name": "x-algolia-api-key", "value": "{{ vars.key }}" },
+    "error": ["{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/1/indexes" },
+    "errors": [{ "status": [401, 403], "message": "Algolia refused the API key ({{ error ?? 'Forbidden' }})." }],
+    "success": "Signed in to Algolia; the key lists {{ response.items | length }} indices of {{ vars.app }}."
+  },
+  "streams": [
+    {
+      "name": "indices",
+      "request": { "path": "/1/indexes" },
+      "records": "items",
+      "primaryKey": "name",
+      "columns": {
+        "name": "string", "entries": "integer", "data_size": { "type": "integer", "from": "dataSize" }, "file_size": { "type": "integer", "from": "fileSize" },
+        "last_build_seconds": { "type": "integer", "from": "lastBuildTimeS" },
+        "pending_tasks": { "type": "integer", "from": "numberOfPendingTasks" },
+        "primary": "string", "replicas": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "search_counts",
+      "request": { "url": "{{ vars.analytics }}/searches/count", "query": { "index": "{{ slice.parent.name }}", "startDate": "{{ start | date }}", "endDate": "{{ now | date }}" } },
+      "slices": { "type": "parent", "stream": "indices", "where": "{{ not record.primary }}" },
+      "records": "dates",
+      "primaryKey": ["index", "date"],
+      "columns": {
+        "index": { "type": "string", "value": "{{ slice.parent.name }}" },
+        "date": "date", "count": "integer"
+      },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date ?? '2026-01-01' }}", "lookback": "2d" }
+    },
+    {
+      "name": "top_searches",
+      "request": { "url": "{{ vars.analytics }}/searches", "query": { "index": "{{ slice.parent.name }}", "startDate": "{{ now | minus('30d') | date }}", "endDate": "{{ now | date }}", "limit": 1000 } },
+      "slices": { "type": "parent", "stream": "indices", "where": "{{ not record.primary }}" },
+      "records": "searches",
+      "primaryKey": ["index", "search"],
+      "columns": {
+        "index": { "type": "string", "value": "{{ slice.parent.name }}" },
+        "search": "string", "count": "integer", "hits": { "type": "integer", "from": "nbHits" }
+      }
+    },
+    {
+      "name": "logs",
+      "request": { "path": "/1/logs", "query": { "offset": "{{ page.offset }}", "length": 1000 } },
+      "records": "logs",
+      "primaryKey": "sha1",
+      "paginate": { "type": "offset", "size": 1000 },
+      "columns": {
+        "sha1": "string", "timestamp": "timestamp", "method": "string", "answer_code": "integer", "url": "string", "ip": "string",
+        "index": "string", "nb_api_calls": "integer", "processing_time_ms": "integer", "query_nb_hits": "integer"
+      },
+      "incremental": { "cursor": "timestamp", "start": "{{ config.start_date ?? '2026-01-01' }}", "lookback": "1h", "filter": true }
+    },
+    {
+      "name": "records",
+      "enabled": "{{ vars.browse != '' }}",
+      "request": { "path": "/1/indexes/{{ vars.browse | urlencode }}/browse", "query": { "hitsPerPage": 1000, "cursor": "{{ page.token }}" } },
+      "records": "hits",
+      "primaryKey": "object_id",
+      "paginate": { "type": "token", "token": "{{ response.cursor }}" },
+      "columns": {
+        "object_id": { "type": "string", "from": "objectID" },
+        "record": { "type": "json", "value": "{{ record }}" }
+      }
+    }
+  ]
+}
