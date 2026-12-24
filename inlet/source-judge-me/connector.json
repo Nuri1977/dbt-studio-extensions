@@ -1,0 +1,196 @@
+{
+  "inlet": 1,
+  "type": "source-judge-me",
+  "displayName": "Judge.me",
+  "description": "Reads the reviews, products and shop details of a Judge.me shop.",
+  "icon": {
+    "badge": "JM",
+    "color": "#339999"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-judge-me",
+  "spec": {
+    "type": "object",
+    "title": "Judge.me",
+    "required": [
+      "shop_domain",
+      "api_token"
+    ],
+    "properties": {
+      "shop_domain": {
+        "type": "string",
+        "title": "Shop domain",
+        "description": "The shop's domain in its platform, such as my-shop.myshopify.com.",
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "Private API token",
+        "description": "In Judge.me: Settings → Integrations → View API token (the private one).",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Keep reviews changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "shop": "{{ (config.shop_domain ?? '') | trim | lower | host }}",
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "start": "{{ config.start_date or '2015-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.shop }}",
+      "message": "Type the shop's domain, such as my-shop.myshopify.com."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste the private API token (Settings → Integrations → View API token)."
+    }
+  ],
+  "requester": {
+    "base": "https://judge.me/api/v1",
+    "auth": {
+      "type": "query",
+      "name": "api_token",
+      "value": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/shops/info",
+      "query": {
+        "shop_domain": "{{ vars.shop }}"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403,
+          404
+        ],
+        "message": "Judge.me refused the API token ({{ error ?? 'unauthorized' }}). Check the shop domain and that the token is the private one."
+      }
+    ],
+    "success": "Signed in to Judge.me; the token reads {{ response.shop.name }}."
+  },
+  "templates": {
+    "paged": {
+      "request": {
+        "query": {
+          "shop_domain": "{{ vars.shop }}",
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "reviews",
+      "use": "paged",
+      "primaryKey": "id",
+      "records": "reviews",
+      "request": {
+        "path": "/reviews"
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "body": "string",
+        "rating": "integer",
+        "product_external_id": "string",
+        "product_title": "string",
+        "product_handle": "string",
+        "reviewer_id": {
+          "type": "integer",
+          "from": "reviewer.id"
+        },
+        "reviewer_email": {
+          "type": "string",
+          "from": "reviewer.email"
+        },
+        "reviewer_name": {
+          "type": "string",
+          "from": "reviewer.name"
+        },
+        "reviewer": "json",
+        "source": "string",
+        "curated": "string",
+        "published": "boolean",
+        "hidden": "boolean",
+        "verified": "string",
+        "featured": "boolean",
+        "has_published_pictures": "boolean",
+        "has_published_videos": "boolean",
+        "pictures": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d",
+        "filter": true
+      }
+    },
+    {
+      "name": "products",
+      "use": "paged",
+      "primaryKey": "id",
+      "records": "products",
+      "request": {
+        "path": "/products"
+      },
+      "columns": {
+        "id": "integer",
+        "external_id": "string",
+        "handle": "string",
+        "title": "string",
+        "product_type": "string",
+        "vendor": "string",
+        "image_url": "string",
+        "in_store": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "shop",
+      "primaryKey": "id",
+      "records": "shop",
+      "request": {
+        "path": "/shops/info",
+        "query": {
+          "shop_domain": "{{ vars.shop }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "domain": "string",
+        "email": "string",
+        "owner": "string",
+        "platform": "string",
+        "plan": "string",
+        "timezone": "string",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}
