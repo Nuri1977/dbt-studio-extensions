@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-chartmogul",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: ChartMogul",
+  "description": "A ChartMogul source for Rosetta Inlet: reads an account's customers (with MRR and ARR), subscription activities, plans and data sources; activities incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -55,7 +55,7 @@ runRecordedApiSuite({
     assert.ok(grid.every((g) => g.question_type === 'GRID_RADIO' && g.o === 5));
     const [graded] = await warehouse(`SELECT point_value::INTEGER AS p, correct_answers->>'$[1]' AS second FROM raw.questions WHERE form_id = '${quiz}' AND question_type = 'CHECKBOX'`);
     assert.deepEqual(graded, { p: 3, second: 'Parquet' });
-    assert.equal(await n("SELECT count(*) AS n FROM raw.questions WHERE question_type = 'CHECKBOX' AND options->>'$[3]' = '__other_option__'"), 1);
+    assert.equal(await n("SELECT count(*) AS n FROM raw.questions WHERE question_type = 'CHECKBOX' AND (options->>'$[3]') = '__other_option__'"), 1);
     assert.equal(await n("SELECT count(*) AS n FROM raw.items WHERE kind = 'pageBreakItem'"), 1);
     // The edited quiz response is kept once, with its new time and score.
     const edited = api.responses(quiz)[3];

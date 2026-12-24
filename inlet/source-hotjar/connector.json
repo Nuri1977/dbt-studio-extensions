@@ -1,0 +1,112 @@
+{
+  "inlet": 1,
+  "type": "source-hotjar",
+  "displayName": "Hotjar",
+  "description": "Reads the surveys of a Hotjar site and their responses, with each answer.",
+  "icon": { "badge": "HJ", "color": "#ff3c00" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-hotjar",
+  "spec": {
+    "type": "object",
+    "title": "Hotjar",
+    "required": ["client_id", "client_secret", "site_id"],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of an API client (Organization settings → API access, on plans with API access).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The client secret that goes with it. Exchanged for an access token with the client credentials grant.",
+        "secret": true,
+        "order": 1
+      },
+      "site_id": {
+        "type": "string",
+        "title": "Site ID",
+        "description": "The ID of the Hotjar site (the number in Sites & Organizations, and in the tracking code).",
+        "pattern": "^\\s*\\d+\\s*$",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read survey responses given on or after this day (YYYY-MM-DD) on the first sync. Empty for every response. Surveys are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "client_id": "{{ (config.client_id ?? '') | trim }}",
+    "client_secret": "{{ (config.client_secret ?? '') | trim }}",
+    "site_id": "{{ (config.site_id ?? '') | trim | match('^\\d+$') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.client_id or not vars.client_secret }}", "message": "Paste the client ID and client secret of a Hotjar API client (Organization settings → API access)." },
+    { "when": "{{ not vars.site_id }}", "message": "Fill in the Hotjar site ID, a number." }
+  ],
+  "requester": {
+    "base": "https://api.hotjar.io/v1",
+    "auth": { "type": "client_credentials", "tokenUrl": "https://api.hotjar.io/v1/oauth/token", "clientId": "{{ vars.client_id }}", "clientSecret": "{{ vars.client_secret }}" },
+    "error": "{{ response.message ?? response.detail ?? response.error_description ?? response.error }}"
+  },
+  "check": {
+    "request": { "path": "/sites/{{ vars.site_id }}/surveys", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "Hotjar refused the API client ({{ error ?? 'unauthorized' }}). Copy the client ID and secret again from Organization settings → API access." },
+      { "status": 403, "message": "The Hotjar API client may not read site {{ vars.site_id }} ({{ error ?? 'forbidden' }}); check that the site belongs to the client's organization." },
+      { "status": 404, "message": "Hotjar has no site {{ vars.site_id }} ({{ error ?? 'not found' }})." }
+    ],
+    "success": "Signed in to Hotjar; site {{ vars.site_id }} can be read."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "results",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "surveys",
+      "request": { "path": "/sites/{{ vars.site_id }}/surveys", "query": { "limit": 100, "cursor": "{{ page.token }}", "with_questions": true } },
+      "paginate": { "type": "token", "token": "{{ response.next_cursor }}" },
+      "columns": {
+        "id": "integer",
+        "site_id": { "type": "integer", "value": "{{ vars.site_id | int }}" },
+        "name": "string",
+        "type": { "type": "string", "description": "popover, button, bubble, full_screen, external_link, incontext ..." },
+        "url": "string",
+        "is_enabled": "boolean",
+        "created_time": "timestamp",
+        "questions": { "type": "json", "description": "The survey's questions, each with its id, type and text" }
+      }
+    },
+    {
+      "name": "survey_responses",
+      "request": { "path": "/sites/{{ vars.site_id }}/surveys/{{ slice.parent.id }}/responses", "query": { "limit": 100, "cursor": "{{ page.token }}" } },
+      "slices": { "type": "parent", "stream": "surveys" },
+      "records": { "path": "results", "where": "{{ not start or (record.created_time | unix_ms) >= (start | unix_ms) }}" },
+      "paginate": { "type": "token", "token": "{{ response.next_cursor }}" },
+      "incremental": { "cursor": "created_time", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "string",
+        "survey_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "created_time": "timestamp",
+        "is_complete": "boolean",
+        "hotjar_user_id": { "type": "string", "description": "Hotjar's ID of the visitor" },
+        "user_id": { "type": "string", "description": "Your ID of the visitor, when your site sends it" },
+        "country": "string",
+        "device": "string",
+        "browser": "string",
+        "os": "string",
+        "response_url": { "type": "string", "description": "The page the response was given on" },
+        "recording_url": "string",
+        "tags": "json",
+        "answers": { "type": "json", "description": "Each answer with its question_id, answer and any comment" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+{
+  "inlet": 1,
+  "type": "source-sparkpost",
+  "displayName": "SparkPost",
+  "description": "Reads the message events (injections, deliveries, opens, clicks, bounces ...), templates, sending domains, recipient lists and suppression list of a SparkPost account.",
+  "icon": { "badge": "SP", "color": "#fa6423" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sparkpost",
+  "spec": {
+    "type": "object",
+    "title": "SparkPost",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A SparkPost API key (Configuration → API Keys) with read access to Message Events, Templates, Sending Domains, Recipient Lists and Suppression Lists. Sent as the Authorization header.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "us for app.sparkpost.com accounts, eu for app.eu.sparkpost.com accounts.",
+        "enum": ["us", "eu"],
+        "default": "us",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read message events from this day (YYYY-MM-DD) on the first sync. SparkPost keeps message events for 10 days, so an earlier day reads the last 10 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if(config.region == 'eu', 'api.eu.sparkpost.com', 'api.sparkpost.com') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a SparkPost API key (Configuration → API Keys)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v1",
+    "auth": { "type": "header", "name": "authorization", "value": "{{ vars.key }}" },
+    "error": "{{ if(response.errors, concat((response.errors | first).message, if((response.errors | first).description, ': ' + (response.errors | first).description, '')), null) }}"
+  },
+  "check": {
+    "request": { "path": "/events/message", "query": { "per_page": 1 } },
+    "errors": [
+      { "status": 401, "message": "SparkPost refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Configuration → API Keys, and check the region." },
+      { "status": 403, "message": "The SparkPost API key may not read message events ({{ error ?? 'forbidden' }}). Give it Message Events: Read, and read access to the other streams." }
+    ],
+    "success": "Signed in to SparkPost; the key reads message events ({{ response.total_count ?? 0 }} in the last day)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "results",
+    "paginate": { "type": "none" }
+  },
+  "streams": [
+    {
+      "name": "message_events",
+      "request": {
+        "path": "/events/message",
+        "query": { "per_page": 10000, "from": "{{ (max(start | unix_ms, (now | unix_ms) - 864000000 + 60000) | iso) | match('^.{16}') }}" }
+      },
+      "records": { "path": "results", "where": "{{ not start or (record.timestamp | unix_ms) >= (start | unix_ms) }}" },
+      "paginate": { "type": "next_url", "url": "{{ if(response.links.next, 'https://' + vars.host + response.links.next, null) }}" },
+      "incremental": { "cursor": "timestamp", "start": "{{ config.start_date or null }}" },
+      "primaryKey": "event_id",
+      "dedupe": true,
+      "columns": {
+        "event_id": "string",
+        "type": { "type": "string", "description": "injection, delivery, bounce, delay, out_of_band, spam_complaint, policy_rejection, open, initial_open, click, amp_open, amp_click, generation_failure, generation_rejection, list_unsubscribe, link_unsubscribe ..." },
+        "timestamp": "timestamp",
+        "message_id": "string",
+        "transmission_id": "string",
+        "campaign_id": "string",
+        "template_id": "string",
+        "subaccount_id": "integer",
+        "rcpt_to": "string",
+        "friendly_from": "string",
+        "subject": "string",
+        "sending_ip": "string",
+        "ip_pool": "string",
+        "bounce_class": "string",
+        "reason": "string",
+        "error_code": "string",
+        "target_link_url": { "type": "string", "description": "The link clicked, for click events" },
+        "user_agent": "string",
+        "geo_ip": { "type": "json", "description": "Where an open or click came from" },
+        "rcpt_meta": "json",
+        "rcpt_tags": "json"
+      }
+    },
+    {
+      "name": "templates",
+      "request": { "path": "/templates" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "published": "boolean",
+        "has_draft": "boolean",
+        "has_published": "boolean",
+        "shared_with_subaccounts": "boolean",
+        "last_update_time": "timestamp",
+        "last_use": "timestamp"
+      }
+    },
+    {
+      "name": "sending_domains",
+      "request": { "path": "/sending-domains" },
+      "primaryKey": "domain",
+      "columns": {
+        "domain": "string",
+        "tracking_domain": "string",
+        "ownership_verified": { "type": "boolean", "from": "status.ownership_verified" },
+        "compliance_status": { "type": "string", "from": "status.compliance_status" },
+        "dkim_status": { "type": "string", "from": "status.dkim_status" },
+        "spf_status": { "type": "string", "from": "status.spf_status" },
+        "cname_status": { "type": "string", "from": "status.cname_status" },
+        "is_default_bounce_domain": "boolean",
+        "shared_with_subaccounts": "boolean"
+      }
+    },
+    {
+      "name": "recipient_lists",
+      "request": { "path": "/recipient-lists" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "total_accepted_recipients": "integer",
+        "attributes": "json"
+      }
+    },
+    {
+      "name": "suppression_list",
+      "request": { "path": "/suppression-list", "query": { "per_page": 10000, "cursor": "initial" } },
+      "paginate": { "type": "next_url", "url": "{{ if(response.links.next, 'https://' + vars.host + response.links.next, null) }}" },
+      "primaryKey": ["recipient", "type"],
+      "dedupe": true,
+      "columns": {
+        "recipient": "string",
+        "type": { "type": "string", "description": "transactional or non_transactional" },
+        "source": { "type": "string", "description": "Spam Complaint, List Unsubscribe, Bounce Rule, Unsubscribe Link, Manually Added or Compliance" },
+        "description": "string",
+        "list_id": "string",
+        "subaccount_id": "integer",
+        "created": "timestamp",
+        "updated": "timestamp"
+      }
+    }
+  ]
+}

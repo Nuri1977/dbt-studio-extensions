@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-segment",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Segment",
+  "description": "A Segment source for Rosetta Inlet: reads a workspace's sources, destinations, warehouses, tracking plans, users and, on Business plans, its audit trail; audit events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

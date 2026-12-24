@@ -1,0 +1,108 @@
+{
+  "inlet": 1,
+  "type": "source-lemlist",
+  "displayName": "lemlist",
+  "description": "Reads the campaigns, activities (emails sent, opened, clicked, replied, bounced, LinkedIn steps ...) and unsubscribes of a lemlist team.",
+  "icon": { "badge": "LL", "color": "#316bff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lemlist",
+  "spec": {
+    "type": "object",
+    "title": "lemlist",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The team's API key (Settings → Integrations → API). Sent as the password of HTTP basic sign-in with an empty user name.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read activities from this day (YYYY-MM-DD) on the first sync. Empty for every activity. Campaigns and unsubscribes are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "campaign_id": {
+        "type": "string",
+        "title": "Campaign ID",
+        "description": "Only read the activities of this campaign (cam_...). Empty for every campaign.",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "campaign": "{{ ((config.campaign_id ?? '') | trim) or null }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste the lemlist team's API key (Settings → Integrations → API)." }
+  ],
+  "requester": {
+    "base": "https://api.lemlist.com/api",
+    "auth": { "type": "basic", "username": "", "password": "{{ vars.key }}" },
+    "error": "{{ response.message ?? response.error ?? response }}"
+  },
+  "check": {
+    "request": { "path": "/team" },
+    "errors": [
+      { "status": 401, "message": "lemlist refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Integrations → API." },
+      { "status": 429, "message": "lemlist's rate limit was reached ({{ error ?? 'too many requests' }}); try again in a minute." }
+    ],
+    "success": "Signed in to lemlist team {{ response.name ?? response._id }}."
+  },
+  "defaults": {
+    "primaryKey": "_id",
+    "paginate": { "type": "offset", "size": 100 },
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "request": { "path": "/campaigns", "query": { "version": "v2", "limit": 100, "offset": "{{ page.offset }}" } },
+      "records": "{{ response.campaigns ?? response }}",
+      "columns": {
+        "_id": { "type": "string", "description": "The campaign's ID (cam_...)" },
+        "name": "string",
+        "status": { "type": "string", "description": "draft, running, paused, ended, archived or errors" },
+        "labels": "json",
+        "created_by": { "type": "string", "from": "createdBy" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "activities",
+      "request": { "path": "/activities", "query": { "version": "v2", "limit": 100, "offset": "{{ page.offset }}", "campaignId": "{{ vars.campaign }}" } },
+      "records": { "path": "", "where": "{{ not start or (record.createdAt | unix_ms) >= (start | unix_ms) }}" },
+      "paginate": { "type": "offset", "size": 100, "stop": "{{ start != null and page.lastRecord != null and (page.lastRecord.createdAt | unix_ms) < (start | unix_ms) }}" },
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "_id": { "type": "string", "description": "The activity's ID (act_...); lemlist lists activities newest first" },
+        "type": { "type": "string", "description": "emailsSent, emailsOpened, emailsClicked, emailsReplied, emailsBounced, emailsUnsubscribed, linkedinVisitDone ..." },
+        "campaign_id": { "type": "string", "from": "campaignId" },
+        "campaign_name": { "type": "string", "from": "campaignName" },
+        "lead_id": { "type": "string", "from": "leadId" },
+        "lead_email": { "type": "string", "from": "leadEmail" },
+        "lead_first_name": { "type": "string", "from": "leadFirstName" },
+        "lead_last_name": { "type": "string", "from": "leadLastName" },
+        "sequence_step": { "type": "integer", "from": "sequenceStep" },
+        "is_first": { "type": "boolean", "from": "isFirst" },
+        "url": { "type": "string", "description": "The link clicked, for emailsClicked" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "unsubscribes",
+      "request": { "path": "/unsubscribes", "query": { "limit": 100, "offset": "{{ page.offset }}" } },
+      "records": "",
+      "columns": {
+        "_id": "string",
+        "email": "string",
+        "source": { "type": "string", "description": "How the address was unsubscribed: lead, api, manual ..." },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    }
+  ]
+}

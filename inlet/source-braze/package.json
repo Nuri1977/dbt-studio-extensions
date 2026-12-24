@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-braze",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Braze",
+  "description": "A Braze source for Rosetta Inlet: reads a workspace's campaigns, Canvases, segments, content blocks and email templates; campaigns and Canvases incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

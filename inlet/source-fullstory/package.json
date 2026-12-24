@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-fullstory",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: FullStory",
+  "description": "A FullStory source for Rosetta Inlet: reads an org's segments, users and each identified user's sessions (with links to replay them).",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
