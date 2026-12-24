@@ -1,0 +1,259 @@
+{
+  "inlet": 1,
+  "type": "source-aircall",
+  "displayName": "Aircall",
+  "description": "Reads the calls, users, numbers, teams, contacts and tags of an Aircall account.",
+  "icon": {
+    "badge": "AC",
+    "color": "#00b388"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-aircall",
+  "spec": {
+    "type": "object",
+    "title": "Aircall",
+    "required": [
+      "api_id",
+      "api_token"
+    ],
+    "properties": {
+      "api_id": {
+        "type": "string",
+        "title": "API ID",
+        "description": "The API ID of an Aircall API key: Integrations & API → API keys → Add a new API key (an admin can make one).",
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "The API token shown with the API ID; Aircall shows it only once.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read calls that started on or after this day (YYYY-MM-DD). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.api_id ?? '') | trim }}",
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "start": "{{ config.start_date or (now | minus_days(90) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.token }}",
+      "message": "Fill in the API ID and API token of an Aircall API key (Integrations & API → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.aircall.io/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.id }}",
+      "password": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.troubleshoot }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/company"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Aircall refused the API ID or token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Aircall: {{ response.company.name }} ({{ response.company.users_count }} users, {{ response.company.numbers_count }} numbers)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.meta.next_page_link }}"
+    },
+    "request": {
+      "query": {
+        "per_page": 50
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "calls",
+      "request": {
+        "path": "/calls",
+        "query": {
+          "from": "{{ slice.start | unix }}",
+          "to": "{{ slice.end | unix }}",
+          "order": "asc"
+        }
+      },
+      "records": "calls",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "7d"
+      },
+      "incremental": {
+        "cursor": "started_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "direction": {
+          "type": "string",
+          "description": "inbound or outbound"
+        },
+        "status": {
+          "type": "string",
+          "description": "initial, answered or done"
+        },
+        "missed_call_reason": "string",
+        "started_at": "timestamp",
+        "answered_at": "timestamp",
+        "ended_at": "timestamp",
+        "duration": {
+          "type": "integer",
+          "description": "Seconds, ringing included"
+        },
+        "raw_digits": "string",
+        "user_id": {
+          "type": "integer",
+          "from": "user.id"
+        },
+        "number_id": {
+          "type": "integer",
+          "from": "number.id"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "contact.id"
+        },
+        "assigned_to_id": {
+          "type": "integer",
+          "from": "assigned_to.id"
+        },
+        "archived": "boolean",
+        "cost": "string",
+        "country_code_a2": "string",
+        "recording": "string",
+        "voicemail": "string",
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.tags ?? []) | map('name') }}"
+        },
+        "teams": {
+          "type": "json",
+          "value": "{{ (record.teams ?? []) | map('id') }}"
+        },
+        "comments": "json",
+        "direct_link": "string"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "records": "users",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "available": "boolean",
+        "availability_status": "string",
+        "language": "string",
+        "time_zone": "string",
+        "state": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "numbers",
+      "request": {
+        "path": "/numbers"
+      },
+      "records": "numbers",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "digits": "string",
+        "country": "string",
+        "time_zone": "string",
+        "open": "boolean",
+        "availability_status": "string",
+        "is_ivr": "boolean",
+        "live_recording_activated": "boolean",
+        "priority": "integer",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "records": "teams",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "user_ids": {
+          "type": "json",
+          "value": "{{ (record.users ?? []) | map('id') }}"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "order": "asc"
+        }
+      },
+      "records": "contacts",
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "company_name": "string",
+        "information": "string",
+        "is_shared": "boolean",
+        "phone_numbers": "json",
+        "emails": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags"
+      },
+      "records": "tags",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "color": "string",
+        "description": "string"
+      }
+    }
+  ]
+}

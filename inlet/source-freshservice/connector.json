@@ -1,0 +1,252 @@
+{
+  "inlet": 1,
+  "type": "source-freshservice",
+  "displayName": "Freshservice",
+  "description": "Reads the tickets, problems, changes, requesters, agents, groups, departments and assets of a Freshservice service desk.",
+  "icon": { "badge": "FS", "color": "#009cdb" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freshservice",
+  "spec": {
+    "type": "object",
+    "title": "Freshservice",
+    "required": ["domain", "api_key"],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Domain",
+        "description": "Your Freshservice address, such as acme.freshservice.com (or just acme).",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Freshservice API key: profile picture → Profile settings → Your API key. It reads what its agent can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read tickets, problems and changes updated on or after this day (YYYY-MM-DD). Empty for everything since 2010.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "domain": "{{ (config.domain ?? '') | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.freshservice\\.com)?$', 1) }}",
+    "start": "{{ config.start_date or '2010-01-01' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.domain }}", "message": "The domain is your Freshservice address, such as acme.freshservice.com." },
+    { "when": "{{ not vars.key }}", "message": "Paste your Freshservice API key (Profile settings → Your API key)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}.freshservice.com/api/v2",
+    "auth": { "type": "basic", "username": "{{ vars.key }}", "password": "X" },
+    "error": ["{{ response.description }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/agents/me" },
+    "errors": [
+      { "status": [401, 403], "message": "Freshservice ({{ vars.domain }}.freshservice.com) refused the API key ({{ error ?? 'unauthorized' }})." },
+      { "status": 404, "message": "No Freshservice service desk at {{ vars.domain }}.freshservice.com. Check the domain." }
+    ],
+    "success": "Signed in to Freshservice ({{ vars.domain }}.freshservice.com) as {{ response.agent.first_name }} {{ response.agent.last_name }} ({{ response.agent.email }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 100 },
+    "request": { "query": { "per_page": 100, "page": "{{ page.number }}" } }
+  },
+  "templates": {
+    "changed": {
+      "request": { "query": { "updated_since": "{{ start | iso | match('^(.{19})', 1) + 'Z' }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ vars.start }}", "lookback": "1m" }
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "use": "changed",
+      "request": { "path": "/tickets", "query": { "include": "stats", "order_type": "asc" } },
+      "records": "tickets",
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "type": { "type": "string", "description": "Incident or Service Request" },
+        "status": { "type": "integer", "description": "2 open, 3 pending, 4 resolved, 5 closed" },
+        "priority": { "type": "integer", "description": "1 low to 4 urgent" },
+        "urgency": "integer",
+        "impact": "integer",
+        "source": "integer",
+        "requester_id": "integer",
+        "responder_id": "integer",
+        "group_id": "integer",
+        "department_id": "integer",
+        "category": "string",
+        "sub_category": "string",
+        "item_category": "string",
+        "due_by": "timestamp",
+        "fr_due_by": "timestamp",
+        "is_escalated": "boolean",
+        "spam": "boolean",
+        "deleted": "boolean",
+        "tags": "json",
+        "custom_fields": "json",
+        "stats": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "problems",
+      "use": "changed",
+      "request": { "path": "/problems" },
+      "records": "problems",
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "status": { "type": "integer", "description": "1 open, 2 change requested, 3 closed" },
+        "priority": "integer",
+        "impact": "integer",
+        "agent_id": "integer",
+        "requester_id": "integer",
+        "group_id": "integer",
+        "department_id": "integer",
+        "category": "string",
+        "known_error": "boolean",
+        "due_by": "timestamp",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "changes",
+      "use": "changed",
+      "request": { "path": "/changes" },
+      "records": "changes",
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "status": { "type": "integer", "description": "1 open, 2 planning, 3 awaiting approval, 4 pending release, 5 pending review, 6 closed" },
+        "priority": "integer",
+        "impact": "integer",
+        "risk": "integer",
+        "change_type": { "type": "integer", "description": "1 minor, 2 standard, 3 major, 4 emergency" },
+        "approval_status": "integer",
+        "agent_id": "integer",
+        "requester_id": "integer",
+        "group_id": "integer",
+        "department_id": "integer",
+        "category": "string",
+        "planned_start_date": "timestamp",
+        "planned_end_date": "timestamp",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "requesters",
+      "request": { "path": "/requesters", "query": { "include_agents": "false" } },
+      "records": "requesters",
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "primary_email": "string",
+        "job_title": "string",
+        "active": "boolean",
+        "department_ids": "json",
+        "reporting_manager_id": "integer",
+        "location_id": "integer",
+        "time_zone": "string",
+        "language": "string",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "agents",
+      "request": { "path": "/agents" },
+      "records": "agents",
+      "columns": {
+        "id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "job_title": "string",
+        "active": "boolean",
+        "occasional": "boolean",
+        "department_ids": "json",
+        "member_of": "json",
+        "roles": "json",
+        "last_login_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "request": { "path": "/groups" },
+      "records": "groups",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "escalate_to": "integer",
+        "unassigned_for": "string",
+        "business_hours_id": "integer",
+        "members": "json",
+        "observers": "json",
+        "restricted": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "departments",
+      "request": { "path": "/departments" },
+      "records": "departments",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "head_user_id": "integer",
+        "prime_user_id": "integer",
+        "domains": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "assets",
+      "request": { "path": "/assets" },
+      "records": "assets",
+      "columns": {
+        "id": "integer",
+        "display_id": "integer",
+        "name": "string",
+        "description": "string",
+        "asset_type_id": "integer",
+        "asset_tag": "string",
+        "impact": "string",
+        "usage_type": "string",
+        "user_id": "integer",
+        "location_id": "integer",
+        "department_id": "integer",
+        "agent_id": "integer",
+        "group_id": "integer",
+        "assigned_on": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

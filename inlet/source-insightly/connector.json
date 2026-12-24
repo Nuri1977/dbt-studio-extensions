@@ -1,0 +1,650 @@
+{
+  "inlet": 1,
+  "type": "source-insightly",
+  "displayName": "Insightly",
+  "description": "Reads the contacts, organisations, opportunities, leads, projects, tasks and users of an Insightly CRM.",
+  "icon": {
+    "badge": "IN",
+    "color": "#f36f21"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-insightly",
+  "spec": {
+    "type": "object",
+    "title": "Insightly",
+    "required": [
+      "api_key",
+      "pod"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Insightly API key: profile picture → User settings → API key. It reads what its user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "pod": {
+        "type": "string",
+        "title": "Pod",
+        "description": "The pod in the API URL shown beside the key, such as na1 for https://api.na1.insightly.com.",
+        "default": "na1",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read records updated on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "pod": "{{ (config.pod or 'na1') | trim | lower | replace('https://', '') | replace('api.', '') | replace('.insightly.com', '') | match('^([a-z]{2,4}[0-9]{1,2})/?$', 1) }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Insightly API key (User settings → API key)."
+    },
+    {
+      "when": "{{ not vars.pod }}",
+      "message": "The pod is the part after api. in the API URL beside your key, such as na1."
+    }
+  ],
+  "requester": {
+    "base": "https://api.{{ vars.pod }}.insightly.com/v3.1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.Message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/Users/Me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Insightly (api.{{ vars.pod }}.insightly.com) refused the API key ({{ error ?? 'unauthorized' }}). Check the key, and that the pod is the one in your API URL."
+      }
+    ],
+    "success": "Signed in to Insightly (api.{{ vars.pod }}.insightly.com) as {{ response.FIRST_NAME }} {{ response.LAST_NAME }} ({{ response.EMAIL_ADDRESS }})."
+  },
+  "defaults": {
+    "records": "",
+    "dedupe": true,
+    "primaryKey": "id",
+    "paginate": {
+      "type": "offset",
+      "size": 500
+    },
+    "request": {
+      "query": {
+        "top": 500,
+        "skip": "{{ page.offset }}",
+        "brief": "false"
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "updated_after_utc": "{{ (start | iso | match('^(.{19})', 1)) + 'Z' }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1m"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "use": "changed",
+      "request": {
+        "path": "/Contacts/Search"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "CONTACT_ID"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "FIRST_NAME"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "LAST_NAME"
+        },
+        "email": {
+          "type": "string",
+          "from": "EMAIL_ADDRESS"
+        },
+        "phone": {
+          "type": "string",
+          "from": "PHONE"
+        },
+        "title": {
+          "type": "string",
+          "from": "TITLE"
+        },
+        "organisation_id": {
+          "type": "integer",
+          "from": "ORGANISATION_ID"
+        },
+        "background": {
+          "type": "string",
+          "from": "BACKGROUND"
+        },
+        "date_of_birth": {
+          "type": "date",
+          "from": "DATE_OF_BIRTH"
+        },
+        "address_city": {
+          "type": "string",
+          "from": "ADDRESS_MAIL_CITY"
+        },
+        "address_country": {
+          "type": "string",
+          "from": "ADDRESS_MAIL_COUNTRY"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "OWNER_USER_ID"
+        },
+        "visible_to": {
+          "type": "string",
+          "from": "VISIBLE_TO"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CUSTOMFIELDS"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.TAGS ?? []) | map('TAG_NAME') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "organisations",
+      "use": "changed",
+      "request": {
+        "path": "/Organisations/Search"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "ORGANISATION_ID"
+        },
+        "name": {
+          "type": "string",
+          "from": "ORGANISATION_NAME"
+        },
+        "phone": {
+          "type": "string",
+          "from": "PHONE"
+        },
+        "website": {
+          "type": "string",
+          "from": "WEBSITE"
+        },
+        "background": {
+          "type": "string",
+          "from": "BACKGROUND"
+        },
+        "address_city": {
+          "type": "string",
+          "from": "ADDRESS_BILLING_CITY"
+        },
+        "address_country": {
+          "type": "string",
+          "from": "ADDRESS_BILLING_COUNTRY"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "OWNER_USER_ID"
+        },
+        "visible_to": {
+          "type": "string",
+          "from": "VISIBLE_TO"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CUSTOMFIELDS"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.TAGS ?? []) | map('TAG_NAME') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "opportunities",
+      "use": "changed",
+      "request": {
+        "path": "/Opportunities/Search"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "OPPORTUNITY_ID"
+        },
+        "name": {
+          "type": "string",
+          "from": "OPPORTUNITY_NAME"
+        },
+        "details": {
+          "type": "string",
+          "from": "OPPORTUNITY_DETAILS"
+        },
+        "state": {
+          "type": "string",
+          "from": "OPPORTUNITY_STATE",
+          "description": "OPEN, WON, LOST, SUSPENDED or ABANDONED"
+        },
+        "value": {
+          "type": "number",
+          "from": "OPPORTUNITY_VALUE"
+        },
+        "bid_currency": {
+          "type": "string",
+          "from": "BID_CURRENCY"
+        },
+        "bid_amount": {
+          "type": "number",
+          "from": "BID_AMOUNT"
+        },
+        "bid_type": {
+          "type": "string",
+          "from": "BID_TYPE"
+        },
+        "probability": {
+          "type": "integer",
+          "from": "PROBABILITY"
+        },
+        "forecast_close_date": {
+          "type": "date",
+          "from": "FORECAST_CLOSE_DATE"
+        },
+        "actual_close_date": {
+          "type": "date",
+          "from": "ACTUAL_CLOSE_DATE"
+        },
+        "organisation_id": {
+          "type": "integer",
+          "from": "ORGANISATION_ID"
+        },
+        "pipeline_id": {
+          "type": "integer",
+          "from": "PIPELINE_ID"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "STAGE_ID"
+        },
+        "category_id": {
+          "type": "integer",
+          "from": "CATEGORY_ID"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "OWNER_USER_ID"
+        },
+        "visible_to": {
+          "type": "string",
+          "from": "VISIBLE_TO"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CUSTOMFIELDS"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.TAGS ?? []) | map('TAG_NAME') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "leads",
+      "use": "changed",
+      "request": {
+        "path": "/Leads/Search"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "LEAD_ID"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "FIRST_NAME"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "LAST_NAME"
+        },
+        "email": {
+          "type": "string",
+          "from": "EMAIL"
+        },
+        "phone": {
+          "type": "string",
+          "from": "PHONE"
+        },
+        "title": {
+          "type": "string",
+          "from": "TITLE"
+        },
+        "organisation_name": {
+          "type": "string",
+          "from": "ORGANISATION_NAME"
+        },
+        "lead_status_id": {
+          "type": "integer",
+          "from": "LEAD_STATUS_ID"
+        },
+        "lead_source_id": {
+          "type": "integer",
+          "from": "LEAD_SOURCE_ID"
+        },
+        "lead_rating": {
+          "type": "integer",
+          "from": "LEAD_RATING"
+        },
+        "converted": {
+          "type": "boolean",
+          "from": "CONVERTED"
+        },
+        "converted_contact_id": {
+          "type": "integer",
+          "from": "CONVERTED_CONTACT_ID"
+        },
+        "converted_date": {
+          "type": "timestamp",
+          "value": "{{ if(record.CONVERTED_DATE_UTC, (record.CONVERTED_DATE_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "responsible_user_id": {
+          "type": "integer",
+          "from": "RESPONSIBLE_USER_ID"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "OWNER_USER_ID"
+        },
+        "visible_to": {
+          "type": "string",
+          "from": "VISIBLE_TO"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CUSTOMFIELDS"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.TAGS ?? []) | map('TAG_NAME') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "projects",
+      "use": "changed",
+      "request": {
+        "path": "/Projects/Search"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "PROJECT_ID"
+        },
+        "name": {
+          "type": "string",
+          "from": "PROJECT_NAME"
+        },
+        "status": {
+          "type": "string",
+          "from": "STATUS",
+          "description": "NOT STARTED, IN PROGRESS, DEFERRED, CANCELLED or ABANDONED, COMPLETED"
+        },
+        "details": {
+          "type": "string",
+          "from": "PROJECT_DETAILS"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "OPPORTUNITY_ID"
+        },
+        "started_date": {
+          "type": "date",
+          "from": "STARTED_DATE"
+        },
+        "completed_date": {
+          "type": "date",
+          "from": "COMPLETED_DATE"
+        },
+        "pipeline_id": {
+          "type": "integer",
+          "from": "PIPELINE_ID"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "STAGE_ID"
+        },
+        "category_id": {
+          "type": "integer",
+          "from": "CATEGORY_ID"
+        },
+        "responsible_user_id": {
+          "type": "integer",
+          "from": "RESPONSIBLE_USER_ID"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "OWNER_USER_ID"
+        },
+        "visible_to": {
+          "type": "string",
+          "from": "VISIBLE_TO"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CUSTOMFIELDS"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.TAGS ?? []) | map('TAG_NAME') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "changed",
+      "request": {
+        "path": "/Tasks/Search"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "TASK_ID"
+        },
+        "title": {
+          "type": "string",
+          "from": "TITLE"
+        },
+        "status": {
+          "type": "string",
+          "from": "STATUS",
+          "description": "NOT STARTED, IN PROGRESS, WAITING, DEFERRED or COMPLETED"
+        },
+        "priority": {
+          "type": "integer",
+          "from": "PRIORITY"
+        },
+        "percent_complete": {
+          "type": "integer",
+          "from": "PERCENT_COMPLETE"
+        },
+        "due_date": {
+          "type": "timestamp",
+          "value": "{{ if(record.DUE_DATE, (record.DUE_DATE | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "start_date": {
+          "type": "timestamp",
+          "value": "{{ if(record.START_DATE, (record.START_DATE | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "completed": {
+          "type": "boolean",
+          "from": "COMPLETED"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.COMPLETED_DATE_UTC, (record.COMPLETED_DATE_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "project_id": {
+          "type": "integer",
+          "from": "PROJECT_ID"
+        },
+        "milestone_id": {
+          "type": "integer",
+          "from": "MILESTONE_ID"
+        },
+        "responsible_user_id": {
+          "type": "integer",
+          "from": "RESPONSIBLE_USER_ID"
+        },
+        "assigned_by_user_id": {
+          "type": "integer",
+          "from": "ASSIGNED_BY_USER_ID"
+        },
+        "owner_user_id": {
+          "type": "integer",
+          "from": "OWNER_USER_ID"
+        },
+        "visible_to": {
+          "type": "string",
+          "from": "VISIBLE_TO"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CUSTOMFIELDS"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.TAGS ?? []) | map('TAG_NAME') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/Users"
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "USER_ID"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "FIRST_NAME"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "LAST_NAME"
+        },
+        "email": {
+          "type": "string",
+          "from": "EMAIL_ADDRESS"
+        },
+        "active": {
+          "type": "boolean",
+          "from": "ACTIVE"
+        },
+        "administrator": {
+          "type": "boolean",
+          "from": "ADMINISTRATOR"
+        },
+        "account_owner": {
+          "type": "boolean",
+          "from": "ACCOUNT_OWNER"
+        },
+        "timezone_id": {
+          "type": "string",
+          "from": "TIMEZONE_ID"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_CREATED_UTC, (record.DATE_CREATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.DATE_UPDATED_UTC, (record.DATE_UPDATED_UTC | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{
+  "inlet": 1,
+  "type": "source-dialpad",
+  "displayName": "Dialpad",
+  "description": "Reads the calls, users, offices, departments, call centers, numbers and contacts of a Dialpad company.",
+  "icon": {
+    "badge": "DP",
+    "color": "#7c52ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-dialpad",
+  "spec": {
+    "type": "object",
+    "title": "Dialpad",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A company API key: Admin settings → My company → Authentication → API keys → Add a key (company admins).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read calls that started on or after this day (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or (now | minus_days(30) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Dialpad company API key (Admin settings → My company → Authentication → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://dialpad.com/api/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/company"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Dialpad refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Dialpad: {{ response.name }} ({{ response.domain }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items",
+    "dedupe": true,
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.cursor }}"
+    },
+    "request": {
+      "query": {
+        "limit": 100,
+        "cursor": "{{ page.token }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "calls",
+      "request": {
+        "path": "/call",
+        "query": {
+          "started_after": "{{ start | unix_ms }}",
+          "limit": 50
+        }
+      },
+      "primaryKey": "call_id",
+      "incremental": {
+        "cursor": "date_started",
+        "start": "{{ vars.start }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "call_id": "string",
+        "master_call_id": "string",
+        "entry_point_call_id": "string",
+        "direction": {
+          "type": "string",
+          "description": "inbound or outbound"
+        },
+        "state": {
+          "type": "string",
+          "description": "hangup, missed, voicemail, ..."
+        },
+        "date_started": "timestamp",
+        "date_rang": "timestamp",
+        "date_connected": "timestamp",
+        "date_ended": "timestamp",
+        "duration": {
+          "type": "number",
+          "description": "Milliseconds"
+        },
+        "talk_time": {
+          "type": "number",
+          "from": "total_duration"
+        },
+        "external_number": "string",
+        "internal_number": "string",
+        "target_id": {
+          "type": "string",
+          "from": "target.id"
+        },
+        "target_type": {
+          "type": "string",
+          "from": "target.type"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "contact.id"
+        },
+        "contact_type": {
+          "type": "string",
+          "from": "contact.type"
+        },
+        "group_id": "string",
+        "was_recorded": "boolean",
+        "is_transferred": "boolean",
+        "mos_score": "number",
+        "labels": "json",
+        "csat_score": "string"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "display_name": "string",
+        "emails": "json",
+        "phone_numbers": "json",
+        "office_id": "string",
+        "company_id": "string",
+        "state": {
+          "type": "string",
+          "description": "active, suspended, deleted, ..."
+        },
+        "is_admin": "boolean",
+        "is_super_admin": "boolean",
+        "license": "string",
+        "timezone": "string",
+        "language": "string",
+        "job_title": "string",
+        "date_added": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_added, if(record.date_added | matches('(Z|[+-]\\\\d\\\\d:?\\\\d\\\\d)$'), record.date_added, record.date_added + 'Z'), null) }}",
+          "description": "Dialpad sends UTC times without a zone"
+        },
+        "date_active": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_active, if(record.date_active | matches('(Z|[+-]\\\\d\\\\d:?\\\\d\\\\d)$'), record.date_active, record.date_active + 'Z'), null) }}",
+          "description": "Dialpad sends UTC times without a zone"
+        }
+      }
+    },
+    {
+      "name": "offices",
+      "request": {
+        "path": "/offices"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "office_id": "string",
+        "country": "string",
+        "timezone": "string",
+        "state": "string",
+        "is_primary_office": "boolean",
+        "phone_numbers": "json",
+        "e911_address": "json"
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "office_id": "string",
+        "state": "string",
+        "phone_numbers": "json",
+        "group_description": "string"
+      }
+    },
+    {
+      "name": "call_centers",
+      "request": {
+        "path": "/callcenters"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "office_id": "string",
+        "state": "string",
+        "phone_numbers": "json",
+        "ring_seconds": "integer",
+        "advanced_settings": "json"
+      }
+    },
+    {
+      "name": "numbers",
+      "request": {
+        "path": "/numbers"
+      },
+      "primaryKey": "number",
+      "columns": {
+        "number": "string",
+        "status": {
+          "type": "string",
+          "description": "available, user, office, department, call_center, ..."
+        },
+        "type": "string",
+        "target_id": "string",
+        "target_type": "string",
+        "office_id": "string",
+        "company_id": "string",
+        "area_code": "string"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts"
+      },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "display_name": "string",
+        "company_name": "string",
+        "job_title": "string",
+        "type": {
+          "type": "string",
+          "description": "shared or local"
+        },
+        "emails": "json",
+        "phones": "json",
+        "owner_id": "string"
+      }
+    }
+  ]
+}

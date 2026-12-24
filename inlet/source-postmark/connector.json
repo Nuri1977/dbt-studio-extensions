@@ -1,0 +1,193 @@
+{
+  "inlet": 1,
+  "type": "source-postmark",
+  "displayName": "Postmark",
+  "description": "Reads the server, message streams, templates, outbound messages, bounces and suppressions of a Postmark server.",
+  "icon": { "badge": "PM", "color": "#ffde00" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-postmark",
+  "spec": {
+    "type": "object",
+    "title": "Postmark",
+    "required": ["server_token"],
+    "properties": {
+      "server_token": {
+        "type": "string",
+        "title": "Server API token",
+        "description": "The server's API token: Servers → your server → API Tokens. One token reads one server.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read outbound messages and bounces from this day (YYYY-MM-DD). Empty for the last 45 days, which is how long Postmark keeps message content by default.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.server_token ?? '') | trim }}",
+    "start": "{{ config.start_date or (now | minus_days(45) | date) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste your Postmark server API token (Servers → your server → API Tokens)." }
+  ],
+  "requester": {
+    "base": "https://api.postmarkapp.com",
+    "auth": { "type": "header", "name": "X-Postmark-Server-Token", "value": "{{ vars.token }}" },
+    "error": "{{ response.Message }}"
+  },
+  "check": {
+    "request": { "path": "/server" },
+    "errors": [
+      { "status": [401, 403, 422], "message": "Postmark refused the server API token ({{ error ?? 'unauthorized' }}). Check that it is a server token, not an account token." }
+    ],
+    "success": "Signed in to Postmark: server {{ response.Name }} ({{ response.ID }})."
+  },
+  "defaults": {
+    "primaryKey": "ID",
+    "dedupe": true
+  },
+  "templates": {
+    "by_day": {
+      "slices": { "type": "time_windows", "from": "{{ start | minus('1d') | date }}", "to": "{{ now }}", "step": "1d" },
+      "paginate": { "type": "offset", "size": 500, "maxPages": 20 },
+      "request": {
+        "query": {
+          "count": 500,
+          "offset": "{{ page.offset }}",
+          "fromdate": "{{ slice.start | date }}",
+          "todate": "{{ slice.end | minus('1s') | date }}"
+        }
+      }
+    },
+    "paged": {
+      "paginate": { "type": "offset", "size": 500 },
+      "request": { "query": { "count": 500, "offset": "{{ page.offset }}" } }
+    }
+  },
+  "streams": [
+    {
+      "name": "server",
+      "request": { "path": "/server" },
+      "records": "",
+      "primaryKey": "id",
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "name": { "type": "string", "from": "Name" },
+        "color": { "type": "string", "from": "Color" },
+        "delivery_type": { "type": "string", "from": "DeliveryType" },
+        "smtp_api_activated": { "type": "boolean", "from": "SmtpApiActivated" },
+        "raw_email_enabled": { "type": "boolean", "from": "RawEmailEnabled" },
+        "inbound_address": { "type": "string", "from": "InboundAddress" },
+        "inbound_domain": { "type": "string", "from": "InboundDomain" },
+        "track_opens": { "type": "boolean", "from": "TrackOpens" },
+        "track_links": { "type": "string", "from": "TrackLinks" },
+        "include_bounce_content_in_hook": { "type": "boolean", "from": "IncludeBounceContentInHook" },
+        "enable_smtp_api_error_hooks": { "type": "boolean", "from": "EnableSmtpApiErrorHooks" },
+        "server_link": { "type": "string", "from": "ServerLink" }
+      }
+    },
+    {
+      "name": "message_streams",
+      "request": { "path": "/message-streams", "query": { "IncludeArchivedStreams": "true" } },
+      "records": "MessageStreams",
+      "primaryKey": "id",
+      "columns": {
+        "id": { "type": "string", "from": "ID" },
+        "server_id": { "type": "integer", "from": "ServerID" },
+        "name": { "type": "string", "from": "Name" },
+        "description": { "type": "string", "from": "Description" },
+        "message_stream_type": { "type": "string", "from": "MessageStreamType", "description": "Transactional, Inbound or Broadcasts" },
+        "created_at": { "type": "timestamp", "from": "CreatedAt" },
+        "updated_at": { "type": "timestamp", "from": "UpdatedAt" },
+        "archived_at": { "type": "timestamp", "from": "ArchivedAt" },
+        "subscription_management": { "type": "json", "from": "SubscriptionManagementConfiguration" }
+      }
+    },
+    {
+      "name": "templates",
+      "use": "paged",
+      "request": { "path": "/templates", "query": { "TemplateType": "All" } },
+      "records": "Templates",
+      "primaryKey": "template_id",
+      "columns": {
+        "template_id": { "type": "integer", "from": "TemplateId" },
+        "name": { "type": "string", "from": "Name" },
+        "alias": { "type": "string", "from": "Alias" },
+        "active": { "type": "boolean", "from": "Active" },
+        "template_type": { "type": "string", "from": "TemplateType", "description": "Standard or Layout" },
+        "layout_template": { "type": "string", "from": "LayoutTemplate" }
+      }
+    },
+    {
+      "name": "outbound_messages",
+      "use": "by_day",
+      "request": { "path": "/messages/outbound" },
+      "records": "Messages",
+      "primaryKey": "message_id",
+      "incremental": { "cursor": "received_at", "start": "{{ vars.start }}", "filter": true },
+      "columns": {
+        "message_id": { "type": "string", "from": "MessageID" },
+        "message_stream": { "type": "string", "from": "MessageStream" },
+        "received_at": { "type": "timestamp", "from": "ReceivedAt" },
+        "status": { "type": "string", "from": "Status", "description": "Sent, Queued or Processed" },
+        "from": { "type": "string", "from": "From" },
+        "subject": { "type": "string", "from": "Subject" },
+        "tag": { "type": "string", "from": "Tag" },
+        "to": { "type": "json", "from": "To" },
+        "cc": { "type": "json", "from": "Cc" },
+        "bcc": { "type": "json", "from": "Bcc" },
+        "recipients": { "type": "json", "from": "Recipients" },
+        "attachments": { "type": "json", "from": "Attachments" },
+        "track_opens": { "type": "boolean", "from": "TrackOpens" },
+        "track_links": { "type": "string", "from": "TrackLinks" },
+        "metadata": { "type": "json", "from": "Metadata" },
+        "sandboxed": { "type": "boolean", "from": "Sandboxed" }
+      }
+    },
+    {
+      "name": "bounces",
+      "use": "by_day",
+      "request": { "path": "/bounces" },
+      "records": "Bounces",
+      "primaryKey": "id",
+      "incremental": { "cursor": "bounced_at", "start": "{{ vars.start }}", "filter": true },
+      "columns": {
+        "id": { "type": "integer", "from": "ID" },
+        "type": { "type": "string", "from": "Type", "description": "HardBounce, SoftBounce, SpamComplaint, Transient ..." },
+        "type_code": { "type": "integer", "from": "TypeCode" },
+        "name": { "type": "string", "from": "Name" },
+        "message_id": { "type": "string", "from": "MessageID" },
+        "message_stream": { "type": "string", "from": "MessageStream" },
+        "server_id": { "type": "integer", "from": "ServerID" },
+        "email": { "type": "string", "from": "Email" },
+        "from": { "type": "string", "from": "From" },
+        "subject": { "type": "string", "from": "Subject" },
+        "tag": { "type": "string", "from": "Tag" },
+        "description": { "type": "string", "from": "Description" },
+        "details": { "type": "string", "from": "Details" },
+        "bounced_at": { "type": "timestamp", "from": "BouncedAt" },
+        "inactive": { "type": "boolean", "from": "Inactive" },
+        "can_activate": { "type": "boolean", "from": "CanActivate" },
+        "dump_available": { "type": "boolean", "from": "DumpAvailable" }
+      }
+    },
+    {
+      "name": "suppressions",
+      "slices": { "type": "parent", "stream": "message_streams", "where": "{{ record.message_stream_type != 'Inbound' }}" },
+      "request": { "path": "/message-streams/{{ slice.parent.id }}/suppressions/dump" },
+      "records": "Suppressions",
+      "primaryKey": ["message_stream", "email_address"],
+      "columns": {
+        "message_stream": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "suppression_reason": { "type": "string", "from": "SuppressionReason", "description": "HardBounce, SpamComplaint or ManualSuppression" },
+        "origin": { "type": "string", "from": "Origin", "description": "Recipient, Customer or Admin" },
+        "created_at": { "type": "timestamp", "from": "CreatedAt" }
+      }
+    }
+  ]
+}

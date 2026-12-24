@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-servicenow",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: ServiceNow",
+  "description": "A ServiceNow source for Rosetta Inlet: reads the incidents, problems, change requests, requested items, users and groups of a ServiceNow instance through the Table API; all incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

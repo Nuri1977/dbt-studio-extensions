@@ -1,0 +1,436 @@
+{
+  "inlet": 1,
+  "type": "source-servicenow",
+  "displayName": "ServiceNow",
+  "description": "Reads the incidents, problems, change requests, requested items, users and groups of a ServiceNow instance.",
+  "icon": {
+    "badge": "SN",
+    "color": "#62d84e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-servicenow",
+  "spec": {
+    "type": "object",
+    "title": "ServiceNow",
+    "required": [
+      "instance",
+      "username",
+      "password"
+    ],
+    "properties": {
+      "instance": {
+        "type": "string",
+        "title": "Instance",
+        "description": "Your instance's address, such as acme.service-now.com (or just acme).",
+        "order": 0
+      },
+      "username": {
+        "type": "string",
+        "title": "User name",
+        "description": "A ServiceNow user with the rest_api_explorer or snc_read_only role and read access to the tables (an integration user is best).",
+        "order": 1
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "description": "That user's password. Basic authentication must be allowed for the Table API on the instance.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read records updated on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "instance": "{{ (config.instance ?? '') | trim | lower | host | match('^([a-z0-9][a-z0-9-]*)(\\.service-now\\.com)?$', 1) }}",
+    "user": "{{ (config.username ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.instance }}",
+      "message": "The instance is your ServiceNow address, such as acme.service-now.com."
+    },
+    {
+      "when": "{{ not vars.user or not config.password }}",
+      "message": "Fill in the user name and password of a ServiceNow user that can read the tables."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.instance }}.service-now.com/api/now",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.user }}",
+      "password": "{{ config.password }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.error.detail }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/table/sys_user",
+      "query": {
+        "sysparm_query": "user_name={{ vars.user }}",
+        "sysparm_fields": "sys_id,user_name,name",
+        "sysparm_limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401
+        ],
+        "message": "ServiceNow ({{ vars.instance }}.service-now.com) refused the user name or password ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": [
+          403
+        ],
+        "message": "ServiceNow ({{ vars.instance }}.service-now.com) let {{ vars.user }} in but not into the user table ({{ error ?? 'forbidden' }}). Give the user read access."
+      }
+    ],
+    "success": "Signed in to ServiceNow ({{ vars.instance }}.service-now.com) as {{ vars.user }}."
+  },
+  "defaults": {
+    "primaryKey": "sys_id",
+    "records": "result",
+    "dedupe": true,
+    "paginate": {
+      "type": "offset",
+      "size": 1000
+    },
+    "request": {
+      "query": {
+        "sysparm_query": "sys_updated_on>={{ (start | iso | match('^(.{10})', 1)) + ' ' + (start | iso | match('T(.{8})', 1)) }}^ORDERBYsys_updated_on^ORDERBYsys_id",
+        "sysparm_display_value": "false",
+        "sysparm_exclude_reference_link": "true",
+        "sysparm_limit": 1000,
+        "sysparm_offset": "{{ page.offset }}"
+      }
+    },
+    "incremental": {
+      "cursor": "sys_updated_on",
+      "start": "{{ vars.start }}",
+      "lookback": "1d"
+    }
+  },
+  "streams": [
+    {
+      "name": "incidents",
+      "request": {
+        "path": "/table/incident"
+      },
+      "columns": {
+        "sys_id": "string",
+        "number": "string",
+        "short_description": "string",
+        "description": "string",
+        "state": {
+          "type": "string",
+          "description": "The state's value (for incidents: 1 new, 2 in progress, 3 on hold, 6 resolved, 7 closed, 8 canceled)"
+        },
+        "priority": {
+          "type": "string",
+          "description": "1 critical to 5 planning"
+        },
+        "impact": "string",
+        "urgency": "string",
+        "category": "string",
+        "active": {
+          "type": "boolean",
+          "value": "{{ if(record.active == '', null, record.active == 'true') }}"
+        },
+        "assigned_to": {
+          "type": "string",
+          "description": "sys_id of the user"
+        },
+        "assignment_group": {
+          "type": "string",
+          "description": "sys_id of the group"
+        },
+        "opened_by": "string",
+        "opened_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.opened_at, (record.opened_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.closed_at, (record.closed_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_created_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_created_on, (record.sys_created_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_updated_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_updated_on, (record.sys_updated_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "caller_id": "string",
+        "subcategory": "string",
+        "resolved_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.resolved_at, (record.resolved_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "close_code": "string",
+        "reopen_count": "string",
+        "problem_id": "string"
+      }
+    },
+    {
+      "name": "problems",
+      "request": {
+        "path": "/table/problem"
+      },
+      "columns": {
+        "sys_id": "string",
+        "number": "string",
+        "short_description": "string",
+        "description": "string",
+        "state": {
+          "type": "string",
+          "description": "The state's value (for incidents: 1 new, 2 in progress, 3 on hold, 6 resolved, 7 closed, 8 canceled)"
+        },
+        "priority": {
+          "type": "string",
+          "description": "1 critical to 5 planning"
+        },
+        "impact": "string",
+        "urgency": "string",
+        "category": "string",
+        "active": {
+          "type": "boolean",
+          "value": "{{ if(record.active == '', null, record.active == 'true') }}"
+        },
+        "assigned_to": {
+          "type": "string",
+          "description": "sys_id of the user"
+        },
+        "assignment_group": {
+          "type": "string",
+          "description": "sys_id of the group"
+        },
+        "opened_by": "string",
+        "opened_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.opened_at, (record.opened_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.closed_at, (record.closed_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_created_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_created_on, (record.sys_created_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_updated_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_updated_on, (record.sys_updated_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "known_error": {
+          "type": "boolean",
+          "value": "{{ if(record.known_error == '', null, record.known_error == 'true') }}"
+        },
+        "resolved_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.resolved_at, (record.resolved_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "cause_notes": "string"
+      }
+    },
+    {
+      "name": "change_requests",
+      "request": {
+        "path": "/table/change_request"
+      },
+      "columns": {
+        "sys_id": "string",
+        "number": "string",
+        "short_description": "string",
+        "description": "string",
+        "state": {
+          "type": "string",
+          "description": "The state's value (for incidents: 1 new, 2 in progress, 3 on hold, 6 resolved, 7 closed, 8 canceled)"
+        },
+        "priority": {
+          "type": "string",
+          "description": "1 critical to 5 planning"
+        },
+        "impact": "string",
+        "urgency": "string",
+        "category": "string",
+        "active": {
+          "type": "boolean",
+          "value": "{{ if(record.active == '', null, record.active == 'true') }}"
+        },
+        "assigned_to": {
+          "type": "string",
+          "description": "sys_id of the user"
+        },
+        "assignment_group": {
+          "type": "string",
+          "description": "sys_id of the group"
+        },
+        "opened_by": "string",
+        "opened_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.opened_at, (record.opened_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.closed_at, (record.closed_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_created_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_created_on, (record.sys_created_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_updated_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_updated_on, (record.sys_updated_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "type": {
+          "type": "string",
+          "description": "normal, standard or emergency"
+        },
+        "risk": "string",
+        "approval": "string",
+        "start_date": {
+          "type": "timestamp",
+          "value": "{{ if(record.start_date, (record.start_date | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "end_date": {
+          "type": "timestamp",
+          "value": "{{ if(record.end_date, (record.end_date | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "requested_items",
+      "request": {
+        "path": "/table/sc_req_item"
+      },
+      "columns": {
+        "sys_id": "string",
+        "number": "string",
+        "short_description": "string",
+        "description": "string",
+        "state": {
+          "type": "string",
+          "description": "The state's value (for incidents: 1 new, 2 in progress, 3 on hold, 6 resolved, 7 closed, 8 canceled)"
+        },
+        "priority": {
+          "type": "string",
+          "description": "1 critical to 5 planning"
+        },
+        "impact": "string",
+        "urgency": "string",
+        "category": "string",
+        "active": {
+          "type": "boolean",
+          "value": "{{ if(record.active == '', null, record.active == 'true') }}"
+        },
+        "assigned_to": {
+          "type": "string",
+          "description": "sys_id of the user"
+        },
+        "assignment_group": {
+          "type": "string",
+          "description": "sys_id of the group"
+        },
+        "opened_by": "string",
+        "opened_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.opened_at, (record.opened_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.closed_at, (record.closed_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_created_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_created_on, (record.sys_created_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_updated_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_updated_on, (record.sys_updated_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "request": "string",
+        "cat_item": "string",
+        "requested_for": "string",
+        "stage": "string",
+        "quantity": "string",
+        "price": "string"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/table/sys_user"
+      },
+      "columns": {
+        "sys_id": "string",
+        "user_name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "title": "string",
+        "department": "string",
+        "manager": "string",
+        "location": "string",
+        "active": {
+          "type": "boolean",
+          "value": "{{ if(record.active == '', null, record.active == 'true') }}"
+        },
+        "locked_out": {
+          "type": "boolean",
+          "value": "{{ if(record.locked_out == '', null, record.locked_out == 'true') }}"
+        },
+        "last_login_time": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_login_time, (record.last_login_time | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_created_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_created_on, (record.sys_created_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_updated_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_updated_on, (record.sys_updated_on | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/table/sys_user_group"
+      },
+      "columns": {
+        "sys_id": "string",
+        "name": "string",
+        "description": "string",
+        "email": "string",
+        "manager": "string",
+        "parent": "string",
+        "type": "string",
+        "active": {
+          "type": "boolean",
+          "value": "{{ if(record.active == '', null, record.active == 'true') }}"
+        },
+        "sys_created_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_created_on, (record.sys_created_on | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "sys_updated_on": {
+          "type": "timestamp",
+          "value": "{{ if(record.sys_updated_on, (record.sys_updated_on | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    }
+  ]
+}

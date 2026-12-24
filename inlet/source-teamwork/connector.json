@@ -1,0 +1,404 @@
+{
+  "inlet": 1,
+  "type": "source-teamwork",
+  "displayName": "Teamwork",
+  "description": "Reads the projects, tasks, milestones, time entries, people and companies of a Teamwork.com site.",
+  "icon": {
+    "badge": "TW",
+    "color": "#4461d7"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-teamwork",
+  "spec": {
+    "type": "object",
+    "title": "Teamwork",
+    "required": [
+      "site",
+      "api_key"
+    ],
+    "properties": {
+      "site": {
+        "type": "string",
+        "title": "Site",
+        "description": "Your Teamwork address, such as acme.teamwork.com (or just acme). Sites on teamwork.eu or a custom domain: the full address.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Teamwork API key: profile picture → Edit my details → API & Mobile → Show your token. It reads what its user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read projects, tasks and time entries updated on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if((config.site ?? '') | trim | lower | host | matches('^[a-z0-9][a-z0-9-]*$'), ((config.site | trim | lower | host) + '.teamwork.com'), ((config.site ?? '') | trim | lower | host | match('^([a-z0-9.-]+\\.[a-z]{2,})$', 1))) }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "The site is your Teamwork address, such as acme.teamwork.com."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Teamwork API key (Edit my details → API & Mobile)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/projects/api/v3",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "x"
+    },
+    "error": [
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].title }}",
+      "{{ response.MESSAGE }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Teamwork ({{ vars.host }}) refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Teamwork ({{ vars.host }}) as {{ response.person.firstName }} {{ response.person.lastName }} ({{ response.person.email }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 500,
+      "stop": "{{ not response.meta.page.hasMore }}"
+    },
+    "request": {
+      "query": {
+        "page": "{{ page.number }}",
+        "pageSize": 500
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "updatedAfter": "{{ (start | iso | match('^(.{19})', 1)) + 'Z' }}",
+          "orderBy": "updatedat",
+          "orderMode": "asc"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1m"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects.json",
+        "query": {
+          "projectStatuses": "all"
+        }
+      },
+      "records": "projects",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "status": {
+          "type": "string",
+          "description": "active, archived, ..."
+        },
+        "sub_status": {
+          "type": "string",
+          "from": "subStatus"
+        },
+        "type": "string",
+        "company_id": {
+          "type": "integer",
+          "from": "company.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "ownerId"
+        },
+        "category_id": {
+          "type": "integer",
+          "from": "category.id"
+        },
+        "start_at": {
+          "type": "date",
+          "from": "startAt"
+        },
+        "end_at": {
+          "type": "date",
+          "from": "endAt"
+        },
+        "is_starred": {
+          "type": "boolean",
+          "from": "isStarred"
+        },
+        "tag_ids": {
+          "type": "json",
+          "value": "{{ (record.tags ?? []) | map('id') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "tasks",
+      "request": {
+        "path": "/tasks.json",
+        "query": {
+          "includeCompletedTasks": "true"
+        }
+      },
+      "records": "tasks",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "status": {
+          "type": "string",
+          "description": "new, reopened, completed, deleted ..."
+        },
+        "priority": "string",
+        "progress": "integer",
+        "project_id": {
+          "type": "integer",
+          "value": "{{ record.projectId ?? null }}"
+        },
+        "tasklist_id": {
+          "type": "integer",
+          "from": "tasklistId"
+        },
+        "parent_task_id": {
+          "type": "integer",
+          "from": "parentTaskId"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "estimate_minutes": {
+          "type": "integer",
+          "from": "estimateMinutes"
+        },
+        "assignees": "json",
+        "tag_ids": {
+          "type": "json",
+          "from": "tagIds"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "milestones",
+      "request": {
+        "path": "/milestones.json"
+      },
+      "records": "milestones",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "project_id": {
+          "type": "integer",
+          "from": "projectId"
+        },
+        "deadline": {
+          "type": "date",
+          "from": "deadline"
+        },
+        "completed": "boolean",
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedOn"
+        },
+        "responsible_party_ids": {
+          "type": "json",
+          "value": "{{ (record.responsibleParties ?? []) | map('id') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "lastChangedOn"
+        }
+      }
+    },
+    {
+      "name": "time_entries",
+      "request": {
+        "path": "/time.json"
+      },
+      "records": "timelogs",
+      "columns": {
+        "id": "integer",
+        "user_id": {
+          "type": "integer",
+          "from": "userId"
+        },
+        "project_id": {
+          "type": "integer",
+          "from": "projectId"
+        },
+        "task_id": {
+          "type": "integer",
+          "from": "taskId"
+        },
+        "minutes": "integer",
+        "description": "string",
+        "billable": "boolean",
+        "is_billed": {
+          "type": "boolean",
+          "from": "isBilled"
+        },
+        "time_logged": {
+          "type": "timestamp",
+          "from": "timeLogged"
+        },
+        "has_start_time": {
+          "type": "boolean",
+          "from": "hasStartTime"
+        },
+        "tag_ids": {
+          "type": "json",
+          "from": "tagIds"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "people",
+      "request": {
+        "path": "/people.json"
+      },
+      "records": "people",
+      "columns": {
+        "id": "integer",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "title": "string",
+        "company_id": {
+          "type": "integer",
+          "from": "companyId"
+        },
+        "is_admin": {
+          "type": "boolean",
+          "from": "isAdmin"
+        },
+        "type": {
+          "type": "string",
+          "description": "account, collaborator or contact"
+        },
+        "deleted": "boolean",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "companies",
+      "request": {
+        "path": "/companies.json"
+      },
+      "records": "companies",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "website": "string",
+        "email_one": {
+          "type": "string",
+          "from": "emailOne"
+        },
+        "phone": "string",
+        "country_code": {
+          "type": "string",
+          "from": "countryCode"
+        },
+        "is_owner": {
+          "type": "boolean",
+          "from": "isOwner"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}
