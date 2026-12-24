@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-15five",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: 15Five",
+  "description": "A 15Five source for Rosetta Inlet: reads the users, groups, check-ins, High Fives and objectives of a 15Five company; check-ins incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
