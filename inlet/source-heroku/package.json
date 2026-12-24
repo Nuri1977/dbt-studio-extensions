@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-heroku",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Heroku",
+  "description": "A Heroku source for Rosetta Inlet: reads the apps, releases, dynos, add-ons, pipelines and teams of a Heroku account; releases incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-buildkite",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Buildkite",
+  "description": "A Buildkite source for Rosetta Inlet: reads the pipelines, builds, agents, clusters and teams of a Buildkite organization; builds incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
