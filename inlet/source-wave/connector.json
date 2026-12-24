@@ -1,0 +1,494 @@
+{
+  "inlet": 1,
+  "type": "source-wave",
+  "displayName": "Wave",
+  "description": "Reads the businesses, customers, invoices, products and services, chart of accounts and vendors of a Wave account.",
+  "icon": {
+    "badge": "WV",
+    "color": "#1c6cf2"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-wave",
+  "spec": {
+    "type": "object",
+    "title": "Wave",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A full access token of a Wave app (developer.waveapps.com → Manage applications → your app → Create token), or an OAuth access token with the scopes business:read, customer:read, invoice:read, product:read, account:read and vendor:read.",
+        "secret": true,
+        "order": 0
+      },
+      "business_ids": {
+        "type": "string",
+        "title": "Businesses",
+        "description": "The IDs of the businesses to read, separated by commas. Empty for every business the token can see.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read invoices changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "only": "{{ (config.business_ids ?? '') | split(',') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Wave access token (developer.waveapps.com → Manage applications → Create token)."
+    }
+  ],
+  "requester": {
+    "base": "https://gql.waveapps.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors[0].message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/graphql/public",
+      "json": {
+        "query": "query { businesses(page: 1, pageSize: 1) { pageInfo { totalCount } edges { node { id name } } } }"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Wave refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.errors }}",
+        "message": "Wave refused the access token ({{ response.errors[0].message }})."
+      }
+    ],
+    "success": "Signed in to Wave; the token sees {{ response.data.businesses.pageInfo.totalCount }} businesses."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": {
+      "hook": "waveRecords"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/graphql/public"
+    }
+  },
+  "templates": {
+    "per_business": {
+      "slices": {
+        "type": "parent",
+        "stream": "businesses",
+        "where": "{{ (vars.only | length) == 0 or record.id in vars.only }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "businesses",
+      "request": {
+        "json": {
+          "query": "query($page: Int!, $pageSize: Int!) { businesses(page: $page, pageSize: $pageSize) { pageInfo { currentPage totalPages totalCount } edges { node { id name isPersonal isClassicAccounting isArchived timezone currency { code } organizationalType createdAt modifiedAt } } } }",
+          "variables": {
+            "page": "{{ page.number | int }}",
+            "pageSize": 100
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.data.businesses.pageInfo.currentPage ?? 0) >= (response.data.businesses.pageInfo.totalPages ?? 0) }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_personal": {
+          "type": "boolean",
+          "from": "isPersonal"
+        },
+        "is_classic_accounting": {
+          "type": "boolean",
+          "from": "isClassicAccounting"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "timezone": "string",
+        "currency": {
+          "type": "string",
+          "from": "currency.code"
+        },
+        "organizational_type": {
+          "type": "string",
+          "from": "organizationalType"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "json": {
+          "query": "query($businessId: ID!, $page: Int!, $pageSize: Int!) { business(id: $businessId) { customers(page: $page, pageSize: $pageSize, sort: [NAME_ASC]) { pageInfo { currentPage totalPages totalCount } edges { node { id name firstName lastName email displayId currency { code } isArchived outstandingAmount { value } overdueAmount { value } createdAt modifiedAt } } } } }",
+          "variables": {
+            "businessId": "{{ slice.parent.id }}",
+            "page": "{{ page.number | int }}",
+            "pageSize": 100
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.data.business.customers.pageInfo.currentPage ?? 0) >= (response.data.business.customers.pageInfo.totalPages ?? 0) }}"
+      },
+      "columns": {
+        "id": "string",
+        "business_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "display_id": {
+          "type": "string",
+          "from": "displayId"
+        },
+        "currency": {
+          "type": "string",
+          "from": "currency.code"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "outstanding_amount": {
+          "type": "number",
+          "from": "outstandingAmount.value"
+        },
+        "overdue_amount": {
+          "type": "number",
+          "from": "overdueAmount.value"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        }
+      },
+      "use": "per_business"
+    },
+    {
+      "name": "invoices",
+      "request": {
+        "json": {
+          "query": "query($businessId: ID!, $page: Int!, $pageSize: Int!, $since: DateTime) { business(id: $businessId) { invoices(page: $page, pageSize: $pageSize, modifiedAtAfter: $since, sort: [MODIFIED_AT_ASC]) { pageInfo { currentPage totalPages totalCount } edges { node { id invoiceNumber status title poNumber invoiceDate dueDate customer { id name } currency { code } exchangeRate total { value } amountDue { value } amountPaid { value } taxTotal { value } lastSentAt lastViewedAt createdAt modifiedAt } } } } }",
+          "variables": {
+            "businessId": "{{ slice.parent.id }}",
+            "page": "{{ page.number | int }}",
+            "pageSize": 100,
+            "since": "{{ start | iso }}"
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.data.business.invoices.pageInfo.currentPage ?? 0) >= (response.data.business.invoices.pageInfo.totalPages ?? 0) }}"
+      },
+      "columns": {
+        "id": "string",
+        "business_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "invoice_number": {
+          "type": "string",
+          "from": "invoiceNumber"
+        },
+        "status": {
+          "type": "string",
+          "description": "DRAFT, SAVED, SENT, VIEWED, PARTIAL, PAID, OVERDUE, UNPAID"
+        },
+        "title": "string",
+        "po_number": {
+          "type": "string",
+          "from": "poNumber"
+        },
+        "invoice_date": {
+          "type": "date",
+          "from": "invoiceDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "customer.id"
+        },
+        "customer_name": {
+          "type": "string",
+          "from": "customer.name"
+        },
+        "currency": {
+          "type": "string",
+          "from": "currency.code"
+        },
+        "exchange_rate": {
+          "type": "number",
+          "from": "exchangeRate"
+        },
+        "total": {
+          "type": "number",
+          "from": "total.value"
+        },
+        "amount_due": {
+          "type": "number",
+          "from": "amountDue.value"
+        },
+        "amount_paid": {
+          "type": "number",
+          "from": "amountPaid.value"
+        },
+        "tax_total": {
+          "type": "number",
+          "from": "taxTotal.value"
+        },
+        "last_sent_at": {
+          "type": "timestamp",
+          "from": "lastSentAt"
+        },
+        "last_viewed_at": {
+          "type": "timestamp",
+          "from": "lastViewedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        }
+      },
+      "use": "per_business",
+      "incremental": {
+        "cursor": "modified_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1m"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "json": {
+          "query": "query($businessId: ID!, $page: Int!, $pageSize: Int!) { business(id: $businessId) { products(page: $page, pageSize: $pageSize) { pageInfo { currentPage totalPages totalCount } edges { node { id name description unitPrice isSold isBought isArchived incomeAccount { id } expenseAccount { id } createdAt modifiedAt } } } } }",
+          "variables": {
+            "businessId": "{{ slice.parent.id }}",
+            "page": "{{ page.number | int }}",
+            "pageSize": 100
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.data.business.products.pageInfo.currentPage ?? 0) >= (response.data.business.products.pageInfo.totalPages ?? 0) }}"
+      },
+      "columns": {
+        "id": "string",
+        "business_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "description": "string",
+        "unit_price": {
+          "type": "number",
+          "from": "unitPrice"
+        },
+        "is_sold": {
+          "type": "boolean",
+          "from": "isSold"
+        },
+        "is_bought": {
+          "type": "boolean",
+          "from": "isBought"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "income_account_id": {
+          "type": "string",
+          "from": "incomeAccount.id"
+        },
+        "expense_account_id": {
+          "type": "string",
+          "from": "expenseAccount.id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        }
+      },
+      "use": "per_business"
+    },
+    {
+      "name": "accounts",
+      "request": {
+        "json": {
+          "query": "query($businessId: ID!, $page: Int!, $pageSize: Int!) { business(id: $businessId) { accounts(page: $page, pageSize: $pageSize) { pageInfo { currentPage totalPages totalCount } edges { node { id name description displayId type { value name } subtype { value name } normalBalanceType isArchived currency { code } sequence } } } } }",
+          "variables": {
+            "businessId": "{{ slice.parent.id }}",
+            "page": "{{ page.number | int }}",
+            "pageSize": 100
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.data.business.accounts.pageInfo.currentPage ?? 0) >= (response.data.business.accounts.pageInfo.totalPages ?? 0) }}"
+      },
+      "columns": {
+        "id": "string",
+        "business_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "description": "string",
+        "display_id": {
+          "type": "string",
+          "from": "displayId"
+        },
+        "type": {
+          "type": "string",
+          "from": "type.value"
+        },
+        "subtype": {
+          "type": "string",
+          "from": "subtype.value"
+        },
+        "normal_balance_type": {
+          "type": "string",
+          "from": "normalBalanceType"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "currency": {
+          "type": "string",
+          "from": "currency.code"
+        },
+        "sequence": "integer"
+      },
+      "use": "per_business"
+    },
+    {
+      "name": "vendors",
+      "request": {
+        "json": {
+          "query": "query($businessId: ID!, $page: Int!, $pageSize: Int!) { business(id: $businessId) { vendors(page: $page, pageSize: $pageSize) { pageInfo { currentPage totalPages totalCount } edges { node { id name firstName lastName email displayId currency { code } isArchived createdAt modifiedAt } } } } }",
+          "variables": {
+            "businessId": "{{ slice.parent.id }}",
+            "page": "{{ page.number | int }}",
+            "pageSize": 100
+          }
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ (response.data.business.vendors.pageInfo.currentPage ?? 0) >= (response.data.business.vendors.pageInfo.totalPages ?? 0) }}"
+      },
+      "columns": {
+        "id": "string",
+        "business_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "display_id": {
+          "type": "string",
+          "from": "displayId"
+        },
+        "currency": {
+          "type": "string",
+          "from": "currency.code"
+        },
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedAt"
+        }
+      },
+      "use": "per_business"
+    }
+  ]
+}

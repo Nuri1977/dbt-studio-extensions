@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-sage-intacct",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Sage Intacct",
+  "description": "A Sage Intacct source for Rosetta Inlet: reads the customers, vendors, general ledger accounts, AR invoices, AP bills and journal entries of a Sage Intacct company through its REST API; every stream incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

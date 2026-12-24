@@ -1,0 +1,370 @@
+{
+  "inlet": 1,
+  "type": "source-bill-com",
+  "displayName": "BILL (Bill.com)",
+  "description": "Reads the vendors, customers, bills, invoices, payments and chart of accounts of a BILL (Bill.com) organization.",
+  "icon": {
+    "badge": "BL",
+    "color": "#ff5c35"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bill-com",
+  "spec": {
+    "type": "object",
+    "title": "BILL (Bill.com)",
+    "required": [
+      "username",
+      "password",
+      "organization_id",
+      "dev_key"
+    ],
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "User name",
+        "description": "The email address of a BILL user that may use the API (an administrator, or a user whose role allows it).",
+        "order": 0
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "description": "That user's BILL password.",
+        "secret": true,
+        "order": 1
+      },
+      "organization_id": {
+        "type": "string",
+        "title": "Organization ID",
+        "description": "The organization to read: Settings → Sync & Integrations → Manage Developer Keys shows it (it starts with 008).",
+        "order": 2
+      },
+      "dev_key": {
+        "type": "string",
+        "title": "Developer key",
+        "description": "A developer key of the organization: Settings → Sync & Integrations → Manage Developer Keys → Generate.",
+        "secret": true,
+        "order": 3
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production (gateway.prod.bill.com) or sandbox (gateway.stage.bill.com, for a BILL developer sandbox).",
+        "enum": [
+          "production",
+          "sandbox"
+        ],
+        "default": "production",
+        "order": 4
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read records changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.environment == 'sandbox', 'gateway.stage.bill.com', 'gateway.prod.bill.com') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.username ?? '') | trim) or not (config.password ?? '') }}",
+      "message": "Fill in the BILL user name and password."
+    },
+    {
+      "when": "{{ not ((config.organization_id ?? '') | trim) or not ((config.dev_key ?? '') | trim) }}",
+      "message": "Fill in the organization ID and developer key (Settings → Sync & Integrations → Manage Developer Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/connect/v3",
+    "auth": {
+      "type": "hook",
+      "name": "billAuth"
+    },
+    "error": [
+      "{{ response[0].code + ': ' + response[0].message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/login/session"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "BILL refused the request ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to BILL ({{ vars.host }}), organization {{ response.organizationId }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.nextPage }}"
+    },
+    "request": {
+      "query": {
+        "max": 100,
+        "page": "{{ page.token }}"
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "filters": "updatedTime:gte:\"{{ (start | iso | match('^(.{23})', 1)) + '+0000' }}\"",
+          "sort": "updatedTime:asc"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_time",
+        "start": "{{ vars.start }}",
+        "lookback": "1m"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "vendors",
+      "request": {
+        "path": "/vendors"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "short_name": {
+          "type": "string",
+          "from": "shortName"
+        },
+        "email": "string",
+        "phone": "string",
+        "account_type": {
+          "type": "string",
+          "from": "accountType"
+        },
+        "balance": "number",
+        "country": {
+          "type": "string",
+          "from": "address.country"
+        },
+        "payment_method": {
+          "type": "string",
+          "from": "paymentInformation.payByType"
+        },
+        "archived": "boolean",
+        "created_time": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "updated_time": {
+          "type": "timestamp",
+          "from": "updatedTime"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "account_type": {
+          "type": "string",
+          "from": "accountType"
+        },
+        "balance": "number",
+        "country": {
+          "type": "string",
+          "from": "billingAddress.country"
+        },
+        "archived": "boolean",
+        "created_time": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "updated_time": {
+          "type": "timestamp",
+          "from": "updatedTime"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "bills",
+      "request": {
+        "path": "/bills"
+      },
+      "columns": {
+        "id": "string",
+        "vendor_id": {
+          "type": "string",
+          "from": "vendorId"
+        },
+        "invoice_number": {
+          "type": "string",
+          "from": "invoice.invoiceNumber"
+        },
+        "invoice_date": {
+          "type": "date",
+          "from": "invoice.invoiceDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "amount": "number",
+        "due_amount": {
+          "type": "number",
+          "from": "dueAmount"
+        },
+        "payment_status": {
+          "type": "string",
+          "from": "paymentStatus"
+        },
+        "approval_status": {
+          "type": "string",
+          "from": "approvalStatus"
+        },
+        "description": "string",
+        "archived": "boolean",
+        "created_time": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "updated_time": {
+          "type": "timestamp",
+          "from": "updatedTime"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "invoices",
+      "request": {
+        "path": "/invoices"
+      },
+      "columns": {
+        "id": "string",
+        "customer_id": {
+          "type": "string",
+          "from": "customer.id"
+        },
+        "invoice_number": {
+          "type": "string",
+          "from": "invoiceNumber"
+        },
+        "invoice_date": {
+          "type": "date",
+          "from": "invoiceDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "total_amount": {
+          "type": "number",
+          "from": "totalAmount"
+        },
+        "due_amount": {
+          "type": "number",
+          "from": "dueAmount"
+        },
+        "status": "string",
+        "archived": "boolean",
+        "created_time": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "updated_time": {
+          "type": "timestamp",
+          "from": "updatedTime"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "payments",
+      "request": {
+        "path": "/payments"
+      },
+      "columns": {
+        "id": "string",
+        "vendor_id": {
+          "type": "string",
+          "from": "vendorId"
+        },
+        "amount": "number",
+        "status": "string",
+        "disbursement_type": {
+          "type": "string",
+          "from": "disbursementType"
+        },
+        "process_date": {
+          "type": "date",
+          "from": "processDate"
+        },
+        "bill_ids": {
+          "type": "json",
+          "value": "{{ (record.billPayments ?? []) | map('billId') }}"
+        },
+        "created_time": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "updated_time": {
+          "type": "timestamp",
+          "from": "updatedTime"
+        }
+      },
+      "use": "changed"
+    },
+    {
+      "name": "chart_of_accounts",
+      "request": {
+        "path": "/classifications/chart-of-accounts"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "account_number": {
+          "type": "string",
+          "from": "accountNumber"
+        },
+        "account_type": {
+          "type": "string",
+          "from": "accountType"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parentId"
+        },
+        "archived": "boolean",
+        "created_time": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "updated_time": {
+          "type": "timestamp",
+          "from": "updatedTime"
+        }
+      }
+    }
+  ]
+}

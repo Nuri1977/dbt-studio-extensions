@@ -1,0 +1,170 @@
+{
+  "inlet": 1,
+  "type": "source-avalara",
+  "displayName": "Avalara AvaTax",
+  "description": "Reads the companies, transactions, customers, items and nexus of an Avalara AvaTax account.",
+  "icon": { "badge": "AV", "color": "#ff6600" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-avalara",
+  "spec": {
+    "type": "object",
+    "title": "Avalara AvaTax",
+    "required": ["account_id", "license_key"],
+    "properties": {
+      "account_id": { "type": "string", "title": "Account ID", "description": "Your AvaTax account ID, the ten digits shown at the top of the AvaTax site (Settings → License and API keys).", "order": 0 },
+      "license_key": { "type": "string", "title": "License key", "description": "A license key of the account: Settings → License and API keys → Generate license key. Generating a new one stops the old one working.", "secret": true, "order": 1 },
+      "environment": { "type": "string", "title": "Environment", "description": "production (rest.avatax.com) or sandbox (sandbox-rest.avatax.com).", "enum": ["production", "sandbox"], "default": "production", "order": 2 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read transactions changed on or after this day (YYYY-MM-DD). Empty for everything.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 3 }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | trim }}",
+    "key": "{{ (config.license_key ?? '') | trim }}",
+    "host": "{{ if(config.environment == 'sandbox', 'sandbox-rest.avatax.com', 'rest.avatax.com') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    { "when": "{{ not (vars.account | matches('^[0-9]+$')) }}", "message": "The account ID is the number shown at the top of the AvaTax site." },
+    { "when": "{{ not vars.key }}", "message": "Paste an AvaTax license key (Settings → License and API keys)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v2",
+    "headers": { "x-avalara-client": "Rosetta Inlet; 0.1.0; REST; v2" },
+    "auth": { "type": "basic", "username": "{{ vars.account }}", "password": "{{ vars.key }}" },
+    "error": ["{{ response.error.message }}", "{{ response.error.code }}"]
+  },
+  "check": {
+    "request": { "path": "/utilities/ping" },
+    "errors": [{ "status": [401, 403], "message": "AvaTax ({{ vars.host }}) refused the account ID and license key ({{ error ?? 'AuthenticationException' }})." }],
+    "fail": [{ "when": "{{ not response.authenticated }}", "message": "AvaTax ({{ vars.host }}) did not accept the account ID and license key. Check both, and that the environment is the one the account is in." }],
+    "success": "Signed in to AvaTax ({{ vars.host }}) as account {{ response.authenticatedAccountId }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "value",
+    "paginate": { "type": "next_url", "url": "{{ response['@nextLink'] }}" },
+    "request": { "query": { "$top": 1000 } }
+  },
+  "templates": {
+    "per_company": {
+      "slices": { "type": "parent", "stream": "companies" }
+    }
+  },
+  "streams": [
+    {
+      "name": "companies",
+      "request": { "path": "/companies" },
+      "columns": {
+        "id": "integer",
+        "company_code": { "type": "string", "from": "companyCode" },
+        "name": "string",
+        "account_id": { "type": "integer", "from": "accountId" },
+        "parent_company_id": { "type": "integer", "from": "parentCompanyId" },
+        "is_active": { "type": "boolean", "from": "isActive" },
+        "is_default": { "type": "boolean", "from": "isDefault" },
+        "is_test": { "type": "boolean", "from": "isTest" },
+        "has_profile": { "type": "boolean", "from": "hasProfile" },
+        "is_reporting_entity": { "type": "boolean", "from": "isReportingEntity" },
+        "default_country": { "type": "string", "from": "defaultCountry" },
+        "base_currency_code": { "type": "string", "from": "baseCurrencyCode" },
+        "tax_dependency_level_id": { "type": "string", "from": "taxDependencyLevelId" },
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "modified_date": { "type": "timestamp", "from": "modifiedDate" }
+      }
+    },
+    {
+      "name": "transactions",
+      "use": "per_company",
+      "request": {
+        "path": "/companies/{{ slice.parent.company_code | urlencode }}/transactions",
+        "query": { "$filter": "modifiedDate ge '{{ start | iso | match('^(.{19})', 1) }}Z'", "$orderby": "modifiedDate asc" }
+      },
+      "columns": {
+        "id": "integer",
+        "code": "string",
+        "company_id": { "type": "integer", "from": "companyId" },
+        "date": "date",
+        "tax_date": { "type": "date", "from": "taxDate" },
+        "status": "string",
+        "type": { "type": "string", "description": "SalesInvoice, ReturnInvoice, PurchaseInvoice ..." },
+        "customer_code": { "type": "string", "from": "customerCode" },
+        "customer_vendor_code": { "type": "string", "from": "customerVendorCode" },
+        "purchase_order_no": { "type": "string", "from": "purchaseOrderNo" },
+        "reference_code": { "type": "string", "from": "referenceCode" },
+        "currency_code": { "type": "string", "from": "currencyCode" },
+        "total_amount": { "type": "number", "from": "totalAmount" },
+        "total_exempt": { "type": "number", "from": "totalExempt" },
+        "total_discount": { "type": "number", "from": "totalDiscount" },
+        "total_tax": { "type": "number", "from": "totalTax" },
+        "total_taxable": { "type": "number", "from": "totalTaxable" },
+        "total_tax_calculated": { "type": "number", "from": "totalTaxCalculated" },
+        "reconciled": "boolean",
+        "locked": "boolean",
+        "region": "string",
+        "country": "string",
+        "batch_code": { "type": "string", "from": "batchCode" },
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "modified_date": { "type": "timestamp", "from": "modifiedDate" }
+      },
+      "incremental": { "cursor": "modified_date", "start": "{{ vars.start }}", "lookback": "1m" }
+    },
+    {
+      "name": "customers",
+      "use": "per_company",
+      "request": { "path": "/companies/{{ slice.parent.id }}/customers" },
+      "columns": {
+        "id": "integer",
+        "company_id": { "type": "integer", "from": "companyId" },
+        "customer_code": { "type": "string", "from": "customerCode" },
+        "alternate_id": { "type": "string", "from": "alternateId" },
+        "name": "string",
+        "line1": "string",
+        "city": "string",
+        "region": "string",
+        "postal_code": { "type": "string", "from": "postalCode" },
+        "country": "string",
+        "email_address": { "type": "string", "from": "emailAddress" },
+        "is_bill": { "type": "boolean", "from": "isBill" },
+        "is_ship": { "type": "boolean", "from": "isShip" },
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "modified_date": { "type": "timestamp", "from": "modifiedDate" }
+      }
+    },
+    {
+      "name": "items",
+      "use": "per_company",
+      "request": { "path": "/companies/{{ slice.parent.id }}/items" },
+      "columns": {
+        "id": "integer",
+        "company_id": { "type": "integer", "from": "companyId" },
+        "item_code": { "type": "string", "from": "itemCode" },
+        "tax_code": { "type": "string", "from": "taxCode" },
+        "description": "string",
+        "item_group": { "type": "string", "from": "itemGroup" },
+        "category": "string",
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "modified_date": { "type": "timestamp", "from": "modifiedDate" }
+      }
+    },
+    {
+      "name": "nexus",
+      "use": "per_company",
+      "request": { "path": "/companies/{{ slice.parent.id }}/nexus" },
+      "columns": {
+        "id": "integer",
+        "company_id": { "type": "integer", "from": "companyId" },
+        "country": "string",
+        "region": "string",
+        "juris_type_id": { "type": "string", "from": "jurisTypeId" },
+        "juris_code": { "type": "string", "from": "jurisCode" },
+        "juris_name": { "type": "string", "from": "jurisName" },
+        "nexus_type_id": { "type": "string", "from": "nexusTypeId" },
+        "has_local_nexus": { "type": "boolean", "from": "hasLocalNexus" },
+        "effective_date": { "type": "date", "from": "effectiveDate" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "created_date": { "type": "timestamp", "from": "createdDate" },
+        "modified_date": { "type": "timestamp", "from": "modifiedDate" }
+      }
+    }
+  ]
+}

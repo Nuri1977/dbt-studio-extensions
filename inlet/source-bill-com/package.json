@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-bill-com",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: BILL (Bill.com)",
+  "description": "A BILL (Bill.com) source for Rosetta Inlet: reads the vendors, customers, bills, invoices, payments and chart of accounts of a BILL organization through the API v3; all but the chart of accounts incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

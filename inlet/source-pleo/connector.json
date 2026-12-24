@@ -1,0 +1,255 @@
+{
+  "inlet": 1,
+  "type": "source-pleo",
+  "displayName": "Pleo",
+  "description": "Reads the employees, tag groups, tags, export jobs and export items of a Pleo company.",
+  "icon": {
+    "badge": "PL",
+    "color": "#fd7e7e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pleo",
+  "spec": {
+    "type": "object",
+    "title": "Pleo",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Pleo API key with read scopes (users:read, tag-groups:read, tags:read, export:read): Settings → Integrations → API → Create API key, or from your Pleo contact.",
+        "secret": true,
+        "order": 0
+      },
+      "company_id": {
+        "type": "string",
+        "title": "Company ID",
+        "description": "The Pleo company to read, for a key that sees more than one (an organization). Empty for the key's own company.",
+        "order": 1
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production (external.pleo.io) or staging (external.staging.pleo.io).",
+        "enum": [
+          "production",
+          "staging"
+        ],
+        "default": "production",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "company": "{{ ((config.company_id ?? '') | trim) or null }}",
+    "host": "{{ if(config.environment == 'staging', 'external.staging.pleo.io', 'external.pleo.io') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Pleo API key (Settings → Integrations → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "headers": {
+      "accept": "application/json;charset=UTF-8"
+    },
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}",
+      "{{ response.errors[0].message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v2/employees",
+      "query": {
+        "company_id": "{{ vars.company }}",
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Pleo ({{ vars.host }}) refused the API key ({{ error ?? 'Unauthorized' }}). Check the key and that it has the scope users:read."
+      }
+    ],
+    "success": "Signed in to Pleo ({{ vars.host }}); the company has {{ response.pagination.total ?? (response.data | length) }} employees."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ if(response.pagination.hasNextPage, response.pagination.endCursor, null) }}"
+    },
+    "request": {
+      "query": {
+        "company_id": "{{ vars.company }}",
+        "limit": 100,
+        "after": "{{ page.token }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "path": "/v2/employees"
+      },
+      "columns": {
+        "id": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "phone": "string",
+        "code": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "job_title": {
+          "type": "string",
+          "from": "jobTitle"
+        }
+      }
+    },
+    {
+      "name": "tag_groups",
+      "request": {
+        "path": "/v0/tag-groups",
+        "query": {
+          "limit": null,
+          "after": null
+        }
+      },
+      "columns": {
+        "id": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        },
+        "name": "string",
+        "code": "string",
+        "archived": "boolean",
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/v0/tags"
+      },
+      "columns": {
+        "id": "string",
+        "group_id": {
+          "type": "string",
+          "from": "groupId"
+        },
+        "name": "string",
+        "code": "string",
+        "archived": "boolean",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "export_jobs",
+      "request": {
+        "path": "/v3/export-jobs"
+      },
+      "columns": {
+        "id": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        },
+        "status": "string",
+        "target_system": {
+          "type": "string",
+          "from": "targetSystem"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "job": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole export job as Pleo sends it"
+        }
+      }
+    },
+    {
+      "name": "export_items",
+      "request": {
+        "path": "/v3/export-items",
+        "query": {
+          "company_id": null,
+          "job_id": "{{ slice.parent.id }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "export_jobs"
+      },
+      "columns": {
+        "id": "string",
+        "job_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "accounting_entry_id": {
+          "type": "string",
+          "from": "accountingEntryId"
+        },
+        "status": "string",
+        "item": {
+          "type": "json",
+          "value": "{{ record }}",
+          "description": "The whole export item (the accounting entry as exported) as Pleo sends it"
+        }
+      }
+    }
+  ]
+}
