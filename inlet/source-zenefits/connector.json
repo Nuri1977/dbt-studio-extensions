@@ -1,0 +1,86 @@
+{
+  "inlet": 1,
+  "type": "source-zenefits",
+  "displayName": "Zenefits",
+  "description": "Reads the people, employments, departments, locations, vacation types and vacation requests of a Zenefits (TriNet Zenefits) company.",
+  "icon": { "badge": "ZE", "color": "#ff5a00" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zenefits",
+  "spec": {
+    "type": "object",
+    "title": "Zenefits",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API token", "description": "A Zenefits REST API token: an admin makes it in the App Directory → Custom integrations → REST API.", "secret": true, "order": 0 }
+    }
+  },
+  "vars": { "token": "{{ (config.api_token ?? '') | trim }}" },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Zenefits REST API token." }
+  ],
+  "requester": {
+    "base": "https://api.zenefits.com",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.error }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/core/companies" },
+    "errors": [{ "status": [401, 403], "message": "Zenefits refused the API token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Zenefits; the token reads {{ response.data.data[0].name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data.data",
+    "paginate": { "type": "next_url", "url": "{{ response.data.next_url }}" },
+    "request": { "query": { "limit": 100 } }
+  },
+  "streams": [
+    {
+      "name": "people",
+      "request": { "path": "/core/people" },
+      "columns": {
+        "id": "string", "first_name": "string", "last_name": "string", "preferred_name": "string", "work_email": "string",
+        "status": "string", "title": "string", "type": "string",
+        "department_id": { "type": "string", "value": "{{ record.department.url | match('/(\\d+)$', 1) }}" },
+        "location_id": { "type": "string", "value": "{{ record.location.url | match('/(\\d+)$', 1) }}" },
+        "manager_id": { "type": "string", "value": "{{ record.manager.url | match('/(\\d+)$', 1) }}" }
+      }
+    },
+    {
+      "name": "employments",
+      "request": { "path": "/core/employments" },
+      "columns": {
+        "id": "string",
+        "person_id": { "type": "string", "value": "{{ record.person.url | match('/(\\d+)$', 1) }}" },
+        "hire_date": "date", "termination_date": "date", "termination_type": "string",
+        "employment_type": "string", "comp_type": "string", "annual_salary": "number", "pay_rate": "number", "working_hours_per_week": "number"
+      }
+    },
+    {
+      "name": "departments",
+      "request": { "path": "/core/departments" },
+      "columns": { "id": "string", "name": "string" }
+    },
+    {
+      "name": "locations",
+      "request": { "path": "/core/locations" },
+      "columns": { "id": "string", "name": "string", "city": "string", "state": "string", "country": "string" }
+    },
+    {
+      "name": "vacation_types",
+      "request": { "path": "/time_off/vacation_types" },
+      "columns": { "id": "string", "name": "string", "status": "string", "counts_as": "string" }
+    },
+    {
+      "name": "vacation_requests",
+      "request": { "path": "/time_off/vacation_requests" },
+      "columns": {
+        "id": "string", "status": "string", "start_date": "date", "end_date": "date", "hours": "number", "reason": "string", "deny_reason": "string",
+        "person_id": { "type": "string", "value": "{{ record.person.url | match('/(\\d+)$', 1) }}" },
+        "vacation_type_id": { "type": "string", "value": "{{ record.vacation_type.url | match('/(\\d+)$', 1) }}" },
+        "created_date": "timestamp", "approved_date": "timestamp"
+      },
+      "incremental": { "cursor": "created_date", "start": "2000-01-01", "lookback": "7d", "filter": true }
+    }
+  ]
+}
