@@ -339,6 +339,16 @@ The full list, with versions and download links, is [`registry.json`](registry.j
 | [Inlet source: 15Five](inlet/source-15five) | `rosetta-studio.inlet-source-15five` | official | Reads the users, groups, check-ins, High Fives and objectives of a 15Five company; tested on recorded API responses, not yet on a real account |
 | [Inlet source: Namely](inlet/source-namely) | `rosetta-studio.inlet-source-namely` | official | Reads the employee profiles, groups, group types and job titles of a Namely company; tested on recorded API responses, not yet on a real account |
 | [Inlet source: Zenefits](inlet/source-zenefits) | `rosetta-studio.inlet-source-zenefits` | official | Reads the people, employments, departments, locations, vacation types and vacation requests of a Zenefits company; tested on recorded API responses, not yet on a real account |
+| [Inlet source: ShipStation](inlet/source-shipstation) | `rosetta-studio.inlet-source-shipstation` | official | Reads the orders, shipments, stores, carriers and warehouses of a ShipStation account; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Shippo](inlet/source-shippo) | `rosetta-studio.inlet-source-shippo` | official | Reads the shipments, labels, orders, refunds and carrier accounts of a Shippo account; tested on recorded API responses, not yet on a real account |
+| [Inlet source: EasyPost](inlet/source-easypost) | `rosetta-studio.inlet-source-easypost` | official | Reads the shipments, trackers, addresses, refunds and batches of an EasyPost account; tested on recorded API responses, not yet on a real account |
+| [Inlet source: AfterShip](inlet/source-aftership) | `rosetta-studio.inlet-source-aftership` | official | Reads the trackings, checkpoints and couriers of an AfterShip account; tested on recorded API responses, not yet on a real account |
+| [Inlet source: ShipBob](inlet/source-shipbob) | `rosetta-studio.inlet-source-shipbob` | official | Reads the orders, products, inventory, fulfillment centers and channels of a ShipBob account; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Yotpo](inlet/source-yotpo) | `rosetta-studio.inlet-source-yotpo` | official | Reads the reviews and products of a Yotpo store; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Judge.me](inlet/source-judge-me) | `rosetta-studio.inlet-source-judge-me` | official | Reads the reviews, products and shop details of a Judge.me shop; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Loop Returns](inlet/source-loop-returns) | `rosetta-studio.inlet-source-loop-returns` | official | Reads the returns of a Loop Returns shop, with their items and exchanges; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Smile.io](inlet/source-smile-io) | `rosetta-studio.inlet-source-smile-io` | official | Reads the customers, points transactions, rewards and points products of a Smile.io loyalty program; tested on recorded API responses, not yet on a real account |
+| [Inlet source: Reddit Ads](inlet/source-reddit-ads) | `rosetta-studio.inlet-source-reddit-ads` | official | Reads the campaigns, ad groups, ads and a daily campaign report of a Reddit Ads account; tested on recorded API responses, not yet on a real account |
 
 ### Test evidence
 

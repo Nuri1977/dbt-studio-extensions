@@ -187,6 +187,16 @@ This folder is the registry's section for Inlet, next to the database extensions
 | [Inlet source: 15Five](source-15five) | `rosetta-studio.inlet-source-15five` | `inlet/source-15five` | Reads the users, groups, check-ins, High Fives and objectives of a 15Five company (a config file) |
 | [Inlet source: Namely](source-namely) | `rosetta-studio.inlet-source-namely` | `inlet/source-namely` | Reads the employee profiles, groups, group types and job titles of a Namely company (a config file) |
 | [Inlet source: Zenefits](source-zenefits) | `rosetta-studio.inlet-source-zenefits` | `inlet/source-zenefits` | Reads the people, employments, departments, locations, vacation types and vacation requests of a Zenefits company (a config file) |
+| [Inlet source: ShipStation](source-shipstation) | `rosetta-studio.inlet-source-shipstation` | `inlet/source-shipstation` | Reads the orders, shipments, stores, carriers and warehouses of a ShipStation account (a config file, with hooks) |
+| [Inlet source: Shippo](source-shippo) | `rosetta-studio.inlet-source-shippo` | `inlet/source-shippo` | Reads the shipments, labels, orders, refunds and carrier accounts of a Shippo account (a config file) |
+| [Inlet source: EasyPost](source-easypost) | `rosetta-studio.inlet-source-easypost` | `inlet/source-easypost` | Reads the shipments, trackers, addresses, refunds and batches of an EasyPost account (a config file) |
+| [Inlet source: AfterShip](source-aftership) | `rosetta-studio.inlet-source-aftership` | `inlet/source-aftership` | Reads the trackings, checkpoints and couriers of an AfterShip account (a config file) |
+| [Inlet source: ShipBob](source-shipbob) | `rosetta-studio.inlet-source-shipbob` | `inlet/source-shipbob` | Reads the orders, products, inventory, fulfillment centers and channels of a ShipBob account (a config file) |
+| [Inlet source: Yotpo](source-yotpo) | `rosetta-studio.inlet-source-yotpo` | `inlet/source-yotpo` | Reads the reviews and products of a Yotpo store (a config file, with hooks) |
+| [Inlet source: Judge.me](source-judge-me) | `rosetta-studio.inlet-source-judge-me` | `inlet/source-judge-me` | Reads the reviews, products and shop details of a Judge.me shop (a config file) |
+| [Inlet source: Loop Returns](source-loop-returns) | `rosetta-studio.inlet-source-loop-returns` | `inlet/source-loop-returns` | Reads the returns of a Loop Returns shop, with their items and exchanges (a config file) |
+| [Inlet source: Smile.io](source-smile-io) | `rosetta-studio.inlet-source-smile-io` | `inlet/source-smile-io` | Reads the customers, points transactions, rewards and points products of a Smile.io loyalty program (a config file) |
+| [Inlet source: Reddit Ads](source-reddit-ads) | `rosetta-studio.inlet-source-reddit-ads` | `inlet/source-reddit-ads` | Reads the campaigns, ad groups, ads and a daily campaign report of a Reddit Ads account (a config file) |
 
 Each source is its own extension, so a user installs only the connectors they need, and a connector can be released on its own.
 
