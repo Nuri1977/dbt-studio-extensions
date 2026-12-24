@@ -1,0 +1,193 @@
+{
+  "inlet": 1,
+  "type": "source-aftership",
+  "displayName": "AfterShip",
+  "description": "Reads the trackings, their checkpoints and the couriers of an AfterShip account.",
+  "icon": {
+    "badge": "AS",
+    "color": "#ff6b2b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-aftership",
+  "spec": {
+    "type": "object",
+    "title": "AfterShip",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An AfterShip API key: Settings → API keys (aftership.com/settings/api-keys).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read trackings made and changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2010-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an AfterShip API key (Settings → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.aftership.com/tracking/2024-04",
+    "auth": {
+      "type": "header",
+      "name": "as-api-key",
+      "value": "{{ vars.key }}"
+    },
+    "error": "{{ response.meta.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/couriers"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "AfterShip refused the API key ({{ error ?? 'unauthorized' }}). Check that it is a whole key from Settings → API keys."
+      }
+    ],
+    "success": "Signed in to AfterShip; the key reads {{ response.data.total }} couriers."
+  },
+  "templates": {
+    "trackings": {
+      "request": {
+        "path": "/trackings",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}",
+          "updated_at_min": "{{ start | iso }}",
+          "created_at_min": "{{ vars.start | iso }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data.pagination.next_cursor }}",
+        "stop": "{{ not response.data.pagination.has_next_page }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "trackings",
+      "use": "trackings",
+      "primaryKey": "id",
+      "records": "data.trackings",
+      "columns": {
+        "id": "string",
+        "tracking_number": "string",
+        "slug": "string",
+        "active": "boolean",
+        "tag": "string",
+        "subtag": "string",
+        "subtag_message": "string",
+        "title": "string",
+        "order_id": "string",
+        "order_number": "string",
+        "order_date": "timestamp",
+        "origin_country_region": "string",
+        "destination_country_region": "string",
+        "shipment_type": "string",
+        "shipment_weight": "json",
+        "signed_by": "string",
+        "source": "string",
+        "return_to_sender": "boolean",
+        "delivery_time": "integer",
+        "transit_time": "integer",
+        "shipment_pickup_date": "timestamp",
+        "shipment_delivery_date": "timestamp",
+        "courier_estimated_delivery_date": "json",
+        "customers": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "checkpoints",
+      "use": "trackings",
+      "primaryKey": [
+        "tracking_id",
+        "checkpoint_time"
+      ],
+      "records": {
+        "path": "data.trackings",
+        "each": "checkpoints"
+      },
+      "columns": {
+        "tracking_id": {
+          "type": "string",
+          "value": "{{ parent.id }}"
+        },
+        "tracking_number": {
+          "type": "string",
+          "value": "{{ parent.tracking_number }}"
+        },
+        "checkpoint_time": "timestamp",
+        "slug": "string",
+        "tag": "string",
+        "subtag": "string",
+        "subtag_message": "string",
+        "message": "string",
+        "location": "string",
+        "city": "string",
+        "state": "string",
+        "zip": "string",
+        "country_region": "string",
+        "raw_tag": "string",
+        "created_at": "timestamp",
+        "tracking_updated_at": {
+          "type": "timestamp",
+          "value": "{{ parent.updated_at }}"
+        }
+      },
+      "incremental": {
+        "cursor": "tracking_updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "couriers",
+      "primaryKey": "slug",
+      "records": "data.couriers",
+      "request": {
+        "path": "/couriers"
+      },
+      "columns": {
+        "slug": "string",
+        "name": "string",
+        "phone": "string",
+        "other_name": "string",
+        "web_url": "string",
+        "default_language": "string",
+        "required_fields": "json",
+        "optional_fields": "json",
+        "support_languages": "json",
+        "service_from_country_regions": "json"
+      }
+    }
+  ]
+}
