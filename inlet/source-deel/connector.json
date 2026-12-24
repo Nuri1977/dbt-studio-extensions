@@ -1,0 +1,103 @@
+{
+  "inlet": 1,
+  "type": "source-deel",
+  "displayName": "Deel",
+  "description": "Reads the contracts, people, invoices, payments and legal entities of a Deel organization.",
+  "icon": { "badge": "DE", "color": "#15357a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-deel",
+  "spec": {
+    "type": "object",
+    "title": "Deel",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API token", "description": "A Deel organization token: More → Developer center → Tokens → Generate new token (with read scopes).", "secret": true, "order": 0 },
+      "environment": { "type": "string", "title": "Environment", "description": "production for your real Deel organization; sandbox for a Deel sandbox (api-sandbox.demo.deel.com).", "enum": ["production", "sandbox"], "default": "production", "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read invoices issued on or after this day (YYYY-MM-DD). Empty for all of them.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "origin": "{{ if(config.environment == 'sandbox', 'https://api-sandbox.demo.deel.com', 'https://api.letsdeel.com') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Deel API token (More → Developer center → Tokens)." }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/rest/v2",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.errors[0].message }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/legal-entities" },
+    "errors": [{ "status": [401, 403], "message": "Deel ({{ vars.origin | host }}) refused the API token ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Deel ({{ vars.origin | host }}); the organization has {{ response.data | length }} legal entities."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data"
+  },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "offset", "size": 100 },
+      "request": { "query": { "limit": 100, "offset": "{{ page.offset }}" } }
+    }
+  },
+  "streams": [
+    {
+      "name": "contracts",
+      "request": { "path": "/contracts", "query": { "limit": 100, "after_cursor": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ response.page.cursor }}", "stop": "{{ not response.page.cursor }}" },
+      "columns": {
+        "id": "string", "title": "string", "type": "string", "status": "string",
+        "worker_id": { "type": "string", "from": "worker.id" },
+        "worker_name": { "type": "string", "from": "worker.full_name" },
+        "worker_email": { "type": "string", "from": "worker.email" },
+        "worker_country": { "type": "string", "from": "worker.country" },
+        "legal_entity_id": { "type": "string", "from": "client.legal_entity.id" },
+        "team_id": { "type": "string", "from": "client.team.id" },
+        "start_date": "date", "termination_date": "date",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "people",
+      "use": "paged",
+      "request": { "path": "/people" },
+      "columns": {
+        "id": "string", "first_name": "string", "last_name": "string", "full_name": "string", "work_email": "string", "country": "string",
+        "hiring_status": "string", "hiring_type": "string", "job_title": "string", "start_date": "date",
+        "department_id": { "type": "string", "from": "department.id" },
+        "department_name": { "type": "string", "from": "department.name" },
+        "employments": "json", "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "use": "paged",
+      "request": { "path": "/invoices", "query": { "issued_from_date": "{{ start | date }}" } },
+      "columns": {
+        "id": "string", "label": "string", "status": "string", "contract_id": "string", "currency": "string",
+        "amount": "number", "total": "number",
+        "issued_at": "timestamp", "due_date": "date", "paid_at": "timestamp", "created_at": "timestamp"
+      },
+      "incremental": { "cursor": "issued_at", "start": "{{ vars.start }}", "lookback": "7d" }
+    },
+    {
+      "name": "payments",
+      "use": "paged",
+      "request": { "path": "/payments" },
+      "columns": {
+        "id": "string", "label": "string", "status": "string", "payment_currency": "string", "total": "number",
+        "payment_method": { "type": "string", "from": "payment_method.type" },
+        "workers": "json", "created_at": "timestamp", "paid_at": "timestamp"
+      }
+    },
+    {
+      "name": "legal_entities",
+      "request": { "path": "/legal-entities" },
+      "columns": { "id": "string", "name": "string", "country": "string", "type": "string", "created_at": "timestamp" }
+    }
+  ]
+}
