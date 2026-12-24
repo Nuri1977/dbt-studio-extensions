@@ -1,0 +1,1067 @@
+{
+  "inlet": 1,
+  "type": "source-plausible",
+  "displayName": "Plausible",
+  "description": "Reads daily visitors, pageviews, bounce rate and visit length of a Plausible Analytics site, broken down by page, entry and exit page, source, referrer, UTM campaign, country, device, browser, operating system and goal, and the site's goals and custom properties.",
+  "icon": {
+    "badge": "PL",
+    "color": "#5850ec"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-plausible",
+  "spec": {
+    "type": "object",
+    "title": "Plausible",
+    "required": [
+      "api_key",
+      "site_id"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "Stats API key",
+        "description": "A Stats API key (Account settings → API keys → New API key → Stats API). Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "site_id": {
+        "type": "string",
+        "title": "Site",
+        "description": "The site's domain as it is in Plausible, like example.com.",
+        "examples": [
+          "example.com"
+        ],
+        "order": 1
+      },
+      "base_url": {
+        "type": "string",
+        "title": "Plausible address",
+        "description": "https://plausible.io for Plausible Cloud, or the address of your self-hosted Plausible Community Edition.",
+        "default": "https://plausible.io",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read stats from this day (YYYY-MM-DD). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync reads the stats of this many days before the last day read again, since today's numbers grow during the day and late events still arrive.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 60,
+        "order": 4
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per query",
+        "description": "Stats are asked for this many days at a time. Plausible allows 600 queries an hour per key by default.",
+        "default": 31,
+        "minimum": 1,
+        "maximum": 366,
+        "order": 5
+      },
+      "include_site": {
+        "type": "boolean",
+        "title": "Read the site's settings and goals",
+        "description": "Also read the site, goals and custom_properties streams through the Sites API (read-only; works with a Stats API key).",
+        "default": true,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "base": "{{ (config.base_url or 'https://plausible.io') | trim }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "site_id": "{{ (config.site_id ?? '') | host | lower }}",
+    "stats_start": "{{ config.start_date or (now | minus_days(90) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.api_key }}",
+      "message": "Paste a Plausible Stats API key (Account settings → API keys)."
+    },
+    {
+      "when": "{{ not vars.site_id }}",
+      "message": "Fill in the site's domain as it is in Plausible, like example.com."
+    },
+    {
+      "when": "{{ not (vars.base | matches('^https?://[^/\\\\s]+')) }}",
+      "message": "The Plausible address starts with https://, like https://plausible.io."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.api_key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/api/v2/query",
+      "json": {
+        "site_id": "{{ vars.site_id }}",
+        "metrics": [
+          "visitors"
+        ],
+        "date_range": "30d"
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Plausible ({{ vars.base }}) refused the API key ({{ error ?? 'unauthorized' }}). Check that it is a Stats API key and has not been revoked."
+      },
+      {
+        "status": 402,
+        "message": "The Plausible plan of this key does not include the Stats API ({{ error ?? 'payment required' }})."
+      },
+      {
+        "status": [
+          400,
+          404
+        ],
+        "message": "Plausible could not read the site {{ vars.site_id }} ({{ error ?? 'bad request' }}). Check the domain, and that the key's account can see the site."
+      }
+    ],
+    "success": "Signed in to Plausible ({{ vars.base }}); {{ vars.site_id }} had {{ response.results[0].metrics[0] ?? 0 }} visitors in the last 30 days."
+  },
+  "templates": {
+    "sites": {},
+    "stats": {
+      "request": {
+        "method": "POST",
+        "path": "/api/v2/query",
+        "json": {
+          "site_id": "{{ vars.site_id }}",
+          "date_range": [
+            "{{ slice.start | date }}",
+            "{{ slice.end | minus('1s') | date }}"
+          ],
+          "pagination": {
+            "limit": 10000,
+            "offset": "{{ page.offset }}"
+          }
+        }
+      },
+      "records": "results",
+      "paginate": {
+        "type": "offset",
+        "size": 10000
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days or 31 }}d"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ vars.stats_start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d",
+        "sorted": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "site",
+      "use": "sites",
+      "request": {
+        "path": "/api/v1/sites/{{ vars.site_id | urlencode }}"
+      },
+      "records": "",
+      "primaryKey": "domain",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "domain": "string",
+        "timezone": "string",
+        "custom_properties": "json",
+        "tracker_script_configuration": "json"
+      },
+      "enabled": "{{ config.include_site != false }}"
+    },
+    {
+      "name": "goals",
+      "use": "sites",
+      "request": {
+        "path": "/api/v1/sites/goals",
+        "query": {
+          "site_id": "{{ vars.site_id }}",
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "records": "goals",
+      "primaryKey": "id",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.after }}"
+      },
+      "columns": {
+        "id": "string",
+        "display_name": "string",
+        "goal_type": {
+          "type": "string",
+          "description": "event or page"
+        },
+        "event_name": "string",
+        "page_path": "string",
+        "custom_props": "json",
+        "site_id": {
+          "type": "string",
+          "value": "{{ vars.site_id }}"
+        }
+      },
+      "enabled": "{{ config.include_site != false }}"
+    },
+    {
+      "name": "custom_properties",
+      "use": "sites",
+      "request": {
+        "path": "/api/v1/sites/custom-props",
+        "query": {
+          "site_id": "{{ vars.site_id }}"
+        }
+      },
+      "records": "custom_properties",
+      "primaryKey": "property",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "property": "string",
+        "site_id": {
+          "type": "string",
+          "value": "{{ vars.site_id }}"
+        }
+      },
+      "enabled": "{{ config.include_site != false }}"
+    },
+    {
+      "name": "daily_stats",
+      "use": "stats",
+      "description": "The site's totals for each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "pageviews",
+            "views_per_visit",
+            "bounce_rate",
+            "visit_duration",
+            "events"
+          ],
+          "dimensions": [
+            "time:day"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "pageviews": {
+          "type": "integer",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Pageviews"
+        },
+        "views_per_visit": {
+          "type": "number",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Pageviews per visit"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[4] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[5] }}",
+          "description": "Average visit length, in seconds"
+        },
+        "events": {
+          "type": "integer",
+          "value": "{{ record.metrics[6] }}",
+          "description": "Events (pageviews and custom events)"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "stats",
+      "description": "Each page, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "pageviews",
+            "events"
+          ],
+          "dimensions": [
+            "time:day",
+            "event:page"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "event:page",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "page"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "page": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "The page path"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "pageviews": {
+          "type": "integer",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Pageviews"
+        },
+        "events": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Events (pageviews and custom events)"
+        }
+      }
+    },
+    {
+      "name": "entry_pages",
+      "use": "stats",
+      "description": "Each entry page, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:entry_page"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:entry_page",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "entry_page"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "entry_page": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "The first page of the visit"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "exit_pages",
+      "use": "stats",
+      "description": "Each exit page, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:exit_page"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:exit_page",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "exit_page"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "exit_page": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "The last page of the visit"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        }
+      }
+    },
+    {
+      "name": "sources",
+      "use": "stats",
+      "description": "Each source, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:source"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:source",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "source"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "source": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "Where the visit came from (Google, Direct / None ...)"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "referrers",
+      "use": "stats",
+      "description": "Each referrer, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:source",
+            "visit:referrer"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:source",
+              "asc"
+            ],
+            [
+              "visit:referrer",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "source",
+        "referrer"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "source": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "Where the visit came from"
+        },
+        "referrer": {
+          "type": "string",
+          "value": "{{ record.dimensions[2] ?? '(none)' }}",
+          "description": "The referring address"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "utm_campaigns",
+      "use": "stats",
+      "description": "Each UTM source, medium and campaign, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:utm_source",
+            "visit:utm_medium",
+            "visit:utm_campaign"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:utm_source",
+              "asc"
+            ],
+            [
+              "visit:utm_medium",
+              "asc"
+            ],
+            [
+              "visit:utm_campaign",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "utm_source",
+        "utm_medium",
+        "utm_campaign"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "utm_source": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "utm_source"
+        },
+        "utm_medium": {
+          "type": "string",
+          "value": "{{ record.dimensions[2] ?? '(none)' }}",
+          "description": "utm_medium"
+        },
+        "utm_campaign": {
+          "type": "string",
+          "value": "{{ record.dimensions[3] ?? '(none)' }}",
+          "description": "utm_campaign"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "countries",
+      "use": "stats",
+      "description": "Each country, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:country",
+            "visit:country_name"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:country",
+              "asc"
+            ],
+            [
+              "visit:country_name",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "country",
+        "country_name"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "country": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "ISO 3166-1 alpha-2 code"
+        },
+        "country_name": {
+          "type": "string",
+          "value": "{{ record.dimensions[2] ?? '(none)' }}",
+          "description": "The country's name"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "devices",
+      "use": "stats",
+      "description": "Each device type, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:device"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:device",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "device"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "device": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "Desktop, Mobile, Tablet ..."
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "browsers",
+      "use": "stats",
+      "description": "Each browser, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:browser"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:browser",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "browser"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "browser": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "The browser"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "operating_systems",
+      "use": "stats",
+      "description": "Each operating system, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "visits",
+            "bounce_rate",
+            "visit_duration"
+          ],
+          "dimensions": [
+            "time:day",
+            "visit:os"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "visit:os",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "os"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "os": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "The operating system"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "visits": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Visits (sessions)"
+        },
+        "bounce_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Bounce rate, in percent"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "value": "{{ record.metrics[3] }}",
+          "description": "Average visit length, in seconds"
+        }
+      }
+    },
+    {
+      "name": "goal_conversions",
+      "use": "stats",
+      "description": "Each goal, each day",
+      "request": {
+        "json": {
+          "metrics": [
+            "visitors",
+            "events",
+            "conversion_rate"
+          ],
+          "dimensions": [
+            "time:day",
+            "event:goal"
+          ],
+          "order_by": [
+            [
+              "time:day",
+              "asc"
+            ],
+            [
+              "event:goal",
+              "asc"
+            ]
+          ]
+        }
+      },
+      "primaryKey": [
+        "date",
+        "goal"
+      ],
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ record.dimensions[0] }}",
+          "description": "The day, in the site's time zone"
+        },
+        "goal": {
+          "type": "string",
+          "value": "{{ record.dimensions[1] ?? '(none)' }}",
+          "description": "The goal's display name"
+        },
+        "visitors": {
+          "type": "integer",
+          "value": "{{ record.metrics[0] }}",
+          "description": "Unique visitors"
+        },
+        "events": {
+          "type": "integer",
+          "value": "{{ record.metrics[1] }}",
+          "description": "Events (pageviews and custom events)"
+        },
+        "conversion_rate": {
+          "type": "number",
+          "value": "{{ record.metrics[2] }}",
+          "description": "Conversion rate, in percent of all visitors"
+        }
+      }
+    }
+  ]
+}

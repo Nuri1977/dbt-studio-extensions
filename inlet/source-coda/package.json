@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-coda",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Coda",
+  "description": "A Coda source for Rosetta Inlet: reads docs, pages, tables and views, their columns, the rows of every table, formulas, controls and (if chosen) sharing permissions from Coda; rows incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

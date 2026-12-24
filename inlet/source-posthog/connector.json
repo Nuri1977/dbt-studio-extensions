@@ -1,0 +1,530 @@
+{
+  "inlet": 1,
+  "type": "source-posthog",
+  "displayName": "PostHog",
+  "description": "Reads persons, cohorts, feature flags, insights, dashboards, annotations, experiments, surveys, actions, event definitions and events of a PostHog project.",
+  "icon": {
+    "badge": "PH",
+    "color": "#1d4aff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-posthog",
+  "spec": {
+    "type": "object",
+    "title": "PostHog",
+    "required": [
+      "region",
+      "api_key",
+      "project_id"
+    ],
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "PostHog cloud",
+        "description": "us for US Cloud (us.posthog.com), eu for EU Cloud (eu.posthog.com), or custom for a self-hosted PostHog (fill in its address below).",
+        "enum": [
+          "us",
+          "eu",
+          "custom"
+        ],
+        "default": "us",
+        "order": 0
+      },
+      "host": {
+        "type": "string",
+        "title": "Self-hosted address",
+        "description": "Only for custom: the address you open PostHog at, like https://posthog.example.com.",
+        "examples": [
+          "https://posthog.example.com"
+        ],
+        "order": 1
+      },
+      "api_key": {
+        "type": "string",
+        "title": "Personal API key",
+        "description": "A personal API key (your avatar → Settings → Personal API keys → Create personal API key), starting phx_. Give it read access to the project and these scopes: project, person, cohort, feature_flag, insight, dashboard, annotation, experiment, survey, action, event_definition and query (read). Sent as a Bearer token.",
+        "secret": true,
+        "order": 2
+      },
+      "project_id": {
+        "type": "string",
+        "title": "Project ID",
+        "description": "The number in the project's address (/project/12345) or under Project settings → Project ID.",
+        "pattern": "^\\s*\\d*\\s*$",
+        "examples": [
+          "12345"
+        ],
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read events from this day (YYYY-MM-DD). Empty for the last 30 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      },
+      "include_events": {
+        "type": "boolean",
+        "title": "Read events",
+        "description": "Read the events stream with HogQL queries. PostHog suggests batch exports for very large event volumes; switch this off to read only the other streams.",
+        "default": true,
+        "order": 5
+      },
+      "event_names": {
+        "type": "string",
+        "title": "Only these events",
+        "description": "Event names, separated by commas, to read only those events ($pageview, signed_up ...). Empty for all events.",
+        "examples": [
+          "$pageview, signed_up"
+        ],
+        "order": 6
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per query",
+        "description": "Events are read in windows of this many days, each one query (or more, 10,000 rows at a time). Make it smaller if PostHog says a query took too long.",
+        "default": 1,
+        "minimum": 1,
+        "maximum": 31,
+        "order": 7
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads events from this many minutes before the saved cursor, since events can reach PostHog late.",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 10080,
+        "order": 8
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.region == 'eu', 'https://eu.posthog.com', if(config.region == 'custom', (config.host ?? '') | trim, 'https://us.posthog.com')) }}",
+    "project_id": "{{ (config.project_id ?? '') | string | trim }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "events_start": "{{ config.start_date or (now | minus_days(30) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.api_key }}",
+      "message": "Paste a PostHog personal API key (Settings → Personal API keys)."
+    },
+    {
+      "when": "{{ not (vars.project_id | matches('^\\\\d+$')) }}",
+      "message": "The project ID is the number in the project's address (/project/12345)."
+    },
+    {
+      "when": "{{ not (vars.host | matches('^https?://[^/\\\\s]+')) }}",
+      "message": "Fill in the address of your self-hosted PostHog, like https://posthog.example.com."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.host }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.api_key }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/api/projects/{{ vars.project_id }}/"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "PostHog ({{ vars.host }}) refused the personal API key ({{ error ?? 'unauthorized' }}). Check the key, and that it was made on this PostHog cloud."
+      },
+      {
+        "status": 403,
+        "message": "The personal API key may not read project {{ vars.project_id }} ({{ error ?? 'forbidden' }}). Give it access to this project and the read scopes listed under Personal API key."
+      },
+      {
+        "status": 404,
+        "message": "PostHog ({{ vars.host }}) has no project {{ vars.project_id }} ({{ error ?? 'not found' }}). Check the project ID and the PostHog cloud."
+      }
+    ],
+    "success": "Signed in to PostHog ({{ vars.host }}); project {{ response.name }} ({{ response.id }}), time zone {{ response.timezone ?? 'UTC' }}."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "templates": {
+    "rest": {
+      "records": "results",
+      "request": {
+        "query": {
+          "limit": 100
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "persons",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/persons/"
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "value": "{{ record.uuid ?? (record.id | string) }}",
+          "description": "The person's UUID"
+        },
+        "name": "string",
+        "distinct_ids": "json",
+        "properties": "json",
+        "is_identified": "boolean",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "cohorts",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/cohorts/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "is_static": "boolean",
+        "is_calculating": "boolean",
+        "count": {
+          "type": "integer",
+          "description": "People in the cohort at its last calculation"
+        },
+        "last_calculation": "timestamp",
+        "errors_calculating": "integer",
+        "filters": "json",
+        "query": "json",
+        "deleted": "boolean",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "feature_flags",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/feature_flags/"
+      },
+      "columns": {
+        "id": "integer",
+        "key": "string",
+        "name": {
+          "type": "string",
+          "description": "The flag's description"
+        },
+        "active": "boolean",
+        "deleted": "boolean",
+        "filters": {
+          "type": "json",
+          "description": "Release conditions, variants and payloads"
+        },
+        "rollout_percentage": "number",
+        "ensure_experience_continuity": "boolean",
+        "tags": "json",
+        "experiment_set": "json",
+        "is_simple_flag": "boolean",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "insights",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/insights/",
+        "query": {
+          "saved": "true"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "short_id": "string",
+        "name": "string",
+        "derived_name": "string",
+        "description": "string",
+        "query": {
+          "type": "json",
+          "description": "The insight's query (TrendsQuery, FunnelsQuery, HogQLQuery ...)"
+        },
+        "favorited": "boolean",
+        "deleted": "boolean",
+        "dashboards": {
+          "type": "json",
+          "description": "IDs of the dashboards it is on"
+        },
+        "tags": "json",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp",
+        "last_modified_at": "timestamp",
+        "last_refresh": "timestamp"
+      }
+    },
+    {
+      "name": "dashboards",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/dashboards/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "pinned": "boolean",
+        "deleted": "boolean",
+        "is_shared": "boolean",
+        "creation_mode": "string",
+        "restriction_level": "integer",
+        "tags": "json",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp",
+        "last_accessed_at": "timestamp"
+      }
+    },
+    {
+      "name": "annotations",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/annotations/"
+      },
+      "columns": {
+        "id": "integer",
+        "content": "string",
+        "date_marker": "timestamp",
+        "scope": {
+          "type": "string",
+          "description": "dashboard_item, dashboard, project or organization"
+        },
+        "creation_type": "string",
+        "dashboard_item": "integer",
+        "dashboard_id": "integer",
+        "deleted": "boolean",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "experiments",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/experiments/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "feature_flag_key": "string",
+        "feature_flag_id": {
+          "type": "integer",
+          "from": "feature_flag.id"
+        },
+        "start_date": "timestamp",
+        "end_date": "timestamp",
+        "archived": "boolean",
+        "type": "string",
+        "parameters": "json",
+        "metrics": "json",
+        "metrics_secondary": "json",
+        "filters": "json",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "surveys",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/surveys/"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "type": {
+          "type": "string",
+          "description": "popover, widget, api or external_survey"
+        },
+        "linked_flag_id": "integer",
+        "questions": "json",
+        "conditions": "json",
+        "appearance": "json",
+        "start_date": "timestamp",
+        "end_date": "timestamp",
+        "archived": "boolean",
+        "responses_limit": "integer",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "actions",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/actions/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "tags": "json",
+        "steps": "json",
+        "deleted": "boolean",
+        "is_calculating": "boolean",
+        "last_calculated_at": "timestamp",
+        "created_by_id": {
+          "type": "integer",
+          "from": "created_by.id"
+        },
+        "created_by_email": {
+          "type": "string",
+          "from": "created_by.email"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "event_definitions",
+      "use": "rest",
+      "request": {
+        "path": "/api/projects/{{ vars.project_id }}/event_definitions/"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "tags": "json",
+        "verified": "boolean",
+        "is_action": "boolean",
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "created_at": "timestamp",
+        "last_seen_at": "timestamp",
+        "last_updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "enabled": "{{ config.include_events != false }}",
+      "request": {
+        "method": "POST",
+        "path": "/api/projects/{{ vars.project_id }}/query/",
+        "json": {
+          "query": {
+            "kind": "HogQLQuery",
+            "query": "{{ eventsQuery(slice.start, slice.end, page.token, config.event_names) }}"
+          },
+          "name": "rosetta_inlet_events"
+        }
+      },
+      "records": {
+        "hook": "hogqlRows"
+      },
+      "primaryKey": "uuid",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.timestamp | unix }}",
+        "stop": "{{ page.count < 10000 }}"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "{{ config.window_days or 1 }}d"
+      },
+      "incremental": {
+        "cursor": "timestamp",
+        "start": "{{ vars.events_start }}",
+        "lookback": "{{ config.lookback_minutes ?? 60 }}m",
+        "sorted": true
+      },
+      "dedupe": true,
+      "columns": {
+        "uuid": "string",
+        "event": "string",
+        "timestamp": "timestamp",
+        "distinct_id": "string",
+        "person_id": "string",
+        "session_id": "string",
+        "current_url": "string",
+        "lib": {
+          "type": "string",
+          "description": "The SDK that sent the event ($lib)"
+        },
+        "elements_chain": {
+          "type": "string",
+          "description": "Autocaptured elements, as PostHog stores them"
+        },
+        "properties": {
+          "type": "json",
+          "description": "Every property of the event"
+        }
+      }
+    }
+  ]
+}

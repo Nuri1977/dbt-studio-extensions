@@ -1,0 +1,425 @@
+{
+  "inlet": 1,
+  "type": "source-todoist",
+  "displayName": "Todoist",
+  "description": "Reads projects, archived projects, collaborators, sections, active tasks, completed tasks, labels, project comments and, if you choose, task comments and the activity log of a Todoist account.",
+  "icon": {
+    "badge": "TD",
+    "color": "#e44332"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-todoist",
+  "spec": {
+    "type": "object",
+    "title": "Todoist",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Your personal API token (Todoist: Settings → Integrations → Developer → API token). It reads what your account can see. Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read completed tasks (and activity log events) from this day (YYYY-MM-DD). Empty for the last 365 days. Projects, sections, active tasks, labels and comments are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads completed tasks (and activity log events) from this many minutes before the saved cursor.",
+        "default": 60,
+        "minimum": 0,
+        "maximum": 10080,
+        "order": 2
+      },
+      "include_task_comments": {
+        "type": "boolean",
+        "title": "Read task comments",
+        "description": "Also read the task_comments stream. Todoist lists comments one task at a time, so this sends one request for every active task.",
+        "default": false,
+        "order": 3
+      },
+      "include_activity": {
+        "type": "boolean",
+        "title": "Read the activity log",
+        "description": "Also read the activities stream (what was added, updated, completed, moved or deleted). How far back Todoist keeps it depends on your plan.",
+        "default": false,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "history_start": "{{ config.start_date or (now | minus_days(365) | date) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste your Todoist API token (Settings → Integrations → Developer)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.todoist.com/api/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error ?? null }}",
+      "{{ response.error_tag ?? null }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Todoist refused the API token ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Integrations → Developer."
+      }
+    ],
+    "success": "Signed in to Todoist as {{ response.full_name ?? response.email }} ({{ response.email }})."
+  },
+  "defaults": {
+    "records": "results",
+    "primaryKey": "id",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.next_cursor }}"
+    },
+    "request": {
+      "query": {
+        "limit": 200,
+        "cursor": "{{ page.token }}"
+      }
+    }
+  },
+  "templates": {
+    "project": {
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "color": "string",
+        "icon": "string",
+        "view_style": "string",
+        "parent_id": "string",
+        "order_key": "string",
+        "is_collapsed": "boolean",
+        "is_archived": "boolean",
+        "is_deleted": "boolean",
+        "is_favorite": "boolean",
+        "is_frozen": "boolean",
+        "is_shared": "boolean",
+        "inbox_project": "boolean",
+        "can_assign_tasks": "boolean",
+        "can_comment": "boolean",
+        "creator_uid": "string",
+        "workspace_id": "string",
+        "folder_id": "string",
+        "role": "string",
+        "access": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    "task": {
+      "columns": {
+        "id": "string",
+        "content": "string",
+        "description": "string",
+        "project_id": "string",
+        "section_id": "string",
+        "parent_id": "string",
+        "user_id": "string",
+        "added_by_uid": "string",
+        "assigned_by_uid": "string",
+        "responsible_uid": "string",
+        "labels": "json",
+        "priority": {
+          "type": "integer",
+          "description": "1 (normal) to 4 (urgent)"
+        },
+        "due": "json",
+        "due_date": {
+          "type": "string",
+          "from": "due.date",
+          "description": "YYYY-MM-DD, or a date and time for a task due at a time"
+        },
+        "due_is_recurring": {
+          "type": "boolean",
+          "from": "due.is_recurring"
+        },
+        "due_string": {
+          "type": "string",
+          "from": "due.string"
+        },
+        "deadline": "json",
+        "deadline_date": {
+          "type": "date",
+          "from": "deadline.date"
+        },
+        "duration": "json",
+        "checked": "boolean",
+        "is_deleted": "boolean",
+        "is_collapsed": "boolean",
+        "child_order": "integer",
+        "day_order": "integer",
+        "order_key": "string",
+        "completed_count": "integer",
+        "postponed_count": "integer",
+        "added_at": "timestamp",
+        "updated_at": "timestamp",
+        "completed_at": "timestamp",
+        "completed_by_uid": "string"
+      }
+    },
+    "comment": {
+      "columns": {
+        "id": "string",
+        "posted_uid": "string",
+        "content": "string",
+        "file_attachment": "json",
+        "uids_to_notify": "json",
+        "reactions": "json",
+        "is_deleted": "boolean",
+        "posted_at": "timestamp"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "user",
+      "request": {
+        "path": "/user",
+        "query": {
+          "limit": null,
+          "cursor": null
+        }
+      },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "full_name": "string",
+        "timezone": {
+          "type": "string",
+          "from": "tz_info.timezone"
+        },
+        "tz_info": "json",
+        "lang": "string",
+        "start_page": "string",
+        "start_day": "integer",
+        "next_week": "integer",
+        "days_off": "json",
+        "inbox_project_id": "string",
+        "is_premium": "boolean",
+        "premium_status": "string",
+        "premium_until": "timestamp",
+        "karma": "number",
+        "daily_goal": "integer",
+        "weekly_goal": "integer",
+        "verification_status": "string"
+      }
+    },
+    {
+      "name": "projects",
+      "use": "project",
+      "request": {
+        "path": "/projects"
+      }
+    },
+    {
+      "name": "archived_projects",
+      "use": "project",
+      "request": {
+        "path": "/projects/archived"
+      }
+    },
+    {
+      "name": "collaborators",
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/collaborators"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects",
+        "where": "{{ record.is_shared }}"
+      },
+      "primaryKey": [
+        "project_id",
+        "id"
+      ],
+      "columns": {
+        "project_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "email": "string"
+      }
+    },
+    {
+      "name": "sections",
+      "request": {
+        "path": "/sections"
+      },
+      "columns": {
+        "id": "string",
+        "project_id": "string",
+        "user_id": "string",
+        "name": "string",
+        "description": "string",
+        "order_key": "string",
+        "is_collapsed": "boolean",
+        "is_archived": "boolean",
+        "is_deleted": "boolean",
+        "added_at": "timestamp",
+        "updated_at": "timestamp",
+        "archived_at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "use": "task",
+      "request": {
+        "path": "/tasks"
+      }
+    },
+    {
+      "name": "completed_tasks",
+      "use": "task",
+      "request": {
+        "path": "/tasks/completed/by_completion_date",
+        "query": {
+          "since": "{{ slice.start }}",
+          "until": "{{ slice.end }}"
+        }
+      },
+      "records": "items",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "30d"
+      },
+      "incremental": {
+        "cursor": "completed_at",
+        "start": "{{ vars.history_start }}",
+        "lookback": "{{ config.lookback_minutes ?? 60 }}m"
+      },
+      "dedupe": true
+    },
+    {
+      "name": "labels",
+      "request": {
+        "path": "/labels"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "color": "string",
+        "order_key": "string",
+        "is_favorite": "boolean"
+      }
+    },
+    {
+      "name": "project_comments",
+      "use": "comment",
+      "request": {
+        "path": "/comments",
+        "query": {
+          "project_id": "{{ slice.parent.id }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "columns": {
+        "project_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        }
+      }
+    },
+    {
+      "name": "task_comments",
+      "use": "comment",
+      "enabled": "{{ config.include_task_comments == true }}",
+      "request": {
+        "path": "/comments",
+        "query": {
+          "task_id": "{{ slice.parent.id }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "tasks"
+      },
+      "columns": {
+        "task_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "project_id": {
+          "type": "string",
+          "value": "{{ slice.parent.project_id }}"
+        }
+      }
+    },
+    {
+      "name": "activities",
+      "enabled": "{{ config.include_activity == true }}",
+      "request": {
+        "path": "/activities",
+        "query": {
+          "date_from": "{{ start | iso }}",
+          "date_to": "{{ now }}"
+        }
+      },
+      "primaryKey": [
+        "object_type",
+        "object_id",
+        "event_type",
+        "event_date"
+      ],
+      "incremental": {
+        "cursor": "event_date",
+        "start": "{{ vars.history_start }}",
+        "lookback": "{{ config.lookback_minutes ?? 60 }}m"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "object_type": {
+          "type": "string",
+          "description": "project, item (a task), note (a comment) or section"
+        },
+        "object_id": "string",
+        "event_type": {
+          "type": "string",
+          "description": "added, updated, deleted, completed, uncompleted, archived, unarchived, shared, left, moved ..."
+        },
+        "event_date": "timestamp",
+        "parent_project_id": "string",
+        "parent_item_id": "string",
+        "initiator_id": "string",
+        "extra_data_id": "integer",
+        "extra_data": "json"
+      }
+    }
+  ]
+}
