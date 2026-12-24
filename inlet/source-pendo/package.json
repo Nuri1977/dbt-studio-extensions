@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-pendo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Pendo",
+  "description": "A Pendo source for Rosetta Inlet: reads pages, features, guides, track types, visitors, accounts, daily visitor activity and guide events of a Pendo subscription; activity and guide events incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

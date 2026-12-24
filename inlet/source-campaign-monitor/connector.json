@@ -1,0 +1,313 @@
+{
+  "inlet": 1,
+  "type": "source-campaign-monitor",
+  "displayName": "Campaign Monitor",
+  "description": "Reads clients, lists, segments, templates, sent campaigns with their summaries, opens, clicks and bounces, active and unsubscribed subscribers, and suppression lists of a Campaign Monitor account.",
+  "icon": { "badge": "CM", "color": "#7856ff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-campaign-monitor",
+  "spec": {
+    "type": "object",
+    "title": "Campaign Monitor",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Campaign Monitor API key (your profile picture → Account settings → API keys → Show API key). An account (agency) key reads every client; a client's own key reads that client only, so then fill in Client IDs too.",
+        "secret": true,
+        "order": 0
+      },
+      "client_ids": {
+        "type": "string",
+        "title": "Client IDs",
+        "description": "Optional: the client IDs to read, separated by commas (Account settings → API keys lists each client's ID). Empty to read every client the key sees. Needed with a client's own API key.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read campaigns sent, and subscribers, opens, clicks and bounces dated, on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "campaign_activity_days": {
+        "type": "integer",
+        "title": "Days of campaign activity",
+        "description": "On incremental syncs, opens, clicks and bounces are read for campaigns sent up to this many days before the saved cursor. Opens of older campaigns are read again only on a full refresh.",
+        "default": 60,
+        "minimum": 1,
+        "maximum": 3650,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "client_ids": "{{ (config.client_ids ?? '') | split(',') }}",
+    "activity_seconds": "{{ (config.campaign_activity_days ?? 60) * 86400 }}"
+  },
+  "assert": [{ "when": "{{ not vars.api_key }}", "message": "Paste a Campaign Monitor API key (Account settings → API keys)." }],
+  "requester": {
+    "base": "https://api.createsend.com/api/v3.3",
+    "auth": { "type": "basic", "username": "{{ vars.api_key }}", "password": "x" },
+    "error": ["{{ if(response.Message, response.Message + if(response.Code, ' (code ' + response.Code + ')', ''), null) }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "{{ if(vars.client_ids[0], '/clients/' + (vars.client_ids[0] | urlencode) + '.json', '/clients.json') }}" },
+    "errors": [
+      { "status": 401, "message": "Campaign Monitor refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Account settings → API keys; with a client's own key, fill in Client IDs too." },
+      { "status": 403, "message": "Campaign Monitor signed in, but the key may not read this ({{ error ?? 'forbidden' }}). A client's own API key cannot list clients: fill in Client IDs, or use the account's API key." },
+      { "status": [400, 404], "message": "Campaign Monitor did not find the client ({{ error ?? 'not found' }}). Check the Client IDs (Account settings → API keys)." }
+    ],
+    "success": "{{ if(vars.client_ids[0], 'Signed in to Campaign Monitor; client ' + (response.BasicDetails.CompanyName ?? vars.client_ids[0]) + '.', 'Signed in to Campaign Monitor; the key sees ' + (response | length) + ' client(s)' + if(response[0].Name, ', first ' + response[0].Name, '') + '.') }}"
+  },
+  "defaults": { "records": "Results" },
+  "templates": {
+    "paged": {
+      "paginate": { "type": "page_number", "size": 1000, "stop": "{{ response.PageNumber >= response.NumberOfPages }}" },
+      "request": { "query": { "page": "{{ page.number }}", "pagesize": 1000 } }
+    },
+    "campaign_report": {
+      "slices": {
+        "type": "parent",
+        "stream": "campaigns",
+        "where": "{{ not start or (record.sent_date | unix) >= (start | unix) - vars.activity_seconds }}"
+      },
+      "paginate": { "type": "page_number", "size": 1000, "stop": "{{ response.PageNumber >= response.NumberOfPages }}" },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "pagesize": 1000,
+          "orderfield": "date",
+          "orderdirection": "asc",
+          "date": "{{ if(start, start | iso | replace('T', ' ') | match('^.{16}'), null) }}"
+        }
+      },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date }}" }
+    },
+    "list_members": {
+      "slices": { "type": "parent", "stream": "lists" },
+      "paginate": { "type": "page_number", "size": 1000, "stop": "{{ response.PageNumber >= response.NumberOfPages }}" },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "pagesize": 1000,
+          "orderfield": "date",
+          "orderdirection": "asc",
+          "includetrackingpreference": "true",
+          "includesmspreference": "true",
+          "date": "{{ if(start, start | minus('1d') | date, null) }}"
+        }
+      },
+      "incremental": { "cursor": "date", "start": "{{ config.start_date }}", "filter": true },
+      "primaryKey": ["list_id", "email_address"]
+    }
+  },
+  "streams": [
+    {
+      "name": "clients",
+      "read": "readClients",
+      "primaryKey": "client_id",
+      "columns": {
+        "client_id": "string",
+        "name": "string",
+        "country": "string",
+        "time_zone": { "type": "string", "description": "The client's time zone; Campaign Monitor gives the client's times in it" },
+        "primary_contact_name": "string",
+        "primary_contact_email": "string"
+      }
+    },
+    {
+      "name": "lists",
+      "slices": { "type": "parent", "stream": "clients" },
+      "request": { "path": "/clients/{{ slice.parent.client_id | urlencode }}/lists.json" },
+      "records": "",
+      "primaryKey": "list_id",
+      "columns": {
+        "list_id": { "type": "string", "from": "ListID" },
+        "client_id": { "type": "string", "value": "{{ slice.parent.client_id }}" },
+        "name": { "type": "string", "from": "Name" }
+      }
+    },
+    {
+      "name": "segments",
+      "slices": { "type": "parent", "stream": "clients" },
+      "request": { "path": "/clients/{{ slice.parent.client_id | urlencode }}/segments.json" },
+      "records": "",
+      "primaryKey": "segment_id",
+      "columns": {
+        "segment_id": { "type": "string", "from": "SegmentID" },
+        "list_id": { "type": "string", "from": "ListID" },
+        "client_id": { "type": "string", "value": "{{ slice.parent.client_id }}" },
+        "title": { "type": "string", "from": "Title" }
+      }
+    },
+    {
+      "name": "templates",
+      "slices": { "type": "parent", "stream": "clients" },
+      "request": { "path": "/clients/{{ slice.parent.client_id | urlencode }}/templates.json" },
+      "records": "",
+      "primaryKey": "template_id",
+      "columns": {
+        "template_id": { "type": "string", "from": "TemplateID" },
+        "client_id": { "type": "string", "value": "{{ slice.parent.client_id }}" },
+        "name": { "type": "string", "from": "Name" },
+        "preview_url": { "type": "string", "from": "PreviewURL" },
+        "screenshot_url": { "type": "string", "from": "ScreenshotURL" }
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "paged",
+      "slices": { "type": "parent", "stream": "clients" },
+      "request": {
+        "path": "/clients/{{ slice.parent.client_id | urlencode }}/campaigns.json",
+        "query": { "page": "{{ page.number }}", "pagesize": 1000, "orderdirection": "asc", "sentFromDate": "{{ if(start, start | date, null) }}" }
+      },
+      "incremental": { "cursor": "sent_date", "start": "{{ config.start_date }}", "filter": true },
+      "primaryKey": "campaign_id",
+      "columns": {
+        "campaign_id": { "type": "string", "from": "CampaignID" },
+        "client_id": { "type": "string", "value": "{{ slice.parent.client_id }}" },
+        "name": { "type": "string", "from": "Name" },
+        "subject": { "type": "string", "from": "Subject" },
+        "from_name": { "type": "string", "from": "FromName" },
+        "from_email": { "type": "string", "from": "FromEmail" },
+        "reply_to": { "type": "string", "from": "ReplyTo" },
+        "web_version_url": { "type": "string", "from": "WebVersionURL" },
+        "web_version_text_url": { "type": "string", "from": "WebVersionTextURL" },
+        "total_recipients": { "type": "integer", "from": "TotalRecipients" },
+        "tags": { "type": "json", "from": "Tags" },
+        "sent_date": { "type": "timestamp", "value": "{{ if(record.SentDate, (record.SentDate | replace(' ', 'T')) + 'Z', null) }}", "description": "When it was sent, in the client's time zone (written as UTC)" }
+      }
+    },
+    {
+      "name": "campaign_summaries",
+      "slices": { "type": "parent", "stream": "campaigns" },
+      "request": { "path": "/campaigns/{{ slice.parent.campaign_id | urlencode }}/summary.json" },
+      "records": "",
+      "primaryKey": "campaign_id",
+      "columns": {
+        "campaign_id": { "type": "string", "value": "{{ slice.parent.campaign_id }}" },
+        "client_id": { "type": "string", "value": "{{ slice.parent.client_id }}" },
+        "recipients": { "type": "integer", "from": "Recipients" },
+        "total_opened": { "type": "integer", "from": "TotalOpened" },
+        "unique_opened": { "type": "integer", "from": "UniqueOpened" },
+        "clicks": { "type": "integer", "from": "Clicks" },
+        "unsubscribed": { "type": "integer", "from": "Unsubscribed" },
+        "bounced": { "type": "integer", "from": "Bounced" },
+        "spam_complaints": { "type": "integer", "from": "SpamComplaints" },
+        "forwards": { "type": "integer", "from": "Forwards" },
+        "likes": { "type": "integer", "from": "Likes" },
+        "mentions": { "type": "integer", "from": "Mentions" },
+        "web_version_url": { "type": "string", "from": "WebVersionURL" },
+        "worldview_url": { "type": "string", "from": "WorldviewURL" }
+      }
+    },
+    {
+      "name": "campaign_opens",
+      "use": "campaign_report",
+      "request": { "path": "/campaigns/{{ slice.parent.campaign_id | urlencode }}/opens.json" },
+      "primaryKey": ["campaign_id", "list_id", "email_address", "date"],
+      "columns": {
+        "campaign_id": { "type": "string", "value": "{{ slice.parent.campaign_id }}" },
+        "list_id": { "type": "string", "from": "ListID" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "date": { "type": "timestamp", "value": "{{ if(record.Date, (record.Date | replace(' ', 'T')) + 'Z', null) }}", "description": "When it was opened, in the client's time zone (written as UTC)" },
+        "ip_address": { "type": "string", "from": "IPAddress" },
+        "latitude": { "type": "number", "from": "Latitude" },
+        "longitude": { "type": "number", "from": "Longitude" },
+        "city": { "type": "string", "from": "City" },
+        "region": { "type": "string", "from": "Region" },
+        "country_code": { "type": "string", "from": "CountryCode" },
+        "country_name": { "type": "string", "from": "CountryName" }
+      }
+    },
+    {
+      "name": "campaign_clicks",
+      "use": "campaign_report",
+      "request": { "path": "/campaigns/{{ slice.parent.campaign_id | urlencode }}/clicks.json" },
+      "primaryKey": ["campaign_id", "list_id", "email_address", "date", "url"],
+      "columns": {
+        "campaign_id": { "type": "string", "value": "{{ slice.parent.campaign_id }}" },
+        "list_id": { "type": "string", "from": "ListID" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "url": { "type": "string", "from": "URL", "description": "The link clicked" },
+        "date": { "type": "timestamp", "value": "{{ if(record.Date, (record.Date | replace(' ', 'T')) + 'Z', null) }}", "description": "When it was clicked, in the client's time zone (written as UTC)" },
+        "ip_address": { "type": "string", "from": "IPAddress" },
+        "latitude": { "type": "number", "from": "Latitude" },
+        "longitude": { "type": "number", "from": "Longitude" },
+        "city": { "type": "string", "from": "City" },
+        "region": { "type": "string", "from": "Region" },
+        "country_code": { "type": "string", "from": "CountryCode" },
+        "country_name": { "type": "string", "from": "CountryName" }
+      }
+    },
+    {
+      "name": "campaign_bounces",
+      "use": "campaign_report",
+      "request": { "path": "/campaigns/{{ slice.parent.campaign_id | urlencode }}/bounces.json" },
+      "primaryKey": ["campaign_id", "list_id", "email_address", "date"],
+      "columns": {
+        "campaign_id": { "type": "string", "value": "{{ slice.parent.campaign_id }}" },
+        "list_id": { "type": "string", "from": "ListID" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "bounce_type": { "type": "string", "from": "BounceType", "description": "Hard or Soft" },
+        "reason": { "type": "string", "from": "Reason" },
+        "date": { "type": "timestamp", "value": "{{ if(record.Date, (record.Date | replace(' ', 'T')) + 'Z', null) }}", "description": "When it bounced, in the client's time zone (written as UTC)" }
+      }
+    },
+    {
+      "name": "subscribers",
+      "use": "list_members",
+      "request": { "path": "/lists/{{ slice.parent.list_id | urlencode }}/active.json" },
+      "columns": {
+        "list_id": { "type": "string", "value": "{{ slice.parent.list_id }}" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "name": { "type": "string", "from": "Name" },
+        "mobile_number": { "type": "string", "from": "MobileNumber" },
+        "state": { "type": "string", "from": "State" },
+        "date": { "type": "timestamp", "value": "{{ if(record.Date, (record.Date | replace(' ', 'T')) + 'Z', null) }}", "description": "When they became active, in the client's time zone (written as UTC)" },
+        "list_joined_date": { "type": "timestamp", "value": "{{ if(record.ListJoinedDate, (record.ListJoinedDate | replace(' ', 'T')) + 'Z', null) }}", "description": "When they first joined the list, in the client's time zone (written as UTC)" },
+        "reads_email_with": { "type": "string", "from": "ReadsEmailWith" },
+        "consent_to_track": { "type": "string", "from": "ConsentToTrack", "description": "Yes, No or Unchanged" },
+        "consent_to_send_sms": { "type": "string", "from": "ConsentToSendSms" },
+        "custom_fields": { "type": "json", "from": "CustomFields", "description": "The custom field values, as a list of { Key, Value }" }
+      }
+    },
+    {
+      "name": "unsubscribed_subscribers",
+      "use": "list_members",
+      "request": { "path": "/lists/{{ slice.parent.list_id | urlencode }}/unsubscribed.json" },
+      "columns": {
+        "list_id": { "type": "string", "value": "{{ slice.parent.list_id }}" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "name": { "type": "string", "from": "Name" },
+        "state": { "type": "string", "from": "State" },
+        "date": { "type": "timestamp", "value": "{{ if(record.Date, (record.Date | replace(' ', 'T')) + 'Z', null) }}", "description": "When they unsubscribed, in the client's time zone (written as UTC)" },
+        "list_joined_date": { "type": "timestamp", "value": "{{ if(record.ListJoinedDate, (record.ListJoinedDate | replace(' ', 'T')) + 'Z', null) }}" },
+        "reads_email_with": { "type": "string", "from": "ReadsEmailWith" },
+        "consent_to_track": { "type": "string", "from": "ConsentToTrack" },
+        "custom_fields": { "type": "json", "from": "CustomFields" }
+      }
+    },
+    {
+      "name": "suppression_list",
+      "use": "paged",
+      "slices": { "type": "parent", "stream": "clients" },
+      "request": {
+        "path": "/clients/{{ slice.parent.client_id | urlencode }}/suppressionlist.json",
+        "query": { "page": "{{ page.number }}", "pagesize": 1000, "orderfield": "email", "orderdirection": "asc" }
+      },
+      "primaryKey": ["client_id", "email_address"],
+      "columns": {
+        "client_id": { "type": "string", "value": "{{ slice.parent.client_id }}" },
+        "email_address": { "type": "string", "from": "EmailAddress" },
+        "suppression_reason": { "type": "string", "from": "SuppressionReason" },
+        "state": { "type": "string", "from": "State" },
+        "date": { "type": "timestamp", "value": "{{ if(record.Date, (record.Date | replace(' ', 'T')) + 'Z', null) }}", "description": "When it was suppressed, in the client's time zone (written as UTC)" }
+      }
+    }
+  ]
+}

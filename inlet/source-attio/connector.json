@@ -1,0 +1,242 @@
+{
+  "inlet": 1,
+  "type": "source-attio",
+  "displayName": "Attio",
+  "description": "Reads people, companies, deals, list entries, notes, tasks, workspace members, objects and lists of an Attio workspace, and the records of any custom objects you name.",
+  "icon": { "badge": "AT", "color": "#1a1d21" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-attio",
+  "spec": {
+    "type": "object",
+    "title": "Attio",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "An Attio access token (Workspace settings → Developers → New access token). Give it read access to records, object configuration, list entries, list configuration, notes, tasks and user management. It is sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "include_deals": {
+        "type": "boolean",
+        "title": "Read deals",
+        "description": "Read the deals object. Switch it off if deals are not turned on in your workspace (Workspace settings → Objects), or Attio answers that the object is not found.",
+        "default": true,
+        "order": 1
+      },
+      "other_objects": {
+        "type": "string",
+        "title": "Custom objects",
+        "description": "The API slugs of custom objects whose records to read into custom_object_records, separated by commas (Workspace settings → Objects → the object → its slug, for example partners). Empty for none.",
+        "examples": ["partners, investors"],
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "other_objects": "{{ (config.other_objects ?? '') | replace(' ', '') | lower | split(',') | compact }}"
+  },
+  "assert": [{ "when": "{{ not vars.token }}", "message": "Paste an Attio access token (Workspace settings → Developers)." }],
+  "requester": {
+    "base": "https://api.attio.com/v2",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/self" },
+    "errors": [
+      { "status": 401, "message": "Attio refused the access token ({{ error ?? 'unauthorized' }}). Copy it again from Workspace settings → Developers." },
+      { "status": 403, "message": "Attio signed in, but the access token may not read this ({{ error ?? 'forbidden' }}). Give it the read scopes in Workspace settings → Developers." }
+    ],
+    "fail": [
+      { "when": "{{ not response.active }}", "message": "Attio does not know this access token, or it was revoked. Copy it again from Workspace settings → Developers." }
+    ],
+    "success": "Signed in to Attio workspace {{ response.workspace_name }} ({{ response.workspace_slug }}){{ if(response.token_level == 'user', ' with a user token', '') }}."
+  },
+  "defaults": { "records": "data" },
+  "templates": {
+    "records": {
+      "request": { "method": "POST", "json": { "limit": 500, "offset": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 500 },
+      "primaryKey": "record_id",
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "workspace_members",
+      "request": { "path": "/workspace_members" },
+      "primaryKey": "workspace_member_id",
+      "columns": {
+        "workspace_member_id": { "type": "string", "from": "id.workspace_member_id" },
+        "first_name": "string",
+        "last_name": "string",
+        "email_address": "string",
+        "avatar_url": "string",
+        "access_level": { "type": "string", "description": "admin, member or suspended" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "objects",
+      "request": { "path": "/objects" },
+      "primaryKey": "object_id",
+      "columns": {
+        "object_id": { "type": "string", "from": "id.object_id" },
+        "api_slug": "string",
+        "singular_noun": "string",
+        "plural_noun": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "lists",
+      "request": { "path": "/lists" },
+      "primaryKey": "list_id",
+      "columns": {
+        "list_id": { "type": "string", "from": "id.list_id" },
+        "api_slug": "string",
+        "name": "string",
+        "parent_object": { "type": "json", "description": "The objects whose records can be in the list" },
+        "workspace_access": { "type": "string", "description": "full-access, read-and-write, read-only, or empty for a private list" },
+        "workspace_member_access": "json",
+        "created_by_actor_type": { "type": "string", "from": "created_by_actor.type" },
+        "created_by_actor_id": { "type": "string", "from": "created_by_actor.id" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "people",
+      "use": "records",
+      "request": { "path": "/objects/people/records/query" },
+      "columns": {
+        "record_id": { "type": "string", "from": "id.record_id" },
+        "web_url": { "type": "string", "description": "The person in Attio" },
+        "name": { "type": "string", "value": "{{ record.values.name[0].full_name ?? null }}" },
+        "first_name": { "type": "string", "value": "{{ record.values.name[0].first_name ?? null }}" },
+        "last_name": { "type": "string", "value": "{{ record.values.name[0].last_name ?? null }}" },
+        "email": { "type": "string", "value": "{{ record.values.email_addresses[0].email_address ?? null }}", "description": "The first email address" },
+        "email_addresses": { "type": "json", "value": "{{ record.values.email_addresses | map('email_address') }}" },
+        "phone_numbers": { "type": "json", "value": "{{ record.values.phone_numbers | map('phone_number') }}", "description": "E.164" },
+        "job_title": { "type": "string", "value": "{{ record.values.job_title[0].value ?? null }}" },
+        "description": { "type": "string", "value": "{{ record.values.description[0].value ?? null }}" },
+        "company_record_id": { "type": "string", "value": "{{ record.values.company[0].target_record_id ?? null }}", "description": "The company's record_id" },
+        "linkedin": { "type": "string", "value": "{{ record.values.linkedin[0].value ?? null }}" },
+        "primary_location": { "type": "json", "value": "{{ record.values.primary_location[0] ?? null }}" },
+        "created_at": "timestamp",
+        "values": { "type": "json", "description": "Every attribute's current values, keyed by attribute slug, custom attributes included" }
+      }
+    },
+    {
+      "name": "companies",
+      "use": "records",
+      "request": { "path": "/objects/companies/records/query" },
+      "columns": {
+        "record_id": { "type": "string", "from": "id.record_id" },
+        "web_url": { "type": "string", "description": "The company in Attio" },
+        "name": { "type": "string", "value": "{{ record.values.name[0].value ?? null }}" },
+        "domains": { "type": "json", "value": "{{ record.values.domains | map('domain') }}" },
+        "description": { "type": "string", "value": "{{ record.values.description[0].value ?? null }}" },
+        "categories": { "type": "json", "value": "{{ record.values.categories | map('option') | map('title') }}" },
+        "employee_range": { "type": "string", "value": "{{ record.values.employee_range[0].option.title ?? null }}" },
+        "estimated_arr_usd": { "type": "string", "value": "{{ record.values.estimated_arr_usd[0].option.title ?? null }}" },
+        "team_record_ids": { "type": "json", "value": "{{ record.values.team | map('target_record_id') }}", "description": "The people (record_id) at the company" },
+        "primary_location": { "type": "json", "value": "{{ record.values.primary_location[0] ?? null }}" },
+        "created_at": "timestamp",
+        "values": { "type": "json", "description": "Every attribute's current values, keyed by attribute slug, custom attributes included" }
+      }
+    },
+    {
+      "name": "deals",
+      "use": "records",
+      "enabled": "{{ config.include_deals ?? true }}",
+      "request": { "path": "/objects/deals/records/query" },
+      "columns": {
+        "record_id": { "type": "string", "from": "id.record_id" },
+        "web_url": { "type": "string", "description": "The deal in Attio" },
+        "name": { "type": "string", "value": "{{ record.values.name[0].value ?? null }}" },
+        "stage": { "type": "string", "value": "{{ record.values.stage[0].status.title ?? null }}" },
+        "value": { "type": "number", "value": "{{ record.values.value[0].currency_value ?? null }}" },
+        "currency": { "type": "string", "value": "{{ record.values.value[0].currency_code ?? null }}" },
+        "owner_member_id": { "type": "string", "value": "{{ record.values.owner[0].referenced_actor_id ?? null }}", "description": "The workspace member who owns the deal" },
+        "company_record_id": { "type": "string", "value": "{{ record.values.associated_company[0].target_record_id ?? null }}" },
+        "people_record_ids": { "type": "json", "value": "{{ record.values.associated_people | map('target_record_id') }}" },
+        "created_at": "timestamp",
+        "values": { "type": "json", "description": "Every attribute's current values, keyed by attribute slug, custom attributes included" }
+      }
+    },
+    {
+      "name": "list_entries",
+      "slices": { "type": "parent", "stream": "lists" },
+      "request": { "method": "POST", "path": "/lists/{{ slice.parent.list_id }}/entries/query", "json": { "limit": 500, "offset": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 500 },
+      "primaryKey": "entry_id",
+      "dedupe": true,
+      "columns": {
+        "entry_id": { "type": "string", "from": "id.entry_id" },
+        "list_id": { "type": "string", "value": "{{ slice.parent.list_id }}" },
+        "list_slug": { "type": "string", "value": "{{ slice.parent.api_slug }}" },
+        "parent_object": { "type": "string", "description": "The object of the record in the list" },
+        "parent_record_id": "string",
+        "created_at": "timestamp",
+        "entry_values": { "type": "json", "description": "The list's own attributes (stage, owner ...), keyed by attribute slug" }
+      }
+    },
+    {
+      "name": "notes",
+      "request": { "path": "/notes", "query": { "limit": 50, "offset": "{{ page.offset }}" } },
+      "paginate": { "type": "offset", "size": 50 },
+      "primaryKey": "note_id",
+      "dedupe": true,
+      "columns": {
+        "note_id": { "type": "string", "from": "id.note_id" },
+        "parent_object": "string",
+        "parent_record_id": "string",
+        "title": "string",
+        "content_plaintext": "string",
+        "content_markdown": "string",
+        "meeting_id": "string",
+        "tags": { "type": "json", "description": "Workspace members and records mentioned" },
+        "created_by_actor_type": { "type": "string", "from": "created_by_actor.type" },
+        "created_by_actor_id": { "type": "string", "from": "created_by_actor.id" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "request": { "path": "/tasks", "query": { "limit": 500, "offset": "{{ page.offset }}", "sort": "created_at:asc" } },
+      "paginate": { "type": "offset", "size": 500 },
+      "primaryKey": "task_id",
+      "dedupe": true,
+      "columns": {
+        "task_id": { "type": "string", "from": "id.task_id" },
+        "content_plaintext": "string",
+        "deadline_at": "timestamp",
+        "is_completed": "boolean",
+        "completed_at": "timestamp",
+        "linked_records": { "type": "json", "description": "The records the task is about (target_object_id, target_record_id)" },
+        "assignees": { "type": "json", "description": "Who the task is for (referenced_actor_type, referenced_actor_id)" },
+        "created_by_actor_type": { "type": "string", "from": "created_by_actor.type" },
+        "created_by_actor_id": { "type": "string", "from": "created_by_actor.id" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "custom_object_records",
+      "use": "records",
+      "enabled": "{{ (vars.other_objects | length) > 0 }}",
+      "slices": { "type": "list", "values": "{{ vars.other_objects }}" },
+      "request": { "path": "/objects/{{ slice.value }}/records/query" },
+      "primaryKey": ["object", "record_id"],
+      "columns": {
+        "object": { "type": "string", "value": "{{ slice.value }}", "description": "The object's API slug, as written in Custom objects" },
+        "object_id": { "type": "string", "from": "id.object_id" },
+        "record_id": { "type": "string", "from": "id.record_id" },
+        "web_url": "string",
+        "created_at": "timestamp",
+        "values": { "type": "json", "description": "Every attribute's current values, keyed by attribute slug" }
+      }
+    }
+  ]
+}

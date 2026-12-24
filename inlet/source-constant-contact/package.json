@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-constant-contact",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Constant Contact",
+  "description": "A Constant Contact source for Rosetta Inlet: reads contacts, contact lists, tags, custom fields, segments, email campaigns and email campaign summaries of a Constant Contact account; contacts and campaigns incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

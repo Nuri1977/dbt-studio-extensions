@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-attio",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Attio",
+  "description": "An Attio source for Rosetta Inlet: reads people, companies, deals, list entries, notes, tasks, workspace members, objects and lists of your Attio workspace, and the records of custom objects you name; every stream is read whole, since Attio has no filter on when a record changed.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

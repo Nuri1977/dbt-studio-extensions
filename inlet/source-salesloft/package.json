@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-salesloft",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Salesloft",
+  "description": "A Salesloft source for Rosetta Inlet: reads people, accounts, cadences, cadence memberships, calls, emails, notes, users, steps and person stages of a Salesloft team; people, accounts, cadences, memberships, calls, emails and notes incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

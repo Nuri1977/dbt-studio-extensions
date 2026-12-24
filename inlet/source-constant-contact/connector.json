@@ -1,0 +1,223 @@
+{
+  "inlet": 1,
+  "type": "source-constant-contact",
+  "displayName": "Constant Contact",
+  "description": "Reads contacts, contact lists, tags, custom fields, segments, email campaigns and email campaign summaries of a Constant Contact account.",
+  "icon": { "badge": "CC", "color": "#1856ed" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-constant-contact",
+  "spec": {
+    "type": "object",
+    "title": "Constant Contact",
+    "required": ["client_id", "refresh_token"],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "API key (client ID)",
+        "description": "The API key of your application in Constant Contact's V3 developer portal (My Applications → your application).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The client secret you generated for the application on the same page. Leave empty only if the application uses the PKCE flow, which has no secret.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "The refresh token you got when a user of the account authorized the application (POST https://authz.constantcontact.com/oauth2/default/v1/token with the authorization code), with the scopes contact_data, campaign_data and offline_access. With rotating refresh tokens Constant Contact gives a new one each time it is used; the source keeps the newest one, so this field does not need to change.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts and email campaigns changed on or after this day (YYYY-MM-DD). Empty for all history. Lists, tags, custom fields, segments and campaign summaries are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "include_deleted_contacts": {
+        "type": "boolean",
+        "title": "Include deleted contacts",
+        "description": "Also read contacts that were deleted (status=all), with deleted_at set, so the warehouse learns of deletions. Off reads only contacts that are not deleted.",
+        "default": true,
+        "order": 4
+      }
+    }
+  },
+  "assert": [
+    { "when": "{{ not ((config.client_id ?? '') | trim) }}", "message": "Paste the API key (client ID) of your Constant Contact application." },
+    { "when": "{{ not ((config.refresh_token ?? '') | trim) }}", "message": "Paste the refresh token from authorizing your Constant Contact application." }
+  ],
+  "requester": {
+    "base": "https://api.cc.email/v3",
+    "auth": { "type": "hook", "name": "constantContactAuth" },
+    "error": [
+      "{{ response.text | map('error_message') | compact | join('; ') }}",
+      "{{ response.error_message }}",
+      "{{ response.error_description }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/contact_lists", "query": { "limit": 1, "include_count": "true" } },
+    "errors": [
+      { "status": 401, "message": "Constant Contact refused the access token ({{ error ?? 'unauthorized' }}). Authorize the application again and paste the new refresh token." },
+      { "status": 403, "message": "Constant Contact signed in, but the application may not read contacts ({{ error ?? 'forbidden' }}). Authorize it with the contact_data, campaign_data and offline_access scopes, as a user who may see contacts and campaign reports, and paste the new refresh token." }
+    ],
+    "success": "Signed in to Constant Contact; the application can read contacts{{ if(response.lists_count != null, ' (' + (response.lists_count | string) + ' contact lists)', '') }}."
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "limit": 500,
+          "status": "{{ if(config.include_deleted_contacts ?? true, 'all', null) }}",
+          "include": "custom_fields,list_memberships,phone_numbers,street_addresses,taggings,notes",
+          "updated_after": "{{ if(start, start | iso, null) }}"
+        }
+      },
+      "records": "contacts",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/contacts') }}" },
+      "primaryKey": "contact_id",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" },
+      "dedupe": true,
+      "columns": {
+        "contact_id": "string",
+        "email_address": { "type": "string", "from": "email_address.address" },
+        "permission_to_send": { "type": "string", "from": "email_address.permission_to_send", "description": "implicit, explicit, unsubscribed, pending_confirmation, temp_hold or not_set" },
+        "email_confirm_status": { "type": "string", "from": "email_address.confirm_status" },
+        "email_opt_in_source": { "type": "string", "from": "email_address.opt_in_source" },
+        "email_opt_in_date": { "type": "timestamp", "from": "email_address.opt_in_date" },
+        "email_opt_out_source": { "type": "string", "from": "email_address.opt_out_source" },
+        "email_opt_out_date": { "type": "timestamp", "from": "email_address.opt_out_date" },
+        "email_opt_out_reason": { "type": "string", "from": "email_address.opt_out_reason" },
+        "first_name": "string",
+        "last_name": "string",
+        "job_title": "string",
+        "company_name": "string",
+        "birthday_month": "integer",
+        "birthday_day": "integer",
+        "anniversary": "string",
+        "create_source": { "type": "string", "description": "Account or Contact" },
+        "update_source": { "type": "string", "description": "Account or Contact" },
+        "sms_channel": { "type": "json", "description": "The SMS address and its consents, when the contact has one" },
+        "custom_fields": { "type": "json", "description": "Custom field values (custom_field_id, value)" },
+        "list_memberships": { "type": "json", "description": "IDs of the lists the contact is on" },
+        "taggings": { "type": "json", "description": "IDs of the contact's tags" },
+        "phone_numbers": "json",
+        "street_addresses": "json",
+        "notes": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": { "type": "timestamp", "description": "Set when the contact was deleted (with Include deleted contacts on)" }
+      }
+    },
+    {
+      "name": "contact_lists",
+      "request": { "path": "/contact_lists", "query": { "limit": 1000, "include_membership_count": "all", "status": "all" } },
+      "records": "lists",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/contact_lists') }}" },
+      "primaryKey": "list_id",
+      "columns": {
+        "list_id": "string",
+        "name": "string",
+        "description": "string",
+        "favorite": "boolean",
+        "membership_count": { "type": "integer", "description": "Contacts on the list, mailable or not" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "deleted_at": "timestamp"
+      }
+    },
+    {
+      "name": "contact_tags",
+      "request": { "path": "/contact_tags", "query": { "limit": 500 } },
+      "records": "tags",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/contact_tags') }}" },
+      "primaryKey": "tag_id",
+      "columns": {
+        "tag_id": "string",
+        "name": "string",
+        "tag_source": "string",
+        "contacts_count": { "type": "integer", "description": "When Constant Contact sends it" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "custom_fields",
+      "request": { "path": "/contact_custom_fields", "query": { "limit": 100 } },
+      "records": "custom_fields",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/contact_custom_fields') }}" },
+      "primaryKey": "custom_field_id",
+      "columns": {
+        "custom_field_id": "string",
+        "label": "string",
+        "name": "string",
+        "type": { "type": "string", "description": "string, date, single_select ..." },
+        "metadata": "json",
+        "version": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "segments",
+      "request": { "path": "/segments", "query": { "limit": 1000, "sort_by": "date" } },
+      "records": "segments",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/segments') }}" },
+      "primaryKey": "segment_id",
+      "columns": {
+        "segment_id": "integer",
+        "name": "string",
+        "created_at": "timestamp",
+        "edited_at": { "type": "timestamp", "description": "When the name or criteria last changed" }
+      }
+    },
+    {
+      "name": "email_campaigns",
+      "request": { "path": "/emails", "query": { "limit": 500, "after_date": "{{ if(start, start | iso, null) }}" } },
+      "records": "campaigns",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/emails') }}" },
+      "primaryKey": "campaign_id",
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}" },
+      "dedupe": true,
+      "columns": {
+        "campaign_id": "string",
+        "name": "string",
+        "current_status": { "type": "string", "description": "Draft, Scheduled, Executing, Done, Error or Removed" },
+        "type": { "type": "string", "description": "NEWSLETTER, ..." },
+        "type_code": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "email_campaign_summaries",
+      "request": { "path": "/reports/summary_reports/email_campaign_summaries", "query": { "limit": 500 } },
+      "records": "bulk_email_campaign_summaries",
+      "paginate": { "type": "next_url", "url": "{{ ccNext(response._links.next.href, '/reports/summary_reports/email_campaign_summaries') }}" },
+      "primaryKey": "campaign_id",
+      "dedupe": true,
+      "columns": {
+        "campaign_id": "string",
+        "campaign_type": "string",
+        "last_sent_date": "timestamp",
+        "sends": { "type": "integer", "from": "unique_counts.sends" },
+        "opens": { "type": "integer", "from": "unique_counts.opens", "description": "Unique opens" },
+        "clicks": { "type": "integer", "from": "unique_counts.clicks", "description": "Unique clicks" },
+        "forwards": { "type": "integer", "from": "unique_counts.forwards" },
+        "optouts": { "type": "integer", "from": "unique_counts.optouts" },
+        "abuse": { "type": "integer", "from": "unique_counts.abuse", "description": "Spam reports" },
+        "bounces": { "type": "integer", "from": "unique_counts.bounces" },
+        "not_opened": { "type": "integer", "from": "unique_counts.not_opened" },
+        "unique_counts": { "type": "json", "description": "All the unique counts as Constant Contact sends them" }
+      }
+    }
+  ]
+}

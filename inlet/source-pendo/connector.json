@@ -1,0 +1,231 @@
+{
+  "inlet": 1,
+  "type": "source-pendo",
+  "displayName": "Pendo",
+  "description": "Reads pages, features, guides, track types, visitors, accounts, daily visitor activity and guide events of a Pendo subscription.",
+  "icon": { "badge": "PE", "color": "#ec2059" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pendo",
+  "spec": {
+    "type": "object",
+    "title": "Pendo",
+    "required": ["region", "integration_key"],
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your Pendo subscription is hosted: the address you sign in at (app.pendo.io is us, us1.app.pendo.io is us1, app.eu.pendo.io is eu, app.jpn.pendo.io is jp, app.au.pendo.io is au).",
+        "enum": ["us", "us1", "eu", "jp", "au"],
+        "default": "us",
+        "order": 0
+      },
+      "integration_key": {
+        "type": "string",
+        "title": "Integration key",
+        "description": "A Pendo integration key (Settings → Integrations → Integration Keys → Add Integration Key; only admins see it). A read-only key is enough.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read visitor activity and guide events from this day on (YYYY-MM-DD). Empty reads the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per request",
+        "description": "Visitor activity and guide events are asked for this many days at a time, so no one answer grows too large.",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 31,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.region == 'us1', 'us1.app.pendo.io', if(config.region == 'eu', 'app.eu.pendo.io', if(config.region == 'jp', 'app.jpn.pendo.io', if(config.region == 'au', 'app.au.pendo.io', 'app.pendo.io')))) }}",
+    "key": "{{ (config.integration_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ config.region and not (config.region in ['us', 'us1', 'eu', 'jp', 'au']) }}", "message": "The region is one of us, us1, eu, jp or au." },
+    { "when": "{{ not vars.key }}", "message": "Paste a Pendo integration key (Settings → Integrations → Integration Keys)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v1",
+    "auth": { "type": "header", "name": "x-pendo-integration-key", "value": "{{ vars.key }}" },
+    "headers": { "content-type": "application/json" },
+    "error": ["{{ response.message }}", "{{ response.error }}", "{{ if(response.text | type == 'text', response.text | trim, null) }}"]
+  },
+  "check": {
+    "request": { "path": "/tracktype" },
+    "errors": [
+      { "status": 401, "message": "Pendo refused the integration key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Integrations → Integration Keys, and check the region." },
+      { "status": 403, "message": "Pendo refused the integration key ({{ error ?? 'forbidden' }}). Copy it again from Settings → Integrations → Integration Keys, and check that the region is the one you sign in at." }
+    ],
+    "success": "Signed in to Pendo ({{ vars.host }}); the integration key can read the subscription."
+  },
+  "defaults": { "primaryKey": "id", "records": "" },
+  "templates": {
+    "aggregation": {
+      "request": { "method": "POST", "path": "/aggregation" },
+      "records": "results"
+    },
+    "daily": {
+      "request": { "method": "POST", "path": "/aggregation" },
+      "records": "results",
+      "slices": { "type": "time_windows", "from": "{{ start | date }}", "to": "{{ now }}", "step": "{{ config.window_days ?? 7 }}d" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "pages",
+      "request": { "path": "/page" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "kind": "string",
+        "app_id": { "type": "string", "from": "appId" },
+        "group_id": { "type": "string", "from": "group.id" },
+        "rules": { "type": "json", "description": "The URL rules that tag the page" },
+        "created_by": { "type": "string", "from": "createdByUser.username" },
+        "last_updated_by": { "type": "string", "from": "lastUpdatedByUser.username" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "last_updated_at": { "type": "timestamp", "from": "lastUpdatedAt" }
+      }
+    },
+    {
+      "name": "features",
+      "request": { "path": "/feature" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "kind": "string",
+        "app_id": { "type": "string", "from": "appId" },
+        "page_id": { "type": "string", "from": "pageId" },
+        "group_id": { "type": "string", "from": "group.id" },
+        "element_path_rules": { "type": "json", "from": "elementPathRules" },
+        "created_by": { "type": "string", "from": "createdByUser.username" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "last_updated_at": { "type": "timestamp", "from": "lastUpdatedAt" }
+      }
+    },
+    {
+      "name": "guides",
+      "request": { "path": "/guide" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "state": { "type": "string", "description": "draft, staged, public or disabled" },
+        "launch_method": { "type": "string", "from": "launchMethod" },
+        "app_id": { "type": "string", "from": "appId" },
+        "is_multi_step": { "type": "boolean", "from": "isMultiStep" },
+        "step_count": { "type": "integer", "value": "{{ if(record.steps == null, null, record.steps | length) }}" },
+        "steps": { "type": "json", "description": "The guide's steps (id, type, name ...)" },
+        "audience": { "type": "json", "description": "Who the guide is shown to" },
+        "created_by": { "type": "string", "from": "createdByUser.username" },
+        "published_at": { "type": "timestamp", "from": "publishedAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "last_updated_at": { "type": "timestamp", "from": "lastUpdatedAt" }
+      }
+    },
+    {
+      "name": "track_types",
+      "request": { "path": "/tracktype" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "kind": "string",
+        "app_id": { "type": "string", "from": "appId" },
+        "track_type_name": { "type": "string", "from": "trackTypeName" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "last_updated_at": { "type": "timestamp", "from": "lastUpdatedAt" }
+      }
+    },
+    {
+      "name": "visitors",
+      "use": "aggregation",
+      "request": { "json": { "response": { "mimeType": "application/json" }, "request": { "pipeline": [{ "source": { "visitors": null } }] } } },
+      "primaryKey": "visitor_id",
+      "columns": {
+        "visitor_id": { "type": "string", "from": "visitorId" },
+        "account_id": { "type": "string", "from": "metadata.auto.accountid" },
+        "first_visit": { "type": "timestamp", "from": "metadata.auto.firstvisit" },
+        "last_visit": { "type": "timestamp", "from": "metadata.auto.lastvisit" },
+        "last_updated": { "type": "timestamp", "from": "metadata.auto.lastupdated" },
+        "last_browser_name": { "type": "string", "from": "metadata.auto.lastbrowsername" },
+        "last_operating_system": { "type": "string", "from": "metadata.auto.lastoperatingsystem" },
+        "agent_metadata": { "type": "json", "from": "metadata.agent", "description": "What your install snippet sends about the visitor" },
+        "custom_metadata": { "type": "json", "from": "metadata.custom", "description": "Custom fields set in Pendo" },
+        "metadata": { "type": "json", "description": "All the visitor's metadata groups" }
+      }
+    },
+    {
+      "name": "accounts",
+      "use": "aggregation",
+      "request": { "json": { "response": { "mimeType": "application/json" }, "request": { "pipeline": [{ "source": { "accounts": null } }] } } },
+      "primaryKey": "account_id",
+      "columns": {
+        "account_id": { "type": "string", "from": "accountId" },
+        "first_visit": { "type": "timestamp", "from": "metadata.auto.firstvisit" },
+        "last_visit": { "type": "timestamp", "from": "metadata.auto.lastvisit" },
+        "last_updated": { "type": "timestamp", "from": "metadata.auto.lastupdated" },
+        "agent_metadata": { "type": "json", "from": "metadata.agent" },
+        "custom_metadata": { "type": "json", "from": "metadata.custom" },
+        "metadata": "json"
+      }
+    },
+    {
+      "name": "visitor_activity",
+      "use": "daily",
+      "request": {
+        "json": {
+          "response": { "mimeType": "application/json" },
+          "request": { "pipeline": [{ "source": { "events": null, "timeSeries": { "period": "dayRange", "first": "{{ slice.start | unix_ms }}", "count": "{{ ((seconds_between(slice.start, slice.end) + 86399) / 86400) | int }}" } } }] }
+        }
+      },
+      "primaryKey": ["visitor_id", "account_id", "app_id", "day"],
+      "incremental": { "cursor": "day", "start": "{{ config.start_date or (now | minus_days(30) | date) }}" },
+      "columns": {
+        "visitor_id": { "type": "string", "from": "visitorId" },
+        "account_id": { "type": "string", "value": "{{ record.accountId ?? '' }}", "description": "Empty when the visitor has no account" },
+        "app_id": { "type": "string", "value": "{{ (record.appId ?? '') | string }}" },
+        "day": { "type": "timestamp", "description": "The day (its first moment, in the subscription's time zone)" },
+        "num_events": { "type": "integer", "from": "numEvents" },
+        "num_minutes": { "type": "integer", "from": "numMinutes" },
+        "server": "string",
+        "remote_ip": { "type": "string", "from": "remoteIp" },
+        "user_agent": { "type": "string", "from": "userAgent" },
+        "last_time": { "type": "timestamp", "from": "lastTime" }
+      }
+    },
+    {
+      "name": "guide_events",
+      "use": "daily",
+      "request": {
+        "json": {
+          "response": { "mimeType": "application/json" },
+          "request": { "pipeline": [{ "source": { "guideEvents": null, "timeSeries": { "period": "dayRange", "first": "{{ slice.start | unix_ms }}", "count": "{{ ((seconds_between(slice.start, slice.end) + 86399) / 86400) | int }}" } } }] }
+        }
+      },
+      "primaryKey": ["guide_id", "guide_step_id", "visitor_id", "type", "browser_time"],
+      "incremental": { "cursor": "browser_time", "start": "{{ config.start_date or (now | minus_days(30) | date) }}" },
+      "columns": {
+        "guide_id": { "type": "string", "from": "guideId" },
+        "guide_step_id": { "type": "string", "value": "{{ record.guideStepId ?? '' }}" },
+        "visitor_id": { "type": "string", "from": "visitorId" },
+        "account_id": { "type": "string", "from": "accountId" },
+        "type": { "type": "string", "description": "guideSeen, guideAdvanced, guideDismissed, guideActivity, guideSnoozed ..." },
+        "browser_time": { "type": "timestamp", "from": "browserTime" },
+        "app_id": { "type": "string", "value": "{{ if(record.appId == null, null, record.appId | string) }}" },
+        "url": "string",
+        "ui_element_type": { "type": "string", "from": "uiElementType" },
+        "ui_element_text": { "type": "string", "from": "uiElementText" },
+        "remote_ip": { "type": "string", "from": "remoteIp" },
+        "server": "string"
+      }
+    }
+  ]
+}

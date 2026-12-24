@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-drift",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Drift",
+  "description": "A Drift source for Rosetta Inlet: reads conversations, messages, contacts, accounts, users, teams, playbooks and booked meetings of your Drift organization; conversations, messages and contacts incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

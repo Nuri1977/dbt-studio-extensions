@@ -1,0 +1,236 @@
+{
+  "inlet": 1,
+  "type": "source-drift",
+  "displayName": "Drift",
+  "description": "Reads conversations, messages, contacts, accounts, users, teams, playbooks and booked meetings of a Drift organization.",
+  "icon": { "badge": "DR", "color": "#0176ff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-drift",
+  "spec": {
+    "type": "object",
+    "title": "Drift",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "The access token of a Drift app installed to your own organization: at dev.drift.com, Build Your App, pick the read scopes on OAuth & Permissions (conversation_read, contact_read, user_read, account_read, playbook_read, team_read, and the one for meetings), then Install App to Drift under Activate Your App, and copy the token it shows. Drift's token for an app in your own organization does not run out.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read conversations, and their messages and contacts, updated on or after this day (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "meeting_days_ahead": {
+        "type": "integer",
+        "title": "Days of meetings ahead",
+        "description": "Booked meetings are read from 30 days back (Drift keeps no older ones in this list) up to this many days ahead.",
+        "default": 90,
+        "minimum": 0,
+        "maximum": 365,
+        "order": 2
+      }
+    }
+  },
+  "vars": { "token": "{{ (config.access_token ?? '') | trim }}" },
+  "assert": [{ "when": "{{ not vars.token }}", "message": "Paste the access token of your Drift app (dev.drift.com → your app → Install App to Drift)." }],
+  "requester": {
+    "base": "https://driftapi.com",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.errors | map('message') | compact | join('; ') }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/users/list" },
+    "errors": [
+      { "status": 401, "message": "Drift refused the access token ({{ error ?? 'unauthorized' }}). Copy it again from your app at dev.drift.com, or install the app to Drift again for a new one." },
+      { "status": 403, "message": "Drift refused the access token or it may not read users ({{ error ?? 'forbidden' }}). Give the app the user_read scope and the other read scopes on OAuth & Permissions, install it again and paste the new token." }
+    ],
+    "success": "Signed in to Drift{{ if(response.data[0].orgId, ', organization ' + (response.data[0].orgId | string), '') }}; the token can read {{ response.data | length }} users."
+  },
+  "defaults": { "primaryKey": "id", "records": "data" },
+  "streams": [
+    {
+      "name": "conversations",
+      "request": { "path": "/conversations/list", "query": { "limit": 50, "next": "{{ page.token }}" } },
+      "records": { "path": "data", "where": "{{ not start or (record.updatedAt | unix) >= (start | unix) }}" },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.pagination.next }}",
+        "stop": "{{ not response.pagination.more or (start and (response.data | length) > 0 and (response.data[-1].updatedAt | unix) < (start | unix)) }}"
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date }}", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "status": { "type": "string", "description": "open, pending, closed or bulk_sent" },
+        "contact_id": { "type": "integer", "from": "contactId" },
+        "inbox_id": { "type": "integer", "from": "inboxId" },
+        "participants": { "type": "json", "description": "IDs of the Drift users in the conversation, when Drift sends them" },
+        "related_playbook_id": { "type": "integer", "from": "relatedPlaybookId", "description": "The playbook that started it, when Drift sends it" },
+        "conversation_tags": { "type": "json", "from": "conversationTags", "description": "Tags (name, color), when Drift sends them" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt", "description": "The last new message or status change (the incremental cursor)" }
+      }
+    },
+    {
+      "name": "messages",
+      "read": "readMessages",
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date }}", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "conversation_id": { "type": "integer", "from": "conversationId" },
+        "org_id": { "type": "integer", "from": "orgId" },
+        "type": { "type": "string", "description": "chat or private_note" },
+        "body": { "type": "string", "description": "The text, in Drift's light HTML" },
+        "author_type": { "type": "string", "from": "author.type", "description": "contact or user" },
+        "author_id": { "type": "integer", "from": "author.id" },
+        "author_bot": { "type": "boolean", "from": "author.bot" },
+        "buttons": "json",
+        "context": { "type": "json", "description": "Where it was sent from (ip, userAgent)" },
+        "attributes": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "contacts",
+      "read": "readContacts",
+      "incremental": { "cursor": "last_conversation_at", "start": "{{ config.start_date }}", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "email": { "type": "string", "from": "attributes.email" },
+        "name": { "type": "string", "from": "attributes.name" },
+        "first_name": { "type": "string", "from": "attributes.first_name" },
+        "last_name": { "type": "string", "from": "attributes.last_name" },
+        "phone": { "type": "string", "from": "attributes.phone" },
+        "external_id": { "type": "string", "from": "attributes.externalId" },
+        "tags": { "type": "json", "from": "attributes.tags" },
+        "last_active": { "type": "timestamp", "from": "attributes.last_active" },
+        "start_date": { "type": "timestamp", "from": "attributes.start_date" },
+        "attributes": { "type": "json", "description": "All the contact's attributes, custom ones too" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "last_conversation_at": { "type": "timestamp", "from": "lastConversationAt", "description": "When the contact's newest conversation was last updated (the incremental cursor)" }
+      }
+    },
+    {
+      "name": "accounts",
+      "request": { "path": "/accounts", "query": { "index": 0, "size": 65 } },
+      "records": "data.accounts",
+      "paginate": { "type": "next_url", "url": "{{ response.data.next }}" },
+      "primaryKey": "account_id",
+      "dedupe": true,
+      "columns": {
+        "account_id": { "type": "string", "from": "accountId" },
+        "name": "string",
+        "domain": "string",
+        "owner_id": { "type": "integer", "from": "ownerId" },
+        "targeted": "boolean",
+        "deleted": "boolean",
+        "custom_properties": { "type": "json", "from": "customProperties", "description": "Custom properties (label, name, value, type)" },
+        "created_at": { "type": "timestamp", "from": "createDateTime" },
+        "updated_at": { "type": "timestamp", "from": "updateDateTime" }
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/users/list" },
+      "columns": {
+        "id": "integer",
+        "org_id": { "type": "integer", "from": "orgId" },
+        "name": "string",
+        "alias": "string",
+        "email": "string",
+        "phone": "string",
+        "locale": "string",
+        "availability": { "type": "string", "description": "AVAILABLE, OFFLINE or ON_CALL" },
+        "role": { "type": "string", "description": "member, admin or agent" },
+        "time_zone": { "type": "string", "from": "timeZone" },
+        "avatar_url": { "type": "string", "from": "avatarUrl" },
+        "verified": "boolean",
+        "bot": "boolean",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "teams",
+      "request": { "path": "/teams/org" },
+      "columns": {
+        "id": "integer",
+        "org_id": { "type": "integer", "from": "orgId" },
+        "workspace_id": { "type": "string", "from": "workspaceId" },
+        "name": "string",
+        "status": "string",
+        "owner": { "type": "integer", "description": "The owner's user ID" },
+        "members": { "type": "json", "description": "User IDs" },
+        "main": "boolean",
+        "auto_offline": { "type": "boolean", "from": "autoOffline" },
+        "team_csat_enabled": { "type": "boolean", "from": "teamCsatEnabled" },
+        "team_availability_mode": { "type": "string", "from": "teamAvailabilityMode" },
+        "response_timer_enabled": { "type": "boolean", "from": "responseTimerEnabled" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "playbooks",
+      "request": { "path": "/playbooks/list" },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "org_id": { "type": "integer", "from": "orgId" },
+        "name": "string",
+        "report_type": { "type": "string", "from": "reportType" },
+        "interaction_id": { "type": "integer", "from": "interactionId" },
+        "goals": { "type": "json", "description": "Goals (id, message)" },
+        "meta": "json",
+        "created_author_id": { "type": "integer", "from": "createdAuthorId" },
+        "updated_author_id": { "type": "integer", "from": "updatedAuthorId" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "meetings",
+      "request": {
+        "path": "/users/meetings/org",
+        "query": { "min_start_time": "{{ slice.start | unix_ms }}", "max_start_time": "{{ slice.end | unix_ms }}", "limit": 1000 }
+      },
+      "slices": { "type": "time_windows", "from": "{{ now | minus_days(30) }}", "to": "{{ now | plus_days(config.meeting_days_ahead ?? 90) }}", "step": "7d" },
+      "primaryKey": "slug",
+      "dedupe": true,
+      "columns": {
+        "slug": { "type": "string", "description": "The meeting's ID" },
+        "event_id": { "type": "string", "from": "eventId", "description": "The calendar event's ID" },
+        "agent_id": { "type": "integer", "from": "agentId", "description": "The Drift user met" },
+        "booked_by": { "type": "integer", "from": "bookedBy" },
+        "org_id": { "type": "integer", "from": "orgId" },
+        "conversation_id": { "type": "integer", "from": "conversationId" },
+        "scheduler_id": { "type": "integer", "from": "schedulerId", "description": "The contact who booked it" },
+        "status": "string",
+        "meeting_source": { "type": "string", "from": "meetingSource" },
+        "meeting_type": { "type": "string", "from": "meetingType" },
+        "meeting_slug": { "type": "string", "from": "meetingSlug" },
+        "meeting_notes": { "type": "string", "from": "meetingNotes" },
+        "end_user_time_zone": { "type": "string", "from": "endUserTimeZone" },
+        "conference_type": { "type": "string", "from": "conferenceType" },
+        "conference_details": { "type": "json", "from": "conferenceDetails" },
+        "is_org_slug": { "type": "boolean", "from": "isOrgSlug" },
+        "is_recurring": { "type": "boolean", "from": "isRecurring" },
+        "is_private": { "type": "boolean", "from": "isPrivate" },
+        "slot_start": { "type": "timestamp", "from": "slotStart" },
+        "slot_end": { "type": "timestamp", "from": "slotEnd" },
+        "scheduled_at": { "type": "timestamp", "from": "scheduledAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    }
+  ]
+}

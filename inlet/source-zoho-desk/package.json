@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-zoho-desk",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Zoho Desk",
+  "description": "A Zoho Desk source for Rosetta Inlet: reads tickets, contacts, accounts, agents, departments, products and tasks of a Zoho Desk organization in any Zoho data center; tickets incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
