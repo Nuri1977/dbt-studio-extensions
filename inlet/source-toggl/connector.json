@@ -1,0 +1,291 @@
+{
+  "inlet": 1,
+  "type": "source-toggl",
+  "displayName": "Toggl Track",
+  "description": "Reads the user, organizations, workspaces, workspace users, groups, projects, clients, tags, tasks and time entries of a Toggl Track account.",
+  "icon": { "badge": "TT", "color": "#412a4c" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-toggl",
+  "spec": {
+    "type": "object",
+    "title": "Toggl Track",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Your Toggl Track API token, at the bottom of your Profile settings (track.toggl.com/profile). It reads what its user may see, so use a workspace admin's token to read every member's time entries.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read time entries that started on or after this day (YYYY-MM-DD). Empty for the last 365 days. Each year of history costs at least one request per workspace, and Toggl counts requests per hour.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "workspace_ids": {
+        "type": "string",
+        "title": "Workspace IDs",
+        "description": "Only read these workspaces (their numbers, separated by commas; the number is in the address of the workspace's settings page). Empty for every workspace the token can see.",
+        "examples": ["1234567, 2345678"],
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync reads time entries that started this many days before the newest one already read again, so entries that were edited, stopped or added late in that time are picked up.",
+        "default": 14,
+        "minimum": 1,
+        "maximum": 365,
+        "order": 3
+      },
+      "report_page_size": {
+        "type": "integer",
+        "title": "Time entries per report page",
+        "description": "How many time entries to ask the Reports API for at a time. Toggl's default is 50; a larger page needs fewer requests.",
+        "default": 50,
+        "minimum": 1,
+        "maximum": 1000,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | string | trim }}",
+    "workspace_ids": "{{ (config.workspace_ids ?? '') | string | split(',') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste your Toggl Track API token (Profile settings, at the bottom of the page)." },
+    { "when": "{{ (vars.workspace_ids | join(',')) and not ((vars.workspace_ids | join(',')) | matches('^\\d+(,\\d+)*$')) }}", "message": "Workspace IDs are numbers separated by commas, like 1234567, 2345678." }
+  ],
+  "requester": {
+    "base": "https://api.track.toggl.com",
+    "auth": { "type": "basic", "username": "{{ vars.token }}", "password": "api_token" },
+    "error": ["{{ response.message }}", "{{ response.error }}", "{{ response.text }}"]
+  },
+  "check": {
+    "request": { "path": "/api/v9/me" },
+    "errors": [
+      { "status": [401, 403], "message": "Toggl Track refused the API token ({{ error ?? 'incorrect token' }}). Copy it again from your Profile settings; resetting the token there makes the old one stop working." },
+      { "status": 402, "message": "Toggl Track's hourly request quota for this user is used up ({{ error ?? 'payment required' }}). Try again when the hour is over." }
+    ],
+    "success": "Signed in to Toggl Track as {{ response.fullname ?? response.email }} ({{ response.email }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "{{ response.items ?? response }}",
+    "paginate": { "type": "none" }
+  },
+  "streams": [
+    {
+      "name": "me",
+      "request": { "path": "/api/v9/me" },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "fullname": "string",
+        "timezone": "string",
+        "default_workspace_id": "integer",
+        "beginning_of_week": { "type": "integer", "description": "0 is Sunday, 1 Monday ..." },
+        "country_id": "integer",
+        "image_url": "string",
+        "has_password": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "at": { "type": "timestamp", "description": "When the user last changed" }
+      }
+    },
+    {
+      "name": "organizations",
+      "request": { "path": "/api/v9/me/organizations" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "admin": { "type": "boolean", "description": "Whether the token's user is an organization admin" },
+        "owner": "boolean",
+        "user_count": "integer",
+        "max_workspaces": "integer",
+        "max_data_retention_days": "integer",
+        "is_multi_workspace_enabled": "boolean",
+        "suspended_at": "timestamp",
+        "created_at": "timestamp",
+        "at": "timestamp"
+      }
+    },
+    {
+      "name": "workspaces",
+      "request": { "path": "/api/v9/me/workspaces" },
+      "records": { "path": "{{ response.items ?? response }}", "where": "{{ not vars.workspace_ids or (record.id | string) in vars.workspace_ids }}" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "organization_id": "integer",
+        "premium": { "type": "boolean", "description": "On a paid (Starter or higher) plan" },
+        "business_ws": { "type": "boolean", "description": "On the Premium plan" },
+        "admin": { "type": "boolean", "description": "Whether the token's user is a workspace admin" },
+        "role": { "type": "string", "description": "The token's user's role in the workspace" },
+        "default_hourly_rate": "number",
+        "default_currency": "string",
+        "rounding": { "type": "integer", "description": "0 to nearest, 1 up, -1 down" },
+        "rounding_minutes": "integer",
+        "only_admins_may_create_projects": "boolean",
+        "only_admins_may_create_tags": "boolean",
+        "projects_billable_by_default": "boolean",
+        "projects_private_by_default": "boolean",
+        "working_hours_in_minutes": "integer",
+        "logo_url": "string",
+        "suspended_at": "timestamp",
+        "at": "timestamp"
+      }
+    },
+    {
+      "name": "workspace_users",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/api/v9/workspaces/{{ slice.parent.id }}/users" },
+      "primaryKey": ["workspace_id", "id"],
+      "columns": {
+        "workspace_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "id": { "type": "integer", "description": "The user's ID" },
+        "email": "string",
+        "fullname": "string",
+        "role": "string",
+        "is_active": "boolean",
+        "inactive": { "type": "boolean", "description": "Whether the user is inactive in this workspace" }
+      }
+    },
+    {
+      "name": "groups",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/api/v9/organizations/{{ slice.parent.organization_id }}/workspaces/{{ slice.parent.id }}/groups" },
+      "primaryKey": ["workspace_id", "group_id"],
+      "columns": {
+        "workspace_id": { "type": "integer", "value": "{{ slice.parent.id }}" },
+        "group_id": "integer",
+        "organization_id": { "type": "integer", "value": "{{ slice.parent.organization_id }}" },
+        "name": "string",
+        "user_ids": { "type": "json", "value": "{{ (record.users ?? []) | map('user_id') }}" },
+        "users": { "type": "json", "description": "The members, with name and whether they joined" },
+        "workspaces": { "type": "json", "description": "The workspaces the group is in" },
+        "at": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": {
+        "path": "/api/v9/workspaces/{{ slice.parent.id }}/projects",
+        "query": { "active": "both", "since": "{{ if(start, start | unix, null) }}", "page": "{{ page.number }}", "per_page": 200 }
+      },
+      "paginate": { "type": "page_number", "size": 200 },
+      "incremental": { "cursor": "at", "lookback": "10m" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "workspace_id": "integer",
+        "client_id": "integer",
+        "name": "string",
+        "status": { "type": "string", "description": "upcoming, active, ended, archived or deleted" },
+        "active": "boolean",
+        "is_private": "boolean",
+        "billable": "boolean",
+        "template": "boolean",
+        "color": "string",
+        "rate": "number",
+        "currency": "string",
+        "fixed_fee": "number",
+        "estimated_seconds": "integer",
+        "actual_seconds": "integer",
+        "auto_estimates": "boolean",
+        "recurring": "boolean",
+        "pinned": "boolean",
+        "start_date": "date",
+        "end_date": "date",
+        "created_at": "timestamp",
+        "server_deleted_at": "timestamp",
+        "at": { "type": "timestamp", "description": "When the project last changed" }
+      }
+    },
+    {
+      "name": "clients",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/api/v9/workspaces/{{ slice.parent.id }}/clients", "query": { "status": "both" } },
+      "columns": {
+        "id": "integer",
+        "workspace_id": { "type": "integer", "from": "wid" },
+        "name": "string",
+        "archived": "boolean",
+        "notes": "string",
+        "external_reference": "string",
+        "creator_id": "integer",
+        "at": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": { "path": "/api/v9/workspaces/{{ slice.parent.id }}/tags", "query": { "page": "{{ page.number }}", "per_page": 200 } },
+      "paginate": { "type": "page_number", "size": 200 },
+      "columns": {
+        "id": "integer",
+        "workspace_id": "integer",
+        "name": "string",
+        "creator_id": "integer",
+        "deleted_at": "timestamp",
+        "at": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "slices": { "type": "parent", "stream": "workspaces" },
+      "request": {
+        "path": "/api/v9/workspaces/{{ slice.parent.id }}/tasks",
+        "query": { "active": "both", "since": "{{ if(start, start | unix, null) }}", "sort_field": "created_at", "sort_order": "ASC", "page": "{{ page.number }}", "per_page": 200 }
+      },
+      "records": "data",
+      "paginate": { "type": "page_number", "stop": "{{ page.number * (response.per_page ?? 200) >= (response.total_count ?? 0) }}" },
+      "incremental": { "cursor": "at", "lookback": "10m" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "workspace_id": "integer",
+        "project_id": "integer",
+        "user_id": "integer",
+        "name": "string",
+        "active": { "type": "boolean", "description": "false when the task is done" },
+        "estimated_seconds": "integer",
+        "tracked_seconds": { "type": "integer", "description": "Toggl documents this as milliseconds, despite the name" },
+        "rate": "number",
+        "recurring": "boolean",
+        "external_reference": "string",
+        "at": { "type": "timestamp", "description": "When the task was created or last changed" }
+      }
+    },
+    {
+      "name": "time_entries",
+      "read": "readTimeEntries",
+      "incremental": { "cursor": "start", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_days ?? 14 }}d" },
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "workspace_id": "integer",
+        "user_id": "integer",
+        "username": "string",
+        "project_id": "integer",
+        "task_id": "integer",
+        "description": "string",
+        "billable": "boolean",
+        "tag_ids": "json",
+        "seconds": { "type": "integer", "description": "The duration in seconds" },
+        "start": "timestamp",
+        "stop": "timestamp",
+        "at": { "type": "timestamp", "description": "When the time entry last changed" },
+        "billable_amount_in_cents": "integer",
+        "hourly_rate_in_cents": "integer",
+        "currency": "string"
+      }
+    }
+  ]
+}

@@ -1,0 +1,526 @@
+{
+  "inlet": 1,
+  "type": "source-canny",
+  "displayName": "Canny",
+  "description": "Reads boards, categories, tags, posts, comments, status changes, users, companies and changelog entries of a Canny account.",
+  "icon": {
+    "badge": "CA",
+    "color": "#525df9"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-canny",
+  "spec": {
+    "type": "object",
+    "title": "Canny",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Canny secret API key (Settings → API & Webhooks). It is sent in the body of every request, as Canny's API asks.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read comments and status changes made on or after this day (YYYY-MM-DD). Empty for all of them. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Canny secret API key (Settings → API & Webhooks)."
+    }
+  ],
+  "requester": {
+    "base": "https://canny.io/api",
+    "auth": {
+      "type": "none"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/v1/boards/list",
+      "json": {
+        "apiKey": "{{ vars.key }}"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401,
+          403
+        ],
+        "message": "Canny refused the API key ({{ error ?? 'refused' }}). Copy the secret API key again from Settings → API & Webhooks; it must be the key of the Canny account you want to read."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ not (response.boards | type == 'array') }}",
+        "message": "Canny answered, but not with a list of boards; check the API key."
+      }
+    ],
+    "success": "Signed in to Canny: {{ response.boards | length }} boards ({{ (response.boards | map('name')) | join(', ') }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": {
+      "method": "POST",
+      "json": {
+        "apiKey": "{{ vars.key }}"
+      }
+    }
+  },
+  "templates": {
+    "skip_list": {
+      "request": {
+        "json": {
+          "limit": 100,
+          "skip": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ not response.hasMore }}"
+      }
+    },
+    "cursor_list": {
+      "request": {
+        "json": "{{ cursorBody(vars.key, 100, page.token) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ if(response.hasNextPage, response.cursor, null) }}",
+        "stop": "{{ not response.hasNextPage }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "boards",
+      "request": {
+        "path": "/v1/boards/list"
+      },
+      "records": "boards",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "url_name": {
+          "type": "string",
+          "from": "urlName"
+        },
+        "url": "string",
+        "is_private": {
+          "type": "boolean",
+          "from": "isPrivate"
+        },
+        "private_comments": {
+          "type": "boolean",
+          "from": "privateComments"
+        },
+        "post_count": {
+          "type": "integer",
+          "from": "postCount"
+        },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "categories",
+      "use": "skip_list",
+      "request": {
+        "path": "/v1/categories/list"
+      },
+      "records": "categories",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "board_id": {
+          "type": "string",
+          "from": "board.id"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parentID",
+          "description": "The parent category of a subcategory"
+        },
+        "post_count": {
+          "type": "integer",
+          "from": "postCount"
+        },
+        "url": "string",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "use": "skip_list",
+      "request": {
+        "path": "/v1/tags/list"
+      },
+      "records": "tags",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "board_id": {
+          "type": "string",
+          "from": "board.id"
+        },
+        "post_count": {
+          "type": "integer",
+          "from": "postCount"
+        },
+        "url": "string",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "posts",
+      "use": "skip_list",
+      "request": {
+        "path": "/v1/posts/list",
+        "json": {
+          "sort": "oldest"
+        }
+      },
+      "records": "posts",
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "details": "string",
+        "status": {
+          "type": "string",
+          "description": "open, under review, planned, in progress, complete, closed or a status of your own"
+        },
+        "score": {
+          "type": "integer",
+          "description": "The number of votes"
+        },
+        "comment_count": {
+          "type": "integer",
+          "from": "commentCount"
+        },
+        "board_id": {
+          "type": "string",
+          "from": "board.id"
+        },
+        "category_id": {
+          "type": "string",
+          "from": "category.id"
+        },
+        "author_id": {
+          "type": "string",
+          "from": "author.id"
+        },
+        "by_id": {
+          "type": "string",
+          "from": "by.id",
+          "description": "The admin who made the post for the author, if one did"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "owner.id"
+        },
+        "eta": {
+          "type": "string",
+          "description": "The planned month, as Canny writes it"
+        },
+        "url": "string",
+        "tag_ids": {
+          "type": "json",
+          "value": "{{ (record.tags ?? []) | map('id') }}"
+        },
+        "image_urls": {
+          "type": "json",
+          "from": "imageURLs"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        },
+        "jira_issues": {
+          "type": "json",
+          "from": "jira.linkedIssues"
+        },
+        "linear_issue_ids": {
+          "type": "json",
+          "from": "linear.linkedIssueIDs"
+        },
+        "clickup_tasks": {
+          "type": "json",
+          "from": "clickup.linkedTasks"
+        },
+        "roadmaps": "json",
+        "merge_history": {
+          "type": "json",
+          "from": "mergeHistory"
+        },
+        "status_changed_at": {
+          "type": "timestamp",
+          "from": "statusChangedAt"
+        },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "comments",
+      "use": "cursor_list",
+      "request": {
+        "path": "/v2/comments/list"
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not start or (record.created | unix_ms) >= (start | unix_ms) }}"
+      },
+      "paginate": {
+        "stop": "{{ not response.hasNextPage or (start and ((response.items | last).created | unix_ms) < (start | unix_ms)) }}"
+      },
+      "incremental": {
+        "cursor": "created",
+        "start": "{{ config.start_date }}"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "value": {
+          "type": "string",
+          "description": "The comment's text"
+        },
+        "post_id": {
+          "type": "string",
+          "from": "post.id"
+        },
+        "board_id": {
+          "type": "string",
+          "from": "board.id"
+        },
+        "author_id": {
+          "type": "string",
+          "from": "author.id"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parentID",
+          "description": "The comment this one answers"
+        },
+        "internal": {
+          "type": "boolean",
+          "description": "Seen only by admins"
+        },
+        "private": "boolean",
+        "status": "string",
+        "like_count": {
+          "type": "integer",
+          "from": "likeCount"
+        },
+        "mention_ids": {
+          "type": "json",
+          "value": "{{ (record.mentions ?? []) | map('id') }}"
+        },
+        "image_urls": {
+          "type": "json",
+          "from": "imageURLs"
+        },
+        "reactions": "json",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "status_changes",
+      "use": "cursor_list",
+      "request": {
+        "path": "/v2/status_changes/list"
+      },
+      "records": {
+        "path": "items",
+        "where": "{{ not start or (record.created | unix_ms) >= (start | unix_ms) }}"
+      },
+      "paginate": {
+        "stop": "{{ not response.hasNextPage or (start and ((response.items | last).created | unix_ms) < (start | unix_ms)) }}"
+      },
+      "incremental": {
+        "cursor": "created",
+        "start": "{{ config.start_date }}"
+      },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "status": {
+          "type": "string",
+          "description": "The post's new status"
+        },
+        "post_id": {
+          "type": "string",
+          "from": "post.id"
+        },
+        "board_id": {
+          "type": "string",
+          "from": "post.board.id"
+        },
+        "changer_id": {
+          "type": "string",
+          "from": "changer.id"
+        },
+        "change_comment_id": {
+          "type": "string",
+          "from": "changeComment.id"
+        },
+        "change_comment": {
+          "type": "string",
+          "from": "changeComment.value"
+        },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "use": "cursor_list",
+      "request": {
+        "path": "/v2/users/list"
+      },
+      "records": "users",
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "user_id": {
+          "type": "string",
+          "from": "userID",
+          "description": "Your own ID of the user, if you send one to Canny"
+        },
+        "name": "string",
+        "email": "string",
+        "alias": "string",
+        "avatar_url": {
+          "type": "string",
+          "from": "avatarURL"
+        },
+        "is_admin": {
+          "type": "boolean",
+          "from": "isAdmin"
+        },
+        "company_ids": {
+          "type": "json",
+          "value": "{{ (record.companies ?? []) | map('id') }}"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        },
+        "url": "string",
+        "last_activity": {
+          "type": "timestamp",
+          "from": "lastActivity"
+        },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "companies",
+      "use": "cursor_list",
+      "request": {
+        "path": "/v2/companies/list"
+      },
+      "records": "companies",
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "domain": "string",
+        "member_count": {
+          "type": "integer",
+          "from": "memberCount"
+        },
+        "monthly_spend": {
+          "type": "number",
+          "from": "monthlySpend"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "changelog_entries",
+      "request": {
+        "path": "/v1/entries/list",
+        "json": {
+          "limit": 10000,
+          "sort": "created"
+        }
+      },
+      "records": "entries",
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "status": {
+          "type": "string",
+          "description": "draft, scheduled or published"
+        },
+        "types": {
+          "type": "json",
+          "description": "new, improved and fixed"
+        },
+        "labels": {
+          "type": "json",
+          "value": "{{ (record.labels ?? []) | map('name') }}"
+        },
+        "post_ids": {
+          "type": "json",
+          "value": "{{ (record.posts ?? []) | map('id') }}"
+        },
+        "audience_segments": {
+          "type": "json",
+          "from": "audienceSegments"
+        },
+        "markdown_details": {
+          "type": "string",
+          "from": "markdownDetails"
+        },
+        "plaintext_details": {
+          "type": "string",
+          "from": "plaintextDetails"
+        },
+        "reactions": "json",
+        "url": "string",
+        "published_at": {
+          "type": "timestamp",
+          "from": "publishedAt"
+        },
+        "scheduled_for": {
+          "type": "timestamp",
+          "from": "scheduledFor"
+        },
+        "last_saved": {
+          "type": "timestamp",
+          "from": "lastSaved"
+        },
+        "created": "timestamp"
+      }
+    }
+  ]
+}

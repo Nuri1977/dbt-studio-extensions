@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-canny",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Canny",
+  "description": "A Canny source for Rosetta Inlet: reads boards, categories, tags, posts, comments, status changes, users, companies and changelog entries of a Canny account; comments and status changes incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

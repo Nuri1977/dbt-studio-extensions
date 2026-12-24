@@ -1,0 +1,239 @@
+{
+  "inlet": 1,
+  "type": "source-eventbrite",
+  "displayName": "Eventbrite",
+  "description": "Reads organizations, events, venues, ticket classes, attendees, orders and categories of an Eventbrite account.",
+  "icon": { "badge": "EB", "color": "#f05537" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-eventbrite",
+  "spec": {
+    "type": "object",
+    "title": "Eventbrite",
+    "required": ["private_token"],
+    "properties": {
+      "private_token": {
+        "type": "string",
+        "title": "Private token",
+        "description": "Your private OAuth token: Account Settings → Developer Links → API Keys, then Create API key (or open an existing key) and copy the Private token. It reads what your user can read.",
+        "secret": true,
+        "order": 0
+      },
+      "organization_ids": {
+        "type": "string",
+        "title": "Organization IDs",
+        "description": "Only read these organizations (their numbers, separated by commas). Empty for every organization your user belongs to.",
+        "examples": ["123456789012"],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read attendees and orders changed on or after this day (YYYY-MM-DD). Empty for all of them. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads attendees and orders changed this many minutes before the saved cursor.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.private_token ?? '') | trim }}",
+    "org_ids": "{{ (config.organization_ids ?? '') | string | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste your Eventbrite private token (Account Settings → Developer Links → API Keys)." },
+    { "when": "{{ (vars.org_ids | length) and not ((vars.org_ids | join(',')) | matches('^\\d+(,\\d+)*$')) }}", "message": "Organization IDs are numbers separated by commas." }
+  ],
+  "requester": {
+    "base": "https://www.eventbriteapi.com/v3",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.error_description }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/users/me/" },
+    "errors": [
+      { "status": [401, 403], "message": "Eventbrite refused the private token ({{ error ?? 'not authorized' }}). Copy the Private token again from Account Settings → Developer Links → API Keys." }
+    ],
+    "success": "Signed in to Eventbrite as {{ response.name ?? response.id }}{{ if((response.emails ?? []) | length, ' (' + (response.emails | first).email + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ if(response.pagination.has_more_items, response.pagination.continuation, null) }}", "stop": "{{ not response.pagination.has_more_items }}" },
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "organizations",
+      "request": { "path": "/users/me/organizations/", "query": { "continuation": "{{ page.token }}" } },
+      "records": { "path": "organizations", "where": "{{ not (vars.org_ids | length) or (record.id | string) in vars.org_ids }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "vertical": "string",
+        "image_id": "string",
+        "parent_id": "string",
+        "locale": "string",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "path": "/organizations/{{ slice.parent.id }}/events/", "query": { "status": "all", "order_by": "created_asc", "page_size": 200, "continuation": "{{ page.token }}" } },
+      "records": "events",
+      "columns": {
+        "id": "string",
+        "organization_id": "string",
+        "name": { "type": "string", "from": "name.text" },
+        "summary": "string",
+        "description": { "type": "string", "from": "description.text" },
+        "url": "string",
+        "status": { "type": "string", "description": "draft, live, started, ended, completed or canceled" },
+        "start_utc": { "type": "timestamp", "from": "start.utc" },
+        "start_local": { "type": "string", "from": "start.local" },
+        "end_utc": { "type": "timestamp", "from": "end.utc" },
+        "end_local": { "type": "string", "from": "end.local" },
+        "timezone": { "type": "string", "from": "start.timezone" },
+        "currency": "string",
+        "online_event": "boolean",
+        "listed": "boolean",
+        "shareable": "boolean",
+        "invite_only": "boolean",
+        "capacity": "integer",
+        "is_free": "boolean",
+        "is_series": "boolean",
+        "is_series_parent": "boolean",
+        "series_id": "string",
+        "venue_id": "string",
+        "category_id": "string",
+        "subcategory_id": "string",
+        "format_id": "string",
+        "organizer_id": "string",
+        "logo_id": "string",
+        "created": "timestamp",
+        "changed": "timestamp",
+        "published": "timestamp"
+      }
+    },
+    {
+      "name": "venues",
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "path": "/organizations/{{ slice.parent.id }}/venues/", "query": { "continuation": "{{ page.token }}" } },
+      "records": "venues",
+      "columns": {
+        "id": "string",
+        "organization_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "capacity": "integer",
+        "age_restriction": "string",
+        "address_1": { "type": "string", "from": "address.address_1" },
+        "address_2": { "type": "string", "from": "address.address_2" },
+        "city": { "type": "string", "from": "address.city" },
+        "region": { "type": "string", "from": "address.region" },
+        "postal_code": { "type": "string", "from": "address.postal_code" },
+        "country": { "type": "string", "from": "address.country" },
+        "latitude": { "type": "number", "value": "{{ record.address.latitude ?? record.latitude | number }}" },
+        "longitude": { "type": "number", "value": "{{ record.address.longitude ?? record.longitude | number }}" }
+      }
+    },
+    {
+      "name": "ticket_classes",
+      "slices": { "type": "parent", "stream": "events" },
+      "request": { "path": "/events/{{ slice.parent.id }}/ticket_classes/", "query": { "continuation": "{{ page.token }}" } },
+      "records": "ticket_classes",
+      "columns": {
+        "id": "string",
+        "event_id": { "type": "string", "value": "{{ record.event_id ?? slice.parent.id }}" },
+        "name": "string",
+        "description": "string",
+        "free": "boolean",
+        "donation": "boolean",
+        "cost": { "type": "number", "value": "{{ if(record.cost, (record.cost.value | number) / 100, null) }}", "description": "In the currency's major unit (Eventbrite sends minor units)" },
+        "fee": { "type": "number", "value": "{{ if(record.fee, (record.fee.value | number) / 100, null) }}" },
+        "currency": { "type": "string", "value": "{{ record.cost.currency ?? null }}" },
+        "quantity_total": "integer",
+        "quantity_sold": "integer",
+        "minimum_quantity": "integer",
+        "maximum_quantity": "integer",
+        "hidden": "boolean",
+        "on_sale_status": "string",
+        "sales_start": "timestamp",
+        "sales_end": "timestamp"
+      }
+    },
+    {
+      "name": "attendees",
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "path": "/organizations/{{ slice.parent.id }}/attendees/", "query": { "status": "all", "changed_since": "{{ eventbriteTime(start) }}", "continuation": "{{ page.token }}" } },
+      "records": "attendees",
+      "incremental": { "cursor": "changed", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "columns": {
+        "id": "string",
+        "organization_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "event_id": "string",
+        "order_id": "string",
+        "ticket_class_id": "string",
+        "ticket_class_name": "string",
+        "status": { "type": "string", "description": "Attending, Not Attending, Checked In ..." },
+        "checked_in": "boolean",
+        "cancelled": "boolean",
+        "refunded": "boolean",
+        "quantity": "integer",
+        "first_name": { "type": "string", "from": "profile.first_name" },
+        "last_name": { "type": "string", "from": "profile.last_name" },
+        "email": { "type": "string", "from": "profile.email" },
+        "company": { "type": "string", "from": "profile.company" },
+        "gross": { "type": "number", "value": "{{ if(record.costs.gross, (record.costs.gross.value | number) / 100, null) }}" },
+        "currency": { "type": "string", "value": "{{ record.costs.gross.currency ?? null }}" },
+        "answers": "json",
+        "barcodes": "json",
+        "created": "timestamp",
+        "changed": "timestamp"
+      }
+    },
+    {
+      "name": "orders",
+      "slices": { "type": "parent", "stream": "organizations" },
+      "request": { "path": "/organizations/{{ slice.parent.id }}/orders/", "query": { "status": "all", "changed_since": "{{ eventbriteTime(start) }}", "continuation": "{{ page.token }}" } },
+      "records": "orders",
+      "incremental": { "cursor": "changed", "start": "{{ config.start_date }}", "lookback": "{{ config.lookback_minutes ?? 10 }}m" },
+      "columns": {
+        "id": "string",
+        "organization_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "event_id": "string",
+        "status": { "type": "string", "description": "placed, refunded, transferred, deleted ..." },
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "gross": { "type": "number", "value": "{{ if(record.costs.gross, (record.costs.gross.value | number) / 100, null) }}" },
+        "base_price": { "type": "number", "value": "{{ if(record.costs.base_price, (record.costs.base_price.value | number) / 100, null) }}" },
+        "eventbrite_fee": { "type": "number", "value": "{{ if(record.costs.eventbrite_fee, (record.costs.eventbrite_fee.value | number) / 100, null) }}" },
+        "tax": { "type": "number", "value": "{{ if(record.costs.tax, (record.costs.tax.value | number) / 100, null) }}" },
+        "currency": { "type": "string", "value": "{{ record.costs.gross.currency ?? null }}" },
+        "time_remaining": "integer",
+        "created": "timestamp",
+        "changed": "timestamp"
+      }
+    },
+    {
+      "name": "categories",
+      "request": { "path": "/categories/", "query": { "continuation": "{{ page.token }}" } },
+      "records": "categories",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "name_localized": "string",
+        "short_name": "string",
+        "short_name_localized": "string"
+      }
+    }
+  ]
+}

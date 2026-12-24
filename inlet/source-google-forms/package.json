@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-google-forms",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Google Forms",
+  "description": "A Google Forms source for Rosetta Inlet: reads the forms in Google Drive (or the ones you name), their items and questions, their responses and one row per answer; responses and answers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
