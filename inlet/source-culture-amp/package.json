@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-culture-amp",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Culture Amp",
+  "description": "A Culture Amp source for Rosetta Inlet: reads the employees, employee demographics, performance cycles and performance evaluations of a Culture Amp account; employees incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

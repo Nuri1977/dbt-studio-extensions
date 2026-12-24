@@ -1,0 +1,103 @@
+{
+  "inlet": 1,
+  "type": "source-culture-amp",
+  "displayName": "Culture Amp",
+  "description": "Reads the employees, employee demographics, performance cycles and performance evaluations of a Culture Amp account.",
+  "icon": { "badge": "CA", "color": "#f04c5d" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-culture-amp",
+  "spec": {
+    "type": "object",
+    "title": "Culture Amp",
+    "required": ["account_id", "client_id", "client_secret"],
+    "properties": {
+      "account_id": { "type": "string", "title": "Account ID", "description": "Your Culture Amp account ID, shown with the API credentials: Settings → Integrations → Public API.", "order": 0 },
+      "client_id": { "type": "string", "title": "Client ID", "description": "The Client ID of the API credentials.", "order": 1 },
+      "client_secret": { "type": "string", "title": "Client secret", "description": "The Client secret shown with it when the credentials are made.", "secret": true, "order": 2 }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | trim }}",
+    "client_id": "{{ (config.client_id ?? '') | trim }}",
+    "client_secret": "{{ (config.client_secret ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.account }}", "message": "Paste your Culture Amp account ID (Settings → Integrations → Public API)." },
+    { "when": "{{ not vars.client_id }}", "message": "Paste the Client ID of Culture Amp API credentials." },
+    { "when": "{{ not vars.client_secret }}", "message": "Paste the Client secret of the same API credentials." }
+  ],
+  "requester": {
+    "base": "https://api.cultureamp.com",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://api.cultureamp.com/v1/oauth2/token",
+      "clientId": "{{ vars.client_id }}",
+      "clientSecret": "{{ vars.client_secret }}",
+      "scope": "target-entity:{{ vars.account }}:employees-read,employee-demographics-read,performance-evaluations-read",
+      "sendAs": "basic"
+    },
+    "error": ["{{ response.message }}", "{{ response.error_description }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/v1/employees", "query": { "limit": 1 } },
+    "errors": [{ "status": [400, 401, 403], "message": "Culture Amp refused the API credentials ({{ error ?? 'unauthorized' }}). Check the account ID, Client ID and secret, and that the credentials may read employees." }],
+    "success": "Signed in to Culture Amp; the credentials read the account's employees."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": { "type": "next_url", "url": "{{ response.pagination.nextPath }}" },
+    "request": { "query": { "limit": 100 } }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": { "path": "/v1/employees" },
+      "columns": {
+        "id": "string", "email": "string", "name": "string",
+        "preferred_name": { "type": "string", "from": "preferredName" },
+        "employee_identifier": { "type": "string", "from": "employeeIdentifier" },
+        "manager_id": { "type": "string", "from": "managerId" },
+        "start_date": { "type": "date", "from": "startDate" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      },
+      "incremental": { "cursor": "updated_at", "start": "2000-01-01", "lookback": "1d", "filter": true }
+    },
+    {
+      "name": "employee_demographics",
+      "primaryKey": ["employee_id", "name"],
+      "request": { "path": "/v1/employee-demographics" },
+      "columns": {
+        "employee_id": { "type": "string", "from": "employeeId" },
+        "name": "string", "value": "string"
+      }
+    },
+    {
+      "name": "performance_cycles",
+      "request": { "path": "/v1/performance-cycles" },
+      "columns": {
+        "id": "string", "name": "string", "status": "string",
+        "start_date": { "type": "date", "from": "startDate" },
+        "end_date": { "type": "date", "from": "endDate" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "performance_evaluations",
+      "slices": { "type": "parent", "stream": "performance_cycles" },
+      "request": { "path": "/v1/performance-cycles/{{ slice.parent.id }}/performance-evaluations" },
+      "columns": {
+        "id": "string",
+        "performance_cycle_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "employee_id": { "type": "string", "from": "employeeId" },
+        "manager_id": { "type": "string", "from": "managerId" },
+        "status": "string",
+        "performance_rating": { "type": "string", "from": "performanceRating" },
+        "manager_review": { "type": "json", "from": "managerReview" },
+        "completed_at": { "type": "timestamp", "from": "completedAt" }
+      }
+    }
+  ]
+}
