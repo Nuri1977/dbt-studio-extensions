@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-freshbooks",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: FreshBooks",
+  "description": "A FreshBooks source for Rosetta Inlet: reads clients, invoices, payments, expenses, items, taxes, estimates, credit notes, other income, bills, projects, time entries, team members and services of a FreshBooks business; clients, invoices, payments, expenses, items and projects incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

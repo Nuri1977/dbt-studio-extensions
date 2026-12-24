@@ -1,0 +1,769 @@
+{
+  "inlet": 1,
+  "type": "source-gusto",
+  "displayName": "Gusto",
+  "description": "Reads the company, locations, departments, employees, jobs, contractors, pay schedules, payrolls with each employee's pay, contractor payments, time off policies, earning types, company benefits and admins of a Gusto company.",
+  "icon": {
+    "badge": "G",
+    "color": "#f45d48"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gusto",
+  "spec": {
+    "type": "object",
+    "title": "Gusto",
+    "required": [
+      "auth_type"
+    ],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production: api.gusto.com, your real Gusto companies. demo: api.gusto-demo.com, the sandbox companies of a Gusto developer app.",
+        "enum": [
+          "production",
+          "demo"
+        ],
+        "default": "production",
+        "order": 0
+      },
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "oauth: your Gusto app's client ID and secret and a refresh token from connecting it to the company (access tokens last two hours; the source gets new ones itself and keeps the new refresh token Gusto hands out each time). access_token: a company access token you paste, which stops working after two hours.",
+        "enum": [
+          "oauth",
+          "access_token"
+        ],
+        "default": "oauth",
+        "order": 1
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "OAuth only: from your application in the Gusto Developer Portal (dev.gusto.com).",
+        "order": 2
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "OAuth only: from the same page.",
+        "secret": true,
+        "order": 3
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "OAuth only: the refresh_token Gusto gave when you traded the authorization code for tokens (POST /oauth/token). Gusto lets each refresh token be used once and hands out a new one; the source keeps the newest, so this field does not need to change.",
+        "secret": true,
+        "order": 4
+      },
+      "redirect_uri": {
+        "type": "string",
+        "title": "Redirect URI",
+        "description": "OAuth only, optional: the redirect URI of your app in the Developer Portal, sent with each refresh as Gusto's reference shows. Empty to leave it out.",
+        "order": 5
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "access_token only: a company access token.",
+        "secret": true,
+        "order": 6
+      },
+      "company_id": {
+        "type": "string",
+        "title": "Company UUID",
+        "description": "The company to read. Empty for the company the token was issued for (from GET /v1/token_info).",
+        "examples": [
+          "7b1d0df1-6403-4a06-8768-c1dd7d24d27a"
+        ],
+        "order": 7
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read payrolls (by pay period), their employees' pay and contractor payments from this day (YYYY-MM-DD). Empty for all history (from 2012). The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 8
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync also reads payrolls, employees' pay and contractor payments from this many days before the saved cursor, for payrolls processed after their pay period.",
+        "default": 45,
+        "minimum": 0,
+        "maximum": 365,
+        "order": 9
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "Sent as the X-Gusto-API-Version header. Empty for 2026-12-01, the version this source was written for.",
+        "examples": [
+          "2026-12-01"
+        ],
+        "order": 10
+      }
+    }
+  },
+  "vars": {
+    "env": "{{ config.environment ?? 'production' }}",
+    "host": "{{ if(vars.env == 'demo', 'https://api.gusto-demo.com', 'https://api.gusto.com') }}",
+    "auth": "{{ config.auth_type ?? 'oauth' }}",
+    "company": "{{ ((config.company_id ?? '') | string | trim | lower) or null }}",
+    "version": "{{ ((config.api_version ?? '') | string | trim) or '2026-12-01' }}",
+    "start": "{{ config.start_date or '2012-01-01' }}",
+    "lookback": "{{ config.lookback_days ?? 45 }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.env in ['production', 'demo']) }}",
+      "message": "The environment is production or demo."
+    },
+    {
+      "when": "{{ vars.auth == 'oauth' and not (config.client_id and config.client_secret and config.refresh_token) }}",
+      "message": "OAuth needs the client ID and secret of your Gusto app and a refresh token, or sign in with access_token."
+    },
+    {
+      "when": "{{ vars.auth == 'access_token' and not config.access_token }}",
+      "message": "Paste a company access token, or sign in with oauth."
+    },
+    {
+      "when": "{{ vars.company and not (vars.company | matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')) }}",
+      "message": "The company UUID looks like 7b1d0df1-6403-4a06-8768-c1dd7d24d27a; leave it empty for the token's company."
+    },
+    {
+      "when": "{{ not (vars.version | matches('^\\d{4}-\\d{2}-\\d{2}$')) }}",
+      "message": "The API version is a date such as 2026-12-01."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.host }}",
+    "headers": {
+      "X-Gusto-API-Version": "{{ vars.version }}"
+    },
+    "auth": {
+      "type": "switch",
+      "on": "{{ vars.auth }}",
+      "cases": {
+        "oauth": {
+          "type": "hook",
+          "name": "gustoAuth"
+        },
+        "access_token": {
+          "type": "bearer",
+          "token": "{{ config.access_token | trim }}"
+        }
+      }
+    },
+    "error": [
+      "{{ response.errors[0].message }}",
+      "{{ if(response.errors[0].category ?? null, response.errors[0].error_key + ': ' + response.errors[0].category, null) }}",
+      "{{ response.message }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "dynamicStreams": "findCompany",
+  "check": {
+    "request": {
+      "path": "/v1/token_info"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Gusto refused the token: {{ error ?? 'unauthorized' }}. Paste a new access token, or check the OAuth client ID, secret and refresh token (and the environment)."
+      },
+      {
+        "status": 403,
+        "message": "Gusto signed in, but this token may not read its own details: {{ error ?? 'forbidden' }}."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ not vars.company and (response.resource.type ?? '') != 'Company' }}",
+        "message": "This token is not for one company (it is for {{ response.resource.type ?? 'no resource' }}): type the company UUID to read."
+      },
+      {
+        "when": "{{ vars.company and (response.resource.type ?? '') == 'Company' and (response.resource.uuid | lower) != vars.company }}",
+        "message": "This token is for company {{ response.resource.uuid }}, not {{ vars.company }}: fix the company UUID or leave it empty."
+      }
+    ],
+    "success": "Signed in to Gusto ({{ vars.env }}) for company {{ vars.company or response.resource.uuid }}{{ if(response.resource_owner.type ?? null, ' as ' + response.resource_owner.type, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "uuid",
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "templates": {
+    "paged": {
+      "paginate": {
+        "type": "page_number",
+        "stop": "{{ if(headers['x-total-pages'] ?? null, page.number >= (headers['x-total-pages'] | int), page.count < 100) }}"
+      },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "per": 100
+        }
+      }
+    },
+    "by_date": {
+      "paginate": {
+        "type": "page_number",
+        "stop": "{{ if(headers['x-total-pages'] ?? null, page.number >= (headers['x-total-pages'] | int), page.count < 100) }}"
+      },
+      "request": {
+        "query": {
+          "page": "{{ page.number }}",
+          "per": 100
+        }
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "364d"
+      },
+      "incremental": {
+        "start": "{{ vars.start }}",
+        "lookback": "{{ vars.lookback }}d",
+        "floor": "{{ vars.start }}"
+      },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "companies",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}"
+      },
+      "columns": {
+        "uuid": "string",
+        "name": "string",
+        "slug": "string",
+        "trade_name": "string",
+        "entity_type": "string",
+        "company_status": "string",
+        "tier": "string",
+        "is_suspended": "boolean",
+        "is_partner_managed": "boolean",
+        "contractor_only": "boolean",
+        "pay_schedule_type": "string",
+        "join_date": "date",
+        "funding_type": "string",
+        "primary_payroll_admin_uuid": {
+          "type": "string",
+          "from": "primary_payroll_admin.uuid"
+        },
+        "location_uuids": {
+          "type": "json",
+          "value": "{{ (record.locations ?? []) | map('uuid') }}"
+        },
+        "compensations": {
+          "type": "json",
+          "description": "The company's hourly, fixed and paid time off compensation types"
+        }
+      }
+    },
+    {
+      "name": "locations",
+      "use": "paged",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/locations"
+      },
+      "columns": {
+        "uuid": "string",
+        "company_uuid": "string",
+        "version": "string",
+        "street_1": "string",
+        "street_2": "string",
+        "city": "string",
+        "state": "string",
+        "zip": "string",
+        "country": "string",
+        "phone_number": "string",
+        "mailing_address": "boolean",
+        "filing_address": "boolean",
+        "active": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/departments"
+      },
+      "columns": {
+        "uuid": "string",
+        "company_uuid": "string",
+        "title": "string",
+        "version": "string",
+        "employee_uuids": {
+          "type": "json",
+          "value": "{{ (record.employees ?? []) | map('uuid') }}"
+        },
+        "contractor_uuids": {
+          "type": "json",
+          "value": "{{ (record.contractors ?? []) | map('uuid') }}"
+        }
+      }
+    },
+    {
+      "name": "employees",
+      "use": "paged",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/employees",
+        "query": {
+          "sort_by": "created_at"
+        }
+      },
+      "columns": {
+        "uuid": "string",
+        "company_uuid": "string",
+        "first_name": "string",
+        "middle_initial": "string",
+        "last_name": "string",
+        "preferred_first_name": "string",
+        "email": "string",
+        "work_email": "string",
+        "phone": "string",
+        "employee_code": "string",
+        "title": "string",
+        "department_uuid": "string",
+        "department": "string",
+        "manager_uuid": "string",
+        "hired_at": "date",
+        "terminated": "boolean",
+        "onboarded": "boolean",
+        "onboarding_status": "string",
+        "current_employment_status": "string",
+        "flsa_status": "string",
+        "payment_method": "string",
+        "two_percent_shareholder": "boolean",
+        "historical": "boolean",
+        "has_ssn": "boolean",
+        "version": "string",
+        "job_uuids": {
+          "type": "json",
+          "value": "{{ (record.jobs ?? []) | map('uuid') }}"
+        },
+        "terminations": {
+          "type": "json",
+          "description": "Termination dates and their details"
+        },
+        "eligible_paid_time_off": {
+          "type": "json",
+          "description": "Paid time off the employee accrues, with balances"
+        }
+      }
+    },
+    {
+      "name": "jobs",
+      "use": "paged",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/employees",
+        "query": {
+          "sort_by": "created_at"
+        }
+      },
+      "records": {
+        "path": "",
+        "each": "jobs"
+      },
+      "columns": {
+        "uuid": "string",
+        "employee_uuid": {
+          "type": "string",
+          "value": "{{ record.employee_uuid ?? parent.uuid }}"
+        },
+        "version": "string",
+        "title": "string",
+        "hire_date": "date",
+        "primary": "boolean",
+        "location_uuid": "string",
+        "two_percent_shareholder": "boolean",
+        "state_wc_covered": "boolean",
+        "state_wc_class_code": "string",
+        "rate": {
+          "type": "number",
+          "value": "{{ record.rate | number }}",
+          "description": "Current pay rate; needs the compensations:read scope"
+        },
+        "payment_unit": "string",
+        "current_compensation_uuid": "string",
+        "compensations": {
+          "type": "json",
+          "description": "The job's compensations over time; needs the compensations:read scope"
+        }
+      }
+    },
+    {
+      "name": "contractors",
+      "use": "paged",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/contractors",
+        "query": {
+          "sort_by": "created_at"
+        }
+      },
+      "columns": {
+        "uuid": "string",
+        "company_uuid": "string",
+        "type": "string",
+        "wage_type": "string",
+        "is_active": "boolean",
+        "first_name": "string",
+        "middle_initial": "string",
+        "last_name": "string",
+        "business_name": "string",
+        "email": "string",
+        "work_email": "string",
+        "start_date": "date",
+        "dismissal_date": "date",
+        "hourly_rate": {
+          "type": "number",
+          "value": "{{ record.hourly_rate | number }}"
+        },
+        "payment_method": "string",
+        "work_state": "string",
+        "onboarded": "boolean",
+        "onboarding_status": "string",
+        "department_uuid": "string",
+        "department": {
+          "type": "string",
+          "value": "{{ record.department_title ?? record.department }}"
+        },
+        "has_ssn": "boolean",
+        "has_ein": "boolean",
+        "version": "string"
+      }
+    },
+    {
+      "name": "pay_schedules",
+      "use": "paged",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/pay_schedules"
+      },
+      "columns": {
+        "uuid": "string",
+        "version": "string",
+        "frequency": "string",
+        "anchor_pay_date": "date",
+        "anchor_end_of_pay_period": "date",
+        "name": "string",
+        "custom_name": "string",
+        "auto_payroll": {
+          "type": "boolean",
+          "value": "{{ record.auto_payroll ?? record.auto_pilot }}"
+        },
+        "active": "boolean",
+        "workweek_start_day": "string"
+      }
+    },
+    {
+      "name": "payrolls",
+      "use": "by_date",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/payrolls",
+        "query": {
+          "processing_statuses": "processed",
+          "payroll_types": "regular,off_cycle,external",
+          "include": "totals",
+          "start_date": "{{ slice.start | date }}",
+          "end_date": "{{ slice.end | date }}",
+          "sort_order": "asc"
+        }
+      },
+      "incremental": {
+        "cursor": "check_date"
+      },
+      "columns": {
+        "uuid": {
+          "type": "string",
+          "value": "{{ record.uuid ?? record.payroll_uuid }}"
+        },
+        "company_uuid": "string",
+        "pay_period_start_date": {
+          "type": "date",
+          "from": "pay_period.start_date"
+        },
+        "pay_period_end_date": {
+          "type": "date",
+          "from": "pay_period.end_date"
+        },
+        "pay_schedule_uuid": {
+          "type": "string",
+          "from": "pay_period.pay_schedule_uuid"
+        },
+        "check_date": "date",
+        "processed": "boolean",
+        "processed_date": "date",
+        "calculated_at": "timestamp",
+        "payroll_deadline": "timestamp",
+        "created_at": "timestamp",
+        "off_cycle": "boolean",
+        "off_cycle_reason": "string",
+        "external": "boolean",
+        "auto_payroll": "boolean",
+        "gross_pay": {
+          "type": "number",
+          "value": "{{ record.totals.gross_pay | number }}"
+        },
+        "net_pay": {
+          "type": "number",
+          "value": "{{ record.totals.net_pay | number }}"
+        },
+        "employer_taxes": {
+          "type": "number",
+          "value": "{{ record.totals.employer_taxes | number }}"
+        },
+        "employee_taxes": {
+          "type": "number",
+          "value": "{{ record.totals.employee_taxes | number }}"
+        },
+        "company_debit": {
+          "type": "number",
+          "value": "{{ record.totals.company_debit | number }}"
+        },
+        "totals": {
+          "type": "json",
+          "description": "Every total Gusto gives (gross and net pay, taxes, benefits, reimbursements, debits ...)"
+        }
+      }
+    },
+    {
+      "name": "payroll_employee_compensations",
+      "use": "paged",
+      "slices": {
+        "type": "parent",
+        "stream": "payrolls",
+        "where": "{{ not start or (record.check_date | unix) >= (start | unix) }}"
+      },
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/payrolls/{{ slice.parent.uuid }}",
+        "query": {
+          "include": "taxes"
+        }
+      },
+      "records": {
+        "path": "",
+        "each": "employee_compensations"
+      },
+      "primaryKey": [
+        "payroll_uuid",
+        "employee_uuid"
+      ],
+      "incremental": {
+        "cursor": "check_date",
+        "start": "{{ vars.start }}",
+        "lookback": "{{ vars.lookback }}d",
+        "floor": "{{ vars.start }}"
+      },
+      "columns": {
+        "payroll_uuid": {
+          "type": "string",
+          "value": "{{ slice.parent.uuid }}"
+        },
+        "employee_uuid": "string",
+        "check_date": {
+          "type": "date",
+          "value": "{{ slice.parent.check_date }}"
+        },
+        "first_name": "string",
+        "preferred_first_name": "string",
+        "last_name": "string",
+        "excluded": "boolean",
+        "gross_pay": {
+          "type": "number",
+          "value": "{{ record.gross_pay | number }}"
+        },
+        "net_pay": {
+          "type": "number",
+          "value": "{{ record.net_pay | number }}"
+        },
+        "check_amount": {
+          "type": "number",
+          "value": "{{ record.check_amount | number }}"
+        },
+        "payment_method": "string",
+        "memo": "string",
+        "fixed_compensations": "json",
+        "hourly_compensations": "json",
+        "paid_time_off": "json",
+        "reimbursements": "json",
+        "deductions": "json",
+        "taxes": "json"
+      }
+    },
+    {
+      "name": "contractor_payments",
+      "use": "by_date",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/contractor_payments",
+        "query": {
+          "start_date": "{{ slice.start | date }}",
+          "end_date": "{{ slice.end | date }}",
+          "group_by_date": false
+        }
+      },
+      "records": {
+        "path": "contractor_payments",
+        "each": "payments"
+      },
+      "incremental": {
+        "cursor": "date"
+      },
+      "columns": {
+        "uuid": "string",
+        "contractor_uuid": {
+          "type": "string",
+          "value": "{{ record.contractor_uuid ?? parent.contractor_uuid }}"
+        },
+        "date": "date",
+        "status": "string",
+        "payment_method": "string",
+        "wage_type": "string",
+        "hours": {
+          "type": "number",
+          "value": "{{ record.hours | number }}"
+        },
+        "hourly_rate": {
+          "type": "number",
+          "value": "{{ record.hourly_rate | number }}"
+        },
+        "wage": {
+          "type": "number",
+          "value": "{{ record.wage | number }}"
+        },
+        "bonus": {
+          "type": "number",
+          "value": "{{ record.bonus | number }}"
+        },
+        "reimbursement": {
+          "type": "number",
+          "value": "{{ record.reimbursement | number }}"
+        },
+        "wage_total": {
+          "type": "number",
+          "value": "{{ record.wage_total | number }}"
+        },
+        "may_cancel": "boolean",
+        "invoice_number": "string",
+        "memo": "string"
+      }
+    },
+    {
+      "name": "time_off_policies",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/time_off_policies"
+      },
+      "columns": {
+        "uuid": "string",
+        "company_uuid": "string",
+        "name": "string",
+        "policy_type": "string",
+        "accrual_method": "string",
+        "accrual_rate": {
+          "type": "number",
+          "value": "{{ record.accrual_rate | number }}"
+        },
+        "accrual_rate_unit": {
+          "type": "number",
+          "value": "{{ record.accrual_rate_unit | number }}"
+        },
+        "paid_out_on_termination": "boolean",
+        "accrual_waiting_period_days": "integer",
+        "carryover_limit_hours": {
+          "type": "number",
+          "value": "{{ record.carryover_limit_hours | number }}"
+        },
+        "max_accrual_hours_per_year": {
+          "type": "number",
+          "value": "{{ record.max_accrual_hours_per_year | number }}"
+        },
+        "max_hours": {
+          "type": "number",
+          "value": "{{ record.max_hours | number }}"
+        },
+        "policy_reset_date": "string",
+        "complete": "boolean",
+        "is_active": "boolean",
+        "version": "string",
+        "employee_balances": {
+          "type": "json",
+          "value": "{{ record.employees ?? [] }}",
+          "description": "The employees on the policy, each with its uuid and balance (hours)"
+        }
+      }
+    },
+    {
+      "name": "earning_types",
+      "slices": {
+        "type": "list",
+        "values": "{{ ['default', 'custom'] }}"
+      },
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/earning_types"
+      },
+      "records": "{{ response[slice.value] ?? [] }}",
+      "columns": {
+        "uuid": "string",
+        "kind": {
+          "type": "string",
+          "value": "{{ slice.value }}",
+          "description": "default (the earning types every company has) or custom"
+        },
+        "name": "string",
+        "active": "boolean",
+        "category": "string",
+        "included_in_overtime_pay": "boolean"
+      }
+    },
+    {
+      "name": "company_benefits",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/company_benefits",
+        "query": {
+          "enrollment_count": true
+        }
+      },
+      "columns": {
+        "uuid": "string",
+        "company_uuid": "string",
+        "version": "string",
+        "benefit_type": "integer",
+        "description": "string",
+        "active": "boolean",
+        "source": "string",
+        "partner_name": "string",
+        "enrollment_count": "integer",
+        "deletable": "boolean",
+        "supports_percentage_amounts": "boolean",
+        "responsible_for_employer_taxes": "boolean",
+        "responsible_for_employee_w2": "boolean",
+        "catch_up_type": "string"
+      }
+    },
+    {
+      "name": "admins",
+      "use": "paged",
+      "request": {
+        "path": "/v1/companies/{{ gustoCompany(config) }}/admins"
+      },
+      "columns": {
+        "uuid": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "phone": "string"
+      }
+    }
+  ]
+}

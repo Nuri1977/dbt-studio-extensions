@@ -1,0 +1,475 @@
+{
+  "inlet": 1,
+  "type": "source-adyen",
+  "displayName": "Adyen",
+  "description": "Reads company and merchant accounts, stores, payment terminals and terminal actions, webhooks, payment method settings, users and API credentials of an Adyen account and, for a balance platform, its transactions and transfers. Adyen's APIs do not list payments.",
+  "icon": { "badge": "Ad", "color": "#0abf53" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-adyen",
+  "spec": {
+    "type": "object",
+    "title": "Adyen",
+    "required": ["environment", "api_key"],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "test for the test Customer Area (ca-test.adyen.com), live for the live one (ca-live.adyen.com). Test and live keys are different, and each works only in its own environment.",
+        "enum": ["test", "live"],
+        "default": "test",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The API key of a Management API credential (Customer Area → Developers → API credentials → the credential → Server settings → Authentication → Generate API key). Give the credential the read roles of the streams you sync: Management API—Account read, Stores read, Terminal actions read, Webhooks read and Payment methods read. Sent as the X-API-Key header.",
+        "secret": true,
+        "order": 1
+      },
+      "credential_level": {
+        "type": "string",
+        "title": "Credential level",
+        "description": "company for a company-level API credential (ws@Company.YourCompany), which reads the company and all its merchant accounts; merchant for a merchant-level one (ws@Company.YourCompany with access to some merchant accounts only), which cannot read company-level lists, so the company streams are left out.",
+        "enum": ["company", "merchant"],
+        "default": "company",
+        "order": 2
+      },
+      "include_users": {
+        "type": "boolean",
+        "title": "Read users and API credentials",
+        "description": "Also read the users and API credentials of the company and of each merchant account. Adyen only lets a credential read these with the Management API—Users read and write and Management API—API credentials read and write roles.",
+        "default": false,
+        "order": 3
+      },
+      "balance_platform": {
+        "type": "string",
+        "title": "Balance platform",
+        "description": "For Adyen for Platforms, business accounts or issuing: the ID of your balance platform (Customer Area → Balance platform), to also read its transactions and transfers through the Transfers API. Empty to leave them out.",
+        "examples": ["YOUR_BALANCE_PLATFORM"],
+        "order": 4
+      },
+      "balance_platform_api_key": {
+        "type": "string",
+        "title": "Balance platform API key",
+        "description": "The API key of the balance platform's API credential (ws@BalancePlatform.YourBalancePlatform) with the Transfers API roles that Adyen sets up for you. Empty to use the API key above.",
+        "secret": true,
+        "order": 5
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read transactions and transfers created on or after this day (YYYY-MM-DD). Empty for the last 90 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 6
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync also reads transactions and transfers created this many days before the saved cursor, since a pending transaction is booked later and a transfer's status changes after it is created.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 60,
+        "order": 7
+      }
+    }
+  },
+  "vars": {
+    "env": "{{ if(config.environment == 'live', 'live', 'test') }}",
+    "api_key": "{{ (config.api_key ?? '') | trim }}",
+    "bp_key": "{{ ((config.balance_platform_api_key ?? '') | trim) or ((config.api_key ?? '') | trim) }}",
+    "balance_platform": "{{ (config.balance_platform ?? '') | trim }}",
+    "company": "{{ (config.credential_level ?? 'company') != 'merchant' }}",
+    "users": "{{ config.include_users == true }}",
+    "management": "https://management-{{ vars.env }}.adyen.com/v3",
+    "transfers_api": "https://balanceplatform-api-{{ vars.env }}.adyen.com/btl/v4",
+    "bp_start": "{{ config.start_date or (now | minus_days(90) | date) }}"
+  },
+  "assert": [{ "when": "{{ not vars.api_key }}", "message": "Paste the API key of an Adyen Management API credential (Customer Area → Developers → API credentials)." }],
+  "requester": {
+    "base": "{{ vars.management }}",
+    "headers": { "X-API-Key": "{{ vars.api_key }}" },
+    "error": [
+      "{{ if(response.detail and response.errorCode, response.detail + ' (error code ' + response.errorCode + ')', null) }}",
+      "{{ response.detail ?? response.title ?? response.message ?? null }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/me" },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Adyen ({{ vars.env }}) refused the API key ({{ error ?? 'unauthorized' }}). Check that it is the key of an API credential in the {{ vars.env }} Customer Area; test and live keys are different."
+      },
+      {
+        "status": 403,
+        "message": "Adyen ({{ vars.env }}) accepted the API key but the credential may not use the Management API ({{ error ?? 'forbidden' }}). Give it at least one Management API role, such as Management API—Account read."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ vars.company and response._links.merchant and not response._links.company }}",
+        "message": "{{ response.username }} is a merchant-level API credential: set Credential level to merchant, or use a company-level credential."
+      }
+    ],
+    "success": "Signed in to Adyen ({{ vars.env }}) as {{ response.username }}{{ if(response.companyName, ' (' + response.companyName + ')', '') }}."
+  },
+  "defaults": { "primaryKey": "id", "records": "data" },
+  "templates": {
+    "pages": {
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1, "stop": "{{ (response.pagesTotal ?? 0) > 0 and page.number >= response.pagesTotal }}" },
+      "request": { "query": { "pageNumber": "{{ page.number }}", "pageSize": 100 } }
+    },
+    "of_company": {
+      "enabled": "{{ vars.company }}",
+      "slices": { "type": "parent", "stream": "companies" },
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1, "stop": "{{ (response.pagesTotal ?? 0) > 0 and page.number >= response.pagesTotal }}" },
+      "request": { "query": { "pageNumber": "{{ page.number }}", "pageSize": 100 } }
+    },
+    "of_merchant": {
+      "slices": { "type": "parent", "stream": "merchant_accounts" },
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1, "stop": "{{ (response.pagesTotal ?? 0) > 0 and page.number >= response.pagesTotal }}" },
+      "request": { "query": { "pageNumber": "{{ page.number }}", "pageSize": 100 } }
+    },
+    "balance_platform": {
+      "enabled": "{{ vars.balance_platform != '' }}",
+      "request": {
+        "headers": { "X-API-Key": "{{ vars.bp_key }}" },
+        "query": {
+          "balancePlatform": "{{ vars.balance_platform }}",
+          "createdSince": "{{ slice.start }}",
+          "createdUntil": "{{ slice.end }}",
+          "sortOrder": "asc",
+          "limit": 100
+        }
+      },
+      "paginate": { "type": "next_url", "url": "{{ response._links.next.href }}" },
+      "slices": { "type": "time_windows", "step": "30d" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "companies",
+      "use": "pages",
+      "enabled": "{{ vars.company }}",
+      "request": { "path": "/companies" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "reference": "string",
+        "status": { "type": "string", "description": "Active, Inactive or Closed" },
+        "data_centers": { "type": "json", "from": "dataCenters", "description": "The data centers with each one's live URL prefix" }
+      }
+    },
+    {
+      "name": "merchant_accounts",
+      "use": "pages",
+      "request": { "path": "/merchants" },
+      "columns": {
+        "id": "string",
+        "company_id": { "type": "string", "from": "companyId" },
+        "name": "string",
+        "description": "string",
+        "reference": "string",
+        "status": { "type": "string", "description": "PreActive, Active, InactiveWithModifications, Inactive or Closed" },
+        "capture_delay": { "type": "string", "from": "captureDelay", "description": "immediate, manual or a number of days" },
+        "default_shopper_interaction": { "type": "string", "from": "defaultShopperInteraction", "description": "Ecommerce, ContAuth, Moto or POS" },
+        "merchant_city": { "type": "string", "from": "merchantCity" },
+        "primary_settlement_currency": { "type": "string", "from": "primarySettlementCurrency" },
+        "shop_web_address": { "type": "string", "from": "shopWebAddress" },
+        "pricing_plan": { "type": "string", "from": "pricingPlan" },
+        "data_centers": { "type": "json", "from": "dataCenters" }
+      }
+    },
+    {
+      "name": "stores",
+      "use": "pages",
+      "request": { "path": "/stores" },
+      "columns": {
+        "id": "string",
+        "merchant_id": { "type": "string", "from": "merchantId" },
+        "reference": { "type": "string", "description": "Your store code" },
+        "description": "string",
+        "status": { "type": "string", "description": "active, inactive or closed" },
+        "shopper_statement": { "type": "string", "from": "shopperStatement" },
+        "phone_number": { "type": "string", "from": "phoneNumber" },
+        "external_reference_id": { "type": "string", "from": "externalReferenceId" },
+        "address_line1": { "type": "string", "from": "address.line1" },
+        "address_line2": { "type": "string", "from": "address.line2" },
+        "address_line3": { "type": "string", "from": "address.line3" },
+        "city": { "type": "string", "from": "address.city" },
+        "postal_code": { "type": "string", "from": "address.postalCode" },
+        "state_or_province": { "type": "string", "from": "address.stateOrProvince" },
+        "country": { "type": "string", "from": "address.country" },
+        "business_line_ids": { "type": "json", "from": "businessLineIds" },
+        "split_configuration": { "type": "json", "from": "splitConfiguration" },
+        "sub_merchant_data": { "type": "json", "from": "subMerchantData" },
+        "localized_information": { "type": "json", "from": "localizedInformation" }
+      }
+    },
+    {
+      "name": "terminals",
+      "use": "pages",
+      "request": { "path": "/terminals" },
+      "columns": {
+        "id": { "type": "string", "description": "The terminal's ID: model and serial number, as in V400m-324688179" },
+        "model": "string",
+        "serial_number": { "type": "string", "from": "serialNumber" },
+        "firmware_version": { "type": "string", "from": "firmwareVersion" },
+        "country_code": { "type": "string", "from": "countryCode" },
+        "assignment_status": { "type": "string", "from": "assignment.status", "description": "inventory, boarded, deployed or reassignmentInProgress" },
+        "company_id": { "type": "string", "from": "assignment.companyId" },
+        "merchant_id": { "type": "string", "from": "assignment.merchantId" },
+        "store_id": { "type": "string", "from": "assignment.storeId" },
+        "last_activity_at": { "type": "timestamp", "from": "lastActivityAt", "description": "Missing when more than 14 days ago" },
+        "last_transaction_at": { "type": "timestamp", "from": "lastTransactionAt", "description": "Missing when more than 14 days ago" },
+        "restart_local_time": { "type": "string", "from": "restartLocalTime" },
+        "cloud_device_api_endpoint": { "type": "string", "from": "cloudDeviceApiEndpoint" },
+        "connectivity": { "type": "json", "description": "Bluetooth, cellular, ethernet and Wi-Fi details" },
+        "installed_apks": { "type": "json", "from": "installedAPKs" }
+      }
+    },
+    {
+      "name": "terminal_actions",
+      "use": "of_company",
+      "request": { "path": "/companies/{{ slice.parent.id | urlencode }}/terminalActions" },
+      "columns": {
+        "id": "string",
+        "company_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "terminal_id": { "type": "string", "from": "terminalId" },
+        "action_type": {
+          "type": "string",
+          "from": "actionType",
+          "description": "InstallAndroidApp, UninstallAndroidApp, InstallAndroidCertificate or UninstallAndroidCertificate"
+        },
+        "status": { "type": "string", "description": "pending, successful, failed, cancelled or tryLater" },
+        "config": "string",
+        "result": "string",
+        "scheduled_at": { "type": "timestamp", "from": "scheduledAt" },
+        "confirmed_at": { "type": "timestamp", "from": "confirmedAt" }
+      }
+    },
+    {
+      "name": "company_webhooks",
+      "use": "of_company",
+      "request": { "path": "/companies/{{ slice.parent.id | urlencode }}/webhooks" },
+      "columns": {
+        "id": "string",
+        "company_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "type": { "type": "string", "description": "standard, account-settings-notification, report-notification, terminal-api-notification ..." },
+        "url": "string",
+        "description": "string",
+        "active": "boolean",
+        "communication_format": { "type": "string", "from": "communicationFormat", "description": "json, http or soap" },
+        "encryption_protocol": { "type": "string", "from": "encryptionProtocol" },
+        "network_type": { "type": "string", "from": "networkType" },
+        "has_error": { "type": "boolean", "from": "hasError" },
+        "has_password": { "type": "boolean", "from": "hasPassword" },
+        "username": "string",
+        "account_reference": { "type": "string", "from": "accountReference" },
+        "filter_merchant_account_type": { "type": "string", "from": "filterMerchantAccountType", "description": "allAccounts, includeAccounts or excludeAccounts" },
+        "filter_merchant_accounts": { "type": "json", "from": "filterMerchantAccounts" },
+        "accepts_expired_certificate": { "type": "boolean", "from": "acceptsExpiredCertificate" },
+        "accepts_self_signed_certificate": { "type": "boolean", "from": "acceptsSelfSignedCertificate" },
+        "accepts_untrusted_root_certificate": { "type": "boolean", "from": "acceptsUntrustedRootCertificate" },
+        "certificate_alias": { "type": "string", "from": "certificateAlias" },
+        "hmac_key_check_value": { "type": "string", "from": "hmacKeyCheckValue" },
+        "additional_settings": { "type": "json", "from": "additionalSettings" }
+      }
+    },
+    {
+      "name": "merchant_webhooks",
+      "use": "of_merchant",
+      "request": { "path": "/merchants/{{ slice.parent.id | urlencode }}/webhooks" },
+      "columns": {
+        "id": "string",
+        "merchant_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "type": "string",
+        "url": "string",
+        "description": "string",
+        "active": "boolean",
+        "communication_format": { "type": "string", "from": "communicationFormat" },
+        "encryption_protocol": { "type": "string", "from": "encryptionProtocol" },
+        "network_type": { "type": "string", "from": "networkType" },
+        "has_error": { "type": "boolean", "from": "hasError" },
+        "has_password": { "type": "boolean", "from": "hasPassword" },
+        "username": "string",
+        "account_reference": { "type": "string", "from": "accountReference" },
+        "accepts_expired_certificate": { "type": "boolean", "from": "acceptsExpiredCertificate" },
+        "accepts_self_signed_certificate": { "type": "boolean", "from": "acceptsSelfSignedCertificate" },
+        "accepts_untrusted_root_certificate": { "type": "boolean", "from": "acceptsUntrustedRootCertificate" },
+        "certificate_alias": { "type": "string", "from": "certificateAlias" },
+        "hmac_key_check_value": { "type": "string", "from": "hmacKeyCheckValue" },
+        "additional_settings": { "type": "json", "from": "additionalSettings" }
+      }
+    },
+    {
+      "name": "payment_methods",
+      "use": "of_merchant",
+      "request": { "path": "/merchants/{{ slice.parent.id | urlencode }}/paymentMethodSettings" },
+      "columns": {
+        "id": "string",
+        "merchant_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "type": { "type": "string", "description": "The payment method variant: visa, mc, amex, ideal, klarna, applepay ..." },
+        "enabled": "boolean",
+        "allowed": { "type": "boolean", "description": "Set by Adyen after screening the merchant account" },
+        "verification_status": { "type": "string", "from": "verificationStatus", "description": "valid, pending, invalid or rejected" },
+        "reference": "string",
+        "shopper_interaction": { "type": "string", "from": "shopperInteraction" },
+        "business_line_id": { "type": "string", "from": "businessLineId" },
+        "store_ids": { "type": "json", "from": "storeIds" },
+        "countries": "json",
+        "currencies": "json",
+        "merchant_category_code": { "type": "string", "from": "merchantCategoryCode" },
+        "mid": "string",
+        "custom_routing_flags": { "type": "json", "from": "customRoutingFlags" }
+      }
+    },
+    {
+      "name": "company_users",
+      "use": "of_company",
+      "enabled": "{{ vars.company and vars.users }}",
+      "request": { "path": "/companies/{{ slice.parent.id | urlencode }}/users" },
+      "columns": {
+        "id": "string",
+        "company_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "username": "string",
+        "email": "string",
+        "first_name": { "type": "string", "from": "name.firstName" },
+        "last_name": { "type": "string", "from": "name.lastName" },
+        "active": "boolean",
+        "roles": "json",
+        "account_groups": { "type": "json", "from": "accountGroups" },
+        "associated_merchant_accounts": { "type": "json", "from": "associatedMerchantAccounts" },
+        "account_access": { "type": "json", "from": "accountAccess" },
+        "apps": "json",
+        "time_zone_code": { "type": "string", "from": "timeZoneCode" }
+      }
+    },
+    {
+      "name": "merchant_users",
+      "use": "of_merchant",
+      "enabled": "{{ vars.users }}",
+      "request": { "path": "/merchants/{{ slice.parent.id | urlencode }}/users" },
+      "columns": {
+        "id": "string",
+        "merchant_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "username": "string",
+        "email": "string",
+        "first_name": { "type": "string", "from": "name.firstName" },
+        "last_name": { "type": "string", "from": "name.lastName" },
+        "active": "boolean",
+        "roles": "json",
+        "account_groups": { "type": "json", "from": "accountGroups" },
+        "apps": "json",
+        "time_zone_code": { "type": "string", "from": "timeZoneCode" }
+      }
+    },
+    {
+      "name": "company_api_credentials",
+      "use": "of_company",
+      "enabled": "{{ vars.company and vars.users }}",
+      "request": { "path": "/companies/{{ slice.parent.id | urlencode }}/apiCredentials" },
+      "columns": {
+        "id": "string",
+        "company_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "username": { "type": "string", "description": "As in ws@Company.YourCompany" },
+        "description": "string",
+        "active": "boolean",
+        "roles": "json",
+        "associated_merchant_accounts": { "type": "json", "from": "associatedMerchantAccounts" },
+        "allowed_ip_addresses": { "type": "json", "from": "allowedIpAddresses" },
+        "allowed_origins": {
+          "type": "json",
+          "value": "{{ (record.allowedOrigins ?? []) | map('domain') }}",
+          "description": "The domains of the credential's allowed origins"
+        },
+        "client_key": { "type": "string", "from": "clientKey", "description": "The public client key for client-side authentication (not the API key)" }
+      }
+    },
+    {
+      "name": "merchant_api_credentials",
+      "use": "of_merchant",
+      "enabled": "{{ vars.users }}",
+      "request": { "path": "/merchants/{{ slice.parent.id | urlencode }}/apiCredentials" },
+      "columns": {
+        "id": "string",
+        "merchant_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "username": "string",
+        "description": "string",
+        "active": "boolean",
+        "roles": "json",
+        "allowed_ip_addresses": { "type": "json", "from": "allowedIpAddresses" },
+        "allowed_origins": { "type": "json", "value": "{{ (record.allowedOrigins ?? []) | map('domain') }}" },
+        "client_key": { "type": "string", "from": "clientKey" }
+      }
+    },
+    {
+      "name": "transactions",
+      "use": "balance_platform",
+      "request": { "url": "{{ vars.transfers_api }}/transactions" },
+      "incremental": {
+        "cursor": "creation_date",
+        "start": "{{ vars.bp_start }}",
+        "floor": "{{ vars.bp_start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "balance_platform": { "type": "string", "from": "balancePlatform" },
+        "status": { "type": "string", "description": "pending or booked" },
+        "amount_value": { "type": "integer", "from": "amount.value", "description": "In minor units (cents); negative for money out" },
+        "amount_currency": { "type": "string", "from": "amount.currency" },
+        "account_holder_id": { "type": "string", "from": "accountHolder.id" },
+        "account_holder_description": { "type": "string", "from": "accountHolder.description" },
+        "balance_account_id": { "type": "string", "from": "balanceAccount.id" },
+        "balance_account_description": { "type": "string", "from": "balanceAccount.description" },
+        "payment_instrument_id": { "type": "string", "from": "paymentInstrument.id" },
+        "transfer_id": { "type": "string", "from": "transfer.id" },
+        "transfer_reference": { "type": "string", "from": "transfer.reference" },
+        "description": "string",
+        "reference_for_beneficiary": { "type": "string", "from": "referenceForBeneficiary" },
+        "creation_date": { "type": "timestamp", "from": "creationDate" },
+        "booking_date": { "type": "timestamp", "from": "bookingDate" },
+        "value_date": { "type": "timestamp", "from": "valueDate" }
+      }
+    },
+    {
+      "name": "transfers",
+      "use": "balance_platform",
+      "request": { "url": "{{ vars.transfers_api }}/transfers" },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.bp_start }}",
+        "floor": "{{ vars.bp_start }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "balance_platform": { "type": "string", "from": "balancePlatform" },
+        "category": { "type": "string", "description": "bank, card, internal, issuedCard, platformPayment, topUp ..." },
+        "type": { "type": "string", "description": "payment, capture, refund, chargeback, internalTransfer, bankTransfer, fee ..." },
+        "status": { "type": "string", "description": "received, authorised, booked, captured, refunded, refused, failed ..." },
+        "reason": "string",
+        "direction": { "type": "string", "description": "incoming or outgoing" },
+        "amount_value": { "type": "integer", "from": "amount.value", "description": "In minor units (cents)" },
+        "amount_currency": { "type": "string", "from": "amount.currency" },
+        "account_holder_id": { "type": "string", "from": "accountHolder.id" },
+        "balance_account_id": { "type": "string", "from": "balanceAccount.id" },
+        "payment_instrument_id": { "type": "string", "from": "paymentInstrument.id" },
+        "reference": "string",
+        "reference_for_beneficiary": { "type": "string", "from": "referenceForBeneficiary" },
+        "description": "string",
+        "counterparty": "json",
+        "category_data": { "type": "json", "from": "categoryData" },
+        "balances": "json",
+        "events": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    }
+  ]
+}

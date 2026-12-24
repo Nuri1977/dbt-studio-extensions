@@ -1,0 +1,577 @@
+{
+  "inlet": 1,
+  "type": "source-prestashop",
+  "displayName": "PrestaShop",
+  "description": "Reads orders, order lines, order status history, order statuses, customers, addresses, products, combinations, categories, carts, stock, manufacturers, carriers and currencies of a PrestaShop shop through its webservice.",
+  "icon": { "badge": "PS", "color": "#df0067" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-prestashop",
+  "spec": {
+    "type": "object",
+    "title": "PrestaShop",
+    "required": ["shop_url", "api_key"],
+    "properties": {
+      "shop_url": {
+        "type": "string",
+        "title": "Shop address",
+        "description": "The address of your shop, as customers open it, for example https://shop.example.com, or https://example.com/shop for a shop in a folder. The webservice is read at <address>/api/; it needs friendly URLs (URL rewriting) on.",
+        "examples": ["https://shop.example.com"],
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "Webservice key",
+        "description": "A webservice key of the shop (Advanced Parameters → Webservice → Add new webservice key): 32 letters and digits, switched on, with View (GET) ticked for the resources you sync. It is sent as the Basic auth user name with an empty password.",
+        "secret": true,
+        "order": 1
+      },
+      "time_zone": {
+        "type": "string",
+        "title": "Shop time zone",
+        "description": "The time zone the shop writes its times in (International → Localization → Configuration → Time zone), for example Europe/Paris. PrestaShop sends times without a zone, so they are read in this zone and kept in UTC.",
+        "default": "UTC",
+        "examples": ["Europe/Paris"],
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders, order status history, customers, addresses, products, categories, carts and manufacturers changed on or after this day (YYYY-MM-DD, in the shop's time zone). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "language_id": {
+        "type": "integer",
+        "title": "Language ID",
+        "description": "The ID of the language to read translated fields in (product and category names, order status names ...), as in International → Localization → Languages. Empty for the first language the shop lists.",
+        "minimum": 1,
+        "order": 4
+      },
+      "shop_id": {
+        "type": "integer",
+        "title": "Shop ID (multistore)",
+        "description": "With multistore on, the ID of the one shop to read (Advanced Parameters → Multistore). Empty for the default shop.",
+        "minimum": 1,
+        "order": 5
+      },
+      "key_in_query": {
+        "type": "boolean",
+        "title": "Send the key in the address",
+        "description": "Send the key as the ws_key query parameter instead of the Authorization header, for servers that drop that header (some CGI or FastCGI setups answer 401 with a right key). The key then shows in the server's access logs.",
+        "default": false,
+        "order": 6
+      }
+    }
+  },
+  "vars": {
+    "raw_url": "{{ (config.shop_url ?? '') | trim }}",
+    "with_scheme": "{{ if(not vars.raw_url, null, if(vars.raw_url | matches('^[Hh][Tt][Tt][Pp][Ss]?://'), vars.raw_url, 'https://' + vars.raw_url)) }}",
+    "base": "{{ if(vars.with_scheme, vars.with_scheme | match('^(.*?)(/api)?/*$', 1), null) }}",
+    "host": "{{ if(vars.base, vars.base | host, null) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "tz": "{{ (config.time_zone ?? '') | trim or 'UTC' }}",
+    "language": "{{ config.language_id ?? null }}",
+    "shop": "{{ config.shop_id ?? null }}",
+    "start": "{{ config.start_date or null }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.base or not (vars.base | matches('^[Hh][Tt][Tt][Pp][Ss]?://[^/\\\\s?#]+\\\\.[^/\\\\s?#]+')) }}",
+      "message": "Type the shop's address, as customers open it (https://shop.example.com)."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a PrestaShop webservice key (Advanced Parameters → Webservice)."
+    },
+    {
+      "when": "{{ not (vars.key | matches('^[A-Za-z0-9]{32}$')) }}",
+      "message": "A PrestaShop webservice key is 32 letters and digits; copy it again from Advanced Parameters → Webservice."
+    },
+    {
+      "when": "{{ not psZoneOk(vars.tz) }}",
+      "message": "The shop time zone \"{{ vars.tz }}\" is not a time zone name; use one like Europe/Paris or UTC, as in International → Localization → Configuration."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}/api",
+    "auth": {
+      "type": "switch",
+      "on": "{{ if(config.key_in_query == true, 'query', 'basic') }}",
+      "cases": {
+        "basic": { "type": "basic", "username": "{{ vars.key }}", "password": "" },
+        "query": { "type": "query", "name": "ws_key", "value": "{{ vars.key }}" }
+      }
+    },
+    "error": "{{ if((response.errors ?? []) | length, ((response.errors | map('message') | compact) | join('; ')) or null, null) }}"
+  },
+  "check": {
+    "request": { "path": "/", "query": { "output_format": "JSON" } },
+    "errors": [
+      {
+        "status": 401,
+        "message": "PrestaShop ({{ vars.host }}) refused the webservice key ({{ error ?? 'unauthorized' }}). Check in Advanced Parameters → Webservice that the key is there and switched on, and that it may view (GET) the resources you sync. If the key is right, your server may drop the Authorization header: try Send the key in the address."
+      },
+      {
+        "status": 403,
+        "message": "PrestaShop ({{ vars.host }}) does not let this key read this shop ({{ error ?? 'forbidden' }}); with multistore, check the key's shop association and the shop ID."
+      },
+      {
+        "status": 404,
+        "message": "No PrestaShop webservice at {{ vars.base }}/api/ ({{ error ?? 'not found' }}). Check the shop address, and that friendly URLs (URL rewriting) are on in Shop Parameters → Traffic & SEO."
+      },
+      {
+        "status": 503,
+        "message": "The PrestaShop webservice of {{ vars.host }} is switched off ({{ error ?? 'unavailable' }}). Switch it on in Advanced Parameters → Webservice."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ (response | type) != 'object' }}",
+        "message": "{{ vars.base }}/api/ did not answer as the PrestaShop webservice (no JSON). Check the shop address, and that friendly URLs (URL rewriting) are on."
+      }
+    ],
+    "success": "Signed in to the PrestaShop webservice of {{ vars.host }}{{ if(headers['psws-version'], ' (PrestaShop ' + headers['psws-version'] + ')', '') }}."
+  },
+  "defaults": {
+    "records": { "hook": "psRecords" },
+    "primaryKey": "id",
+    "paginate": { "type": "offset", "size": 100 },
+    "request": {
+      "query": {
+        "output_format": "JSON",
+        "display": "full",
+        "limit": "{{ page.offset }},100",
+        "sort": "[id_ASC]",
+        "language": "{{ vars.language }}",
+        "id_shop": "{{ vars.shop }}"
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "date": 1,
+          "sort": "[date_upd_ASC,id_ASC]",
+          "filter[date_upd]": "{{ if(start, '[' + psShopTime(start, vars.tz) + ',' + psShopTime(now | plus('1d'), vars.tz) + ']', null) }}"
+        }
+      },
+      "incremental": { "cursor": "date_upd", "start": "{{ vars.start }}" }
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "use": "changed",
+      "request": { "path": "/orders" },
+      "columns": {
+        "id": "integer",
+        "reference": { "type": "string", "description": "The order reference customers see (9 letters)" },
+        "id_customer": "integer",
+        "id_cart": "integer",
+        "id_currency": "integer",
+        "id_lang": "integer",
+        "id_carrier": "integer",
+        "id_address_delivery": "integer",
+        "id_address_invoice": "integer",
+        "current_state": { "type": "integer", "description": "The order status ID (see order_states)" },
+        "module": { "type": "string", "description": "The payment module" },
+        "payment": { "type": "string", "description": "The payment method name" },
+        "valid": { "type": "boolean", "value": "{{ psBool(record.valid) }}", "description": "Whether the order counts as valid (paid or accepted)" },
+        "total_paid": "number",
+        "total_paid_tax_incl": "number",
+        "total_paid_tax_excl": "number",
+        "total_paid_real": "number",
+        "total_products": { "type": "number", "description": "Products, tax excluded" },
+        "total_products_wt": { "type": "number", "description": "Products, tax included" },
+        "total_discounts": "number",
+        "total_discounts_tax_incl": "number",
+        "total_discounts_tax_excl": "number",
+        "total_shipping": "number",
+        "total_shipping_tax_incl": "number",
+        "total_shipping_tax_excl": "number",
+        "carrier_tax_rate": "number",
+        "total_wrapping": "number",
+        "total_wrapping_tax_incl": "number",
+        "total_wrapping_tax_excl": "number",
+        "conversion_rate": "number",
+        "round_mode": "integer",
+        "round_type": "integer",
+        "invoice_number": "integer",
+        "invoice_date": "timestamp",
+        "delivery_number": "integer",
+        "delivery_date": "timestamp",
+        "shipping_number": "string",
+        "gift": { "type": "boolean", "value": "{{ psBool(record.gift) }}" },
+        "gift_message": "string",
+        "recyclable": { "type": "boolean", "value": "{{ psBool(record.recyclable) }}" },
+        "note": "string",
+        "id_shop": "integer",
+        "id_shop_group": "integer",
+        "order_rows": { "type": "json", "from": "associations.order_rows", "description": "The order lines as the order lists them (product, combination, quantity, prices); order_details has every field" },
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "order_details",
+      "request": { "path": "/order_details" },
+      "columns": {
+        "id": "integer",
+        "id_order": "integer",
+        "product_id": "integer",
+        "product_attribute_id": { "type": "integer", "description": "The combination ID, 0 for a product without combinations" },
+        "id_order_invoice": "integer",
+        "id_warehouse": "integer",
+        "id_shop": "integer",
+        "id_customization": "integer",
+        "product_name": "string",
+        "product_reference": "string",
+        "product_supplier_reference": "string",
+        "product_ean13": "string",
+        "product_isbn": "string",
+        "product_upc": "string",
+        "product_mpn": "string",
+        "product_quantity": "integer",
+        "product_quantity_in_stock": "integer",
+        "product_quantity_refunded": "integer",
+        "product_quantity_return": "integer",
+        "product_quantity_reinjected": "integer",
+        "product_price": "number",
+        "original_product_price": "number",
+        "original_wholesale_price": "number",
+        "purchase_supplier_price": "number",
+        "unit_price_tax_incl": "number",
+        "unit_price_tax_excl": "number",
+        "total_price_tax_incl": "number",
+        "total_price_tax_excl": "number",
+        "total_shipping_price_tax_incl": "number",
+        "total_shipping_price_tax_excl": "number",
+        "reduction_percent": "number",
+        "reduction_amount": "number",
+        "reduction_amount_tax_incl": "number",
+        "reduction_amount_tax_excl": "number",
+        "group_reduction": "number",
+        "product_quantity_discount": "number",
+        "product_weight": "number",
+        "ecotax": "number",
+        "ecotax_tax_rate": "number",
+        "id_tax_rules_group": "integer",
+        "tax_computation_method": "integer",
+        "total_refunded_tax_incl": "number",
+        "total_refunded_tax_excl": "number",
+        "download_deadline": "timestamp",
+        "download_nb": "integer"
+      }
+    },
+    {
+      "name": "order_histories",
+      "request": {
+        "path": "/order_histories",
+        "query": {
+          "date": 1,
+          "sort": "[date_add_ASC,id_ASC]",
+          "filter[date_add]": "{{ if(start, '[' + psShopTime(start, vars.tz) + ',' + psShopTime(now | plus('1d'), vars.tz) + ']', null) }}"
+        }
+      },
+      "incremental": { "cursor": "date_add", "start": "{{ vars.start }}" },
+      "columns": {
+        "id": "integer",
+        "id_order": "integer",
+        "id_order_state": { "type": "integer", "description": "The status the order moved to" },
+        "id_employee": { "type": "integer", "description": "The employee who changed it, 0 for the shop itself" },
+        "date_add": "timestamp"
+      }
+    },
+    {
+      "name": "order_states",
+      "request": { "path": "/order_states" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "template": "string",
+        "color": "string",
+        "module_name": "string",
+        "logable": { "type": "boolean", "value": "{{ psBool(record.logable) }}", "description": "Whether orders in this status count as valid" },
+        "invoice": { "type": "boolean", "value": "{{ psBool(record.invoice) }}" },
+        "paid": { "type": "boolean", "value": "{{ psBool(record.paid) }}" },
+        "shipped": { "type": "boolean", "value": "{{ psBool(record.shipped) }}" },
+        "delivery": { "type": "boolean", "value": "{{ psBool(record.delivery) }}" },
+        "send_email": { "type": "boolean", "value": "{{ psBool(record.send_email) }}" },
+        "hidden": { "type": "boolean", "value": "{{ psBool(record.hidden) }}" },
+        "unremovable": { "type": "boolean", "value": "{{ psBool(record.unremovable) }}" },
+        "pdf_invoice": { "type": "boolean", "value": "{{ psBool(record.pdf_invoice) }}" },
+        "pdf_delivery": { "type": "boolean", "value": "{{ psBool(record.pdf_delivery) }}" },
+        "deleted": { "type": "boolean", "value": "{{ psBool(record.deleted) }}" }
+      }
+    },
+    {
+      "name": "customers",
+      "use": "changed",
+      "request": { "path": "/customers" },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "id_gender": "integer",
+        "birthday": "date",
+        "company": "string",
+        "siret": "string",
+        "ape": "string",
+        "website": "string",
+        "newsletter": { "type": "boolean", "value": "{{ psBool(record.newsletter) }}" },
+        "newsletter_date_add": "timestamp",
+        "optin": { "type": "boolean", "value": "{{ psBool(record.optin) }}" },
+        "active": { "type": "boolean", "value": "{{ psBool(record.active) }}" },
+        "is_guest": { "type": "boolean", "value": "{{ psBool(record.is_guest) }}" },
+        "deleted": { "type": "boolean", "value": "{{ psBool(record.deleted) }}" },
+        "id_default_group": "integer",
+        "id_lang": "integer",
+        "id_risk": "integer",
+        "outstanding_allow_amount": "number",
+        "max_payment_days": "integer",
+        "show_public_prices": { "type": "boolean", "value": "{{ psBool(record.show_public_prices) }}" },
+        "note": "string",
+        "id_shop": "integer",
+        "id_shop_group": "integer",
+        "group_ids": { "type": "json", "value": "{{ (record.associations.groups ?? []) | map('id') }}", "description": "The customer groups the customer is in" },
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "addresses",
+      "use": "changed",
+      "request": { "path": "/addresses" },
+      "columns": {
+        "id": "integer",
+        "id_customer": "integer",
+        "id_manufacturer": "integer",
+        "id_supplier": "integer",
+        "id_warehouse": "integer",
+        "id_country": "integer",
+        "id_state": "integer",
+        "alias": "string",
+        "company": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "vat_number": "string",
+        "address1": "string",
+        "address2": "string",
+        "postcode": "string",
+        "city": "string",
+        "other": "string",
+        "phone": "string",
+        "phone_mobile": "string",
+        "dni": "string",
+        "deleted": { "type": "boolean", "value": "{{ psBool(record.deleted) }}" },
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "use": "changed",
+      "request": { "path": "/products" },
+      "columns": {
+        "id": "integer",
+        "reference": "string",
+        "name": "string",
+        "link_rewrite": "string",
+        "description_short": "string",
+        "description": "string",
+        "type": { "type": "string", "description": "simple, pack or virtual (older shops); standard, combinations, pack or virtual (PrestaShop 8 and later)" },
+        "id_manufacturer": "integer",
+        "manufacturer_name": "string",
+        "id_supplier": "integer",
+        "id_category_default": "integer",
+        "id_tax_rules_group": "integer",
+        "id_default_combination": "integer",
+        "id_default_image": "integer",
+        "price": { "type": "number", "description": "The base price, tax excluded" },
+        "wholesale_price": "number",
+        "ecotax": "number",
+        "unity": "string",
+        "unit_price_ratio": "number",
+        "additional_shipping_cost": "number",
+        "quantity": { "type": "integer", "description": "As the product lists it; stock_availables has the stock per combination and shop" },
+        "minimal_quantity": "integer",
+        "low_stock_threshold": "integer",
+        "low_stock_alert": { "type": "boolean", "value": "{{ psBool(record.low_stock_alert) }}" },
+        "ean13": "string",
+        "isbn": "string",
+        "upc": "string",
+        "mpn": "string",
+        "supplier_reference": "string",
+        "location": "string",
+        "width": "number",
+        "height": "number",
+        "depth": "number",
+        "weight": "number",
+        "condition": { "type": "string", "description": "new, used or refurbished" },
+        "visibility": { "type": "string", "description": "both, catalog, search or none" },
+        "active": { "type": "boolean", "value": "{{ psBool(record.active) }}" },
+        "available_for_order": { "type": "boolean", "value": "{{ psBool(record.available_for_order) }}" },
+        "show_price": { "type": "boolean", "value": "{{ psBool(record.show_price) }}" },
+        "online_only": { "type": "boolean", "value": "{{ psBool(record.online_only) }}" },
+        "on_sale": { "type": "boolean", "value": "{{ psBool(record.on_sale) }}" },
+        "is_virtual": { "type": "boolean", "value": "{{ psBool(record.is_virtual) }}" },
+        "available_date": "date",
+        "meta_title": "string",
+        "meta_description": "string",
+        "category_ids": { "type": "json", "value": "{{ (record.associations.categories ?? []) | map('id') }}" },
+        "combination_ids": { "type": "json", "value": "{{ (record.associations.combinations ?? []) | map('id') }}" },
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "combinations",
+      "request": { "path": "/combinations" },
+      "columns": {
+        "id": "integer",
+        "id_product": "integer",
+        "reference": "string",
+        "supplier_reference": "string",
+        "ean13": "string",
+        "isbn": "string",
+        "upc": "string",
+        "mpn": "string",
+        "location": "string",
+        "quantity": "integer",
+        "price": { "type": "number", "description": "The price impact on the product, tax excluded" },
+        "wholesale_price": "number",
+        "ecotax": "number",
+        "weight": { "type": "number", "description": "The weight impact" },
+        "unit_price_impact": "number",
+        "minimal_quantity": "integer",
+        "low_stock_threshold": "integer",
+        "low_stock_alert": { "type": "boolean", "value": "{{ psBool(record.low_stock_alert) }}" },
+        "default_on": { "type": "boolean", "value": "{{ psBool(record.default_on) }}", "description": "Whether it is the product's default combination" },
+        "available_date": "date",
+        "option_value_ids": { "type": "json", "value": "{{ (record.associations.product_option_values ?? []) | map('id') }}", "description": "The attribute values (size, color ...) that make the combination" },
+        "image_ids": { "type": "json", "value": "{{ (record.associations.images ?? []) | map('id') }}" }
+      }
+    },
+    {
+      "name": "categories",
+      "use": "changed",
+      "request": { "path": "/categories" },
+      "columns": {
+        "id": "integer",
+        "id_parent": "integer",
+        "name": "string",
+        "link_rewrite": "string",
+        "description": "string",
+        "level_depth": "integer",
+        "nb_products_recursive": "integer",
+        "active": { "type": "boolean", "value": "{{ psBool(record.active) }}" },
+        "is_root_category": { "type": "boolean", "value": "{{ psBool(record.is_root_category) }}" },
+        "position": "integer",
+        "id_shop_default": "integer",
+        "meta_title": "string",
+        "meta_description": "string",
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "carts",
+      "use": "changed",
+      "request": { "path": "/carts" },
+      "columns": {
+        "id": "integer",
+        "id_customer": "integer",
+        "id_guest": "integer",
+        "id_currency": "integer",
+        "id_lang": "integer",
+        "id_carrier": "integer",
+        "id_address_delivery": "integer",
+        "id_address_invoice": "integer",
+        "id_shop": "integer",
+        "id_shop_group": "integer",
+        "recyclable": { "type": "boolean", "value": "{{ psBool(record.recyclable) }}" },
+        "gift": { "type": "boolean", "value": "{{ psBool(record.gift) }}" },
+        "gift_message": "string",
+        "cart_rows": { "type": "json", "from": "associations.cart_rows", "description": "The products in the cart (product, combination, quantity)" },
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "stock_availables",
+      "request": { "path": "/stock_availables" },
+      "columns": {
+        "id": "integer",
+        "id_product": "integer",
+        "id_product_attribute": { "type": "integer", "description": "The combination ID, 0 for the product as a whole" },
+        "id_shop": "integer",
+        "id_shop_group": "integer",
+        "quantity": "integer",
+        "depends_on_stock": { "type": "boolean", "value": "{{ psBool(record.depends_on_stock) }}" },
+        "out_of_stock": { "type": "integer", "description": "When out of stock: 0 deny orders, 1 allow orders, 2 the shop default" },
+        "location": "string"
+      }
+    },
+    {
+      "name": "manufacturers",
+      "use": "changed",
+      "request": { "path": "/manufacturers" },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "active": { "type": "boolean", "value": "{{ psBool(record.active) }}" },
+        "link_rewrite": "string",
+        "short_description": "string",
+        "description": "string",
+        "meta_title": "string",
+        "date_add": "timestamp",
+        "date_upd": "timestamp"
+      }
+    },
+    {
+      "name": "carriers",
+      "request": { "path": "/carriers" },
+      "columns": {
+        "id": "integer",
+        "id_reference": { "type": "integer", "description": "The carrier's first ID; PrestaShop makes a new carrier ID each time a carrier is edited" },
+        "name": "string",
+        "delay": "string",
+        "active": { "type": "boolean", "value": "{{ psBool(record.active) }}" },
+        "deleted": { "type": "boolean", "value": "{{ psBool(record.deleted) }}" },
+        "is_free": { "type": "boolean", "value": "{{ psBool(record.is_free) }}" },
+        "is_module": { "type": "boolean", "value": "{{ psBool(record.is_module) }}" },
+        "external_module_name": "string",
+        "url": { "type": "string", "description": "The tracking address, with @ for the tracking number" },
+        "shipping_handling": { "type": "boolean", "value": "{{ psBool(record.shipping_handling) }}" },
+        "range_behavior": { "type": "boolean", "value": "{{ psBool(record.range_behavior) }}" },
+        "shipping_method": "integer",
+        "id_tax_rules_group": "integer",
+        "max_width": "integer",
+        "max_height": "integer",
+        "max_depth": "integer",
+        "max_weight": "number",
+        "grade": "integer",
+        "position": "integer"
+      }
+    },
+    {
+      "name": "currencies",
+      "request": { "path": "/currencies" },
+      "columns": {
+        "id": "integer",
+        "iso_code": "string",
+        "numeric_iso_code": "string",
+        "name": "string",
+        "symbol": "string",
+        "conversion_rate": { "type": "number", "description": "Against the shop's default currency" },
+        "precision": "integer",
+        "active": { "type": "boolean", "value": "{{ psBool(record.active) }}" },
+        "deleted": { "type": "boolean", "value": "{{ psBool(record.deleted) }}" },
+        "unofficial": { "type": "boolean", "value": "{{ psBool(record.unofficial) }}" },
+        "modified": { "type": "boolean", "value": "{{ psBool(record.modified) }}" }
+      }
+    }
+  ]
+}

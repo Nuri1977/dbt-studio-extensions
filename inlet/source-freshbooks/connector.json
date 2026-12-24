@@ -1,0 +1,922 @@
+{
+  "inlet": 1,
+  "type": "source-freshbooks",
+  "displayName": "FreshBooks",
+  "description": "Reads clients, invoices, payments, expenses, items, taxes, estimates, credit notes, other income, bills, projects, time entries, team members and services of a FreshBooks business.",
+  "icon": {
+    "badge": "FB",
+    "color": "#0075dd"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freshbooks",
+  "spec": {
+    "type": "object",
+    "title": "FreshBooks",
+    "required": [
+      "auth_type"
+    ],
+    "properties": {
+      "auth_type": {
+        "type": "string",
+        "title": "Sign in with",
+        "description": "oauth: an app from the FreshBooks developer page (my.freshbooks.com/#/developer), with its client ID, secret and redirect URI and a refresh token from authorizing it (access tokens last 12 hours; the source gets new ones itself and keeps the new refresh token FreshBooks gives each time). access_token: a bearer token you paste, which stops working after 12 hours.",
+        "enum": [
+          "oauth",
+          "access_token"
+        ],
+        "default": "oauth",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "OAuth only: from your app on the FreshBooks developer page.",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "OAuth only: from the same page.",
+        "secret": true,
+        "order": 2
+      },
+      "redirect_uri": {
+        "type": "string",
+        "title": "Redirect URI",
+        "description": "OAuth only: the redirect URI of your app, exactly as it is set there (FreshBooks asks for it on every token request).",
+        "examples": [
+          "https://localhost/oauth"
+        ],
+        "order": 3
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "OAuth only: the refresh_token FreshBooks gave when you traded the authorization code for tokens (POST https://api.freshbooks.com/auth/oauth/token). FreshBooks refresh tokens work once; the source keeps the newest, so this field does not need to change.",
+        "secret": true,
+        "order": 4
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "access_token only: a FreshBooks bearer token (it lasts 12 hours).",
+        "secret": true,
+        "order": 5
+      },
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "The accounting account ID of the business (letters and digits, like zDmNq), for invoices, clients and the other accounting records. Test source lists the account and business IDs of every business you can sign in to.",
+        "examples": [
+          "zDmNq"
+        ],
+        "order": 6
+      },
+      "business_id": {
+        "type": "string",
+        "title": "Business ID",
+        "description": "The business ID (a number, like 77128), for projects, time entries, team members and services. Test source lists it too.",
+        "examples": [
+          "77128"
+        ],
+        "order": 7
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read clients, invoices, payments, expenses, items and projects changed on or after this day, and time entries started on or after it (YYYY-MM-DD). Empty for all history.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 8
+      },
+      "team_time_entries": {
+        "type": "boolean",
+        "title": "Every team member's time entries",
+        "description": "On: the time of every member of the business (needs an owner, admin or manager). Off: your own time entries only.",
+        "default": true,
+        "order": 9
+      }
+    }
+  },
+  "vars": {
+    "auth": "{{ config.auth_type ?? 'oauth' }}",
+    "account": "{{ (config.account_id ?? '') | string | trim | match('^([A-Za-z0-9]+)$', 1) }}",
+    "business": "{{ (config.business_id ?? '') | string | trim | match('^(\\d+)$', 1) }}",
+    "team": "{{ config.team_time_entries ?? true }}"
+  },
+  "assert": [
+    {
+      "when": "{{ vars.auth == 'oauth' and not (config.client_id and config.client_secret and config.redirect_uri and config.refresh_token) }}",
+      "message": "OAuth needs the client ID, secret and redirect URI of your FreshBooks app and a refresh token, or sign in with access_token."
+    },
+    {
+      "when": "{{ vars.auth == 'access_token' and not config.access_token }}",
+      "message": "Paste a FreshBooks access token, or sign in with oauth."
+    },
+    {
+      "when": "{{ config.account_id and (config.account_id | string | trim) and not vars.account }}",
+      "message": "The account ID is letters and digits, like zDmNq (Test source lists yours)."
+    },
+    {
+      "when": "{{ config.business_id and (config.business_id | string | trim) and not vars.business }}",
+      "message": "The business ID is a number, like 77128 (Test source lists yours)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.freshbooks.com",
+    "auth": {
+      "type": "switch",
+      "on": "{{ vars.auth }}",
+      "cases": {
+        "oauth": {
+          "type": "hook",
+          "name": "freshbooksAuth"
+        },
+        "access_token": {
+          "type": "bearer",
+          "token": "{{ config.access_token | trim }}"
+        }
+      }
+    },
+    "error": [
+      "{{ response.response.errors[0].message }}",
+      "{{ response.error_description }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/auth/api/v1/users/me"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "FreshBooks refused the token: {{ error ?? 'unauthorized' }}. Paste a new token, or check the OAuth client ID, secret, redirect URI and refresh token."
+      },
+      {
+        "status": 403,
+        "message": "FreshBooks signed in, but this token may not read the user's identity: {{ error ?? 'forbidden' }}. Give the app the user:profile:read scope."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ membershipProblem(response.response.business_memberships, vars.account, vars.business) }}",
+        "message": "{{ membershipProblem(response.response.business_memberships, vars.account, vars.business) }}"
+      }
+    ],
+    "success": "Signed in to FreshBooks as {{ response.response.first_name }} {{ response.response.last_name }}: {{ businessName(response.response.business_memberships, vars.account, vars.business) }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": {
+      "query": {
+        "page": "{{ page.number }}",
+        "per_page": 100
+      }
+    },
+    "paginate": {
+      "type": "page_number",
+      "stopOnEmpty": false,
+      "stop": "{{ (response.response.result.page ?? 1) >= (response.response.result.pages ?? 0) }}"
+    }
+  },
+  "templates": {
+    "accounting": {
+      "enabled": "{{ vars.account }}"
+    },
+    "accounting_changes": {
+      "enabled": "{{ vars.account }}",
+      "request": {
+        "query": {
+          "search[updated_min]": "{{ start | minus_days(1) | date }}"
+        }
+      },
+      "records": {
+        "where": "{{ not start or (eastern(record.updated) | unix) >= (start | unix) }}"
+      },
+      "incremental": {
+        "cursor": "updated",
+        "start": "{{ config.start_date }}"
+      }
+    },
+    "business": {
+      "enabled": "{{ vars.business }}",
+      "paginate": {
+        "type": "page_number",
+        "stopOnEmpty": false,
+        "stop": "{{ (response.meta.page ?? 1) >= (response.meta.pages ?? 0) }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "clients",
+      "use": "accounting_changes",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/users/clients"
+      },
+      "records": {
+        "path": "response.result.clients"
+      },
+      "columns": {
+        "id": "integer",
+        "userid": "integer",
+        "fname": "string",
+        "lname": "string",
+        "organization": "string",
+        "email": "string",
+        "username": "string",
+        "bus_phone": "string",
+        "mob_phone": "string",
+        "home_phone": "string",
+        "fax": "string",
+        "currency_code": "string",
+        "language": "string",
+        "p_street": "string",
+        "p_street2": "string",
+        "p_city": "string",
+        "p_province": "string",
+        "p_code": "string",
+        "p_country": "string",
+        "s_street": "string",
+        "s_street2": "string",
+        "s_city": "string",
+        "s_province": "string",
+        "s_code": "string",
+        "s_country": "string",
+        "vat_name": "string",
+        "vat_number": "string",
+        "company_industry": "string",
+        "company_size": "string",
+        "note": "string",
+        "level": "integer",
+        "allow_late_fees": "boolean",
+        "allow_late_notifications": "boolean",
+        "num_logins": "integer",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "signup_date": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.signup_date) }}"
+        },
+        "last_login": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.last_login) }}"
+        },
+        "last_activity": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.last_activity) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "invoices",
+      "use": "accounting_changes",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/invoices/invoices",
+        "query": {
+          "include[]": "lines"
+        }
+      },
+      "records": {
+        "path": "response.result.invoices"
+      },
+      "columns": {
+        "id": "integer",
+        "invoiceid": "integer",
+        "invoice_number": "string",
+        "customerid": "integer",
+        "ownerid": "integer",
+        "estimateid": "integer",
+        "create_date": "date",
+        "due_date": "date",
+        "date_paid": "date",
+        "due_offset_days": "integer",
+        "status": {
+          "type": "integer",
+          "description": "1 draft, 2 sent, 3 viewed, 4 paid, 5 auto-paid, 6 retry, 7 failed, 8 partial (0 disputed, from FreshBooks Classic)"
+        },
+        "v3_status": "string",
+        "display_status": "string",
+        "payment_status": "string",
+        "dispute_status": "string",
+        "deposit_status": "string",
+        "autobill_status": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}",
+          "description": "Total, in the invoice currency"
+        },
+        "paid": {
+          "type": "number",
+          "value": "{{ record.paid.amount | number }}"
+        },
+        "outstanding": {
+          "type": "number",
+          "value": "{{ record.outstanding.amount | number }}"
+        },
+        "discount_total": {
+          "type": "number",
+          "value": "{{ record.discount_total.amount | number }}"
+        },
+        "currency_code": "string",
+        "discount_value": "string",
+        "po_number": "string",
+        "description": "string",
+        "notes": "string",
+        "terms": "string",
+        "language": "string",
+        "template": "string",
+        "organization": "string",
+        "fname": "string",
+        "lname": "string",
+        "current_organization": "string",
+        "country": "string",
+        "parent": {
+          "type": "integer",
+          "description": "The recurring profile that made the invoice"
+        },
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "lines": {
+          "type": "json",
+          "description": "The line items (lineid, name, description, qty, unit_cost, amount, taxes ...)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.created_at) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "payments",
+      "use": "accounting_changes",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/payments/payments"
+      },
+      "records": {
+        "path": "response.result.payments"
+      },
+      "columns": {
+        "id": "integer",
+        "logid": "integer",
+        "invoiceid": "integer",
+        "clientid": "integer",
+        "creditid": "integer",
+        "orderid": "integer",
+        "overpaymentid": "integer",
+        "bulk_paymentid": "integer",
+        "date": "date",
+        "type": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amount.code"
+        },
+        "from_credit": "boolean",
+        "gateway": "string",
+        "note": "string",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "expenses",
+      "use": "accounting_changes",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/expenses/expenses"
+      },
+      "records": {
+        "path": "response.result.expenses"
+      },
+      "columns": {
+        "id": "integer",
+        "expenseid": "integer",
+        "categoryid": "integer",
+        "clientid": "integer",
+        "projectid": "integer",
+        "staffid": "integer",
+        "invoiceid": "integer",
+        "accountid": "integer",
+        "account_name": "string",
+        "date": "date",
+        "vendor": "string",
+        "notes": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amount.code"
+        },
+        "status": "integer",
+        "has_receipt": "boolean",
+        "markup_percent": "string",
+        "tax_name1": {
+          "type": "string",
+          "from": "taxName1"
+        },
+        "tax_percent1": {
+          "type": "string",
+          "from": "taxPercent1"
+        },
+        "tax_amount1": {
+          "type": "number",
+          "value": "{{ record.taxAmount1.amount | number }}"
+        },
+        "tax_name2": {
+          "type": "string",
+          "from": "taxName2"
+        },
+        "tax_percent2": {
+          "type": "string",
+          "from": "taxPercent2"
+        },
+        "tax_amount2": {
+          "type": "number",
+          "value": "{{ record.taxAmount2.amount | number }}"
+        },
+        "bank_name": "string",
+        "transactionid": "integer",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "items",
+      "use": "accounting_changes",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/items/items"
+      },
+      "records": {
+        "path": "response.result.items"
+      },
+      "columns": {
+        "id": "integer",
+        "itemid": "integer",
+        "name": "string",
+        "description": "string",
+        "sku": "string",
+        "qty": {
+          "type": "number",
+          "value": "{{ record.qty | number }}"
+        },
+        "inventory": {
+          "type": "number",
+          "value": "{{ record.inventory | number }}"
+        },
+        "unit_cost": {
+          "type": "number",
+          "value": "{{ record.unit_cost.amount | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "unit_cost.code"
+        },
+        "tax1": "integer",
+        "tax2": "integer",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "taxes",
+      "use": "accounting",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/taxes/taxes"
+      },
+      "records": {
+        "path": "response.result.taxes"
+      },
+      "columns": {
+        "id": "integer",
+        "taxid": "integer",
+        "name": "string",
+        "number": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount | number }}",
+          "description": "The rate, in percent"
+        },
+        "compound": "boolean",
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "estimates",
+      "use": "accounting",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/estimates/estimates",
+        "query": {
+          "include[]": "lines"
+        }
+      },
+      "records": {
+        "path": "response.result.estimates"
+      },
+      "columns": {
+        "id": "integer",
+        "estimateid": "integer",
+        "estimate_number": "string",
+        "customerid": "integer",
+        "ownerid": "integer",
+        "create_date": "date",
+        "status": "integer",
+        "ui_status": "string",
+        "display_status": "string",
+        "invoiced": "boolean",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}"
+        },
+        "discount_total": {
+          "type": "number",
+          "value": "{{ record.discount_total.amount | number }}"
+        },
+        "currency_code": "string",
+        "po_number": "string",
+        "description": "string",
+        "notes": "string",
+        "terms": "string",
+        "organization": "string",
+        "fname": "string",
+        "lname": "string",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "lines": {
+          "type": "json",
+          "description": "The line items"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.created_at) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated) }}"
+        }
+      }
+    },
+    {
+      "name": "credit_notes",
+      "use": "accounting",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/credit_notes/credit_notes"
+      },
+      "records": {
+        "path": "response.result.credit_notes"
+      },
+      "columns": {
+        "id": "integer",
+        "creditid": "integer",
+        "credit_number": "string",
+        "clientid": {
+          "type": "integer",
+          "value": "{{ record.clientid | int }}"
+        },
+        "create_date": "date",
+        "credit_type": "string",
+        "status": "string",
+        "display_status": "string",
+        "payment_status": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}"
+        },
+        "paid": {
+          "type": "number",
+          "value": "{{ record.paid.amount | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amount.code"
+        },
+        "description": "string",
+        "notes": "string",
+        "organization": "string",
+        "fname": "string",
+        "lname": "string",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        }
+      }
+    },
+    {
+      "name": "other_incomes",
+      "use": "accounting",
+      "primaryKey": "incomeid",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/other_incomes/other_incomes"
+      },
+      "records": {
+        "path": "response.result.other_income"
+      },
+      "columns": {
+        "incomeid": {
+          "type": "integer",
+          "value": "{{ record.incomeid | int }}"
+        },
+        "category_name": "string",
+        "date": "date",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}"
+        },
+        "currency_code": {
+          "type": "string",
+          "from": "amount.code"
+        },
+        "payment_type": "string",
+        "source": "string",
+        "sourceid": "string",
+        "note": {
+          "type": "string",
+          "value": "{{ if((record.note | type) == 'object', record.note | json, record.note) }}"
+        },
+        "taxes": {
+          "type": "json",
+          "description": "The taxes on the income (name and amount)"
+        },
+        "userid": "integer",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.created_at) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated_at) }}"
+        }
+      }
+    },
+    {
+      "name": "bills",
+      "use": "accounting",
+      "request": {
+        "path": "/accounting/account/{{ vars.account }}/bills/bills"
+      },
+      "records": {
+        "path": "response.result.bills"
+      },
+      "columns": {
+        "id": "integer",
+        "bill_number": "string",
+        "vendorid": "integer",
+        "issue_date": "date",
+        "due_date": "date",
+        "due_offset_days": "integer",
+        "status": {
+          "type": "string",
+          "description": "unpaid, overdue, partial or paid"
+        },
+        "currency_code": "string",
+        "language": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.amount | number }}",
+          "description": "Before tax"
+        },
+        "tax_amount": {
+          "type": "number",
+          "value": "{{ record.tax_amount.amount | number }}"
+        },
+        "total_amount": {
+          "type": "number",
+          "value": "{{ record.total_amount.amount | number }}",
+          "description": "With tax"
+        },
+        "paid": {
+          "type": "number",
+          "value": "{{ record.paid.amount | number }}"
+        },
+        "outstanding": {
+          "type": "number",
+          "value": "{{ record.outstanding.amount | number }}"
+        },
+        "overall_category": "string",
+        "overall_description": "string",
+        "lines": {
+          "type": "json",
+          "description": "The bill lines"
+        },
+        "bill_payments": {
+          "type": "json",
+          "description": "Payments made on the bill"
+        },
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted, 2 archived"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.created_at) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ eastern(record.updated_at) }}"
+        }
+      }
+    },
+    {
+      "name": "projects",
+      "use": "business",
+      "request": {
+        "path": "/projects/business/{{ vars.business }}/projects",
+        "query": {
+          "updated_since": "{{ start | iso | before('.') }}",
+          "include_logged_duration": "true"
+        }
+      },
+      "records": {
+        "path": "projects"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date }}",
+        "filter": true
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "description": "string",
+        "due_date": "date",
+        "client_id": "integer",
+        "internal": "boolean",
+        "budget": "integer",
+        "fixed_price": "string",
+        "rate": "string",
+        "billing_method": "string",
+        "project_type": "string",
+        "project_manager_id": "integer",
+        "active": "boolean",
+        "complete": "boolean",
+        "sample": "boolean",
+        "logged_duration": {
+          "type": "integer",
+          "description": "Seconds logged on the project"
+        },
+        "services": {
+          "type": "json",
+          "description": "The services of the project (id, name)"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_at) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ utc(record.updated_at) }}"
+        }
+      }
+    },
+    {
+      "name": "time_entries",
+      "use": "business",
+      "request": {
+        "path": "/timetracking/business/{{ vars.business }}/time_entries",
+        "query": {
+          "team": "{{ if(vars.team, 'true', null) }}",
+          "started_from": "{{ if(config.start_date, (config.start_date | iso | before('.')) + 'Z', null) }}"
+        }
+      },
+      "records": {
+        "path": "time_entries"
+      },
+      "columns": {
+        "id": "integer",
+        "identity_id": "integer",
+        "client_id": "integer",
+        "project_id": "integer",
+        "service_id": "integer",
+        "task_id": "integer",
+        "retainer_id": "integer",
+        "started_at": {
+          "type": "timestamp",
+          "value": "{{ utc(record.started_at) }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_at) }}"
+        },
+        "duration": {
+          "type": "integer",
+          "description": "Seconds"
+        },
+        "note": "string",
+        "is_logged": "boolean",
+        "active": "boolean",
+        "billable": "boolean",
+        "billed": "boolean",
+        "internal": "boolean",
+        "timer_running": {
+          "type": "boolean",
+          "value": "{{ record.timer.is_running ?? false }}"
+        }
+      }
+    },
+    {
+      "name": "team_members",
+      "use": "business",
+      "primaryKey": "uuid",
+      "request": {
+        "path": "/auth/api/v1/businesses/{{ vars.business }}/team_members"
+      },
+      "records": {
+        "path": "response"
+      },
+      "paginate": {
+        "stop": "{{ (response.meta.page ?? 1) * (response.meta.per_page ?? 1) >= (response.meta.total ?? 0) }}"
+      },
+      "columns": {
+        "uuid": "string",
+        "identity_id": "integer",
+        "first_name": "string",
+        "middle_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "job_title": "string",
+        "business_role_name": "string",
+        "active": "boolean",
+        "phone_number": "string",
+        "city": "string",
+        "province": "string",
+        "country": "string",
+        "invitation_date_accepted": {
+          "type": "timestamp",
+          "value": "{{ utc(record.invitation_date_accepted) }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ utc(record.created_at) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ utc(record.updated_at) }}"
+        }
+      }
+    },
+    {
+      "name": "services",
+      "use": "business",
+      "request": {
+        "path": "/comments/business/{{ vars.business }}/services"
+      },
+      "records": {
+        "path": "services"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "billable": "boolean",
+        "project_default": "boolean",
+        "vis_state": {
+          "type": "integer",
+          "description": "0 active, 1 deleted"
+        }
+      }
+    }
+  ]
+}

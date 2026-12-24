@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-prestashop",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: PrestaShop",
+  "description": "A PrestaShop source for Rosetta Inlet: reads orders, order details, order histories, order states, customers, addresses, products, combinations, categories, carts, stock, manufacturers, carriers and currencies of a PrestaShop shop through its webservice; orders, order histories, customers, addresses, products, categories, carts and manufacturers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

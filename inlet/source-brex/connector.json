@@ -1,0 +1,367 @@
+{
+  "inlet": 1,
+  "type": "source-brex",
+  "displayName": "Brex",
+  "description": "Reads users, departments, locations, cost centers, cards, card and business accounts, card statements, card and business account transactions, expenses, budgets, spend limits, vendors and transfers of a Brex account.",
+  "icon": { "badge": "BX", "color": "#171717" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-brex",
+  "spec": {
+    "type": "object",
+    "title": "Brex",
+    "required": ["user_token"],
+    "properties": {
+      "user_token": {
+        "type": "string",
+        "title": "User token",
+        "description": "A Brex user token (Brex dashboard → Developer → Settings → Create Token; account admins and card admins can make one). Give it the read-only scopes of the streams you sync: users.readonly (also needed by Test source), departments.readonly, locations.readonly, cost_centers.readonly, cards.readonly, accounts.card.readonly, accounts.cash.readonly, statements.card.readonly, transactions.card.readonly, transactions.cash.readonly, expenses.card.readonly, budgets.readonly, vendors.readonly, transfers.readonly. Sent as a Bearer token. Brex shows it only once, and it stops working after 90 days without an API call.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read card and business account transactions posted, and expenses changed, on or after this day (YYYY-MM-DD). Empty for all history. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each incremental sync also reads transactions and expenses from this many days before where the last one stopped, as Brex advises, since a transaction can post a few days after the ones around it.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.user_token ?? '') | trim | replace('Bearer ', '') }}",
+    "lookback": "{{ (config.lookback_days ?? 3) + 'd' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Brex user token (Brex dashboard → Developer → Settings → Create Token)." }
+  ],
+  "requester": {
+    "base": "https://api.brex.com",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" }
+  },
+  "check": {
+    "request": { "path": "/v2/users/me" },
+    "errors": [
+      { "status": 401, "message": "Brex refused the user token ({{ error ?? 'unauthorized' }}). A token stops working when it is revoked, after 90 days without an API call, or when its user is no longer active; create a new one under Developer → Settings in the Brex dashboard." },
+      { "status": 403, "message": "Brex let the token in but not to the current user ({{ error ?? 'forbidden' }}). Give the token the users.readonly scope (and the read scopes of the streams you sync)." }
+    ],
+    "success": "Signed in to Brex as {{ response.email ?? (response.first_name + ' ' + response.last_name) }}."
+  },
+  "defaults": {
+    "records": "items",
+    "primaryKey": "id",
+    "paginate": { "type": "token", "token": "{{ response.next_cursor }}" },
+    "request": { "query": { "limit": 100, "cursor": "{{ page.token }}" } }
+  },
+  "templates": {
+    "transactions": {
+      "request": { "query": { "limit": 1000, "posted_at_start": "{{ start | iso }}" } },
+      "incremental": { "cursor": "posted_at_date", "start": "{{ config.start_date or null }}", "lookback": "{{ vars.lookback }}" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/v2/users" },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "status": { "type": "string", "description": "INVITED, ACTIVE, DISABLED, PENDING_ACTIVATION, INACTIVE or ARCHIVED" },
+        "manager_id": "string",
+        "department_id": "string",
+        "location_id": "string",
+        "title_id": "string",
+        "cost_center_id": "string",
+        "legal_entity_id": "string",
+        "role_name": { "type": "string", "description": "The role as the Brex dashboard shows it" },
+        "remote_display_id": { "type": "string", "description": "The user's ID in your identity provider or HR system" },
+        "metadata": "json"
+      }
+    },
+    {
+      "name": "departments",
+      "request": { "path": "/v2/departments" },
+      "columns": { "id": "string", "name": "string", "description": "string" }
+    },
+    {
+      "name": "locations",
+      "request": { "path": "/v2/locations" },
+      "columns": { "id": "string", "name": "string", "description": "string" }
+    },
+    {
+      "name": "cost_centers",
+      "request": { "path": "/v2/cost_centers" },
+      "columns": { "id": "string", "name": "string" }
+    },
+    {
+      "name": "cards",
+      "request": { "path": "/v2/cards" },
+      "columns": {
+        "id": "string",
+        "owner_user_id": { "type": "string", "from": "owner.user_id" },
+        "owner_type": { "type": "string", "from": "owner.type" },
+        "status": { "type": "string", "description": "ACTIVE, SHIPPED, LOCKED or TERMINATED" },
+        "last_four": "string",
+        "card_name": "string",
+        "card_type": { "type": "string", "description": "VIRTUAL or PHYSICAL" },
+        "limit_type": { "type": "string", "description": "USER (a corporate card on the user's limit) or CARD (a vendor card with its own spend controls)" },
+        "spend_limit_amount": { "type": "integer", "from": "spend_controls.spend_limit.amount", "description": "Vendor cards: in the currency's smallest unit (cents for USD)" },
+        "spend_limit_currency": { "type": "string", "from": "spend_controls.spend_limit.currency" },
+        "spend_available_amount": { "type": "integer", "from": "spend_controls.spend_available.amount", "description": "In the currency's smallest unit" },
+        "spend_duration": { "type": "string", "from": "spend_controls.spend_duration", "description": "MONTHLY, QUARTERLY, YEARLY or ONE_TIME" },
+        "spend_controls": "json",
+        "budget_id": "string",
+        "expiration_month": { "type": "integer", "from": "expiration_date.month" },
+        "expiration_year": { "type": "integer", "from": "expiration_date.year" },
+        "has_been_transferred": "boolean",
+        "partner": "string",
+        "billing_address": "json",
+        "mailing_address": "json",
+        "metadata": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "card_accounts",
+      "request": { "path": "/v2/accounts/card" },
+      "records": "{{ response.items ?? response }}",
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "current_balance_amount": { "type": "integer", "from": "current_balance.amount", "description": "In the currency's smallest unit (cents for USD)" },
+        "current_balance_currency": { "type": "string", "from": "current_balance.currency" },
+        "available_balance_amount": { "type": "integer", "from": "available_balance.amount" },
+        "available_balance_currency": { "type": "string", "from": "available_balance.currency" },
+        "account_limit_amount": { "type": "integer", "from": "account_limit.amount" },
+        "account_limit_currency": { "type": "string", "from": "account_limit.currency" },
+        "current_statement_start_date": { "type": "date", "from": "current_statement_period.start_date", "description": "Included" },
+        "current_statement_end_date": { "type": "date", "from": "current_statement_period.end_date", "description": "Not included" }
+      }
+    },
+    {
+      "name": "cash_accounts",
+      "request": { "path": "/v2/accounts/cash" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": "string",
+        "account_type": { "type": "string", "description": "CHECKING, VAULT or TREASURY" },
+        "primary": "boolean",
+        "current_balance_amount": { "type": "integer", "from": "current_balance.amount", "description": "In the currency's smallest unit (cents for USD)" },
+        "current_balance_currency": { "type": "string", "from": "current_balance.currency" },
+        "available_balance_amount": { "type": "integer", "from": "available_balance.amount" },
+        "account_number_last_four": { "type": "string", "value": "{{ (record.account_number ?? '') | match('(\\d{4})$', 1) }}", "description": "Only the last four digits; the full account and routing numbers are not kept" }
+      }
+    },
+    {
+      "name": "card_statements",
+      "request": { "path": "/v2/accounts/card/primary/statements" },
+      "columns": {
+        "id": "string",
+        "period_start_date": { "type": "date", "from": "period.start_date", "description": "Included" },
+        "period_end_date": { "type": "date", "from": "period.end_date", "description": "Not included" },
+        "start_balance_amount": { "type": "integer", "from": "start_balance.amount", "description": "In the currency's smallest unit (cents for USD)" },
+        "end_balance_amount": { "type": "integer", "from": "end_balance.amount", "description": "In the currency's smallest unit" },
+        "currency": { "type": "string", "value": "{{ record.end_balance.currency ?? record.start_balance.currency }}" }
+      }
+    },
+    {
+      "name": "card_transactions",
+      "use": "transactions",
+      "request": { "path": "/v2/transactions/card/primary", "query": { "expand[]": "expense_id" } },
+      "columns": {
+        "id": "string",
+        "card_id": { "type": "string", "description": "Empty for rewards credits and collections" },
+        "description": "string",
+        "type": { "type": "string", "description": "PURCHASE, REFUND, CHARGEBACK, REWARDS_CREDIT, COLLECTION or BNPL_FEE" },
+        "amount": { "type": "integer", "from": "amount.amount", "description": "Signed, in the currency's smallest unit (cents for USD)" },
+        "currency": { "type": "string", "from": "amount.currency" },
+        "usd_equivalent_amount": { "type": "integer", "from": "usd_equivalent_amount.amount", "description": "In US cents; an estimate when neither currency is USD" },
+        "initiated_at_date": "date",
+        "posted_at_date": "date",
+        "merchant_raw_descriptor": { "type": "string", "from": "merchant.raw_descriptor" },
+        "merchant_mcc": { "type": "string", "from": "merchant.mcc", "description": "Merchant category code (ISO 18245)" },
+        "merchant_country": { "type": "string", "from": "merchant.country", "description": "ISO 3166-1 alpha-3" },
+        "expense_id": "string",
+        "card_transaction_operation_reference_id": "string",
+        "card_metadata": "json"
+      }
+    },
+    {
+      "name": "cash_transactions",
+      "use": "transactions",
+      "request": { "path": "/v2/transactions/cash/{{ slice.parent.id | urlencode }}" },
+      "slices": { "type": "parent", "stream": "cash_accounts" },
+      "columns": {
+        "id": "string",
+        "cash_account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "description": "string",
+        "type": { "type": "string", "description": "PAYMENT, DIVIDEND, FEE, ADJUSTMENT, INTEREST, CARD_COLLECTION, REWARDS_REDEMPTION, BOOK_TRANSFER ..." },
+        "amount": { "type": "integer", "from": "amount.amount", "description": "Signed, in the currency's smallest unit (cents for USD)" },
+        "currency": { "type": "string", "from": "amount.currency" },
+        "initiated_at_date": "date",
+        "posted_at_date": "date",
+        "transfer_id": { "type": "string", "description": "The transfer in the transfers stream, when there is one" }
+      }
+    },
+    {
+      "name": "expenses",
+      "request": {
+        "path": "/v1/expenses",
+        "query": { "limit": 100, "updated_at_start": "{{ start | iso }}", "expand[]": ["merchant"], "load_custom_fields": true }
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date or null }}", "lookback": "{{ vars.lookback }}" },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "memo": "string",
+        "expense_type": { "type": "string", "description": "CARD, BILLPAY, REIMBURSEMENT, CLAWBACK or UNSET" },
+        "status": { "type": "string", "description": "DRAFT, SUBMITTED, APPROVED, OUT_OF_POLICY, VOID, CANCELED, SPLIT or SETTLED" },
+        "payment_status": { "type": "string", "description": "NOT_STARTED, PROCESSING, CLEARED, DECLINED, REFUNDED ... (Brex may add more)" },
+        "category": { "type": "string", "description": "RESTAURANTS, LODGING, AIRLINE_EXPENSES ..." },
+        "derived_compliance_status": { "type": "string", "description": "COMPLETED, DOCUMENTATION_DUE or REVIEW_DUE" },
+        "user_id": "string",
+        "card_transaction_reference_id": { "type": "string", "description": "Empty for expenses that are not card expenses" },
+        "merchant_id": "string",
+        "merchant_raw_descriptor": { "type": "string", "from": "merchant.raw_descriptor" },
+        "merchant_mcc": { "type": "string", "from": "merchant.mcc" },
+        "merchant_country": { "type": "string", "from": "merchant.country" },
+        "original_amount": { "type": "integer", "from": "original_amount.amount", "description": "As submitted or incurred, in the currency's smallest unit" },
+        "original_currency": { "type": "string", "from": "original_amount.currency" },
+        "billing_amount": { "type": "integer", "from": "billing_amount.amount", "description": "As charged, in the currency's smallest unit" },
+        "billing_currency": { "type": "string", "from": "billing_amount.currency" },
+        "purchased_amount": { "type": "integer", "from": "purchased_amount.amount", "description": "As on the receipt" },
+        "purchased_currency": { "type": "string", "from": "purchased_amount.currency" },
+        "budget_amount": { "type": "integer", "from": "budget_amount.amount", "description": "In the budget's currency" },
+        "budget_currency": { "type": "string", "from": "budget_amount.currency" },
+        "usd_equivalent_amount": { "type": "integer", "from": "usd_equivalent_amount.amount", "description": "In US cents" },
+        "budget_id": "string",
+        "department_id": "string",
+        "location_id": "string",
+        "cost_center_id": "string",
+        "spending_entity_id": "string",
+        "billing_entity_id": "string",
+        "trip_id": "string",
+        "purchased_at": "timestamp",
+        "submitted_at": "timestamp",
+        "approved_at": "timestamp",
+        "payment_posted_at": "timestamp",
+        "exported_at": "timestamp",
+        "updated_at": "timestamp",
+        "receipt_ids": { "type": "json", "value": "{{ (record.receipts ?? []) | map('id') }}" },
+        "custom_fields": "json",
+        "expense_line_items": "json",
+        "review": "json",
+        "dashboard_url": "string"
+      }
+    },
+    {
+      "name": "budgets",
+      "request": { "path": "/v2/budgets" },
+      "primaryKey": "budget_id",
+      "columns": {
+        "budget_id": "string",
+        "account_id": "string",
+        "name": "string",
+        "description": "string",
+        "parent_budget_id": "string",
+        "owner_user_ids": "json",
+        "period_recurrence_type": { "type": "string", "description": "WEEKLY, MONTHLY, QUARTERLY, YEARLY or ONE_TIME" },
+        "start_date": "date",
+        "end_date": "date",
+        "amount": { "type": "integer", "from": "amount.amount", "description": "In the currency's smallest unit (cents for USD)" },
+        "currency": { "type": "string", "from": "amount.currency" },
+        "spend_budget_status": { "type": "string", "description": "ACTIVE, ARCHIVED, DELETED or EXPIRED" },
+        "limit_type": { "type": "string", "description": "HARD or SOFT" }
+      }
+    },
+    {
+      "name": "spend_limits",
+      "request": { "path": "/v2/spend_limits" },
+      "columns": {
+        "id": "string",
+        "account_id": "string",
+        "name": "string",
+        "description": "string",
+        "parent_budget_id": "string",
+        "status": { "type": "string", "description": "ACTIVE, EXPIRED, ARCHIVED or DELETED" },
+        "period_recurrence_type": { "type": "string", "description": "PER_WEEK, PER_MONTH, PER_QUARTER, PER_YEAR or ONE_TIME" },
+        "start_date": "date",
+        "end_date": "date",
+        "start_time_utc": "timestamp",
+        "end_time_utc": "timestamp",
+        "authorization_type": { "type": "string", "from": "authorization_settings.authorization_type", "description": "HARD or SOFT" },
+        "base_limit_amount": { "type": "integer", "from": "authorization_settings.base_limit.amount", "description": "In the currency's smallest unit" },
+        "limit_with_increases_amount": { "type": "integer", "from": "authorization_settings.limit_with_increases.amount", "description": "The limit with its active increases" },
+        "limit_currency": { "type": "string", "from": "authorization_settings.base_limit.currency" },
+        "rollover_refresh_rate": { "type": "string", "from": "authorization_settings.rollover_refresh_rate" },
+        "transaction_limit_amount": { "type": "integer", "from": "transaction_limit.amount" },
+        "current_period_amount_spent": { "type": "integer", "from": "current_period_balance.amount_spent.amount" },
+        "current_period_start_date": { "type": "date", "from": "current_period_balance.start_date" },
+        "current_period_end_date": { "type": "date", "from": "current_period_balance.end_date" },
+        "spend_type": { "type": "string", "description": "BUDGET_PROVISIONED_CARDS_ONLY or NON_BUDGET_PROVISIONED_CARDS_ALLOWED" },
+        "expense_visibility": "string",
+        "authorization_visibility": "string",
+        "limit_increase_setting": "string",
+        "auto_transfer_cards_setting": "string",
+        "auto_create_limit_cards_setting": "string",
+        "owner_user_ids": "json",
+        "member_user_ids": "json",
+        "expense_policy_id": "string",
+        "limit_approval_policy_id": "string",
+        "legal_entity_id": "string",
+        "department_id": "string",
+        "merchant_category_controls": "json",
+        "authorization_settings": "json",
+        "current_period_balance": "json"
+      }
+    },
+    {
+      "name": "vendors",
+      "request": { "path": "/v1/vendors" },
+      "columns": {
+        "id": "string",
+        "company_name": "string",
+        "email": "string",
+        "phone": "string",
+        "payment_types": { "type": "json", "value": "{{ (record.payment_accounts ?? []) | map('details') | map('type') }}", "description": "ACH, DOMESTIC_WIRE, CHEQUE or INTERNATIONAL_WIRE, one for each payment account; bank details are not kept" },
+        "payment_instrument_ids": { "type": "json", "value": "{{ (record.payment_accounts ?? []) | map('details') | map('payment_instrument_id') }}" }
+      }
+    },
+    {
+      "name": "transfers",
+      "request": { "path": "/v1/transfers" },
+      "columns": {
+        "id": "string",
+        "display_name": "string",
+        "description": "string",
+        "payment_type": { "type": "string", "description": "ACH, DOMESTIC_WIRE, CHEQUE, INTERNATIONAL_WIRE, BOOK_TRANSFER or STABLECOIN" },
+        "status": { "type": "string", "description": "PROCESSING, SCHEDULED, PENDING_APPROVAL, FAILED or PROCESSED" },
+        "cancellation_reason": "string",
+        "amount": { "type": "integer", "from": "amount.amount", "description": "Signed, in the currency's smallest unit (cents for USD)" },
+        "currency": { "type": "string", "from": "amount.currency" },
+        "originating_account_id": { "type": "string", "from": "originating_account.id", "description": "The business account in cash_accounts" },
+        "counterparty_type": { "type": "string", "from": "counterparty.type", "description": "VENDOR, BOOK_TRANSFER or BANK_ACCOUNT" },
+        "counterparty_id": { "type": "string", "from": "counterparty.id", "description": "The vendor in vendors, for a vendor payment" },
+        "counterparty_payment_instrument_id": { "type": "string", "from": "counterparty.payment_instrument_id" },
+        "external_memo": "string",
+        "process_date": "date",
+        "estimated_delivery_date": "date",
+        "creator_user_id": "string",
+        "is_ppro_enabled": "boolean",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}
