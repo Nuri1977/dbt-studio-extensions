@@ -1,0 +1,114 @@
+{
+  "inlet": 1,
+  "type": "source-lattice",
+  "displayName": "Lattice",
+  "description": "Reads the people, departments, goals, review cycles, feedback and check-in updates of a Lattice company.",
+  "icon": { "badge": "LT", "color": "#232b3a" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lattice",
+  "spec": {
+    "type": "object",
+    "title": "Lattice",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "A Lattice API key: Admin → Settings → API keys (a Lattice admin makes it).", "secret": true, "order": 0 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a Lattice API key (Admin → Settings → API keys)." }
+  ],
+  "requester": {
+    "base": "https://api.latticehq.com/v1",
+    "auth": { "type": "bearer", "token": "{{ vars.key }}" },
+    "error": ["{{ response.error.message }}", "{{ response.message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/users", "query": { "limit": 1 } },
+    "errors": [{ "status": [401, 403], "message": "Lattice refused the API key ({{ error ?? 'Unauthorized' }})." }],
+    "success": "Signed in to Lattice; the API key reads the company's people."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": { "type": "token", "token": "{{ response.endingCursor }}", "stop": "{{ not response.hasMore }}" },
+    "request": { "query": { "limit": 100, "startingAfter": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "string", "name": "string",
+        "preferred_name": { "type": "string", "from": "preferredName" },
+        "email": "string", "title": "string", "status": "string",
+        "is_admin": { "type": "boolean", "from": "isAdmin" },
+        "start_date": { "type": "date", "from": "startDate" },
+        "department_id": { "type": "string", "from": "department.id" },
+        "manager_id": { "type": "string", "from": "manager.id" },
+        "timezone": "string",
+        "external_user_id": { "type": "string", "from": "externalUserId" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "departments",
+      "request": { "path": "/departments" },
+      "columns": {
+        "id": "string", "name": "string",
+        "parent_id": { "type": "string", "from": "parent.id" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "goals",
+      "request": { "path": "/goals" },
+      "columns": {
+        "id": "string", "name": "string", "description": "string", "state": "string", "status": "string", "priority": "string",
+        "is_private": { "type": "boolean", "from": "isPrivate" },
+        "start_date": { "type": "date", "from": "startDate" },
+        "due_date": { "type": "date", "from": "dueDate" },
+        "parent_id": { "type": "string", "from": "parent.id" },
+        "department_id": { "type": "string", "from": "department.id" },
+        "owners": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "review_cycles",
+      "request": { "path": "/reviewCycles" },
+      "columns": {
+        "id": "string", "name": "string", "state": "string",
+        "launched_at": { "type": "timestamp", "from": "launchedAt" },
+        "ended_at": { "type": "timestamp", "from": "endedAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "feedbacks",
+      "request": { "path": "/feedbacks" },
+      "columns": {
+        "id": "string", "body": "string", "visibility": "string", "type": "string",
+        "sender_id": { "type": "string", "from": "sender.id" },
+        "recipient_id": { "type": "string", "from": "recipient.id" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "updates",
+      "request": { "path": "/updates" },
+      "columns": {
+        "id": "string",
+        "user_id": { "type": "string", "from": "user.id" },
+        "sentiment": "string", "responses": "json",
+        "published_at": { "type": "timestamp", "from": "publishedAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      },
+      "incremental": { "cursor": "created_at", "start": "2000-01-01", "lookback": "7d", "filter": true }
+    }
+  ]
+}
