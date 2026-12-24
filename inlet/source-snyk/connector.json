@@ -1,0 +1,461 @@
+{
+  "inlet": 1,
+  "type": "source-snyk",
+  "displayName": "Snyk",
+  "description": "Reads organizations, groups, projects, targets, issues, organization memberships and container images of the Snyk organizations an API token can read.",
+  "icon": {
+    "badge": "SN",
+    "color": "#4c4a73"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-snyk",
+  "spec": {
+    "type": "object",
+    "title": "Snyk",
+    "required": [
+      "region",
+      "api_token"
+    ],
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your Snyk tenant lives, as in the address you sign in at: app.snyk.io (US, the default), app.eu.snyk.io (EU) or app.au.snyk.io (AU). Tokens work only in their own region.",
+        "enum": [
+          "us",
+          "eu",
+          "au"
+        ],
+        "default": "us",
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Snyk API token: a service account token (Settings → Service accounts, best with a read-only role) or your personal token (Account settings → Auth Token). Sent as Authorization: token <token>.",
+        "secret": true,
+        "order": 1
+      },
+      "org_ids": {
+        "type": "string",
+        "title": "Organization IDs",
+        "description": "Only read these organizations (IDs, comma separated; Settings → General shows the ID). Empty for every organization the token can read.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read issues changed from this day (YYYY-MM-DD). Empty for every issue. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "The Snyk REST API version sent with every request (YYYY-MM-DD). Leave the default unless Snyk retires it.",
+        "default": "2024-10-15",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(~beta)?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.region == 'eu', 'api.eu.snyk.io', if(config.region == 'au', 'api.au.snyk.io', 'api.snyk.io')) }}",
+    "token": "{{ (config.api_token ?? '') | trim | match('^(?:(?:[Tt]oken|[Bb]earer)\\\\s+)?(.*)$', 1) | trim }}",
+    "version": "{{ (config.api_version ?? '') | trim or '2024-10-15' }}",
+    "org_ids": "{{ (config.org_ids ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Snyk API token (a service account token, or Account settings → Auth Token)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/rest",
+    "headers": {
+      "accept": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "header",
+      "name": "authorization",
+      "value": "token {{ vars.token }}"
+    },
+    "error": "{{ if((response.errors ?? []) | length, ((response.errors | map('detail') | compact) | join('; ')) or ((response.errors | map('title') | compact) | join('; ')), response.message ?? null) }}"
+  },
+  "check": {
+    "request": {
+      "path": "/self",
+      "query": {
+        "version": "{{ vars.version }}"
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Snyk ({{ vars.host }}) refused the API token ({{ error ?? 'unauthorized' }}). Check that it is a token of the {{ config.region ?? 'us' }} region and has not expired or been revoked."
+      },
+      {
+        "status": 403,
+        "message": "Snyk ({{ vars.host }}) signed in, but the token may not read this ({{ error ?? 'forbidden' }}); give it a role that can view organizations and projects."
+      },
+      {
+        "status": 400,
+        "message": "Snyk ({{ vars.host }}) refused the request ({{ error ?? 'bad request' }}); check the API version ({{ vars.version }})."
+      }
+    ],
+    "success": "Signed in to Snyk ({{ vars.host }}) as {{ response.data.attributes.email ?? response.data.attributes.username ?? response.data.attributes.name ?? response.data.id }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "request": {
+      "query": {
+        "version": "{{ vars.version }}",
+        "limit": 100
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ if(not response.links.next, null, if(response.links.next | matches('^(https?:|/rest/)'), response.links.next, '/rest' + response.links.next)) }}"
+    },
+    "dedupe": true
+  },
+  "templates": {
+    "per_org": {
+      "slices": {
+        "type": "parent",
+        "stream": "orgs"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "orgs",
+      "request": {
+        "path": "/orgs"
+      },
+      "records": {
+        "path": "data",
+        "where": "{{ not (vars.org_ids | length) or record.id in vars.org_ids }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "slug": {
+          "type": "string",
+          "from": "attributes.slug"
+        },
+        "group_id": {
+          "type": "string",
+          "from": "attributes.group_id"
+        },
+        "is_personal": {
+          "type": "boolean",
+          "from": "attributes.is_personal"
+        },
+        "access_requests_enabled": {
+          "type": "boolean",
+          "from": "attributes.access_requests_enabled"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/groups"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        }
+      }
+    },
+    {
+      "name": "projects",
+      "use": "per_org",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/projects"
+      },
+      "columns": {
+        "id": "string",
+        "org_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "type": {
+          "type": "string",
+          "from": "attributes.type",
+          "description": "npm, maven, pip, sast, dockerfile, terraformconfig ..."
+        },
+        "target_file": {
+          "type": "string",
+          "from": "attributes.target_file"
+        },
+        "target_reference": {
+          "type": "string",
+          "from": "attributes.target_reference"
+        },
+        "origin": {
+          "type": "string",
+          "from": "attributes.origin"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "read_only": {
+          "type": "boolean",
+          "from": "attributes.read_only"
+        },
+        "business_criticality": {
+          "type": "json",
+          "from": "attributes.business_criticality"
+        },
+        "environment": {
+          "type": "json",
+          "from": "attributes.environment"
+        },
+        "lifecycle": {
+          "type": "json",
+          "from": "attributes.lifecycle"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "settings": {
+          "type": "json",
+          "from": "attributes.settings"
+        },
+        "target_id": {
+          "type": "string",
+          "from": "relationships.target.data.id"
+        },
+        "importer_id": {
+          "type": "string",
+          "from": "relationships.importer.data.id"
+        },
+        "created": {
+          "type": "timestamp",
+          "from": "attributes.created"
+        }
+      }
+    },
+    {
+      "name": "targets",
+      "use": "per_org",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/targets"
+      },
+      "columns": {
+        "id": "string",
+        "org_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "display_name": {
+          "type": "string",
+          "from": "attributes.display_name"
+        },
+        "url": {
+          "type": "string",
+          "from": "attributes.url"
+        },
+        "is_private": {
+          "type": "boolean",
+          "from": "attributes.is_private"
+        },
+        "integration_id": {
+          "type": "string",
+          "from": "relationships.integration.data.id"
+        },
+        "integration_type": {
+          "type": "string",
+          "from": "relationships.integration.data.attributes.integration_type"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        }
+      }
+    },
+    {
+      "name": "issues",
+      "use": "per_org",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/issues",
+        "query": {
+          "updated_after": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or null }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "org_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "key": {
+          "type": "string",
+          "from": "attributes.key"
+        },
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "type": {
+          "type": "string",
+          "from": "attributes.type",
+          "description": "package_vulnerability, license, code, cloud, custom or config"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status",
+          "description": "open or resolved"
+        },
+        "effective_severity_level": {
+          "type": "string",
+          "from": "attributes.effective_severity_level",
+          "description": "info, low, medium, high or critical"
+        },
+        "ignored": {
+          "type": "boolean",
+          "from": "attributes.ignored"
+        },
+        "risk_score": {
+          "type": "integer",
+          "from": "attributes.risk.score.value"
+        },
+        "problems": {
+          "type": "json",
+          "from": "attributes.problems"
+        },
+        "coordinates": {
+          "type": "json",
+          "from": "attributes.coordinates"
+        },
+        "classes": {
+          "type": "json",
+          "from": "attributes.classes"
+        },
+        "scan_item_id": {
+          "type": "string",
+          "from": "relationships.scan_item.data.id"
+        },
+        "scan_item_type": {
+          "type": "string",
+          "from": "relationships.scan_item.data.type"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "org_memberships",
+      "use": "per_org",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/memberships"
+      },
+      "primaryKey": [
+        "org_id",
+        "id"
+      ],
+      "columns": {
+        "org_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "user_id": {
+          "type": "string",
+          "from": "relationships.user.data.id"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "relationships.user.data.attributes.name"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "relationships.user.data.attributes.email"
+        },
+        "user_username": {
+          "type": "string",
+          "from": "relationships.user.data.attributes.username"
+        },
+        "role_id": {
+          "type": "string",
+          "from": "relationships.role.data.id"
+        },
+        "role_name": {
+          "type": "string",
+          "from": "relationships.role.data.attributes.name"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        }
+      }
+    },
+    {
+      "name": "container_images",
+      "use": "per_org",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/container_images"
+      },
+      "primaryKey": [
+        "org_id",
+        "id"
+      ],
+      "columns": {
+        "org_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": {
+          "type": "string",
+          "description": "The image digest"
+        },
+        "names": {
+          "type": "json",
+          "from": "attributes.names"
+        },
+        "platform": {
+          "type": "string",
+          "from": "attributes.platform"
+        },
+        "layers": {
+          "type": "json",
+          "from": "attributes.layers"
+        }
+      }
+    }
+  ]
+}

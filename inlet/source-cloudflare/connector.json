@@ -1,0 +1,333 @@
+{
+  "inlet": 1,
+  "type": "source-cloudflare",
+  "displayName": "Cloudflare",
+  "description": "Reads accounts, zones, DNS records, account members, Workers scripts, Pages projects, R2 buckets, load balancers, zone rulesets and audit logs of the Cloudflare accounts an API token can read.",
+  "icon": { "badge": "CF", "color": "#f38020" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-cloudflare",
+  "spec": {
+    "type": "object",
+    "title": "Cloudflare",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Cloudflare API token (My Profile → API Tokens → Create Token, or an account-owned token under Manage Account → Account API Tokens), best made from the Read all resources template or with only read permissions: Account Settings Read, Zone Read, DNS Read, Workers Scripts Read, Pages Read, Workers R2 Storage Read, Load Balancers Read, Zone WAF Read (rulesets) and Audit Logs Read. Sent as a bearer token. The Global API key is not accepted.",
+        "secret": true,
+        "order": 0
+      },
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "Only read this account (the 32-character Account ID on an account's overview page) and its zones. Empty for every account the token can read.",
+        "pattern": "^\\s*([0-9a-fA-F]{32})?\\s*$",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read audit logs from this day (YYYY-MM-DD). Empty for the last 30 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also reads audit logs from this many minutes before the saved cursor, since a log can reach the API a little late.",
+        "default": 15,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "account_id": "{{ ((config.account_id ?? '') | trim | lower) or null }}",
+    "audit_start": "{{ config.start_date or (now | minus_days(30) | date) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Cloudflare API token (My Profile → API Tokens)." },
+    { "when": "{{ vars.account_id and not (vars.account_id | matches('^[0-9a-f]{32}$')) }}", "message": "The account ID is the 32-character ID on the account's overview page in the Cloudflare dashboard (or leave it empty)." }
+  ],
+  "requester": {
+    "base": "https://api.cloudflare.com/client/v4",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": [
+      "{{ if((response.errors ?? []) | length, ((response.errors | map('message') | compact) | join('; ')) or null, null) }}",
+      "{{ response.error ?? null }}"
+    ]
+  },
+  "check": {
+    "request": { "path": "/accounts", "query": { "page": 1, "per_page": 5 } },
+    "errors": [
+      { "status": [400, 401, 403], "message": "Cloudflare refused the API token ({{ error ?? 'forbidden' }}). Check that it is an API token (not the Global API key), that it is active and not expired, and that its IP filter lets this computer in." }
+    ],
+    "success": "Signed in to Cloudflare; the token can read {{ response.result_info.total_count ?? (response.result | length) }} account(s){{ if(vars.account_id, ', reading only account ' + vars.account_id, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "result"
+  },
+  "templates": {
+    "pages": {
+      "request": { "query": { "page": "{{ page.number }}", "per_page": 50 } },
+      "paginate": {
+        "type": "page_number",
+        "size": 50,
+        "startAt": 1,
+        "stop": "{{ (response.result_info.total_pages ?? 0) > 0 and (response.result_info.page ?? 0) >= response.result_info.total_pages }}"
+      }
+    },
+    "per_account": {
+      "slices": { "type": "parent", "stream": "accounts" }
+    },
+    "per_zone": {
+      "slices": { "type": "parent", "stream": "zones" }
+    }
+  },
+  "streams": [
+    {
+      "name": "accounts",
+      "use": "pages",
+      "request": { "path": "/accounts", "query": { "direction": "asc" } },
+      "records": { "path": "result", "where": "{{ not vars.account_id or record.id == vars.account_id }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": { "type": "string", "description": "standard or enterprise" },
+        "enforce_twofactor": { "type": "boolean", "from": "settings.enforce_twofactor", "description": "Whether members must use two-factor sign-in" },
+        "abuse_contact_email": { "type": "string", "from": "settings.abuse_contact_email" },
+        "parent_org_id": { "type": "string", "from": "managed_by.parent_org_id" },
+        "parent_org_name": { "type": "string", "from": "managed_by.parent_org_name" },
+        "settings": "json",
+        "created_on": "timestamp"
+      }
+    },
+    {
+      "name": "zones",
+      "use": "pages",
+      "request": { "path": "/zones", "query": { "account.id": "{{ vars.account_id }}", "order": "name", "direction": "asc" } },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": { "type": "string", "description": "initializing, pending, active or moved" },
+        "type": { "type": "string", "description": "full, partial (CNAME setup), secondary or internal" },
+        "paused": "boolean",
+        "development_mode": { "type": "integer", "description": "Seconds of development mode left (0 when off)" },
+        "account_id": { "type": "string", "from": "account.id" },
+        "account_name": { "type": "string", "from": "account.name" },
+        "plan_id": { "type": "string", "from": "plan.id" },
+        "plan_name": { "type": "string", "from": "plan.name" },
+        "name_servers": "json",
+        "original_name_servers": "json",
+        "original_registrar": "string",
+        "original_dnshost": "string",
+        "vanity_name_servers": "json",
+        "permissions": "json",
+        "meta": "json",
+        "owner": "json",
+        "created_on": "timestamp",
+        "modified_on": "timestamp",
+        "activated_on": "timestamp"
+      }
+    },
+    {
+      "name": "dns_records",
+      "use": "pages",
+      "slices": { "type": "parent", "stream": "zones" },
+      "request": { "path": "/zones/{{ slice.parent.id }}/dns_records", "query": { "per_page": 1000 } },
+      "paginate": { "size": 1000 },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "zone_id": { "type": "string", "value": "{{ record.zone_id ?? slice.parent.id }}" },
+        "zone_name": { "type": "string", "value": "{{ record.zone_name ?? slice.parent.name }}" },
+        "name": "string",
+        "type": { "type": "string", "description": "A, AAAA, CNAME, MX, TXT, NS, SRV, CAA ..." },
+        "content": "string",
+        "proxiable": "boolean",
+        "proxied": "boolean",
+        "ttl": { "type": "integer", "description": "Seconds; 1 means automatic" },
+        "priority": { "type": "integer", "description": "MX, SRV and URI records" },
+        "comment": "string",
+        "tags": "json",
+        "data": { "type": "json", "description": "The parts of SRV, CAA, LOC ... records" },
+        "settings": "json",
+        "meta": "json",
+        "created_on": "timestamp",
+        "modified_on": "timestamp"
+      }
+    },
+    {
+      "name": "account_members",
+      "use": "pages",
+      "slices": { "type": "parent", "stream": "accounts" },
+      "request": { "path": "/accounts/{{ slice.parent.id }}/members" },
+      "primaryKey": ["account_id", "id"],
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "email": "string",
+        "status": { "type": "string", "description": "accepted or pending" },
+        "user_id": { "type": "string", "from": "user.id" },
+        "user_email": { "type": "string", "from": "user.email" },
+        "first_name": { "type": "string", "from": "user.first_name" },
+        "last_name": { "type": "string", "from": "user.last_name" },
+        "two_factor_authentication_enabled": { "type": "boolean", "from": "user.two_factor_authentication_enabled" },
+        "role_names": { "type": "json", "value": "{{ (record.roles ?? []) | map('name') }}" },
+        "roles": "json",
+        "policies": "json"
+      }
+    },
+    {
+      "name": "workers_scripts",
+      "use": "per_account",
+      "request": { "path": "/accounts/{{ slice.parent.id }}/workers/scripts" },
+      "paginate": { "type": "none" },
+      "primaryKey": ["account_id", "id"],
+      "columns": {
+        "id": { "type": "string", "description": "The script's name" },
+        "account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "tag": "string",
+        "etag": "string",
+        "handlers": { "type": "json", "description": "fetch, scheduled, queue ..." },
+        "compatibility_date": "string",
+        "compatibility_flags": "json",
+        "usage_model": "string",
+        "has_assets": "boolean",
+        "has_modules": "boolean",
+        "logpush": "boolean",
+        "placement": "json",
+        "tail_consumers": "json",
+        "observability": "json",
+        "last_deployed_from": { "type": "string", "description": "wrangler, dash, api ..." },
+        "created_on": "timestamp",
+        "modified_on": "timestamp"
+      }
+    },
+    {
+      "name": "pages_projects",
+      "use": "pages",
+      "slices": { "type": "parent", "stream": "accounts" },
+      "request": { "path": "/accounts/{{ slice.parent.id }}/pages/projects", "query": { "per_page": 10 } },
+      "paginate": { "size": 10 },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "subdomain": { "type": "string", "description": "The project's pages.dev address" },
+        "domains": "json",
+        "production_branch": "string",
+        "source_type": { "type": "string", "from": "source.type", "description": "github or gitlab, empty for direct uploads" },
+        "repo_owner": { "type": "string", "from": "source.config.owner" },
+        "repo_name": { "type": "string", "from": "source.config.repo_name" },
+        "build_command": { "type": "string", "from": "build_config.build_command" },
+        "destination_dir": { "type": "string", "from": "build_config.destination_dir" },
+        "root_dir": { "type": "string", "from": "build_config.root_dir" },
+        "latest_deployment_id": { "type": "string", "from": "latest_deployment.id" },
+        "latest_deployment_url": { "type": "string", "from": "latest_deployment.url" },
+        "latest_deployment_environment": { "type": "string", "from": "latest_deployment.environment" },
+        "latest_deployment_stage": { "type": "string", "from": "latest_deployment.latest_stage.name" },
+        "latest_deployment_status": { "type": "string", "from": "latest_deployment.latest_stage.status" },
+        "latest_deployment_created_on": { "type": "timestamp", "from": "latest_deployment.created_on" },
+        "canonical_deployment_id": { "type": "string", "from": "canonical_deployment.id" },
+        "created_on": "timestamp"
+      }
+    },
+    {
+      "name": "r2_buckets",
+      "use": "per_account",
+      "request": { "path": "/accounts/{{ slice.parent.id }}/r2/buckets", "query": { "per_page": 1000, "cursor": "{{ page.token }}" } },
+      "records": "result.buckets",
+      "paginate": { "type": "token", "token": "{{ response.result_info.cursor }}" },
+      "primaryKey": ["account_id", "name"],
+      "columns": {
+        "name": "string",
+        "account_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "creation_date": "timestamp",
+        "location": { "type": "string", "description": "apac, eeur, enam, weur, wnam or oc" },
+        "jurisdiction": { "type": "string", "description": "default, eu, us, fedramp or fedramp-high" },
+        "storage_class": { "type": "string", "description": "Standard or InfrequentAccess" }
+      }
+    },
+    {
+      "name": "load_balancers",
+      "use": "per_zone",
+      "request": { "path": "/zones/{{ slice.parent.id }}/load_balancers" },
+      "paginate": { "type": "none" },
+      "columns": {
+        "id": "string",
+        "zone_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": { "type": "string", "description": "The DNS hostname of the load balancer" },
+        "description": "string",
+        "enabled": "boolean",
+        "proxied": "boolean",
+        "ttl": "integer",
+        "steering_policy": { "type": "string", "description": "off, geo, random, dynamic_latency, proximity, least_outstanding_requests, least_connections or empty" },
+        "session_affinity": { "type": "string", "description": "none, cookie, ip_cookie or header" },
+        "fallback_pool": "string",
+        "default_pools": "json",
+        "region_pools": "json",
+        "pop_pools": "json",
+        "country_pools": "json",
+        "rules": "json",
+        "created_on": "timestamp",
+        "modified_on": "timestamp"
+      }
+    },
+    {
+      "name": "zone_rulesets",
+      "use": "per_zone",
+      "request": { "path": "/zones/{{ slice.parent.id }}/rulesets", "query": { "per_page": 50, "cursor": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ response.result_info.cursors.after }}" },
+      "primaryKey": ["zone_id", "id"],
+      "columns": {
+        "id": "string",
+        "zone_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "description": "string",
+        "kind": { "type": "string", "description": "managed, custom, root or zone" },
+        "phase": { "type": "string", "description": "http_request_firewall_custom, http_request_firewall_managed, http_ratelimit, http_request_dynamic_redirect ..." },
+        "version": "string",
+        "last_updated": "timestamp"
+      }
+    },
+    {
+      "name": "audit_logs",
+      "use": "pages",
+      "slices": { "type": "parent", "stream": "accounts" },
+      "request": {
+        "path": "/accounts/{{ slice.parent.id }}/audit_logs",
+        "query": { "per_page": 1000, "direction": "asc", "since": "{{ start | iso }}", "before": "{{ now }}" }
+      },
+      "paginate": { "size": 1000 },
+      "dedupe": true,
+      "primaryKey": "id",
+      "incremental": { "cursor": "when", "start": "{{ vars.audit_start }}", "lookback": "{{ config.lookback_minutes ?? 15 }}m", "sorted": true },
+      "columns": {
+        "id": "string",
+        "account_id": { "type": "string", "value": "{{ record.owner.id ?? slice.parent.id }}" },
+        "when": "timestamp",
+        "action_type": { "type": "string", "from": "action.type", "description": "create, update, delete, login ..." },
+        "action_result": { "type": "boolean", "from": "action.result" },
+        "actor_id": { "type": "string", "from": "actor.id" },
+        "actor_email": { "type": "string", "from": "actor.email" },
+        "actor_ip": { "type": "string", "from": "actor.ip" },
+        "actor_type": { "type": "string", "from": "actor.type", "description": "user, admin or Cloudflare" },
+        "interface": { "type": "string", "description": "UI, API ..." },
+        "resource_id": { "type": "string", "from": "resource.id" },
+        "resource_type": { "type": "string", "from": "resource.type" },
+        "owner_id": { "type": "string", "from": "owner.id" },
+        "metadata": "json",
+        "new_value": { "type": "string", "from": "newValue" },
+        "old_value": { "type": "string", "from": "oldValue" }
+      }
+    }
+  ]
+}

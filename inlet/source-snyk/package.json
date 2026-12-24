@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-snyk",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Snyk",
+  "description": "A Snyk source for Rosetta Inlet: reads organizations, groups, projects, targets, issues, organization memberships and container images through the Snyk REST API in the US, EU or AU region; issues incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

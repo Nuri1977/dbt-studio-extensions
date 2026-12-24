@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-cloudflare",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Cloudflare",
+  "description": "A Cloudflare source for Rosetta Inlet: reads accounts, zones, DNS records, account members, Workers scripts, Pages projects, R2 buckets, load balancers, zone rulesets and audit logs of the Cloudflare accounts an API token can read; audit logs incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

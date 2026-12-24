@@ -1,0 +1,255 @@
+{
+  "inlet": 1,
+  "type": "source-rollbar",
+  "displayName": "Rollbar",
+  "description": "Reads items, occurrences, deploys and environments of a Rollbar project and, with an account access token, the account's projects, teams, users and team memberships.",
+  "icon": { "badge": "RB", "color": "#3569f3" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-rollbar",
+  "spec": {
+    "type": "object",
+    "title": "Rollbar",
+    "required": ["project_access_token"],
+    "properties": {
+      "project_access_token": {
+        "type": "string",
+        "title": "Project access token",
+        "description": "A project access token with the read scope (the project's Settings → Project Access Tokens). It reads the project's items, occurrences, deploys and environments. Sent as the X-Rollbar-Access-Token header.",
+        "secret": true,
+        "order": 0
+      },
+      "account_access_token": {
+        "type": "string",
+        "title": "Account access token (optional)",
+        "description": "An account access token with the read scope (Account Settings → Account Access Tokens), to also read the account's projects, teams, users and which projects and users each team has. Empty to read the project only.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read occurrences from this day (YYYY-MM-DD) on the first sync. Empty for every occurrence Rollbar still keeps. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "Only read items of this environment (production, staging ...). Empty for all environments.",
+        "examples": ["production"],
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "project_token": "{{ (config.project_access_token ?? '') | trim }}",
+    "account_token": "{{ ((config.account_access_token ?? '') | trim) or null }}",
+    "environment": "{{ ((config.environment ?? '') | trim) or null }}",
+    "occurrences_since_ms": "{{ (config.start_date or null) | unix_ms }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.project_token }}", "message": "Paste a Rollbar project access token with the read scope (the project's Settings → Project Access Tokens)." }
+  ],
+  "requester": {
+    "base": "https://api.rollbar.com/api/1",
+    "headers": { "x-rollbar-access-token": "{{ vars.project_token }}" },
+    "auth": { "type": "none" },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": { "path": "/environments", "query": { "page": 1 } },
+    "errors": [
+      { "status": 401, "message": "Rollbar refused the project access token ({{ error ?? 'invalid token' }}). Copy it again from the project's Settings → Project Access Tokens." },
+      { "status": 403, "message": "Rollbar did not let the project access token read ({{ error ?? 'forbidden' }}). Give it the read scope, or use a token of this project; a post_server_item or post_client_item token cannot read." },
+      { "status": 429, "message": "Rollbar's rate limit for this token was reached ({{ error ?? 'too many requests' }}); try again in a minute." }
+    ],
+    "success": "Signed in to Rollbar with the project access token{{ if((response.result.environments ?? []) | length, ' (project ' + (response.result.environments | first).project_id + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id"
+  },
+  "templates": {
+    "account": {
+      "enabled": "{{ vars.account_token != null }}",
+      "request": { "headers": { "x-rollbar-access-token": "{{ vars.account_token }}" } },
+      "records": "result",
+      "paginate": { "type": "none" }
+    },
+    "pages_of_20": {
+      "request": { "query": { "page": "{{ page.number }}" } },
+      "paginate": { "type": "page_number", "startAt": 1 }
+    }
+  },
+  "streams": [
+    {
+      "name": "items",
+      "request": { "path": "/items", "query": { "page": "{{ page.number }}", "environment": "{{ vars.environment }}" } },
+      "records": "result.items",
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1 },
+      "dedupe": true,
+      "columns": {
+        "id": { "type": "integer", "description": "The item's ID across Rollbar" },
+        "counter": { "type": "integer", "description": "The item's number in the project, as in the app's item address" },
+        "project_id": "integer",
+        "title": "string",
+        "level": { "type": "string", "description": "debug, info, warning, error or critical" },
+        "status": { "type": "string", "description": "active, resolved, muted or archived" },
+        "environment": "string",
+        "platform": "string",
+        "framework": "string",
+        "hash": "string",
+        "total_occurrences": "integer",
+        "unique_occurrences": "integer",
+        "first_occurrence_id": "integer",
+        "last_occurrence_id": "integer",
+        "activating_occurrence_id": "integer",
+        "first_occurrence_timestamp": "timestamp",
+        "last_occurrence_timestamp": "timestamp",
+        "last_activated_timestamp": "timestamp",
+        "last_resolved_timestamp": "timestamp",
+        "resolved_in_version": "string",
+        "assigned_user_id": "integer",
+        "assigned_team_id": "integer",
+        "last_modified_by": "integer",
+        "group_item_id": "integer",
+        "public_item_id": "integer",
+        "group_status": "integer",
+        "level_lock": "integer",
+        "title_lock": "integer"
+      }
+    },
+    {
+      "name": "occurrences",
+      "request": { "path": "/instances", "query": { "limit": 500, "last_id": "{{ page.token }}" } },
+      "records": {
+        "path": "result.instances",
+        "where": "{{ not vars.occurrences_since_ms or (record.timestamp | unix_ms) >= vars.occurrences_since_ms }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.id }}",
+        "stop": "{{ page.lastRecord != null and ((start != null and page.lastRecord.id <= start) or (vars.occurrences_since_ms and (page.lastRecord.timestamp | unix_ms) < vars.occurrences_since_ms)) }}"
+      },
+      "incremental": { "cursor": "id", "filter": true },
+      "dedupe": true,
+      "columns": {
+        "id": { "type": "integer", "description": "The occurrence's ID; Rollbar lists occurrences newest ID first" },
+        "item_id": "integer",
+        "project_id": "integer",
+        "timestamp": { "type": "timestamp", "description": "When Rollbar received the occurrence" },
+        "version": "integer",
+        "billable": "integer",
+        "uuid": { "type": "string", "from": "data.uuid" },
+        "environment": { "type": "string", "from": "data.environment" },
+        "level": { "type": "string", "from": "data.level" },
+        "platform": { "type": "string", "from": "data.platform" },
+        "language": { "type": "string", "from": "data.language" },
+        "framework": { "type": "string", "from": "data.framework" },
+        "code_version": { "type": "string", "from": "data.code_version" },
+        "context": { "type": "string", "from": "data.context" },
+        "title": { "type": "string", "from": "data.title" },
+        "server_host": { "type": "string", "from": "data.server.host" },
+        "request_method": { "type": "string", "from": "data.request.method" },
+        "request_url": { "type": "string", "from": "data.request.url" },
+        "person_id": { "type": "string", "value": "{{ record.data.person.id | string }}" },
+        "person_username": { "type": "string", "from": "data.person.username" },
+        "body": { "type": "json", "from": "data.body", "description": "The trace, trace chain, message or crash report" },
+        "data": { "type": "json", "description": "The whole payload the SDK sent" }
+      }
+    },
+    {
+      "name": "deploys",
+      "use": "pages_of_20",
+      "request": { "path": "/deploys" },
+      "records": "result.deploys",
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "project_id": "integer",
+        "environment": "string",
+        "revision": { "type": "string", "description": "The code version (Git SHA) deployed" },
+        "status": { "type": "string", "description": "started, succeeded, failed or timed_out" },
+        "local_username": "string",
+        "user_id": "integer",
+        "comment": "string",
+        "start_time": "timestamp",
+        "finish_time": "timestamp"
+      }
+    },
+    {
+      "name": "environments",
+      "use": "pages_of_20",
+      "request": { "path": "/environments" },
+      "records": "result.environments",
+      "dedupe": true,
+      "columns": {
+        "id": "integer",
+        "project_id": "integer",
+        "environment": "string",
+        "visible": { "type": "boolean", "value": "{{ if(record.visible == null, null, record.visible == true or record.visible == 1) }}" }
+      }
+    },
+    {
+      "name": "projects",
+      "use": "account",
+      "request": { "path": "/projects" },
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "name": "string",
+        "status": "string",
+        "timezone": { "type": "string", "from": "settings_data.timezone" },
+        "time_format": { "type": "string", "from": "settings_data.time_format" },
+        "encryption_at_rest": { "type": "boolean", "from": "settings_data.encryption_at_rest.enabled" },
+        "settings_data": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "use": "account",
+      "request": { "path": "/teams" },
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "name": "string",
+        "access_level": { "type": "string", "description": "standard, light, view or owner" }
+      }
+    },
+    {
+      "name": "users",
+      "use": "account",
+      "request": { "path": "/users" },
+      "records": "{{ response.result.users ?? response.result }}",
+      "columns": {
+        "id": "integer",
+        "username": "string",
+        "email": "string"
+      }
+    },
+    {
+      "name": "team_projects",
+      "use": "account",
+      "request": { "path": "/team/{{ slice.parent.id }}/projects" },
+      "slices": { "type": "parent", "stream": "teams" },
+      "primaryKey": ["team_id", "project_id"],
+      "columns": {
+        "team_id": { "type": "integer", "value": "{{ record.team_id ?? slice.parent.id }}" },
+        "project_id": "integer"
+      }
+    },
+    {
+      "name": "team_users",
+      "use": "account",
+      "request": { "path": "/team/{{ slice.parent.id }}/users", "query": { "page": "{{ page.number }}" } },
+      "slices": { "type": "parent", "stream": "teams" },
+      "paginate": { "type": "page_number", "size": 5000, "startAt": 1 },
+      "primaryKey": ["team_id", "user_id"],
+      "columns": {
+        "team_id": { "type": "integer", "value": "{{ record.team_id ?? slice.parent.id }}" },
+        "user_id": { "type": "integer", "value": "{{ record.user_id ?? record.id }}" }
+      }
+    }
+  ]
+}

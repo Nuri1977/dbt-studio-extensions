@@ -1,0 +1,332 @@
+{
+  "inlet": 1,
+  "type": "source-statuspage",
+  "displayName": "Statuspage",
+  "description": "Reads pages, components, component groups, incidents and their updates, subscribers, metrics, incident templates and, if you choose, page access users and groups of Atlassian Statuspage.",
+  "icon": { "badge": "SP", "color": "#0e7c66" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-statuspage",
+  "spec": {
+    "type": "object",
+    "title": "Statuspage",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Statuspage API key (your avatar → API info → Create key). It reads every page of its organization with its owner's rights, and is sent as the Authorization: OAuth header.",
+        "secret": true,
+        "order": 0
+      },
+      "page_ids": {
+        "type": "string",
+        "title": "Page IDs",
+        "description": "Only read these pages: their IDs, separated by commas (a page's ID is in API info, and in its manage address after /pages/). Empty for every page the key reads.",
+        "examples": ["kctbh9vrtdwd"],
+        "order": 1
+      },
+      "lookback_minutes": {
+        "type": "integer",
+        "title": "Minutes to read again",
+        "description": "Each incremental sync also keeps incidents and incident updates changed this many minutes before the saved cursor.",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 1440,
+        "order": 2
+      },
+      "include_subscribers": {
+        "type": "boolean",
+        "title": "Read subscribers",
+        "description": "Also read the subscribers stream (e-mail addresses, phone numbers and webhook endpoints of the people and systems notified).",
+        "default": true,
+        "order": 3
+      },
+      "subscriber_state": {
+        "type": "string",
+        "title": "Subscriber state",
+        "description": "Which subscribers to read: active (Statuspage's default), unconfirmed, quarantined, or all of them.",
+        "enum": ["active", "unconfirmed", "quarantined", "all"],
+        "default": "active",
+        "order": 4
+      },
+      "include_page_access": {
+        "type": "boolean",
+        "title": "Read page access users and groups",
+        "description": "Also read the page_access_users and page_access_groups streams. Only audience-specific pages have them; leave this off otherwise.",
+        "default": false,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "api_key": "{{ (config.api_key ?? '') | trim | replace('OAuth ', '') | trim }}",
+    "page_ids": "{{ (config.page_ids ?? '') | replace(' ', '') | split(',') | compact }}",
+    "subscriber_state": "{{ config.subscriber_state or 'active' }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.api_key }}", "message": "Paste a Statuspage API key (your avatar → API info)." },
+    { "when": "{{ not (vars.subscriber_state in ['active', 'unconfirmed', 'quarantined', 'all']) }}", "message": "The subscriber state is active, unconfirmed, quarantined or all." }
+  ],
+  "requester": {
+    "base": "https://api.statuspage.io/v1",
+    "auth": { "type": "header", "name": "authorization", "value": "OAuth {{ vars.api_key }}" },
+    "error": [
+      "{{ response.message ?? null }}",
+      "{{ if((response.error | type) == 'array', response.error | join('; '), response.error ?? null) }}"
+    ],
+    "retry": { "when": "{{ status == 420 }}", "max": 8 }
+  },
+  "check": {
+    "request": { "path": "/pages" },
+    "errors": [
+      { "status": 401, "message": "Statuspage refused the API key ({{ error ?? 'unauthorized' }}). Check that it is a key from API info that has not been revoked." },
+      { "status": 403, "message": "Statuspage accepted the API key but it may not read pages ({{ error ?? 'forbidden' }}). Use a key of a user who can manage the pages." }
+    ],
+    "fail": [{ "when": "{{ (response | length) == 0 }}", "message": "The API key reads no Statuspage pages." }],
+    "success": "Signed in to Statuspage; the key reads {{ response | length }} page(s): {{ response | map('name') | join(', ') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": ""
+  },
+  "templates": {
+    "per_page": {
+      "slices": { "type": "parent", "stream": "pages" },
+      "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } },
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1 },
+      "dedupe": true
+    },
+    "incidents": {
+      "slices": { "type": "parent", "stream": "pages" },
+      "request": { "path": "/pages/{{ slice.parent.id }}/incidents", "query": { "page": "{{ page.number }}", "limit": 100 } },
+      "paginate": { "type": "page_number", "size": 100, "startAt": 1 },
+      "incremental": { "cursor": "updated_at", "lookback": "{{ config.lookback_minutes ?? 10 }}m", "filter": true },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "pages",
+      "request": { "path": "/pages" },
+      "records": { "path": "", "where": "{{ not vars.page_ids or record.id in vars.page_ids }}" },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "page_description": "string",
+        "headline": "string",
+        "branding": { "type": "string", "description": "basic or premium" },
+        "subdomain": "string",
+        "domain": "string",
+        "url": "string",
+        "support_url": "string",
+        "time_zone": "string",
+        "city": "string",
+        "state": "string",
+        "country": "string",
+        "hidden_from_search": "boolean",
+        "viewers_must_be_team_members": { "type": "boolean", "description": "True for a private page" },
+        "allow_page_subscribers": "boolean",
+        "allow_incident_subscribers": "boolean",
+        "allow_email_subscribers": "boolean",
+        "allow_sms_subscribers": "boolean",
+        "allow_webhook_subscribers": "boolean",
+        "allow_rss_atom_feeds": "boolean",
+        "notifications_from_email": "string",
+        "activity_score": "number",
+        "twitter_username": "string",
+        "ip_restrictions": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "components",
+      "use": "per_page",
+      "request": { "path": "/pages/{{ slice.parent.id }}/components" },
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ record.page_id ?? slice.parent.id }}" },
+        "group_id": { "type": "string", "description": "The component group it is in" },
+        "is_group": { "type": "boolean", "from": "group", "description": "True for a component group's own entry" },
+        "name": "string",
+        "description": "string",
+        "position": "integer",
+        "status": { "type": "string", "description": "operational, under_maintenance, degraded_performance, partial_outage or major_outage" },
+        "showcase": "boolean",
+        "only_show_if_degraded": "boolean",
+        "automation_email": "string",
+        "start_date": "date",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "component_groups",
+      "use": "per_page",
+      "request": { "path": "/pages/{{ slice.parent.id }}/component-groups" },
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ record.page_id ?? slice.parent.id }}" },
+        "name": "string",
+        "description": "string",
+        "position": "integer",
+        "components": { "type": "json", "description": "IDs of the components in the group" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "incidents",
+      "use": "incidents",
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ record.page_id ?? slice.parent.id }}" },
+        "name": "string",
+        "status": { "type": "string", "description": "investigating, identified, monitoring, resolved, postmortem; scheduled, in_progress, verifying, completed for maintenance" },
+        "impact": { "type": "string", "description": "none, minor, major, critical or maintenance" },
+        "impact_override": "string",
+        "shortlink": "string",
+        "component_ids": { "type": "json", "value": "{{ (record.components ?? []) | map('id') }}", "description": "The components the incident affects" },
+        "update_count": { "type": "integer", "value": "{{ (record.incident_updates ?? []) | length }}" },
+        "metadata": "json",
+        "reminder_intervals": "string",
+        "postmortem_body": "string",
+        "postmortem_published_at": "timestamp",
+        "postmortem_ignored": "boolean",
+        "postmortem_notified_subscribers": "boolean",
+        "scheduled_for": { "type": "timestamp", "description": "Start of a scheduled maintenance" },
+        "scheduled_until": "timestamp",
+        "scheduled_remind_prior": "boolean",
+        "scheduled_auto_in_progress": "boolean",
+        "scheduled_auto_completed": "boolean",
+        "monitoring_at": "timestamp",
+        "resolved_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "incident_updates",
+      "use": "incidents",
+      "records": { "path": "", "each": "incident_updates" },
+      "columns": {
+        "id": "string",
+        "incident_id": { "type": "string", "value": "{{ record.incident_id ?? parent.id }}" },
+        "page_id": { "type": "string", "value": "{{ parent.page_id ?? slice.parent.id }}" },
+        "status": "string",
+        "body": "string",
+        "affected_components": { "type": "json", "description": "Components whose status the update changed ({ code, name, old_status, new_status })" },
+        "deliver_notifications": "boolean",
+        "wants_twitter_update": "boolean",
+        "tweet_id": "string",
+        "custom_tweet": "string",
+        "display_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscribers",
+      "enabled": "{{ config.include_subscribers != false }}",
+      "slices": { "type": "parent", "stream": "pages" },
+      "request": {
+        "path": "/pages/{{ slice.parent.id }}/subscribers",
+        "query": { "state": "{{ vars.subscriber_state }}", "sort_field": "created_at", "sort_direction": "asc", "page": "{{ page.number }}", "limit": 100 }
+      },
+      "paginate": { "type": "page_number", "size": 100, "startAt": 0 },
+      "dedupe": true,
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "mode": { "type": "string", "description": "email, sms, webhook, slack, teams or integration_partner" },
+        "email": "string",
+        "endpoint": { "type": "string", "description": "A webhook subscriber's address" },
+        "phone_number": "string",
+        "phone_country": "string",
+        "display_phone_number": "string",
+        "obfuscated_channel_name": "string",
+        "workspace_name": "string",
+        "skip_confirmation_notification": "boolean",
+        "components": { "type": "json", "description": "IDs of the components subscribed to; empty for the whole page" },
+        "page_access_user_id": "string",
+        "quarantined_at": "timestamp",
+        "purge_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "metrics",
+      "use": "per_page",
+      "request": { "path": "/pages/{{ slice.parent.id }}/metrics" },
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "metrics_provider_id": "string",
+        "metric_identifier": "string",
+        "name": "string",
+        "display": "boolean",
+        "tooltip_description": "string",
+        "suffix": "string",
+        "decimal_places": "integer",
+        "y_axis_min": "number",
+        "y_axis_max": "number",
+        "y_axis_hidden": "boolean",
+        "backfilled": "boolean",
+        "backfill_percentage": "number",
+        "reference_name": "string",
+        "most_recent_data_at": "timestamp",
+        "last_fetched_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "incident_templates",
+      "use": "per_page",
+      "request": { "path": "/pages/{{ slice.parent.id }}/incident_templates" },
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "name": "string",
+        "title": "string",
+        "body": "string",
+        "group_id": "string",
+        "update_status": "string",
+        "should_tweet": "boolean",
+        "should_send_notifications": "boolean",
+        "component_ids": { "type": "json", "value": "{{ (record.components ?? []) | map('id') }}" }
+      }
+    },
+    {
+      "name": "page_access_users",
+      "use": "per_page",
+      "enabled": "{{ config.include_page_access == true }}",
+      "request": { "path": "/pages/{{ slice.parent.id }}/page_access_users" },
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ record.page_id ?? slice.parent.id }}" },
+        "email": "string",
+        "external_login": "string",
+        "page_access_group_ids": { "type": "json", "value": "{{ record.page_access_group_ids ?? ([record.page_access_group_id] | compact) }}" },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "page_access_groups",
+      "use": "per_page",
+      "enabled": "{{ config.include_page_access == true }}",
+      "request": { "path": "/pages/{{ slice.parent.id }}/page_access_groups" },
+      "columns": {
+        "id": "string",
+        "page_id": { "type": "string", "value": "{{ record.page_id ?? slice.parent.id }}" },
+        "name": "string",
+        "external_identifier": "string",
+        "page_access_user_ids": "json",
+        "component_ids": "json",
+        "metric_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

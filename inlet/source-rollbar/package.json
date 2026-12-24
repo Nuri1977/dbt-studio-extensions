@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-rollbar",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Rollbar",
+  "description": "A Rollbar source for Rosetta Inlet: reads items, occurrences, deploys and environments of a Rollbar project and, with an account token, its projects, teams, users and team memberships; occurrences incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

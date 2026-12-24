@@ -1,0 +1,258 @@
+{
+  "inlet": 1,
+  "type": "source-vercel",
+  "displayName": "Vercel",
+  "description": "Reads the signed-in user, teams, projects, deployments, project environment variable names (never their values), domains, aliases, webhooks and, for a team, its members from Vercel.",
+  "icon": { "badge": "VC", "color": "#000000" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-vercel",
+  "spec": {
+    "type": "object",
+    "title": "Vercel",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A Vercel access token (Account Settings → Tokens → Create), scoped to your personal account or to the team you read. Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "team_id": {
+        "type": "string",
+        "title": "Team ID",
+        "description": "Read a team's projects and deployments: the team ID (team_...) from the team's Settings → General, or its slug. Empty for your personal account.",
+        "examples": ["team_1a2b3c4d5e6f7g8h9i0j"],
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read deployments made from this day (YYYY-MM-DD). Empty for the last 90 days. The other streams are always read whole.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim | match('^(?:[Bb]earer\\s+)?(.*)$', 1) | trim }}",
+    "team": "{{ (config.team_id ?? '') | trim }}",
+    "team_id": "{{ if(vars.team and (vars.team | matches('^team_')), vars.team, null) }}",
+    "team_slug": "{{ if(vars.team and not (vars.team | matches('^team_')), vars.team, null) }}",
+    "deployments_start": "{{ config.start_date or (now | minus_days(90) | date) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Vercel access token (Account Settings → Tokens)." }
+  ],
+  "requester": {
+    "base": "https://api.vercel.com",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": "{{ response.error.message ?? response.error.code }}"
+  },
+  "check": {
+    "request": { "path": "/v2/user" },
+    "errors": [
+      { "status": [401, 403], "message": "Vercel refused the access token ({{ error ?? 'forbidden' }}). Check that it has not expired or been deleted, and that its scope includes {{ if(vars.team, 'the team ' + vars.team, 'your personal account') }}." },
+      { "status": 404, "message": "Vercel did not find {{ if(vars.team, 'the team ' + vars.team, 'the user') }} ({{ error ?? 'not found' }}); check the team ID." }
+    ],
+    "success": "Signed in to Vercel as {{ response.user.username ?? response.user.email }}{{ if(vars.team, ', reading the team ' + vars.team, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "request": { "query": { "teamId": "{{ vars.team_id }}", "slug": "{{ vars.team_slug }}" } },
+    "paginate": { "type": "none" }
+  },
+  "templates": {
+    "pages": {
+      "request": { "query": { "limit": 100, "until": "{{ page.token }}" } },
+      "paginate": { "type": "token", "token": "{{ response.pagination.next }}" },
+      "dedupe": true
+    }
+  },
+  "streams": [
+    {
+      "name": "user",
+      "request": { "path": "/v2/user" },
+      "records": "user",
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "name": "string",
+        "username": "string",
+        "default_team_id": { "type": "string", "from": "defaultTeamId" },
+        "version": "string",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "soft_block": { "type": "json", "from": "softBlock" },
+        "billing": "json",
+        "resource_config": { "type": "json", "from": "resourceConfig" }
+      }
+    },
+    {
+      "name": "teams",
+      "use": "pages",
+      "request": { "path": "/v2/teams", "query": { "teamId": null, "slug": null } },
+      "records": "teams",
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "name": "string",
+        "avatar": "string",
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" },
+        "membership_role": { "type": "string", "from": "membership.role" },
+        "membership_confirmed": { "type": "boolean", "from": "membership.confirmed" },
+        "membership_created_at": { "type": "timestamp", "from": "membership.createdAt" }
+      }
+    },
+    {
+      "name": "projects",
+      "use": "pages",
+      "request": { "path": "/v10/projects" },
+      "records": "projects",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "account_id": { "type": "string", "from": "accountId" },
+        "framework": "string",
+        "node_version": { "type": "string", "from": "nodeVersion" },
+        "root_directory": { "type": "string", "from": "rootDirectory" },
+        "build_command": { "type": "string", "from": "buildCommand" },
+        "output_directory": { "type": "string", "from": "outputDirectory" },
+        "serverless_function_region": { "type": "string", "from": "serverlessFunctionRegion" },
+        "link_type": { "type": "string", "from": "link.type", "description": "github, gitlab or bitbucket" },
+        "link_repo": { "type": "string", "value": "{{ record.link.repo ?? record.link.slug ?? record.link.projectName }}" },
+        "link_org": { "type": "string", "value": "{{ record.link.org ?? record.link.owner ?? record.link.projectNamespace }}" },
+        "production_branch": { "type": "string", "from": "link.productionBranch" },
+        "live": "boolean",
+        "paused": "boolean",
+        "latest_deployment_id": { "type": "string", "from": "latestDeployments[0].id" },
+        "production_deployment_id": { "type": "string", "from": "targets.production.id" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "deployments",
+      "use": "pages",
+      "request": { "path": "/v7/deployments", "query": { "since": "{{ start | unix_ms }}" } },
+      "records": "deployments",
+      "primaryKey": "uid",
+      "incremental": { "cursor": "created", "start": "{{ vars.deployments_start }}", "lookback": "1h" },
+      "columns": {
+        "uid": "string",
+        "name": "string",
+        "url": "string",
+        "project_id": { "type": "string", "from": "projectId" },
+        "state": { "type": "string", "description": "BUILDING, ERROR, INITIALIZING, QUEUED, READY, CANCELED or BLOCKED" },
+        "ready_state": { "type": "string", "from": "readyState" },
+        "ready_substate": { "type": "string", "from": "readySubstate" },
+        "type": "string",
+        "target": { "type": "string", "description": "production, or empty for a preview" },
+        "source": { "type": "string", "description": "cli, git, import, api-trigger-git-deploy, redeploy ..." },
+        "creator_uid": { "type": "string", "from": "creator.uid" },
+        "creator_email": { "type": "string", "from": "creator.email" },
+        "creator_username": { "type": "string", "from": "creator.username" },
+        "inspector_url": { "type": "string", "from": "inspectorUrl" },
+        "is_rollback_candidate": { "type": "boolean", "from": "isRollbackCandidate" },
+        "meta": "json",
+        "created": "timestamp",
+        "building_at": { "type": "timestamp", "from": "buildingAt" },
+        "ready": "timestamp"
+      }
+    },
+    {
+      "name": "project_env_vars",
+      "request": { "path": "/v10/projects/{{ slice.parent.id }}/env" },
+      "slices": { "type": "parent", "stream": "projects" },
+      "records": "envs",
+      "primaryKey": ["project_id", "id"],
+      "columns": {
+        "project_id": { "type": "string", "value": "{{ slice.parent.id }}" },
+        "id": "string",
+        "key": "string",
+        "type": { "type": "string", "description": "plain, encrypted, sensitive, secret or system" },
+        "target": { "type": "json", "description": "production, preview and/or development" },
+        "git_branch": { "type": "string", "from": "gitBranch" },
+        "comment": "string",
+        "created_by": { "type": "string", "from": "createdBy" },
+        "updated_by": { "type": "string", "from": "updatedBy" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "domains",
+      "use": "pages",
+      "request": { "path": "/v5/domains" },
+      "records": "domains",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "service_type": { "type": "string", "from": "serviceType", "description": "zeit.world, external or na" },
+        "verified": "boolean",
+        "nameservers": "json",
+        "intended_nameservers": { "type": "json", "from": "intendedNameservers" },
+        "renew": "boolean",
+        "creator_id": { "type": "string", "from": "creator.id" },
+        "creator_email": { "type": "string", "from": "creator.email" },
+        "bought_at": { "type": "timestamp", "from": "boughtAt" },
+        "expires_at": { "type": "timestamp", "from": "expiresAt" },
+        "transferred_at": { "type": "timestamp", "from": "transferredAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "aliases",
+      "use": "pages",
+      "request": { "path": "/v4/aliases" },
+      "records": "aliases",
+      "primaryKey": "uid",
+      "columns": {
+        "uid": "string",
+        "alias": "string",
+        "deployment_id": { "type": "string", "from": "deploymentId" },
+        "project_id": { "type": "string", "from": "projectId" },
+        "redirect": "string",
+        "redirect_status_code": { "type": "integer", "from": "redirectStatusCode" },
+        "creator_uid": { "type": "string", "from": "creator.uid" },
+        "creator_email": { "type": "string", "from": "creator.email" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "team_members",
+      "use": "pages",
+      "enabled": "{{ vars.team_id != null }}",
+      "request": { "path": "/v3/teams/{{ vars.team_id }}/members", "query": { "teamId": null, "slug": null } },
+      "records": "members",
+      "primaryKey": "uid",
+      "columns": {
+        "uid": "string",
+        "email": "string",
+        "username": "string",
+        "name": "string",
+        "role": { "type": "string", "description": "OWNER, MEMBER, DEVELOPER, BILLING, VIEWER or CONTRIBUTOR" },
+        "confirmed": "boolean",
+        "joined_from": { "type": "string", "from": "joinedFrom.origin" },
+        "github_login": { "type": "string", "from": "github.login" },
+        "accessed_at": { "type": "timestamp", "from": "accessedAt" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "webhooks",
+      "request": { "path": "/v1/webhooks" },
+      "records": "",
+      "columns": {
+        "id": "string",
+        "url": "string",
+        "events": "json",
+        "project_ids": { "type": "json", "from": "projectIds" },
+        "owner_id": { "type": "string", "from": "ownerId" },
+        "created_at": { "type": "timestamp", "from": "createdAt" },
+        "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    }
+  ]
+}

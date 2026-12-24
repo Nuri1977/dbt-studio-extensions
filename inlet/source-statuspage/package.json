@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-statuspage",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Statuspage",
+  "description": "A Statuspage source for Rosetta Inlet: reads pages, components, component groups, incidents and their updates, subscribers, metrics, incident templates and (if chosen) page access users and groups of Atlassian Statuspage; incidents and incident updates incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
