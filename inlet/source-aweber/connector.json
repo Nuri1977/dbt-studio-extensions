@@ -1,0 +1,222 @@
+{
+  "inlet": 1,
+  "type": "source-aweber",
+  "displayName": "AWeber",
+  "description": "Reads the accounts, lists, subscribers and sent broadcasts of an AWeber login.",
+  "icon": {
+    "badge": "AW",
+    "color": "#246be8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-aweber",
+  "spec": {
+    "type": "object",
+    "title": "AWeber",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "Your app's Client ID from the AWeber developer site (labs.aweber.com → My Apps).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "Your app's Client secret.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "From authorizing your app (OAuth 2) with the account.read, list.read, subscriber.read and email.read scopes.",
+        "secret": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.client_id ?? '') | trim }}",
+    "secret": "{{ (config.client_secret ?? '') | trim }}",
+    "refresh": "{{ (config.refresh_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.id and vars.secret and vars.refresh) }}",
+      "message": "Fill in the Client ID, Client secret and refresh token of your AWeber app."
+    }
+  ],
+  "requester": {
+    "base": "https://api.aweber.com/1.0",
+    "auth": {
+      "type": "oauth_refresh",
+      "tokenUrl": "https://auth.aweber.com/oauth2/token",
+      "clientId": "{{ vars.id }}",
+      "clientSecret": "{{ vars.secret }}",
+      "refreshToken": "{{ vars.refresh }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/accounts"
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401,
+          403
+        ],
+        "message": "AWeber refused the sign-in ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to AWeber; {{ response.total_size ?? (response.entries | length) }} account(s)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "entries",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next_collection_link }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "accounts",
+      "request": {
+        "path": "/accounts"
+      },
+      "columns": {
+        "id": "integer",
+        "uuid": "string",
+        "company": "string",
+        "lists_collection_link": "string",
+        "self_link": "string"
+      }
+    },
+    {
+      "name": "lists",
+      "request": {
+        "path": "/accounts/{{ slice.parent.id }}/lists",
+        "query": {
+          "ws.size": 100
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "accounts"
+      },
+      "columns": {
+        "id": "integer",
+        "account_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "uuid": "string",
+        "name": "string",
+        "unique_list_id": "string",
+        "total_subscribers": "integer",
+        "total_subscribed_subscribers": "integer",
+        "total_unsubscribed_subscribers": "integer",
+        "total_unconfirmed_subscribers": "integer",
+        "subscribers_collection_link": "string",
+        "self_link": "string"
+      }
+    },
+    {
+      "name": "subscribers",
+      "primaryKey": [
+        "list_id",
+        "id"
+      ],
+      "request": {
+        "url": "{{ slice.parent.subscribers_collection_link }}",
+        "query": {
+          "ws.size": 100
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "lists"
+      },
+      "columns": {
+        "list_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "integer",
+        "email": "string",
+        "name": "string",
+        "status": "string",
+        "subscription_method": "string",
+        "subscription_url": "string",
+        "ad_tracking": "string",
+        "area_code": "integer",
+        "city": "string",
+        "region": "string",
+        "country": "string",
+        "postal_code": "string",
+        "latitude": "number",
+        "longitude": "number",
+        "misc_notes": "string",
+        "tags": "json",
+        "custom_fields": "json",
+        "last_followup_message_number_sent": "integer",
+        "is_verified": "boolean",
+        "subscribed_at": "timestamp",
+        "unsubscribed_at": "timestamp",
+        "verified_at": "timestamp",
+        "last_followup_sent_at": "timestamp"
+      }
+    },
+    {
+      "name": "broadcasts",
+      "primaryKey": [
+        "list_id",
+        "broadcast_id"
+      ],
+      "request": {
+        "url": "{{ slice.parent.self_link }}/broadcasts",
+        "query": {
+          "status": "sent",
+          "ws.size": 100
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "lists"
+      },
+      "columns": {
+        "list_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "broadcast_id": "integer",
+        "subject": "string",
+        "status": "string",
+        "archive_url": "string",
+        "is_archived": "boolean",
+        "click_tracking_enabled": "boolean",
+        "total_opens": "integer",
+        "total_clicks": "integer",
+        "total_sent": "integer",
+        "total_spam_complaints": "integer",
+        "total_undelivered": "integer",
+        "total_unsubscribes": "integer",
+        "created_at": "timestamp",
+        "scheduled_for": "timestamp",
+        "sent_at": "timestamp"
+      }
+    }
+  ]
+}
