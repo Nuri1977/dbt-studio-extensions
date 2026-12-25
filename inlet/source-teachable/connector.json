@@ -1,0 +1,182 @@
+{
+  "inlet": 1,
+  "type": "source-teachable",
+  "displayName": "Teachable",
+  "description": "Reads the courses, students, transactions and pricing plans of a Teachable school.",
+  "icon": {
+    "badge": "TE",
+    "color": "#1d2d3e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-teachable",
+  "spec": {
+    "type": "object",
+    "title": "Teachable",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In your school admin, Settings → API → Add API key. The Public API needs a plan that includes it.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read transactions made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Teachable API key (Settings → API in your school admin)."
+    }
+  ],
+  "requester": {
+    "base": "https://developers.teachable.com/v1",
+    "auth": {
+      "type": "header",
+      "name": "apiKey",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/courses",
+      "query": {
+        "per": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Teachable refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Teachable; {{ response.meta.total }} courses."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ response.meta.page >= response.meta.number_of_pages }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "courses",
+      "request": {
+        "path": "/courses",
+        "query": {
+          "page": "{{ page.number }}",
+          "per": 100
+        }
+      },
+      "records": "courses",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "heading": "string",
+        "description": "string",
+        "is_published": "boolean",
+        "image_url": "string"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "page": "{{ page.number }}",
+          "per": 100
+        }
+      },
+      "records": "users",
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/transactions",
+        "query": {
+          "page": "{{ page.number }}",
+          "per": 100,
+          "start": "{{ start | iso }}"
+        }
+      },
+      "records": "transactions",
+      "columns": {
+        "id": "integer",
+        "user_id": "integer",
+        "sale_id": "integer",
+        "pricing_plan_id": "integer",
+        "course_id": "integer",
+        "status": "string",
+        "currency": "string",
+        "charge": "integer",
+        "final_price": "integer",
+        "revenue": "integer",
+        "tax_charge": "integer",
+        "affiliate_fees": "integer",
+        "author_fees": "integer",
+        "has_chargeback": "boolean",
+        "refunded_at": "timestamp",
+        "created_at": "timestamp",
+        "purchased_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d",
+        "filter": true
+      }
+    },
+    {
+      "name": "pricing_plans",
+      "request": {
+        "path": "/pricing_plans",
+        "query": {
+          "page": "{{ page.number }}",
+          "per": 100
+        }
+      },
+      "records": "pricing_plans",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "course_id": "integer",
+        "price": "integer",
+        "currency": "string",
+        "frequency": "json",
+        "free_trial_length": "integer",
+        "enrollment_cap": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
