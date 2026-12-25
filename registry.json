@@ -1933,6 +1933,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-breezy-hr",
+      "name": "inlet-source-breezy-hr",
+      "displayName": "Inlet source: Breezy HR",
+      "description": "A Breezy HR source for Rosetta Inlet: reads the positions, candidates and pipelines of a Breezy HR company.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-breezy-hr",
+      "download": "dist/rosetta-studio.inlet-source-breezy-hr-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-brevo",
       "name": "inlet-source-brevo",
       "displayName": "Inlet source: Brevo",
@@ -2535,6 +2549,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-factorial",
+      "name": "inlet-source-factorial",
+      "displayName": "Inlet source: Factorial",
+      "description": "A Factorial source for Rosetta Inlet: reads the employees, teams, locations, time off and shifts of a Factorial HR company.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-factorial",
+      "download": "dist/rosetta-studio.inlet-source-factorial-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-fastly",
       "name": "inlet-source-fastly",
       "displayName": "Inlet source: Fastly",
@@ -3025,6 +3053,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-invoice-ninja",
+      "name": "inlet-source-invoice-ninja",
+      "displayName": "Inlet source: Invoice Ninja",
+      "description": "An Invoice Ninja source for Rosetta Inlet: reads the clients, invoices, quotes, payments, products and expenses of an Invoice Ninja company; every stream incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-invoice-ninja",
+      "download": "dist/rosetta-studio.inlet-source-invoice-ninja-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-iterable",
       "name": "inlet-source-iterable",
       "displayName": "Inlet source: Iterable",
@@ -3034,6 +3076,20 @@
       "category": "ingestion",
       "path": "inlet/source-iterable",
       "download": "dist/rosetta-studio.inlet-source-iterable-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-jazzhr",
+      "name": "inlet-source-jazzhr",
+      "displayName": "Inlet source: JazzHR",
+      "description": "A JazzHR source for Rosetta Inlet: reads the jobs, applicants, hires, users and activities of a JazzHR account; applicants incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-jazzhr",
+      "download": "dist/rosetta-studio.inlet-source-jazzhr-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3403,6 +3459,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-manatal",
+      "name": "inlet-source-manatal",
+      "displayName": "Inlet source: Manatal",
+      "description": "A Manatal source for Rosetta Inlet: reads the candidates, jobs, matches, client organizations and contacts of a Manatal account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-manatal",
+      "download": "dist/rosetta-studio.inlet-source-manatal-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-marketo",
       "name": "inlet-source-marketo",
       "displayName": "Inlet source: Marketo",
@@ -3725,6 +3795,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-paylocity",
+      "name": "inlet-source-paylocity",
+      "displayName": "Inlet source: Paylocity",
+      "description": "A Paylocity source for Rosetta Inlet: reads the employees, their job and pay details, their earnings and the company codes of a Paylocity company.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-paylocity",
+      "download": "dist/rosetta-studio.inlet-source-paylocity-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-paypal",
       "name": "inlet-source-paypal",
       "displayName": "Inlet source: PayPal",
@@ -3776,6 +3860,20 @@
       "category": "ingestion",
       "path": "inlet/source-personio",
       "download": "dist/rosetta-studio.inlet-source-personio-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-pinpoint",
+      "name": "inlet-source-pinpoint",
+      "displayName": "Inlet source: Pinpoint",
+      "description": "A Pinpoint source for Rosetta Inlet: reads the jobs, applications, candidates, departments and locations of a Pinpoint recruiting account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-pinpoint",
+      "download": "dist/rosetta-studio.inlet-source-pinpoint-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4005,6 +4103,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-recruitee",
+      "name": "inlet-source-recruitee",
+      "displayName": "Inlet source: Recruitee",
+      "description": "A Recruitee source for Rosetta Inlet: reads the job offers, candidates, placements and departments of a Recruitee company; candidates and placements incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-recruitee",
+      "download": "dist/rosetta-studio.inlet-source-recruitee-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-recurly",
       "name": "inlet-source-recurly",
       "displayName": "Inlet source: Recurly",
@@ -4084,6 +4196,20 @@
       "category": "ingestion",
       "path": "inlet/source-rollbar",
       "download": "dist/rosetta-studio.inlet-source-rollbar-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-sage-hr",
+      "name": "inlet-source-sage-hr",
+      "displayName": "Inlet source: Sage HR",
+      "description": "A Sage HR source for Rosetta Inlet: reads the employees, past employees, teams, positions, leave policies and leave requests of a Sage HR company.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-sage-hr",
+      "download": "dist/rosetta-studio.inlet-source-sage-hr-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4994,6 +5120,20 @@
       "category": "ingestion",
       "path": "inlet/source-zoho-desk",
       "download": "dist/rosetta-studio.inlet-source-zoho-desk-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-zoho-invoice",
+      "name": "inlet-source-zoho-invoice",
+      "displayName": "Inlet source: Zoho Invoice",
+      "description": "A Zoho Invoice source for Rosetta Inlet: reads the contacts, invoices, estimates, items, customer payments and expenses of a Zoho Invoice organization; most streams incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-zoho-invoice",
+      "download": "dist/rosetta-studio.inlet-source-zoho-invoice-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
