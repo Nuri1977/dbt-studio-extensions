@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the domains, events, bounces, unsubscribes, complaints and mailing lists of a Mailgun account (US or EU region); tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads the domains, events, bounces, unsubscribes, complaints and mailing lists of a Mailgun account (US or EU region) (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

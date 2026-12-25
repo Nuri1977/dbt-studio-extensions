@@ -1,0 +1,11 @@
+{
+  "readme": "Reads orders, order lines, order status history, order statuses, customers, addresses, products, combinations, categories, carts, stock, manufacturers, carriers and currencies of a PrestaShop shop through its webservice; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads orders, order lines, order status history, order statuses, customers, addresses, products, combinations, categories, carts, stock, manufacturers, carriers and currencies of a PrestaShop shop through its webservice (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks for its times, empty lists and translated fields"
+  }
+}

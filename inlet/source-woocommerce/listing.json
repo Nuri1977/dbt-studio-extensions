@@ -1,0 +1,11 @@
+{
+  "readme": "Reads orders, order line items, products, product variations, product categories, customers, coupons and refunds of a WooCommerce store; tested on recorded API responses, not yet on a real store",
+  "inletReadme": "Reads orders, order line items, products, product variations, product categories, customers, coupons and refunds of a WooCommerce store (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a hook for the query-string sign-in"
+  }
+}

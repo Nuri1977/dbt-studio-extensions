@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the forms in Google Drive (or the ones you name), their items and questions, their responses and one row per answer; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads the forms in Google Drive (or the ones you name), their items and questions, their responses and one row per answer (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks"
+  }
+}

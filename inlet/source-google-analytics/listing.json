@@ -1,0 +1,11 @@
+{
+  "readme": "Reads daily reports of GA4 properties (overview, traffic sources, pages, devices, locations, events) and your own reports; tested on recorded API responses, not yet on a real property",
+  "inletReadme": "Reads daily reports of Google Analytics 4 properties",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-google-analytics/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  }
+}

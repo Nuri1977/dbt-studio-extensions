@@ -1,0 +1,11 @@
+{
+  "readme": "Reads boards, board members, board items, frames, tags and connectors of a Miro team, and, on the Enterprise plan, organization members, teams, team members and audit logs; tested on recorded API responses, not yet on a real team",
+  "inletReadme": "Reads boards, board members, board items, frames, tags and connectors of a Miro team, and, on the Enterprise plan, organization members, teams, team members and audit logs (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a sign-in hook that keeps the refresh token Miro replaces on each use"
+  }
+}

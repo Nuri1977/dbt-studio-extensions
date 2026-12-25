@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the collections of a MongoDB database or Atlas cluster with its own bundled driver and a connection string, nested documents as JSON, no other extension needed; tested live on MongoDB 7.0",
+  "inletReadme": "Reads MongoDB collections with its own driver",
+  "testing": {
+    "how": "Unit tests; local test server (MongoDB 7.0) ([screenshots](inlet/source-mongodb/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Own driver since 0.2.0; app screenshots are from 0.1.0"
+  }
+}

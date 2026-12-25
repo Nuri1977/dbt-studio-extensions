@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the tables and views of a SQL Server, Azure SQL Database or Managed Instance database with its own bundled driver and login, no other extension needed; tested live on SQL Server 2022",
+  "inletReadme": "Reads SQL Server, Azure SQL Database or Managed Instance with its own driver",
+  "testing": {
+    "how": "Unit tests; local test server (SQL Server 2022) ([screenshots](inlet/source-sqlserver/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Own driver since 0.2.0; app screenshots are from 0.1.0"
+  }
+}

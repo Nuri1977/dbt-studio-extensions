@@ -1,0 +1,11 @@
+{
+  "readme": "Reads orders, invoices, credit memos, shipments, customers, products, categories, customer groups, websites, store views, CMS pages and blocks, inventory sources, cart price rules and coupons of a Magento Open Source or Adobe Commerce store; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads orders, invoices, credit memos, shipments, customers, products, categories, customer groups, websites, store views, CMS pages and blocks, inventory sources, cart price rules and coupons of a Magento Open Source or Adobe Commerce store (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with template functions for its times and filters; Bearer tokens only"
+  }
+}

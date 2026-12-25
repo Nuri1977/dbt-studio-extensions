@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the channel, its videos and daily channel, video, country, traffic source, playback location, device and audience reports of a YouTube channel; tested on recorded API responses, not yet on a real channel",
+  "inletReadme": "Reads the channel, its videos and daily channel, video, country, traffic source, playback location, device and audience reports of a YouTube channel (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks for report rows and the video list"
+  }
+}

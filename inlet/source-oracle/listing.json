@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the tables and views of an Oracle database with its own bundled driver and login, no other extension needed; tested live on Oracle Database 23ai Free",
+  "inletReadme": "Reads an Oracle database with its own driver",
+  "testing": {
+    "how": "Unit tests; local test server (Oracle Database 23ai Free) ([screenshots](inlet/source-oracle/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Own driver since 0.2.0; app screenshots are from 0.1.0"
+  }
+}

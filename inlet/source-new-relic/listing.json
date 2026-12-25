@@ -1,0 +1,11 @@
+{
+  "readme": "Reads accounts, entities, dashboards, synthetic monitors, alert policies, NRQL alert conditions, issues, incidents, authentication domains and users from New Relic; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads accounts, entities, dashboards, synthetic monitors, alert policies, NRQL alert conditions, issues, incidents, authentication domains and users from New Relic (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks that turn NerdGraph errors inside HTTP 200 answers into errors and read its nested answers"
+  }
+}

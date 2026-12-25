@@ -1,0 +1,14 @@
+{
+  "readme": "Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads tickets, comments, users, organizations, groups, ticket fields and satisfaction ratings (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-zendesk/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  },
+  "registry": {
+    "description": "A Zendesk Support source for Rosetta Inlet: reads tickets, ticket comments, users, organizations, groups, ticket fields and satisfaction ratings through the incremental exports and REST API with an API token or OAuth, full refresh or incremental by last change."
+  }
+}

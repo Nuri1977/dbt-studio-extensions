@@ -1,5 +1,5 @@
 // Packs every extension listed in registry.json (extensions/<name> and
-// inlet/<name>) into one folder, the same way `npm run pack` does, and
+// inlet/<name>, the Inlet ones as scripts/lists.mjs builds them from inlet/) into one folder, the same way `npm run pack` does, and
 // checks that each zip is there. The release workflow attaches the folder's
 // zips to a GitHub release.
 //
@@ -7,11 +7,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { root, buildRegistry } from './lists.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(root, process.argv[2] || 'release-zips');
-const registry = JSON.parse(fs.readFileSync(path.join(root, 'registry.json'), 'utf8'));
+const registry = buildRegistry();
 const entries = registry.extensions;
 
 fs.rmSync(out, { recursive: true, force: true });

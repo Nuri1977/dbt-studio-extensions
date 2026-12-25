@@ -1,0 +1,14 @@
+{
+  "readme": "Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site; tested on recorded API responses, not yet on a real site",
+  "inletReadme": "Reads issues, comments, worklogs, projects, users and sprints of a Jira Cloud site",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-jira/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  },
+  "registry": {
+    "description": "A Jira Cloud source for Rosetta Inlet: reads issues with their custom fields, issue comments, worklogs, projects, users and sprints through the REST API with an email and API token, full refresh or incremental by last update."
+  }
+}

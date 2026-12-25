@@ -1,0 +1,11 @@
+{
+  "readme": "Reads users, the tenant log, applications, connections, APIs, roles, organizations, organization members and actions of an Auth0 tenant; tested on recorded API responses, not yet on a real tenant",
+  "inletReadme": "Reads users, the tenant log, applications, connections, APIs, roles, organizations, organization members and actions of an Auth0 tenant (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks for the user search limit and the log checkpoint"
+  }
+}

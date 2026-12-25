@@ -1,0 +1,11 @@
+{
+  "readme": "Reads transactions, refunds, disputes, customers, subscriptions and merchant accounts of a Braintree gateway; tested on recorded API responses, not yet on a real gateway",
+  "inletReadme": "Reads transactions, refunds, disputes, customers, subscriptions and merchant accounts of a Braintree gateway (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a hook for errors inside HTTP 200 answers"
+  }
+}

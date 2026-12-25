@@ -6,6 +6,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "validate": "node scripts/validate-registry.mjs",
+    "lists": "node scripts/lists.mjs",
     "pack": "node scripts/pack.mjs",
     "new:inlet-source": "node scripts/new-inlet-source.mjs",
     "test": "node scripts/test-all.mjs",

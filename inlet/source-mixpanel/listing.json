@@ -1,0 +1,11 @@
+{
+  "readme": "Reads events, user profiles, cohorts and annotations of a Mixpanel project; tested on recorded API responses, not yet on a real project",
+  "inletReadme": "Reads events, user profiles, cohorts and annotations of a Mixpanel project (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a hook that reads the export's newline-delimited JSON"
+  }
+}

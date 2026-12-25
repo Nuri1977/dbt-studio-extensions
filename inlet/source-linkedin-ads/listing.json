@@ -1,0 +1,11 @@
+{
+  "readme": "Reads ad accounts, campaign groups, campaigns, creatives and daily campaign and creative analytics of LinkedIn ad accounts; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads ad accounts, campaign groups, campaigns, creatives and daily campaign and creative analytics of LinkedIn ad accounts (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks that write and read LinkedIn's date syntax"
+  }
+}

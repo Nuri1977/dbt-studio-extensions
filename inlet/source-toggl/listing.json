@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the user, organizations, workspaces, workspace users, groups, projects, clients, tags, tasks and time entries (whole workspaces, through the Reports API) of a Toggl Track account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads the user, organizations, workspaces, workspace users, groups, projects, clients, tags, tasks and time entries (whole workspaces, through the Reports API) of a Toggl Track account (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a hook that reads time entries from the Reports API"
+  }
+}
