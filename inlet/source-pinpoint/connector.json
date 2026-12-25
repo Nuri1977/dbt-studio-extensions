@@ -1,0 +1,304 @@
+{
+  "inlet": 1,
+  "type": "source-pinpoint",
+  "displayName": "Pinpoint",
+  "description": "Reads the jobs, applications, candidates, departments and locations of a Pinpoint recruiting account.",
+  "icon": {
+    "badge": "PP",
+    "color": "#00a68a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pinpoint",
+  "spec": {
+    "type": "object",
+    "title": "Pinpoint",
+    "required": [
+      "subdomain",
+      "api_key"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Subdomain",
+        "description": "The first part of the address you sign in at: acme for acme.pinpointhq.com.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Pinpoint, Settings → API Keys → Add API key (an admin can). It reads everything in the account.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "subdomain": "{{ (config.subdomain ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.pinpointhq\\.com)?$', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.subdomain }}",
+      "message": "The subdomain is the first part of your Pinpoint address (acme for acme.pinpointhq.com)."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Pinpoint API key (Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.subdomain }}.pinpointhq.com/api/v1",
+    "headers": {
+      "accept": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "header",
+      "name": "X-API-KEY",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ if(response.errors, response.errors | map('detail') | join('; '), null) }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/jobs",
+      "query": {
+        "page[size]": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Pinpoint refused the API key ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Pinpoint has no account at {{ vars.subdomain }}.pinpointhq.com."
+      }
+    ],
+    "success": "Signed in to Pinpoint at {{ vars.subdomain }}.pinpointhq.com."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "page[size]": 100,
+        "page[number]": 1
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "jobs",
+      "request": {
+        "path": "/jobs"
+      },
+      "columns": {
+        "id": "integer",
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "employment_type": {
+          "type": "string",
+          "from": "attributes.employment_type"
+        },
+        "workplace_type": {
+          "type": "string",
+          "from": "attributes.workplace_type"
+        },
+        "reference": {
+          "type": "string",
+          "from": "attributes.reference"
+        },
+        "compensation_minimum": {
+          "type": "number",
+          "from": "attributes.compensation_minimum"
+        },
+        "compensation_maximum": {
+          "type": "number",
+          "from": "attributes.compensation_maximum"
+        },
+        "compensation_currency": {
+          "type": "string",
+          "from": "attributes.compensation_currency"
+        },
+        "department_id": {
+          "type": "integer",
+          "from": "relationships.department.data.id"
+        },
+        "location_id": {
+          "type": "integer",
+          "from": "relationships.location.data.id"
+        },
+        "opened_at": {
+          "type": "timestamp",
+          "from": "attributes.opened_at"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "from": "attributes.closed_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "applications",
+      "request": {
+        "path": "/applications"
+      },
+      "columns": {
+        "id": "integer",
+        "job_id": {
+          "type": "integer",
+          "from": "relationships.job.data.id"
+        },
+        "candidate_id": {
+          "type": "integer",
+          "from": "relationships.candidate.data.id"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "relationships.stage.data.id"
+        },
+        "stage_name": {
+          "type": "string",
+          "from": "attributes.stage_name"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status",
+          "description": "in_progress, hired, rejected or withdrawn"
+        },
+        "source_name": {
+          "type": "string",
+          "from": "attributes.source_name"
+        },
+        "rejection_reason": {
+          "type": "string",
+          "from": "attributes.rejection_reason"
+        },
+        "hired_at": {
+          "type": "timestamp",
+          "from": "attributes.hired_at"
+        },
+        "rejected_at": {
+          "type": "timestamp",
+          "from": "attributes.rejected_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "candidates",
+      "request": {
+        "path": "/candidates"
+      },
+      "columns": {
+        "id": "integer",
+        "first_name": {
+          "type": "string",
+          "from": "attributes.first_name"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "attributes.last_name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "id": "integer",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "locations",
+      "request": {
+        "path": "/locations"
+      },
+      "columns": {
+        "id": "integer",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "city": {
+          "type": "string",
+          "from": "attributes.city"
+        },
+        "country": {
+          "type": "string",
+          "from": "attributes.country"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    }
+  ]
+}

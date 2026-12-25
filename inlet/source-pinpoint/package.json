@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-pinpoint",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Pinpoint",
+  "description": "A Pinpoint source for Rosetta Inlet: reads the jobs, applications, candidates, departments and locations of a Pinpoint recruiting account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

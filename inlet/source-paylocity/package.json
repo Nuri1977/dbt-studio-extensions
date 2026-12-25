@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-paylocity",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Paylocity",
+  "description": "A Paylocity source for Rosetta Inlet: reads the employees, their job and pay details, their earnings and the company codes of a Paylocity company.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

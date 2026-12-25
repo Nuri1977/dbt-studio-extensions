@@ -1,0 +1,215 @@
+{
+  "inlet": 1,
+  "type": "source-recruitee",
+  "displayName": "Recruitee",
+  "description": "Reads the job offers, candidates, their placements in each offer and the departments of a Recruitee company.",
+  "icon": {
+    "badge": "RE",
+    "color": "#1999e3"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-recruitee",
+  "spec": {
+    "type": "object",
+    "title": "Recruitee",
+    "required": [
+      "company_id",
+      "api_token"
+    ],
+    "properties": {
+      "company_id": {
+        "type": "string",
+        "title": "Company ID",
+        "description": "Your Recruitee company ID: Settings → Apps and plugins → Personal API tokens shows it above the tokens.",
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Settings → Apps and plugins → Personal API tokens → New token. It reads what your Recruitee user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read candidates changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "company": "{{ (config.company_id ?? '') | trim }}",
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.company | matches('^[0-9]+$')) }}",
+      "message": "The company ID is the number shown above your personal API tokens in Recruitee."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Recruitee personal API token."
+    }
+  ],
+  "requester": {
+    "base": "https://api.recruitee.com/c/{{ vars.company }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ if(response.error, response.error | join('; '), null) }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/departments"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Recruitee refused the API token ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Recruitee has no company {{ vars.company }} for this token."
+      }
+    ],
+    "success": "Signed in to Recruitee company {{ vars.company }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "offers",
+      "request": {
+        "path": "/offers"
+      },
+      "records": "offers",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "slug": "string",
+        "status": "string",
+        "kind": {
+          "type": "string",
+          "description": "job or talent_pool"
+        },
+        "department": "string",
+        "department_id": "integer",
+        "location": "string",
+        "city": "string",
+        "country_code": "string",
+        "remote": "boolean",
+        "employment_type_code": "string",
+        "candidates_count": "integer",
+        "hired_candidates_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "published_at": "timestamp",
+        "closed_at": "timestamp"
+      }
+    },
+    {
+      "name": "candidates",
+      "request": {
+        "path": "/candidates",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "updated_after": "{{ start | iso }}"
+        }
+      },
+      "records": "candidates",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1m",
+        "filter": true
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "emails": "json",
+        "phones": "json",
+        "source": "string",
+        "sources": "json",
+        "tags": "json",
+        "positive_ratings": "integer",
+        "admin_id": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_message_at": "timestamp"
+      }
+    },
+    {
+      "name": "placements",
+      "request": {
+        "path": "/candidates",
+        "query": {
+          "limit": 100,
+          "offset": "{{ (page.number - 1) * 100 }}",
+          "updated_after": "{{ start | iso }}"
+        }
+      },
+      "records": {
+        "path": "candidates",
+        "each": "placements"
+      },
+      "paginate": {
+        "type": "page_number",
+        "stop": "{{ (response.candidates | length) < 100 }}",
+        "stopOnEmpty": false
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1m",
+        "filter": true
+      },
+      "columns": {
+        "id": "integer",
+        "candidate_id": "integer",
+        "offer_id": "integer",
+        "stage_id": "integer",
+        "position": "integer",
+        "disqualify_reason": "string",
+        "disqualified_at": "timestamp",
+        "hired_at": "timestamp",
+        "overall_evaluation": "string",
+        "created_at": "timestamp",
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ parent.updated_at }}",
+          "description": "When the candidate last changed"
+        }
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "records": "departments",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "offers_count": "integer",
+        "status": "string"
+      }
+    }
+  ]
+}

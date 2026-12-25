@@ -1,0 +1,219 @@
+{
+  "inlet": 1,
+  "type": "source-breezy-hr",
+  "displayName": "Breezy HR",
+  "description": "Reads the positions, candidates and pipelines of a Breezy HR company.",
+  "icon": {
+    "badge": "BZ",
+    "color": "#2e74c9"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-breezy-hr",
+  "spec": {
+    "type": "object",
+    "title": "Breezy HR",
+    "required": [
+      "email",
+      "password",
+      "company_id"
+    ],
+    "properties": {
+      "email": {
+        "type": "string",
+        "title": "Email",
+        "description": "The email of the Breezy user to sign in as. Breezy's API has no API keys, so it signs in as a user; a user made just for this, with access to the positions to read, is best.",
+        "order": 0
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "description": "That user's Breezy password. Sign-in with Google or single sign-on does not work for the API.",
+        "secret": true,
+        "order": 1
+      },
+      "company_id": {
+        "type": "string",
+        "title": "Company ID",
+        "description": "The ID of the Breezy company to read. If you leave a wrong one, Test source lists the IDs of the companies the user can open.",
+        "order": 2
+      },
+      "position_states": {
+        "type": "string",
+        "title": "Position states",
+        "description": "Which positions to read, by state, separated by commas: published, closed, archived, draft, pending.",
+        "default": "published,closed,archived",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "company": "{{ (config.company_id ?? '') | trim }}",
+    "states": "{{ (config.position_states or 'published,closed,archived') | lower | split(',') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.email ?? '') | trim) or not config.password }}",
+      "message": "Fill in the email and password of a Breezy user."
+    },
+    {
+      "when": "{{ not vars.company }}",
+      "message": "Fill in the Breezy company ID (Test source lists the ones the user can open)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.breezy.hr/v3",
+    "auth": {
+      "type": "hook",
+      "name": "breezySignIn"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/companies"
+    },
+    "fail": [
+      {
+        "when": "{{ not (vars.company in (response | map('_id'))) }}",
+        "message": "This Breezy user cannot open company {{ vars.company }}. The companies it can open have the IDs {{ response | map('_id') | join(', ') }} ({{ response | map('name') | join(', ') }}, in that order)."
+      }
+    ],
+    "success": "Signed in to Breezy HR; company {{ vars.company }} is open."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": ""
+  },
+  "streams": [
+    {
+      "name": "positions",
+      "slices": {
+        "type": "list",
+        "values": "{{ vars.states }}"
+      },
+      "request": {
+        "path": "/company/{{ vars.company }}/positions",
+        "query": {
+          "state": "{{ slice.value }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "friendly_id": "string",
+        "name": "string",
+        "state": "string",
+        "type": {
+          "type": "string",
+          "from": "type.name"
+        },
+        "department": "string",
+        "location_name": {
+          "type": "string",
+          "from": "location.name"
+        },
+        "location_city": {
+          "type": "string",
+          "from": "location.city"
+        },
+        "location_country": {
+          "type": "string",
+          "from": "location.country.name"
+        },
+        "is_remote": {
+          "type": "boolean",
+          "from": "location.is_remote"
+        },
+        "category": {
+          "type": "string",
+          "from": "category.name"
+        },
+        "experience": {
+          "type": "string",
+          "from": "experience.name"
+        },
+        "education": {
+          "type": "string",
+          "from": "education.name"
+        },
+        "pipeline_id": "string",
+        "creation_date": "timestamp",
+        "updated_date": "timestamp"
+      }
+    },
+    {
+      "name": "candidates",
+      "slices": {
+        "type": "parent",
+        "stream": "positions"
+      },
+      "request": {
+        "path": "/company/{{ vars.company }}/position/{{ slice.parent.id }}/candidates",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 50,
+          "sort": "updated"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50
+      },
+      "primaryKey": [
+        "id",
+        "position_id"
+      ],
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "position_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "email_address": "string",
+        "headline": "string",
+        "stage_id": {
+          "type": "string",
+          "from": "stage.id"
+        },
+        "stage_name": {
+          "type": "string",
+          "from": "stage.name"
+        },
+        "source": {
+          "type": "string",
+          "from": "source.name"
+        },
+        "origin": "string",
+        "overall_score": {
+          "type": "number",
+          "from": "overall_score.average_score"
+        },
+        "creation_date": "timestamp",
+        "updated_date": "timestamp"
+      }
+    },
+    {
+      "name": "pipelines",
+      "request": {
+        "path": "/company/{{ vars.company }}/pipelines"
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "_id"
+        },
+        "name": "string",
+        "stages": "json"
+      }
+    }
+  ]
+}

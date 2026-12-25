@@ -1,0 +1,314 @@
+{
+  "inlet": 1,
+  "type": "source-zoho-invoice",
+  "displayName": "Zoho Invoice",
+  "description": "Reads the contacts, invoices, estimates, items, customer payments and expenses of a Zoho Invoice organization.",
+  "icon": {
+    "badge": "ZI",
+    "color": "#e42527"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zoho-invoice",
+  "spec": {
+    "type": "object",
+    "title": "Zoho Invoice",
+    "required": [
+      "data_center",
+      "client_id",
+      "client_secret",
+      "refresh_token",
+      "organization_id"
+    ],
+    "properties": {
+      "data_center": {
+        "type": "string",
+        "title": "Data center",
+        "description": "Where your Zoho account is hosted: the end of the address you sign in at (invoice.zoho.com is us, invoice.zoho.eu is eu, invoice.zoho.in is in, invoice.zoho.com.au is au, invoice.zoho.jp is jp, invoice.zohocloud.ca is ca, invoice.zoho.sa is sa, invoice.zoho.uk is uk, invoice.zoho.com.cn is cn).",
+        "enum": [
+          "us",
+          "eu",
+          "uk",
+          "in",
+          "au",
+          "jp",
+          "ca",
+          "sa",
+          "cn"
+        ],
+        "default": "us",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of a Self Client made in the Zoho API Console (api-console.zoho.<your data center> → Add Client → Self Client).",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The Self Client's client secret (Client Secret tab).",
+        "secret": true,
+        "order": 2
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "A refresh token for the Self Client, made from a grant code with the scopes ZohoInvoice.settings.READ, ZohoInvoice.contacts.READ, ZohoInvoice.invoices.READ, ZohoInvoice.estimates.READ, ZohoInvoice.customerpayments.READ and ZohoInvoice.expenses.READ (see the README). It reads what the Zoho user who made it can see.",
+        "secret": true,
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts, invoices, estimates, payments and expenses changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 5
+      },
+      "organization_id": {
+        "type": "string",
+        "title": "Organization ID",
+        "description": "The ID of the Zoho Invoice organization to read: in Zoho Invoice, click the organization name at the top right; the ID is listed beside it. Sent in the X-com-zoho-invoice-organizationid header.",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "suffix": "{{ if(not config.data_center or config.data_center == 'us', 'com', if(config.data_center == 'au', 'com.au', if(config.data_center == 'cn', 'com.cn', config.data_center | lower))) }}",
+    "accounts": "{{ if(config.data_center == 'ca', 'https://accounts.zohocloud.ca', 'https://accounts.zoho.' + vars.suffix) }}",
+    "org": "{{ (config.organization_id ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.suffix in ['com', 'eu', 'uk', 'in', 'com.au', 'jp', 'ca', 'sa', 'com.cn']) }}",
+      "message": "The data center is one of us, eu, uk, in, au, jp, ca, sa or cn."
+    },
+    {
+      "when": "{{ not (vars.org | matches('^[0-9]+$')) }}",
+      "message": "The organization ID is the number listed beside the organization name in Zoho Invoice."
+    }
+  ],
+  "requester": {
+    "base": "https://www.zohoapis.{{ vars.suffix }}/invoice/v3",
+    "auth": {
+      "type": "hook",
+      "name": "zohoAuth"
+    },
+    "error": [
+      "{{ if(response.code, response.code + ': ' + response.message, null) }}",
+      "{{ response.message }}"
+    ],
+    "headers": {
+      "X-com-zoho-invoice-organizationid": "{{ vars.org }}"
+    }
+  },
+  "check": {
+    "request": {
+      "path": "/organizations/{{ vars.org }}"
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Zoho Invoice refused the access token: {{ error ?? 'invalid token' }}. Check that the data center is the one your Zoho account is in."
+      },
+      {
+        "status": [
+          400,
+          403,
+          404
+        ],
+        "message": "Zoho Invoice could not open organization {{ vars.org }}: {{ error ?? 'not found' }}. Check the organization ID, and that the refresh token has the scope ZohoInvoice.settings.READ."
+      }
+    ],
+    "success": "Signed in to Zoho Invoice: {{ response.organization.name }} ({{ vars.org }}, {{ response.organization.currency_code }})."
+  },
+  "defaults": {
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 200,
+      "stop": "{{ not response.page_context.has_more_page }}"
+    },
+    "request": {
+      "query": {
+        "page": "{{ page.number }}",
+        "per_page": 200
+      }
+    }
+  },
+  "templates": {
+    "changed": {
+      "request": {
+        "query": {
+          "last_modified_time": "{{ (start | iso | match('^(.{19})', 1)) + '+0000' }}",
+          "sort_column": "last_modified_time",
+          "sort_order": "A"
+        }
+      },
+      "incremental": {
+        "cursor": "last_modified_time",
+        "start": "{{ vars.start }}",
+        "lookback": "1m",
+        "filter": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts"
+      },
+      "records": "contacts",
+      "primaryKey": "contact_id",
+      "columns": {
+        "contact_id": "string",
+        "contact_name": "string",
+        "company_name": "string",
+        "contact_type": {
+          "type": "string",
+          "description": "customer or vendor"
+        },
+        "customer_sub_type": "string",
+        "status": "string",
+        "email": "string",
+        "phone": "string",
+        "currency_code": "string",
+        "payment_terms": "integer",
+        "outstanding_receivable_amount": "number",
+        "outstanding_payable_amount": "number",
+        "unused_credits_receivable_amount": "number",
+        "created_time": "timestamp",
+        "last_modified_time": "timestamp"
+      },
+      "use": "changed"
+    },
+    {
+      "name": "invoices",
+      "request": {
+        "path": "/invoices"
+      },
+      "records": "invoices",
+      "primaryKey": "invoice_id",
+      "columns": {
+        "invoice_id": "string",
+        "invoice_number": "string",
+        "customer_id": "string",
+        "customer_name": "string",
+        "status": "string",
+        "date": "date",
+        "due_date": "date",
+        "reference_number": "string",
+        "currency_code": "string",
+        "exchange_rate": "number",
+        "total": "number",
+        "balance": "number",
+        "salesperson_name": "string",
+        "is_emailed": "boolean",
+        "created_time": "timestamp",
+        "last_modified_time": "timestamp"
+      },
+      "use": "changed"
+    },
+    {
+      "name": "estimates",
+      "request": {
+        "path": "/estimates"
+      },
+      "records": "estimates",
+      "primaryKey": "estimate_id",
+      "columns": {
+        "estimate_id": "string",
+        "estimate_number": "string",
+        "customer_id": "string",
+        "customer_name": "string",
+        "status": {
+          "type": "string",
+          "description": "draft, sent, invoiced, accepted, declined or expired"
+        },
+        "date": "date",
+        "expiry_date": "date",
+        "reference_number": "string",
+        "currency_code": "string",
+        "total": "number",
+        "created_time": "timestamp",
+        "last_modified_time": "timestamp"
+      },
+      "use": "changed"
+    },
+    {
+      "name": "items",
+      "request": {
+        "path": "/items"
+      },
+      "records": "items",
+      "primaryKey": "item_id",
+      "columns": {
+        "item_id": "string",
+        "name": "string",
+        "sku": "string",
+        "status": "string",
+        "description": "string",
+        "rate": "number",
+        "purchase_rate": "number",
+        "unit": "string",
+        "item_type": "string",
+        "product_type": "string",
+        "tax_id": "string",
+        "account_id": "string",
+        "last_modified_time": "timestamp"
+      }
+    },
+    {
+      "name": "customer_payments",
+      "request": {
+        "path": "/customerpayments"
+      },
+      "records": "customerpayments",
+      "primaryKey": "payment_id",
+      "columns": {
+        "payment_id": "string",
+        "payment_number": "string",
+        "customer_id": "string",
+        "customer_name": "string",
+        "payment_mode": "string",
+        "date": "date",
+        "amount": "number",
+        "unused_amount": "number",
+        "bank_charges": "number",
+        "currency_code": "string",
+        "reference_number": "string",
+        "account_name": "string",
+        "created_time": "timestamp",
+        "last_modified_time": "timestamp"
+      },
+      "use": "changed"
+    },
+    {
+      "name": "expenses",
+      "request": {
+        "path": "/expenses"
+      },
+      "records": "expenses",
+      "primaryKey": "expense_id",
+      "columns": {
+        "expense_id": "string",
+        "date": "date",
+        "account_name": "string",
+        "paid_through_account_name": "string",
+        "vendor_name": "string",
+        "customer_name": "string",
+        "description": "string",
+        "currency_code": "string",
+        "total": "number",
+        "status": "string",
+        "is_billable": "boolean",
+        "reference_number": "string",
+        "created_time": "timestamp",
+        "last_modified_time": "timestamp"
+      },
+      "use": "changed"
+    }
+  ]
+}

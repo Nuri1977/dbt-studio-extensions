@@ -1,0 +1,212 @@
+{
+  "inlet": 1,
+  "type": "source-sage-hr",
+  "displayName": "Sage HR",
+  "description": "Reads the employees, past employees, teams, positions, leave policies and leave requests of a Sage HR company.",
+  "icon": {
+    "badge": "SH",
+    "color": "#00d639"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sage-hr",
+  "spec": {
+    "type": "object",
+    "title": "Sage HR",
+    "required": [
+      "subdomain",
+      "api_key"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Subdomain",
+        "description": "The first part of the address you sign in at: acme for acme.sage.hr.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Sage HR, Settings → Integrations → API, switch the API on and copy the key (an admin can).",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read leave requests from this day on (YYYY-MM-DD). Empty for a year ago.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "subdomain": "{{ (config.subdomain ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.sage\\.hr)?$', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "from": "{{ config.start_date or (now | minus_days(365) | date) }}",
+    "to": "{{ now | plus_days(365) | date }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.subdomain }}",
+      "message": "The subdomain is the first part of your Sage HR address (acme for acme.sage.hr)."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Sage HR API key (Settings → Integrations → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.subdomain }}.sage.hr/api",
+    "auth": {
+      "type": "header",
+      "name": "X-Auth-Token",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors.message }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/employees"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Sage HR refused the API key ({{ error ?? 'unauthorized' }}). Check that the API is switched on."
+      },
+      {
+        "status": 404,
+        "message": "Sage HR has no company at {{ vars.subdomain }}.sage.hr."
+      }
+    ],
+    "success": "Signed in to Sage HR at {{ vars.subdomain }}.sage.hr; {{ response.meta.total_entries }} employees."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "page": "{{ page.number }}"
+      }
+    },
+    "paginate": {
+      "type": "page_number",
+      "size": 1,
+      "stop": "{{ not response.meta.next_page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "path": "/employees"
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "employment_start_date": "date",
+        "team": "string",
+        "team_id": "integer",
+        "position": "string",
+        "position_id": "integer",
+        "reports_to_employee_id": "integer",
+        "employment_status": "string",
+        "country": "string"
+      }
+    },
+    {
+      "name": "terminated_employees",
+      "request": {
+        "path": "/terminated-employees"
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "employment_start_date": "date",
+        "team": "string",
+        "team_id": "integer",
+        "position": "string",
+        "position_id": "integer",
+        "reports_to_employee_id": "integer",
+        "employment_status": "string",
+        "country": "string",
+        "termination_date": "date",
+        "termination_reason": "string"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "manager_id": "integer",
+        "employee_ids": "json"
+      }
+    },
+    {
+      "name": "positions",
+      "request": {
+        "path": "/positions"
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "code": "string",
+        "description": "string"
+      }
+    },
+    {
+      "name": "leave_policies",
+      "request": {
+        "path": "/leave-management/policies"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "color": "string",
+        "unit": "string",
+        "allowance_type": "string"
+      }
+    },
+    {
+      "name": "leave_requests",
+      "request": {
+        "path": "/leave-management/requests",
+        "query": {
+          "from": "{{ vars.from }}",
+          "to": "{{ vars.to }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "employee_id": "integer",
+        "policy_id": "integer",
+        "status": "string",
+        "status_code": "string",
+        "details": "string",
+        "is_multi_date": "boolean",
+        "is_single_day": "boolean",
+        "is_part_of_day": "boolean",
+        "start_date": "date",
+        "end_date": "date",
+        "request_date": "date",
+        "approval_date": "date",
+        "hours": "number"
+      }
+    }
+  ]
+}

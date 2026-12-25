@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-sage-hr",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Sage HR",
+  "description": "A Sage HR source for Rosetta Inlet: reads the employees, past employees, teams, positions, leave policies and leave requests of a Sage HR company.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

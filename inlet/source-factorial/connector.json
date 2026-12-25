@@ -1,0 +1,203 @@
+{
+  "inlet": 1,
+  "type": "source-factorial",
+  "displayName": "Factorial",
+  "description": "Reads the employees, teams, locations, time off and shifts of a Factorial HR company.",
+  "icon": {
+    "badge": "FA",
+    "color": "#ff355e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-factorial",
+  "spec": {
+    "type": "object",
+    "title": "Factorial",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Factorial, Settings → Integrations → API keys → New API key (an admin can make one). It reads what the company admin can see.",
+        "secret": true,
+        "order": 0
+      },
+      "api_version": {
+        "type": "string",
+        "title": "API version",
+        "description": "The dated version of the Factorial API to call, as in its reference.",
+        "default": "2025-01-01",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "version": "{{ config.api_version or '2025-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Factorial API key (Settings → Integrations → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.factorialhr.com/api/{{ vars.version }}/resources",
+    "auth": {
+      "type": "header",
+      "name": "x-api-key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/employees/employees",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Factorial refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Factorial; {{ response.meta.total }} employees."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "limit": 100,
+        "after": "{{ page.token }}"
+      }
+    },
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.meta.end_cursor }}",
+      "stop": "{{ not response.meta.has_next_page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "path": "/employees/employees"
+      },
+      "columns": {
+        "id": "integer",
+        "access_id": "integer",
+        "company_id": "integer",
+        "first_name": "string",
+        "last_name": "string",
+        "full_name": "string",
+        "email": "string",
+        "manager_id": "integer",
+        "timeoff_manager_id": "integer",
+        "location_id": "integer",
+        "legal_entity_id": "integer",
+        "terminated_on": "date",
+        "active": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "company_id": "integer",
+        "name": "string",
+        "description": "string",
+        "employee_ids": "json",
+        "lead_ids": "json"
+      }
+    },
+    {
+      "name": "locations",
+      "request": {
+        "path": "/locations/locations"
+      },
+      "columns": {
+        "id": "integer",
+        "company_id": "integer",
+        "name": "string",
+        "timezone": "string",
+        "country": "string",
+        "city": "string",
+        "main": "boolean"
+      }
+    },
+    {
+      "name": "leave_types",
+      "request": {
+        "path": "/timeoff/leave_types"
+      },
+      "columns": {
+        "id": "integer",
+        "company_id": "integer",
+        "name": "string",
+        "color": "string",
+        "accrues": "boolean",
+        "approval_required": "boolean",
+        "active": "boolean",
+        "half_days_units_enabled": "boolean"
+      }
+    },
+    {
+      "name": "leaves",
+      "request": {
+        "path": "/timeoff/leaves"
+      },
+      "columns": {
+        "id": "integer",
+        "employee_id": "integer",
+        "leave_type_id": "integer",
+        "start_on": "date",
+        "finish_on": "date",
+        "half_day": "string",
+        "approved": "boolean",
+        "status": "string",
+        "description": "string",
+        "duration_attributes": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "shifts",
+      "request": {
+        "path": "/attendance/shifts"
+      },
+      "columns": {
+        "id": "integer",
+        "employee_id": "integer",
+        "date": "date",
+        "reference_date": "date",
+        "clock_in": "string",
+        "clock_out": "string",
+        "minutes": "integer",
+        "location_type": "string",
+        "workable": "boolean",
+        "automatic_clock_in": "boolean",
+        "automatic_clock_out": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
