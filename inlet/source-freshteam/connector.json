@@ -1,0 +1,195 @@
+{
+  "inlet": 1,
+  "type": "source-freshteam",
+  "displayName": "Freshteam",
+  "description": "Reads the employees, departments, branches, teams, job postings and time off of a Freshteam account.",
+  "icon": {
+    "badge": "FT",
+    "color": "#3fbd8c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freshteam",
+  "spec": {
+    "type": "object",
+    "title": "Freshteam",
+    "required": [
+      "domain",
+      "api_key"
+    ],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "Domain",
+        "description": "The first part of your Freshteam address: acme for acme.freshteam.com.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your API key: in Freshteam, your profile picture → API Settings. It is sent as a bearer token.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "domain": "{{ (config.domain ?? '') | trim | lower | replace('https://', '') | replace('.freshteam.com', '') | match('^([a-z0-9-]+)', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.domain or not vars.key }}",
+      "message": "Fill in your Freshteam domain (acme for acme.freshteam.com) and API key (profile picture → API Settings)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.domain }}.freshteam.com/api",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.description }}",
+      "{{ response.errors[0].message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/departments"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Freshteam refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Freshteam."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "path": "/employees"
+      },
+      "columns": {
+        "id": "integer",
+        "employee_id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "official_email": "string",
+        "employee_type": "string",
+        "status": "string",
+        "designation": "string",
+        "department_id": "integer",
+        "branch_id": "integer",
+        "reporting_to_id": "integer",
+        "team_ids": "json",
+        "joining_date": "date",
+        "termination_date": "date",
+        "terminated": "boolean",
+        "deleted": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "deleted": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "branches",
+      "request": {
+        "path": "/branches"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "city": "string",
+        "country_code": "string",
+        "time_zone": "string",
+        "main_office": "boolean",
+        "deleted": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "deleted": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "job_postings",
+      "request": {
+        "path": "/job_postings"
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "status": "string",
+        "type": "string",
+        "experience": "string",
+        "remote": "boolean",
+        "department_id": {
+          "type": "integer",
+          "from": "department.id"
+        },
+        "branch_id": {
+          "type": "integer",
+          "from": "branch.id"
+        },
+        "closing_date": "date",
+        "applicant_count": "integer",
+        "deleted": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "time_offs",
+      "request": {
+        "path": "/time_offs"
+      },
+      "columns": {
+        "id": "integer",
+        "user_id": "integer",
+        "leave_type_id": "integer",
+        "start_date": "date",
+        "end_date": "date",
+        "status": "string",
+        "leave_units": "number",
+        "comments": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
