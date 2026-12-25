@@ -1,0 +1,11 @@
+{
+  "readme": "Reads contacts, contact lists, tags, custom fields, segments, email campaigns and email campaign summaries of a Constant Contact account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads contacts, contact lists, tags, custom fields, segments, email campaigns and email campaign summaries of a Constant Contact account (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a sign-in hook that keeps the refresh token Constant Contact replaces"
+  }
+}

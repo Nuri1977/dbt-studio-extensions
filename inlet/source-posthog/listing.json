@@ -1,0 +1,11 @@
+{
+  "readme": "Reads persons, cohorts, feature flags, insights, dashboards, annotations, experiments, surveys, actions, event definitions and events of a PostHog project; tested on recorded API responses, not yet on a real project",
+  "inletReadme": "Reads persons, cohorts, feature flags, insights, dashboards, annotations, experiments, surveys, actions, event definitions and events of a PostHog project (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks that build its HogQL event query, paged on timestamp"
+  }
+}

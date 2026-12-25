@@ -1,0 +1,11 @@
+{
+  "readme": "Reads alerts, incidents, users, teams and their members, schedules and their rotations, escalations, services, integrations and heartbeats of an Opsgenie account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads alerts, incidents, users, teams and their members, schedules and their rotations, escalations, services, integrations and heartbeats of an Opsgenie account (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "readme": "Reads products, prices, discounts, discount groups, customers (with their addresses and businesses, if you choose), subscriptions, transactions, adjustments, events and notification destinations of a Paddle Billing account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads products, prices, discounts, discount groups, customers (with their addresses and businesses, if you choose), subscriptions, transactions, adjustments, events and notification destinations of a Paddle Billing account (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

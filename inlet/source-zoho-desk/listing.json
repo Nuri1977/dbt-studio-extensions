@@ -1,0 +1,11 @@
+{
+  "readme": "Reads tickets, contacts, accounts, agents, departments, products and tasks of a Zoho Desk organization in any Zoho data center; tested on recorded API responses, not yet on a real organization",
+  "inletReadme": "Reads tickets, contacts, accounts, agents, departments, products and tasks of a Zoho Desk organization in any Zoho data center (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a sign-in hook for Zoho's OAuth"
+  }
+}

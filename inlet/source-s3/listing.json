@@ -1,0 +1,11 @@
+{
+  "readme": "Reads CSV, TSV, JSON lines and JSON files (gzip too) from an S3 bucket or an S3-compatible store, one table per file group; tested live on a local S3-compatible server, not yet on Amazon S3",
+  "inletReadme": "Reads CSV and JSON files from an S3 bucket or an S3-compatible store",
+  "testing": {
+    "how": "Unit tests; local S3-compatible server ([screenshots](inlet/source-s3/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Not yet run on Amazon S3 itself"
+  }
+}

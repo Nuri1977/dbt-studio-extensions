@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the campaigns, activities (emails sent, opened, clicked, replied, bounced, LinkedIn steps ...) and unsubscribes of a lemlist team; tested on recorded API responses, not yet on a real team",
+  "inletReadme": "Reads the campaigns, activities (emails sent, opened, clicked, replied, bounced, LinkedIn steps ...) and unsubscribes of a lemlist team (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

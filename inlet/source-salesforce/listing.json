@@ -1,0 +1,11 @@
+{
+  "readme": "Reads standard and custom objects of a Salesforce org with the org's own field types, deleted records included; tested on recorded API responses, not yet on a real org",
+  "inletReadme": "Reads standard and custom objects of a Salesforce org",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-salesforce/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "readme": "Reads leads, contacts, accounts, deals, tasks, calls, meetings, products and users of a Zoho CRM organisation; tested on recorded API responses, not yet on a real organisation",
+  "inletReadme": "Reads leads, contacts, accounts, deals, tasks, calls, meetings, products and users of a Zoho CRM organisation (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a sign-in hook for Zoho's token header and errors"
+  }
+}

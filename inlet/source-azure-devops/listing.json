@@ -1,0 +1,11 @@
+{
+  "readme": "Reads projects, teams, team iterations, Git repositories, pull requests, commits, pushes, pipeline definitions, completed builds, work items and users of an Azure DevOps organization; tested on recorded API responses, not yet on a real organization",
+  "inletReadme": "Reads projects, teams, team iterations, Git repositories, pull requests, commits, pushes, pipeline definitions, completed builds, work items and users of an Azure DevOps organization (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks that find work items with WIQL queries and read them in batches"
+  }
+}

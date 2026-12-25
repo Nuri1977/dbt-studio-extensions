@@ -1,0 +1,11 @@
+{
+  "readme": "Reads users, channels, channel members and messages of a Slack workspace; tested on recorded API responses, not yet on a real workspace",
+  "inletReadme": "Reads users, channels, channel members and messages of a Slack workspace (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a hook that reads Slack's ok/error answers"
+  }
+}

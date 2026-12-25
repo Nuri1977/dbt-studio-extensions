@@ -1,7 +1,7 @@
 // Builds dist/<publisher.name>-<version>.zip from extensions/<name> (or
 // inlet/<name>), the file
 // Studio installs with Settings > Extensions > Install from file. Tests, the
-// evidence screenshots and dot files stay out. No dependencies: the zip is written with node:zlib.
+// evidence screenshots, an Inlet folder's listing.json (text for the repo's lists) and dot files stay out. No dependencies: the zip is written with node:zlib.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -31,6 +31,7 @@ const files = [];
 const walk = (folder) => {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (entry.name.startsWith('.') || SKIP.has(entry.name)) continue;
+    if (folder === source && entry.name === 'listing.json') continue;
     const full = path.join(folder, entry.name);
     if (entry.isDirectory()) walk(full);
     else files.push(full);

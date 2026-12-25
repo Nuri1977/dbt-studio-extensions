@@ -1,0 +1,11 @@
+{
+  "readme": "Reads accounts, contacts, subscriptions, rate plans and charges, the product catalog, invoices and invoice items, credit memos, payments, refunds and usage of a Zuora tenant; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads accounts, contacts, subscriptions, rate plans and charges, the product catalog, invoices and invoice items, credit memos, payments, refunds and usage of a Zuora tenant (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

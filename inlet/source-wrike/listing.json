@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the account, contacts, spaces, folders, projects, tasks, time logs, comments, workflows, custom statuses and custom fields of a Wrike account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads the account, contacts, spaces, folders, projects, tasks, time logs, comments, workflows, custom statuses and custom fields of a Wrike account (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with a hook that stops when a window of comments reaches Wrike's limit of 1,000"
+  }
+}

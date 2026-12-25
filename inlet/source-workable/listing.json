@@ -1,0 +1,11 @@
+{
+  "readme": "Reads jobs, candidates, job activities, members, external recruiters, pipeline stages, disqualification reasons, events and, if you choose, departments and requisitions of a Workable account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads jobs, candidates, job activities, members, external recruiters, pipeline stages, disqualification reasons, events and, if you choose, departments and requisitions of a Workable account (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with records hooks that take lists in either of the shapes Workable sends"
+  }
+}

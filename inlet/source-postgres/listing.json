@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the tables and views of a PostgreSQL database with its own bundled driver and login, no other extension needed; tested live on PostgreSQL 16",
+  "inletReadme": "Reads a PostgreSQL database with its own driver",
+  "testing": {
+    "how": "Unit tests; local test server (PostgreSQL 16) ([screenshots](inlet/source-postgres/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Own driver since 0.2.0; app screenshots are from 0.1.0"
+  }
+}

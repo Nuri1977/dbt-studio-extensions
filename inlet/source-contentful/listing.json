@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the space, locales, content types and their fields, entries, assets and tags of a Contentful environment, and, if you choose, taxonomy concepts, through the Content Delivery or Content Preview API; tested on recorded API responses, not yet on a real space",
+  "inletReadme": "Reads the space, locales, content types and their fields, entries, assets and tags of a Contentful environment, and, if you choose, taxonomy concepts, through the Content Delivery or Content Preview API (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

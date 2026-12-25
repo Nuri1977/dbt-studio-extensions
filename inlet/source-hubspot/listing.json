@@ -1,0 +1,14 @@
+{
+  "readme": "Reads contacts, companies, deals, tickets, products, engagements, custom objects, owners and pipelines with the account's own properties; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads CRM records, engagements, custom objects, owners and pipelines of a HubSpot account",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-hubspot/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  },
+  "registry": {
+    "description": "A HubSpot source for Rosetta Inlet: reads contacts, companies, deals, tickets, products, line items, quotes, engagements and custom objects with the account's own property types, plus owners and pipelines and record associations, through the CRM API, full refresh or incremental by last change."
+  }
+}

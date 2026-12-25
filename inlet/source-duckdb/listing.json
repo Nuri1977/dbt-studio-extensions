@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the tables and views of a DuckDB file (by its path), full refresh or incremental on a cursor column, with the DuckDB engine built into Studio",
+  "inletReadme": "Reads the tables and views of a DuckDB file",
+  "testing": {
+    "how": "Unit tests; local DuckDB file in the desktop app ([screenshots](inlet/source-duckdb/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Reads with the DuckDB engine built into Studio"
+  }
+}

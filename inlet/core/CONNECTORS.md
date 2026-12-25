@@ -19,8 +19,9 @@ makes `inlet/source-acme-crm/` with:
 | `connector.json` | The connector, with one example stream to change |
 | `README.md`, `CHANGELOG.md` | To fill in |
 | `tests/connector.test.js` | Checks the config and that the core lists the connector |
+| `listing.json` | Its text in the repository's lists (the README and TESTING tables); not in the zip |
 
-and adds the connector to `registry.json`. Then: fill in the form, sign-in and streams from the API's own reference, add a recorded API (`tests/recorded/`, see [`tests/support/recordedApiSource.js`](tests/support/recordedApiSource.js)) and run `node --test` in the folder. `npm run pack -- inlet/source-acme-crm` builds the zip.
+It touches nothing outside the folder: the Inlet entries of `registry.json` and the Inlet tables in `README.md`, `inlet/README.md` and `TESTING.md` are built from each folder's `package.json` and `listing.json` on `main` after merge (`npm run lists`), so leave them alone in a pull request. Then: fill in the form, sign-in and streams from the API's own reference, add a recorded API (`tests/recorded/`, see [`tests/support/recordedApiSource.js`](tests/support/recordedApiSource.js)) and run `node --test` in the folder. `npm run pack -- inlet/source-acme-crm` builds the zip.
 
 ## A whole connector
 

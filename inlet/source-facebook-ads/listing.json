@@ -1,0 +1,11 @@
+{
+  "readme": "Reads ad accounts, campaigns, ad sets, ads, creatives and daily insights with breakdowns from Meta's Marketing API; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads Meta ad accounts, campaigns, ad sets, ads, creatives and daily insights",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-facebook-ads/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  }
+}

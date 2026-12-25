@@ -1,0 +1,11 @@
+{
+  "readme": "Reads properties, sitemaps and daily search performance by date, query, page, country and device of Google Search Console properties; tested on recorded API responses, not yet on a real property",
+  "inletReadme": "Reads properties, sitemaps and daily search performance by date, query, page, country and device of Google Search Console properties (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with read hooks per property, search type and day"
+  }
+}

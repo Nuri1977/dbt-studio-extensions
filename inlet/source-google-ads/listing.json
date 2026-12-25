@@ -1,0 +1,11 @@
+{
+  "readme": "Reads accounts, campaigns, ad groups, ads, keywords, their daily performance and your own GAQL queries; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads Google Ads accounts, campaigns, ads, keywords and daily performance, and GAQL queries",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-google-ads/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  }
+}

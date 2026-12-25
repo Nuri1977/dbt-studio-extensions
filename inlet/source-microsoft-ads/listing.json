@@ -1,0 +1,11 @@
+{
+  "readme": "Reads accounts, campaigns, ad groups, ads, keywords and daily campaign, ad group, ad and keyword performance reports of Microsoft Advertising accounts; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads accounts, campaigns, ad groups, ads, keywords and daily campaign, ad group, ad and keyword performance reports of Microsoft Advertising accounts (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks that keep the newest refresh token and read the asynchronous zipped reports"
+  }
+}

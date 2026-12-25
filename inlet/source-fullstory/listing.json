@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the segments, users and identified users' sessions (with links to replay them) of a FullStory org; tested on recorded API responses, not yet on a real org",
+  "inletReadme": "Reads the segments, users and identified users' sessions (with links to replay them) of a FullStory org (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

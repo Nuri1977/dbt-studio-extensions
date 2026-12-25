@@ -1,0 +1,11 @@
+{
+  "readme": "Reads opportunities, postings, requisitions, users, stages, archive reasons, sources, tags, and each opportunity's offers, interviews and feedback from a Lever account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads opportunities, postings, requisitions, users, stages, archive reasons, sources, tags, and each opportunity's offers, interviews and feedback from a Lever account (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

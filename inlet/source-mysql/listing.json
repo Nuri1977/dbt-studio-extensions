@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the tables and views of a MySQL or MariaDB server with its own bundled driver and login, no other extension needed; tested live on MySQL 8.0",
+  "inletReadme": "Reads a MySQL or MariaDB server with its own driver",
+  "testing": {
+    "how": "Unit tests; local test server (MySQL 8.0) ([screenshots](inlet/source-mysql/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Own driver since 0.2.0; app screenshots are from 0.1.0"
+  }
+}

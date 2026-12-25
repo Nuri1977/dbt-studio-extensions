@@ -1,0 +1,14 @@
+{
+  "readme": "Reads the tabs of a Google spreadsheet, one table per tab, with types worked out from the data; tested on recorded API responses, not yet on a real spreadsheet",
+  "inletReadme": "Reads the tabs of a Google spreadsheet, one table per tab",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-google-sheets/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  },
+  "registry": {
+    "description": "A Google Sheets source for Rosetta Inlet: reads the tabs of a spreadsheet, one table per tab, with the header row as column names and types worked out from the data, through the Sheets API with a service account or OAuth, full refresh or incremental on a column you pick."
+  }
+}

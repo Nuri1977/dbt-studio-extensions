@@ -1,6 +1,7 @@
 // Starts a config-only Inlet source: inlet/source-<name>/ with its manifest,
 // the main.js that registers connector.json, a connector.json with one
-// example stream, a README, a CHANGELOG and a test, and its registry entry.
+// example stream, a README, a CHANGELOG, a test and listing.json (its text in the repo's
+// lists; the registry entry and table rows are built from it by npm run lists).
 // See inlet/core/CONNECTORS.md for the format.
 //
 //   npm run new:inlet-source -- <name> "<Display name>"
@@ -154,29 +155,21 @@ test('the core lists the connector and its streams', async () => {
 });
 `);
 
-// The registry entry, after the other Inlet extensions.
-const registryFile = path.join(root, 'registry.json');
-const registry = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
-const list = Array.isArray(registry) ? registry : registry.extensions;
-const entry = {
-  id,
-  name: `inlet-source-${name}`,
-  displayName: `Inlet source: ${displayName}`,
-  description: `Reads ${displayName} data into Rosetta Inlet.`,
-  version: '0.1.0',
-  tier: 'official',
-  category: 'ingestion',
-  path: `inlet/source-${name}`,
-  download: `dist/${id}-0.1.0.zip`,
-  studio: '>=2.0.0',
-  author: 'Rosetta Studio core team',
-  repository: 'https://github.com/Nuri1977/rosetta-studio-extensions',
-};
-let at = list.length;
-list.forEach((e, i) => { if (e.category === 'ingestion') at = i + 1; });
-list.splice(at, 0, entry);
-fs.writeFileSync(registryFile, `${JSON.stringify(registry, null, 2)}\n`);
+// Its text in the shared lists (registry.json, README.md, inlet/README.md,
+// TESTING.md). Those files are built from this, so don't edit them.
+write('listing.json', `${JSON.stringify({
+  readme: `Reads ${displayName} data; tested on recorded API responses, not yet on a real account`,
+  inletReadme: `Reads ${displayName} data (a config file)`,
+  testing: {
+    how: "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    realAccount: 'not yet',
+    tester: '',
+    evidence: '',
+    notes: 'Never run against the real service yet; a config file run by the core engine',
+  },
+}, null, 2)}\n`);
 
 console.log(`Made inlet/source-${name}. Next: fill in connector.json from ${displayName}'s API reference, then
   node --test            in inlet/source-${name}
-  npm run pack -- inlet/source-${name}`);
+  npm run pack -- inlet/source-${name}
+and fill in listing.json. Leave registry.json and the README and TESTING tables alone: they are rebuilt on main after merge.`);

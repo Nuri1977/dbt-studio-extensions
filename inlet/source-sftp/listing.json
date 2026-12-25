@@ -1,0 +1,11 @@
+{
+  "readme": "Reads CSV, TSV, JSON lines and JSON files (gzip too) from a folder on an SFTP server, one table per file group, password or key sign-in with the host key checked; tested live on OpenSSH 9.6",
+  "inletReadme": "Reads CSV and JSON files from a folder on an SFTP server",
+  "testing": {
+    "how": "Unit tests; local test server (OpenSSH 9.6) ([screenshots](inlet/source-sftp/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": ""
+  }
+}

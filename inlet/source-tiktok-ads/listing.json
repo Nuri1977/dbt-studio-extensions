@@ -1,0 +1,11 @@
+{
+  "readme": "Reads advertisers, campaigns, ad groups, ads and daily campaign and ad reports of TikTok advertiser accounts; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads advertisers, campaigns, ad groups, ads and daily campaign and ad reports of TikTok advertiser accounts (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with read hooks for TikTok's errors inside HTTP 200 answers"
+  }
+}

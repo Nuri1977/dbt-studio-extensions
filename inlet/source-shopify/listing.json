@@ -1,0 +1,14 @@
+{
+  "readme": "Reads orders, line items, products, variants, customers, collections and locations through the GraphQL Admin API; tested on recorded API responses, not yet on a real store",
+  "inletReadme": "Reads orders, line items, products, variants, customers, collections and locations of a Shopify store",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape, also in the desktop app ([screenshots](inlet/source-shopify/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet"
+  },
+  "registry": {
+    "description": "A Shopify source for Rosetta Inlet: reads orders and line items, products and variants, customers, collections and locations through the GraphQL Admin API with an Admin API token or app client credentials, full refresh or incremental by last update, customer details optional."
+  }
+}

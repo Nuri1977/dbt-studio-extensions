@@ -1,0 +1,11 @@
+{
+  "readme": "Reads campaigns, lists, templates, channels, message types, journeys, email, push and SMS events, purchases, custom events and users of an Iterable project; tested on recorded API responses, not yet on a real project",
+  "inletReadme": "Reads campaigns, lists, templates, channels, message types, journeys, email, push and SMS events, purchases, custom events and users of an Iterable project (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with hooks that read Iterable's newline-delimited JSON export and key events that have no ID"
+  }
+}

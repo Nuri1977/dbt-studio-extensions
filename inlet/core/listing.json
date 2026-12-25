@@ -1,0 +1,11 @@
+{
+  "readme": "The Inlet screen, the sync engine (per-stream state saved only after the rows are stored), the connector kit, and the destination that writes into any Studio connection (tested on DuckDB)",
+  "inletReadme": "The core: the protocol, the connector kit, the sync engine, the Studio connection destination and the Inlet screen",
+  "testing": {
+    "how": "Unit tests; desktop app, writing into a DuckDB connection ([screenshots](inlet/core/evidence))",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "The destination is tested on DuckDB only"
+  }
+}

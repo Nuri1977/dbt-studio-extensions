@@ -1,0 +1,11 @@
+{
+  "readme": "Reads users, workspaces, calls, call details (participants, topics, trackers, AI brief), call transcripts, scorecards, answered scorecards, keyword and AI trackers, and daily user activity from Gong; tested on recorded API responses, not yet on a real company",
+  "inletReadme": "Reads users, workspaces, calls, call details (participants, topics, trackers, AI brief), call transcripts, scorecards, answered scorecards, keyword and AI trackers, and daily user activity from Gong (a config file, with hooks)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file with read hooks that take Gong's 404 for an empty list as no records"
+  }
+}
