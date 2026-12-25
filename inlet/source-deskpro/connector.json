@@ -1,0 +1,219 @@
+{
+  "inlet": 1,
+  "type": "source-deskpro",
+  "displayName": "Deskpro",
+  "description": "Reads the tickets, ticket messages, people, organizations, agents and departments of a Deskpro helpdesk.",
+  "icon": {
+    "badge": "DP",
+    "color": "#3aa0d8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-deskpro",
+  "spec": {
+    "type": "object",
+    "title": "Deskpro",
+    "required": [
+      "host",
+      "api_key"
+    ],
+    "properties": {
+      "host": {
+        "type": "string",
+        "title": "Helpdesk address",
+        "description": "The address of your Deskpro, like acme.deskpro.com or help.acme.example.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Deskpro API key, written as its ID, a colon and the key (like 3:ABC123): in Deskpro Admin, Apps & Integrations → API Keys → New.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.host ?? '') | host | lower }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.key | matches('^\\\\d+:.+$')) }}",
+      "message": "The Deskpro API key is its ID, a colon and the key, like 3:ABC123 (Admin → API Keys)."
+    },
+    {
+      "when": "{{ not (vars.host | matches('^[a-z0-9-]+(\\\\.[a-z0-9-]+)+$')) }}",
+      "message": "The helpdesk address looks like acme.deskpro.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v2",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "key {{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.errors }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Deskpro refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Deskpro as {{ response.data.person.name }}."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "stop": "{{ response.meta.pagination.current_page >= response.meta.pagination.total_pages }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "request": {
+        "path": "/tickets",
+        "query": {
+          "page": "{{ page.number }}",
+          "count": 100,
+          "order_by": "id",
+          "order_dir": "asc"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "ref": "string",
+        "subject": "string",
+        "status": "string",
+        "department": "integer",
+        "agent": "integer",
+        "agent_team": "integer",
+        "person": "integer",
+        "organization": "integer",
+        "language": "integer",
+        "urgency": "integer",
+        "labels": "json",
+        "fields": "json",
+        "date_created": "timestamp",
+        "date_status": "timestamp",
+        "date_resolved": "timestamp",
+        "date_last_agent_reply": "timestamp",
+        "date_last_user_reply": "timestamp"
+      }
+    },
+    {
+      "name": "ticket_messages",
+      "slices": {
+        "type": "parent",
+        "stream": "tickets"
+      },
+      "request": {
+        "path": "/tickets/{{ slice.parent.id }}/messages",
+        "query": {
+          "page": "{{ page.number }}",
+          "count": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "ticket": "integer",
+        "person": "integer",
+        "message": "string",
+        "is_agent_note": "integer",
+        "creation_system": "string",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "people",
+      "request": {
+        "path": "/people",
+        "query": {
+          "page": "{{ page.number }}",
+          "count": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "primary_email": "string",
+        "organization": "integer",
+        "is_agent": "boolean",
+        "is_user": "boolean",
+        "is_disabled": "boolean",
+        "language": "integer",
+        "labels": "json",
+        "date_created": "timestamp",
+        "date_last_login": "timestamp"
+      }
+    },
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/organizations",
+        "query": {
+          "page": "{{ page.number }}",
+          "count": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "summary": "string",
+        "labels": "json",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "agents",
+      "request": {
+        "path": "/agents",
+        "query": {
+          "page": "{{ page.number }}",
+          "count": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "primary_email": "string",
+        "is_disabled": "boolean",
+        "can_admin": "boolean",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/ticket_departments",
+        "query": {
+          "page": "{{ page.number }}",
+          "count": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "parent": "integer",
+        "display_order": "integer",
+        "is_tickets_enabled": "boolean"
+      }
+    }
+  ]
+}
