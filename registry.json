@@ -2409,6 +2409,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-deskpro",
+      "name": "inlet-source-deskpro",
+      "displayName": "Inlet source: Deskpro",
+      "description": "A Deskpro source for Rosetta Inlet: reads the tickets, ticket messages, people, organizations, agents and ticket departments of a Deskpro helpdesk through the API v2.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-deskpro",
+      "download": "dist/rosetta-studio.inlet-source-deskpro-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-dialpad",
       "name": "inlet-source-dialpad",
       "displayName": "Inlet source: Dialpad",
@@ -2656,6 +2670,20 @@
       "category": "ingestion",
       "path": "inlet/source-freshbooks",
       "download": "dist/rosetta-studio.inlet-source-freshbooks-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-freshchat",
+      "name": "inlet-source-freshchat",
+      "displayName": "Inlet source: Freshchat",
+      "description": "A Freshchat source for Rosetta Inlet: reads the agents, groups, channels, users, conversations and messages of a Freshchat account through the API v2.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-freshchat",
+      "download": "dist/rosetta-studio.inlet-source-freshchat-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -2955,6 +2983,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-groove",
+      "name": "inlet-source-groove",
+      "displayName": "Inlet source: Groove",
+      "description": "A Groove source for Rosetta Inlet: reads the tickets, ticket messages, customers, agents, groups and mailboxes of a Groove account through the REST API v1.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-groove",
+      "download": "dist/rosetta-studio.inlet-source-groove-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-gumroad",
       "name": "inlet-source-gumroad",
       "displayName": "Inlet source: Gumroad",
@@ -2978,6 +3020,20 @@
       "category": "ingestion",
       "path": "inlet/source-gusto",
       "download": "dist/rosetta-studio.inlet-source-gusto-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-happyfox",
+      "name": "inlet-source-happyfox",
+      "displayName": "Inlet source: HappyFox",
+      "description": "A HappyFox source for Rosetta Inlet: reads the tickets, contacts, staff, categories and statuses of a HappyFox Help Desk account through the API 1.1.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-happyfox",
+      "download": "dist/rosetta-studio.inlet-source-happyfox-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3011,6 +3067,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-helpcrunch",
+      "name": "inlet-source-helpcrunch",
+      "displayName": "Inlet source: HelpCrunch",
+      "description": "A HelpCrunch source for Rosetta Inlet: reads the customers, chats, chat messages, departments and agents of a HelpCrunch organization through the REST API v1.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-helpcrunch",
+      "download": "dist/rosetta-studio.inlet-source-helpcrunch-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-heroku",
       "name": "inlet-source-heroku",
       "displayName": "Inlet source: Heroku",
@@ -3034,6 +3104,20 @@
       "category": "ingestion",
       "path": "inlet/source-hibob",
       "download": "dist/rosetta-studio.inlet-source-hibob-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-hiver",
+      "name": "inlet-source-hiver",
+      "displayName": "Inlet source: Hiver",
+      "description": "A Hiver source for Rosetta Inlet: reads the shared inboxes of a Hiver account, with the users, tags and conversations of each, through the Hiver API v1.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-hiver",
+      "download": "dist/rosetta-studio.inlet-source-hiver-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3426,6 +3510,20 @@
       "category": "ingestion",
       "path": "inlet/source-linkedin-ads",
       "download": "dist/rosetta-studio.inlet-source-linkedin-ads-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-liveagent",
+      "name": "inlet-source-liveagent",
+      "displayName": "Inlet source: LiveAgent",
+      "description": "A LiveAgent source for Rosetta Inlet: reads the agents, departments, tickets, contacts and tags of a LiveAgent account through the API v3.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-liveagent",
+      "download": "dist/rosetta-studio.inlet-source-liveagent-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4173,6 +4271,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-reamaze",
+      "name": "inlet-source-reamaze",
+      "displayName": "Inlet source: Re:amaze",
+      "description": "A Re:amaze source for Rosetta Inlet: reads the conversations, messages, contacts, staff and channels of a Re:amaze brand through the API v1.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-reamaze",
+      "download": "dist/rosetta-studio.inlet-source-reamaze-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-recharge",
       "name": "inlet-source-recharge",
       "displayName": "Inlet source: Recharge",
@@ -4887,6 +4999,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-trengo",
+      "name": "inlet-source-trengo",
+      "displayName": "Inlet source: Trengo",
+      "description": "A Trengo source for Rosetta Inlet: reads the users, teams, channels, contacts, tickets and ticket messages of a Trengo workspace through the REST API v2.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-trengo",
+      "download": "dist/rosetta-studio.inlet-source-trengo-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-twilio",
       "name": "inlet-source-twilio",
       "displayName": "Inlet source: Twilio",
@@ -5176,6 +5302,20 @@
       "category": "ingestion",
       "path": "inlet/source-youtube-analytics",
       "download": "dist/rosetta-studio.inlet-source-youtube-analytics-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-zammad",
+      "name": "inlet-source-zammad",
+      "displayName": "Inlet source: Zammad",
+      "description": "A Zammad source for Rosetta Inlet: reads the users, organizations, groups, tickets and ticket articles of a Zammad helpdesk through its REST API.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-zammad",
+      "download": "dist/rosetta-studio.inlet-source-zammad-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
