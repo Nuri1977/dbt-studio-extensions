@@ -2283,6 +2283,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-drip",
+      "name": "inlet-source-drip",
+      "displayName": "Inlet source: Drip",
+      "description": "A Drip source for Rosetta Inlet: reads the subscribers, email series campaigns, single-email campaigns and workflows of a Drip account; subscribers incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-drip",
+      "download": "dist/rosetta-studio.inlet-source-drip-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-dropbox",
       "name": "inlet-source-dropbox",
       "displayName": "Inlet source: Dropbox",
@@ -2502,6 +2516,20 @@
       "category": "ingestion",
       "path": "inlet/source-gitlab",
       "download": "dist/rosetta-studio.inlet-source-gitlab-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-gocardless",
+      "name": "inlet-source-gocardless",
+      "displayName": "Inlet source: GoCardless",
+      "description": "A GoCardless source for Rosetta Inlet: reads the customers, mandates, payments, payouts and subscriptions of a GoCardless account, live or sandbox; payments incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-gocardless",
+      "download": "dist/rosetta-studio.inlet-source-gocardless-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -2843,6 +2871,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-kit",
+      "name": "inlet-source-kit",
+      "displayName": "Inlet source: Kit",
+      "description": "A Kit (formerly ConvertKit) source for Rosetta Inlet: reads the subscribers, tags, forms, sequences and broadcasts of a Kit account; subscribers incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-kit",
+      "download": "dist/rosetta-studio.inlet-source-kit-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-klaviyo",
       "name": "inlet-source-klaviyo",
       "displayName": "Inlet source: Klaviyo",
@@ -3011,6 +3053,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-mailerlite",
+      "name": "inlet-source-mailerlite",
+      "displayName": "Inlet source: MailerLite",
+      "description": "A MailerLite source for Rosetta Inlet: reads the subscribers, groups, segments, campaigns and automations of a MailerLite account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-mailerlite",
+      "download": "dist/rosetta-studio.inlet-source-mailerlite-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-mailgun",
       "name": "inlet-source-mailgun",
       "displayName": "Inlet source: Mailgun",
@@ -3090,6 +3146,20 @@
       "category": "ingestion",
       "path": "inlet/source-mixpanel",
       "download": "dist/rosetta-studio.inlet-source-mixpanel-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-mollie",
+      "name": "inlet-source-mollie",
+      "displayName": "Inlet source: Mollie",
+      "description": "A Mollie source for Rosetta Inlet: reads the payments, refunds, chargebacks, customers and subscriptions of a Mollie account, live or test mode.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-mollie",
+      "download": "dist/rosetta-studio.inlet-source-mollie-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3216,6 +3286,20 @@
       "category": "ingestion",
       "path": "inlet/source-okta",
       "download": "dist/rosetta-studio.inlet-source-okta-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-omnisend",
+      "name": "inlet-source-omnisend",
+      "displayName": "Inlet source: Omnisend",
+      "description": "An Omnisend source for Rosetta Inlet: reads the contacts, campaigns, products and orders of an Omnisend store.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-omnisend",
+      "download": "dist/rosetta-studio.inlet-source-omnisend-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3823,6 +3907,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-smartrecruiters",
+      "name": "inlet-source-smartrecruiters",
+      "displayName": "Inlet source: SmartRecruiters",
+      "description": "A SmartRecruiters source for Rosetta Inlet: reads the jobs, candidates and users of a SmartRecruiters company; candidates incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-smartrecruiters",
+      "download": "dist/rosetta-studio.inlet-source-smartrecruiters-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-smartsheet",
       "name": "inlet-source-smartsheet",
       "displayName": "Inlet source: Smartsheet",
@@ -3991,6 +4089,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-thinkific",
+      "name": "inlet-source-thinkific",
+      "displayName": "Inlet source: Thinkific",
+      "description": "A Thinkific source for Rosetta Inlet: reads the users, courses, enrollments, orders and products of a Thinkific school; enrollments incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-thinkific",
+      "download": "dist/rosetta-studio.inlet-source-thinkific-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-tiktok-ads",
       "name": "inlet-source-tiktok-ads",
       "displayName": "Inlet source: TikTok Ads",
@@ -4103,6 +4215,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-vimeo",
+      "name": "inlet-source-vimeo",
+      "displayName": "Inlet source: Vimeo",
+      "description": "A Vimeo source for Rosetta Inlet: reads the videos, folders and showcases of a Vimeo account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-vimeo",
+      "download": "dist/rosetta-studio.inlet-source-vimeo-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-wave",
       "name": "inlet-source-wave",
       "displayName": "Inlet source: Wave",
@@ -4126,6 +4252,20 @@
       "category": "ingestion",
       "path": "inlet/source-webflow",
       "download": "dist/rosetta-studio.inlet-source-webflow-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-wistia",
+      "name": "inlet-source-wistia",
+      "displayName": "Inlet source: Wistia",
+      "description": "A Wistia source for Rosetta Inlet: reads the medias, projects and viewing events of a Wistia account; events incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-wistia",
+      "download": "dist/rosetta-studio.inlet-source-wistia-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
