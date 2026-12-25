@@ -2087,6 +2087,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-chatwoot",
+      "name": "inlet-source-chatwoot",
+      "displayName": "Inlet source: Chatwoot",
+      "description": "A Chatwoot source for Rosetta Inlet: reads the agents, teams, inboxes, contacts, conversations and messages of a Chatwoot account, on Chatwoot Cloud or a self-hosted server.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-chatwoot",
+      "download": "dist/rosetta-studio.inlet-source-chatwoot-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-circle",
       "name": "inlet-source-circle",
       "displayName": "Inlet source: Circle",
@@ -2250,6 +2264,20 @@
       "category": "ingestion",
       "path": "inlet/source-copper",
       "download": "dist/rosetta-studio.inlet-source-copper-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-crisp",
+      "name": "inlet-source-crisp",
+      "displayName": "Inlet source: Crisp",
+      "description": "A Crisp source for Rosetta Inlet: reads the website, operators, conversations, messages and contact profiles of a Crisp website through the REST API v1.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-crisp",
+      "download": "dist/rosetta-studio.inlet-source-crisp-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -2516,6 +2544,20 @@
       "category": "ingestion",
       "path": "inlet/source-fastly",
       "download": "dist/rosetta-studio.inlet-source-fastly-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-fathom",
+      "name": "inlet-source-fathom",
+      "displayName": "Inlet source: Fathom Analytics",
+      "description": "A Fathom Analytics source for Rosetta Inlet: reads the sites and events of a Fathom account and the daily visits, pageviews and bounce rate of each site, also by page and referrer; daily numbers incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-fathom",
+      "download": "dist/rosetta-studio.inlet-source-fathom-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3263,6 +3305,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-livechat",
+      "name": "inlet-source-livechat",
+      "displayName": "Inlet source: LiveChat",
+      "description": "A LiveChat source for Rosetta Inlet: reads the agents, groups, customers and archived chats of a LiveChat account through the v3.5 APIs; archived chats incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-livechat",
+      "download": "dist/rosetta-studio.inlet-source-livechat-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-loop-returns",
       "name": "inlet-source-loop-returns",
       "displayName": "Inlet source: Loop Returns",
@@ -3356,6 +3412,20 @@
       "category": "ingestion",
       "path": "inlet/source-marketo",
       "download": "dist/rosetta-studio.inlet-source-marketo-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-matomo",
+      "name": "inlet-source-matomo",
+      "displayName": "Inlet source: Matomo",
+      "description": "A Matomo source for Rosetta Inlet: reads the websites, goals and visit log of a Matomo instance (on premise or Matomo Cloud), and each website's daily visits, page URLs and referrers; the visit log and daily numbers incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-matomo",
+      "download": "dist/rosetta-studio.inlet-source-matomo-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3977,6 +4047,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-reply-io",
+      "name": "inlet-source-reply-io",
+      "displayName": "Inlet source: Reply.io",
+      "description": "A Reply.io source for Rosetta Inlet: reads the sequences (campaigns), people, email accounts and templates of a Reply.io account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-reply-io",
+      "download": "dist/rosetta-studio.inlet-source-reply-io-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-rippling",
       "name": "inlet-source-rippling",
       "displayName": "Inlet source: Rippling",
@@ -4196,6 +4280,20 @@
       "category": "ingestion",
       "path": "inlet/source-shortcut",
       "download": "dist/rosetta-studio.inlet-source-shortcut-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-simple-analytics",
+      "name": "inlet-source-simple-analytics",
+      "displayName": "Inlet source: Simple Analytics",
+      "description": "A Simple Analytics source for Rosetta Inlet: reads a website's daily pageviews and visitors, and its pages, referrers and countries by day, from the Stats API; all incremental by day.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-simple-analytics",
+      "download": "dist/rosetta-studio.inlet-source-simple-analytics-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4467,6 +4565,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-tidio",
+      "name": "inlet-source-tidio",
+      "displayName": "Inlet source: Tidio",
+      "description": "A Tidio source for Rosetta Inlet: reads the contacts, operators, departments and tickets of a Tidio project through the Tidio OpenAPI.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-tidio",
+      "download": "dist/rosetta-studio.inlet-source-tidio-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-tiktok-ads",
       "name": "inlet-source-tiktok-ads",
       "displayName": "Inlet source: TikTok Ads",
@@ -4560,6 +4672,20 @@
       "category": "ingestion",
       "path": "inlet/source-typeform",
       "download": "dist/rosetta-studio.inlet-source-typeform-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-umami",
+      "name": "inlet-source-umami",
+      "displayName": "Inlet source: Umami",
+      "description": "An Umami source for Rosetta Inlet: reads the websites of an Umami Cloud account and each website's daily pageviews and visits, sessions and events; all but websites incremental.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-umami",
+      "download": "dist/rosetta-studio.inlet-source-umami-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4672,6 +4798,20 @@
       "category": "ingestion",
       "path": "inlet/source-woocommerce",
       "download": "dist/rosetta-studio.inlet-source-woocommerce-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-woodpecker",
+      "name": "inlet-source-woodpecker",
+      "displayName": "Inlet source: Woodpecker",
+      "description": "A Woodpecker source for Rosetta Inlet: reads the campaigns and prospects of a Woodpecker account, and the prospects of each campaign.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-woodpecker",
+      "download": "dist/rosetta-studio.inlet-source-woodpecker-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
