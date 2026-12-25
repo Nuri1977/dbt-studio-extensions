@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-invoice-ninja",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Invoice Ninja",
+  "description": "An Invoice Ninja source for Rosetta Inlet: reads the clients, invoices, quotes, payments, products and expenses of an Invoice Ninja company; every stream incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
