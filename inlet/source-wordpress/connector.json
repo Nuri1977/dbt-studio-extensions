@@ -120,14 +120,8 @@
         },
         "author": "integer",
         "parent": "integer",
-        "menu_order": {
-          "type": "integer",
-          "from": "menuOrder"
-        },
-        "comment_status": {
-          "type": "string",
-          "from": "commentStatus"
-        },
+        "menu_order": "integer",
+        "comment_status": "string",
         "created_at": {
           "type": "timestamp",
           "value": "{{ if(record.date_gmt, concat(record.date_gmt, 'Z')) }}"
@@ -183,14 +177,8 @@
         "format": "string",
         "categories": "json",
         "tags": "json",
-        "featured_media": {
-          "type": "integer",
-          "from": "featuredMedia"
-        },
-        "comment_status": {
-          "type": "string",
-          "from": "commentStatus"
-        },
+        "featured_media": "integer",
+        "comment_status": "string",
         "created_at": {
           "type": "timestamp",
           "value": "{{ if(record.date_gmt, concat(record.date_gmt, 'Z')) }}"
@@ -232,10 +220,7 @@
         "post": "integer",
         "parent": "integer",
         "author": "integer",
-        "author_name": {
-          "type": "string",
-          "from": "authorName"
-        },
+        "author_name": "string",
         "status": "string",
         "type": "string",
         "link": "string",
@@ -322,22 +307,10 @@
           "type": "string",
           "from": "title.rendered"
         },
-        "media_type": {
-          "type": "string",
-          "from": "mediaType"
-        },
-        "mime_type": {
-          "type": "string",
-          "from": "mimeType"
-        },
-        "source_url": {
-          "type": "string",
-          "from": "sourceUrl"
-        },
-        "alt_text": {
-          "type": "string",
-          "from": "altText"
-        },
+        "media_type": "string",
+        "mime_type": "string",
+        "source_url": "string",
+        "alt_text": "string",
         "post": "integer",
         "author": "integer",
         "created_at": {

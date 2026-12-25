@@ -29,6 +29,8 @@ runRecordedApiSuite({
     assert.equal(await n("SELECT count(*) AS n FROM raw.posts WHERE status = 'draft'"), 24);
     assert.equal(await n("SELECT count(*) AS n FROM raw.posts WHERE title = 'Post 5, edited'"), 1);
     assert.equal(await n('SELECT count(*) AS n FROM raw.posts'), 233);
+    assert.equal(await n("SELECT count(*) AS n FROM raw.media WHERE mime_type = 'image/jpeg' AND alt_text = 'Alt 3'"), 1);
+    assert.equal(await n('SELECT count(*) AS n FROM raw.posts WHERE featured_media = 9004 AND comment_status = \'open\''), 1);
     const posts = requests.filter((r) => r.path === '/wp-json/wp/v2/posts');
     assert.ok(posts.some((r) => r.query.get('page') === '3'), 'follows the Link header');
   },

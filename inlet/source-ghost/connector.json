@@ -1,0 +1,249 @@
+{
+  "inlet": 1,
+  "type": "source-ghost",
+  "displayName": "Ghost",
+  "description": "Reads the published posts, pages, tags, authors and tiers of a Ghost site.",
+  "icon": {
+    "badge": "GH",
+    "color": "#15171a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-ghost",
+  "spec": {
+    "type": "object",
+    "title": "Ghost",
+    "required": [
+      "site_url",
+      "content_api_key"
+    ],
+    "properties": {
+      "site_url": {
+        "type": "string",
+        "title": "API address",
+        "description": "The API URL shown with the key, such as https://example.ghost.io or your own domain.",
+        "order": 0
+      },
+      "content_api_key": {
+        "type": "string",
+        "title": "Content API key",
+        "description": "Ghost Admin → Settings → Integrations → Add custom integration → Content API key.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read posts and pages changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "url": "{{ (config.site_url ?? '') | trim | replace('/ghost/api/content', '') | replace('/ghost', '') | match('^(https?://[^?#]*[^/?#])/*$', 1) }}",
+    "key": "{{ (config.content_api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.url }}",
+      "message": "The API address is a web address such as https://example.ghost.io."
+    },
+    {
+      "when": "{{ not (vars.key | matches('^[0-9a-f]{26}$')) }}",
+      "message": "The Content API key is 26 letters and digits (Settings → Integrations). An Admin API key, with a colon in it, is not the one."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.url }}/ghost/api/content",
+    "headers": {
+      "Accept-Version": "v5.0"
+    },
+    "auth": {
+      "type": "query",
+      "name": "key",
+      "value": "{{ vars.key }}"
+    },
+    "error": "{{ response.errors | map('message') | first }}"
+  },
+  "check": {
+    "request": {
+      "path": "/settings/"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Ghost ({{ vars.url | host }}) refused the Content API key ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "No Ghost Content API at {{ vars.url }} ({{ error ?? 'not found' }})."
+      }
+    ],
+    "success": "Connected to {{ response.settings.title }} ({{ vars.url | host }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ not response.meta.pagination.next }}"
+    }
+  },
+  "templates": {
+    "content": {
+      "columns": {
+        "id": "string",
+        "uuid": "string",
+        "title": "string",
+        "slug": "string",
+        "url": "string",
+        "excerpt": "string",
+        "html": "string",
+        "feature_image": "string",
+        "featured": "boolean",
+        "visibility": "string",
+        "reading_time": "integer",
+        "primary_author_id": {
+          "type": "string",
+          "from": "primary_author.id"
+        },
+        "primary_tag_id": {
+          "type": "string",
+          "from": "primary_tag.id"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.tags ?? []) | map('slug') }}"
+        },
+        "authors": {
+          "type": "json",
+          "value": "{{ (record.authors ?? []) | map('id') }}"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "published_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1h",
+        "sorted": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "posts",
+      "use": "content",
+      "records": "posts",
+      "request": {
+        "path": "/posts/",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "include": "tags,authors",
+          "order": "updated_at asc",
+          "filter": "updated_at:>='{{ start | iso | replace('T', ' ') | before('.') | replace('Z', '') }}'"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "content",
+      "records": "pages",
+      "request": {
+        "path": "/pages/",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "include": "tags,authors",
+          "order": "updated_at asc",
+          "filter": "updated_at:>='{{ start | iso | replace('T', ' ') | before('.') | replace('Z', '') }}'"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "records": "tags",
+      "request": {
+        "path": "/tags/",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "include": "count.posts",
+          "filter": "visibility:[public,internal]"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "slug": "string",
+        "description": "string",
+        "visibility": "string",
+        "url": "string",
+        "posts": {
+          "type": "integer",
+          "from": "count.posts"
+        }
+      }
+    },
+    {
+      "name": "authors",
+      "records": "authors",
+      "request": {
+        "path": "/authors/",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "include": "count.posts"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "slug": "string",
+        "bio": "string",
+        "location": "string",
+        "website": "string",
+        "url": "string",
+        "posts": {
+          "type": "integer",
+          "from": "count.posts"
+        }
+      }
+    },
+    {
+      "name": "tiers",
+      "records": "tiers",
+      "request": {
+        "path": "/tiers/",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "include": "monthly_price,yearly_price,benefits"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "slug": "string",
+        "description": "string",
+        "active": "boolean",
+        "type": "string",
+        "visibility": "string",
+        "monthly_price": "integer",
+        "yearly_price": "integer",
+        "currency": "string",
+        "benefits": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
