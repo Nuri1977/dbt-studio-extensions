@@ -1,0 +1,265 @@
+{
+  "inlet": 1,
+  "type": "source-everhour",
+  "displayName": "Everhour",
+  "description": "Reads the time records, projects, tasks, clients and team members of an Everhour team.",
+  "icon": {
+    "badge": "EH",
+    "color": "#1a9f6c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-everhour",
+  "spec": {
+    "type": "object",
+    "title": "Everhour",
+    "required": [
+      "api_key",
+      "start_date"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Everhour → your profile (Settings → My profile) → Application access → API key. Admins see the whole team.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read time records from this day on (YYYY-MM-DD).",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "order": 1
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days read again",
+        "description": "Each sync reads time records of this many days before the newest day already read again, as time can be changed later.",
+        "default": 7,
+        "minimum": 0,
+        "maximum": 90,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "lookback": "{{ config.lookback_days ?? 7 }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Everhour API key (Settings → My profile → Application access)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.everhour.com",
+    "headers": {
+      "X-Accept-Version": "1.2"
+    },
+    "auth": {
+      "type": "header",
+      "name": "X-Api-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Everhour refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Everhour as {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "time_records",
+      "request": {
+        "path": "/team/time",
+        "query": {
+          "from": "{{ start | date }}",
+          "to": "{{ now | date }}",
+          "limit": 500,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 500,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "integer",
+        "date": "date",
+        "seconds": {
+          "type": "integer",
+          "from": "time"
+        },
+        "user": "integer",
+        "task_id": {
+          "type": "string",
+          "from": "task.id"
+        },
+        "task_name": {
+          "type": "string",
+          "from": "task.name"
+        },
+        "project_id": {
+          "type": "string",
+          "value": "{{ (record.task.projects ?? []) | first }}"
+        },
+        "comment": "string",
+        "is_locked": {
+          "type": "boolean",
+          "from": "isLocked"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date }}",
+        "lookback": "{{ vars.lookback }}d",
+        "floor": "{{ config.start_date }}"
+      }
+    },
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "workspace_name": {
+          "type": "string",
+          "from": "workspaceName"
+        },
+        "client": "integer",
+        "type": "string",
+        "status": "string",
+        "favorite": "boolean",
+        "users": "json",
+        "billing": "json",
+        "budget": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/tasks",
+        "query": {
+          "limit": 250,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 250,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "project_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "status": "string",
+        "labels": "json",
+        "estimate_seconds": {
+          "type": "integer",
+          "from": "estimate.total"
+        },
+        "time_seconds": {
+          "type": "integer",
+          "from": "time.total"
+        },
+        "due_on": {
+          "type": "date",
+          "from": "dueAt"
+        },
+        "url": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        }
+      }
+    },
+    {
+      "name": "clients",
+      "request": {
+        "path": "/clients"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "projects": "json",
+        "business_details": {
+          "type": "string",
+          "from": "businessDetails"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/team/users"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "headline": "string",
+        "role": "string",
+        "status": "string",
+        "type": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    }
+  ]
+}

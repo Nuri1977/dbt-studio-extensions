@@ -1,0 +1,243 @@
+{
+  "inlet": 1,
+  "type": "source-kayako",
+  "displayName": "Kayako",
+  "description": "Reads the cases, users, organizations, teams and brands of a Kayako help desk.",
+  "icon": {
+    "badge": "KY",
+    "color": "#f1703f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-kayako",
+  "spec": {
+    "type": "object",
+    "title": "Kayako",
+    "required": [
+      "subdomain",
+      "email",
+      "password"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Help desk address",
+        "description": "Your Kayako address, such as acme.kayako.com, or just acme.",
+        "order": 0
+      },
+      "email": {
+        "type": "string",
+        "title": "Agent email",
+        "description": "The email address of a Kayako agent or admin.",
+        "order": 1
+      },
+      "password": {
+        "type": "string",
+        "title": "Password",
+        "description": "That agent's Kayako password. The agent sees what this source reads, so an admin sees everything.",
+        "secret": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "sub": "{{ (config.subdomain ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.kayako\\.com)?$', 1) }}",
+    "email": "{{ (config.email ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.sub }}",
+      "message": "The help desk address is like acme.kayako.com."
+    },
+    {
+      "when": "{{ not vars.email or not config.password }}",
+      "message": "Fill in an agent email and password."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.sub }}.kayako.com/api/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.email }}",
+      "password": "{{ config.password }}"
+    },
+    "error": [
+      "{{ response.errors | map('message') | first }}",
+      "{{ response.notifications | map('message') | first }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/teams.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Kayako ({{ vars.sub }}.kayako.com) refused the sign-in ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to {{ vars.sub }}.kayako.com as {{ vars.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next_url }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "cases",
+      "request": {
+        "path": "/cases.json",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "legacy_id": "string",
+        "subject": "string",
+        "status_id": {
+          "type": "integer",
+          "from": "status.id"
+        },
+        "priority_id": {
+          "type": "integer",
+          "from": "priority.id"
+        },
+        "type_id": {
+          "type": "integer",
+          "from": "type.id"
+        },
+        "channel": "string",
+        "requester_id": {
+          "type": "integer",
+          "from": "requester.id"
+        },
+        "assigned_agent_id": {
+          "type": "integer",
+          "from": "assigned_agent.id"
+        },
+        "assigned_team_id": {
+          "type": "integer",
+          "from": "assigned_team.id"
+        },
+        "brand_id": {
+          "type": "integer",
+          "from": "brand.id"
+        },
+        "organization_id": {
+          "type": "integer",
+          "from": "organization.id"
+        },
+        "state": "string",
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.tags ?? []) | map('name') }}"
+        },
+        "rating": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_replied_at": "timestamp",
+        "last_completed_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users.json",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "full_name": "string",
+        "role_type": {
+          "type": "string",
+          "from": "role.type"
+        },
+        "organization_id": {
+          "type": "integer",
+          "from": "organization.id"
+        },
+        "email": {
+          "type": "string",
+          "value": "{{ (record.emails ?? []) | map('email') | first }}"
+        },
+        "is_enabled": "boolean",
+        "locale": "string",
+        "time_zone": "string",
+        "teams": {
+          "type": "json",
+          "value": "{{ (record.teams ?? []) | map('id') }}"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "last_active_at": "timestamp"
+      }
+    },
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/organizations.json",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_shared": "boolean",
+        "domains": {
+          "type": "json",
+          "value": "{{ (record.domains ?? []) | map('domain') }}"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams.json",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "businesshour_id": {
+          "type": "integer",
+          "from": "businesshour.id"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "brands",
+      "request": {
+        "path": "/brands.json",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "url": "string",
+        "sub_domain": "string",
+        "is_enabled": "boolean",
+        "is_default": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "inlet": 1,
+  "type": "source-lightspeed",
+  "displayName": "Lightspeed Retail (X-Series)",
+  "description": "Reads the sales, products, customers, inventory, outlets and users of a Lightspeed Retail (X-Series) store.",
+  "icon": {
+    "badge": "LS",
+    "color": "#e81c1c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lightspeed",
+  "spec": {
+    "type": "object",
+    "title": "Lightspeed Retail (X-Series)",
+    "required": [
+      "domain_prefix",
+      "token"
+    ],
+    "properties": {
+      "domain_prefix": {
+        "type": "string",
+        "title": "Store address",
+        "description": "Your store address, such as acme.retail.lightspeed.app, or just its first part (acme).",
+        "order": 0
+      },
+      "token": {
+        "type": "string",
+        "title": "Personal token",
+        "description": "Lightspeed Retail → Setup → Personal tokens → Add personal token.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "prefix": "{{ (config.domain_prefix ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.(retail\\.lightspeed\\.app|vendhq\\.com))?$', 1) }}",
+    "token": "{{ (config.token ?? '') | trim | replace('Bearer ', '') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.prefix }}",
+      "message": "The store address is like acme.retail.lightspeed.app."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a personal token (Setup → Personal tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.prefix }}.retail.lightspeed.app/api/2.0",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/outlets"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Lightspeed ({{ vars.prefix }}.retail.lightspeed.app) refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Connected to {{ vars.prefix }}.retail.lightspeed.app ({{ response.data | length }} outlets)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.version.max }}"
+    },
+    "incremental": {
+      "cursor": "version",
+      "start": "0"
+    }
+  },
+  "streams": [
+    {
+      "name": "sales",
+      "request": {
+        "path": "/sales",
+        "query": {
+          "after": "{{ page.token ?? start }}",
+          "page_size": 500,
+          "deleted": "true"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "outlet_id": "string",
+        "register_id": "string",
+        "user_id": "string",
+        "customer_id": "string",
+        "invoice_number": "string",
+        "status": "string",
+        "state": "string",
+        "total_price": "number",
+        "total_tax": "number",
+        "total_loyalty": "number",
+        "note": "string",
+        "line_items": "json",
+        "payments": "json",
+        "sale_date": {
+          "type": "timestamp",
+          "from": "sale_date"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updated_at"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deleted_at"
+        },
+        "version": "integer"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products",
+        "query": {
+          "after": "{{ page.token ?? start }}",
+          "page_size": 500,
+          "deleted": "true"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "handle": "string",
+        "sku": "string",
+        "description": "string",
+        "active": "boolean",
+        "is_active": "boolean",
+        "has_variants": "boolean",
+        "variant_parent_id": "string",
+        "supply_price": "number",
+        "price_excluding_tax": "number",
+        "brand_id": "string",
+        "supplier_id": "string",
+        "product_type_id": "string",
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updated_at"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deleted_at"
+        },
+        "version": "integer"
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "after": "{{ page.token ?? start }}",
+          "page_size": 500,
+          "deleted": "true"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "customer_code": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "company_name": "string",
+        "customer_group_id": "string",
+        "enable_loyalty": "boolean",
+        "loyalty_balance": "number",
+        "balance": "number",
+        "year_to_date": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updated_at"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deleted_at"
+        },
+        "version": "integer"
+      }
+    },
+    {
+      "name": "inventory",
+      "request": {
+        "path": "/inventory",
+        "query": {
+          "after": "{{ page.token ?? start }}",
+          "page_size": 500,
+          "deleted": "true"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "product_id": "string",
+        "outlet_id": "string",
+        "inventory_level": "number",
+        "current_amount": "number",
+        "reorder_point": "number",
+        "reorder_amount": "number",
+        "average_cost": "number",
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deleted_at"
+        },
+        "version": "integer"
+      }
+    },
+    {
+      "name": "outlets",
+      "request": {
+        "path": "/outlets",
+        "query": {
+          "after": "{{ page.token ?? start }}",
+          "page_size": 500,
+          "deleted": "true"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "time_zone": "string",
+        "default_tax_id": "string",
+        "currency": "string",
+        "currency_symbol": "string",
+        "physical_city": "string",
+        "physical_country_id": "string",
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deleted_at"
+        },
+        "version": "integer"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "after": "{{ page.token ?? start }}",
+          "page_size": 500,
+          "deleted": "true"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "username": "string",
+        "display_name": "string",
+        "email": "string",
+        "account_type": "string",
+        "restricted_outlet_ids": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updated_at"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deleted_at"
+        },
+        "version": "integer"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-ghost",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Ghost",
+  "description": "A Ghost source for Rosetta Inlet: reads the published posts, pages, tags, authors and tiers of a Ghost site through its Content API; posts and pages incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-tally",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Tally",
+  "description": "A Tally source for Rosetta Inlet: reads the forms, form submissions and workspaces of a Tally account; submissions incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

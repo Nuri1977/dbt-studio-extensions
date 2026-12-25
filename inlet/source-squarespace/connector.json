@@ -1,0 +1,312 @@
+{
+  "inlet": 1,
+  "type": "source-squarespace",
+  "displayName": "Squarespace",
+  "description": "Reads the orders, transactions, products, inventory and customer profiles of a Squarespace site.",
+  "icon": {
+    "badge": "SQ",
+    "color": "#121212"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-squarespace",
+  "spec": {
+    "type": "object",
+    "title": "Squarespace",
+    "required": [
+      "api_key",
+      "start_date"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Squarespace → Settings → Advanced → Developer API Keys → Generate key, with read access to Orders, Transactions, Products, Inventory and Profiles.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders and transactions changed on or after this day (YYYY-MM-DD).",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim | replace('Bearer ', '') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Squarespace API key (Settings → Advanced → Developer API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.squarespace.com",
+    "headers": {
+      "User-Agent": "RosettaInlet/0.1 (source-squarespace)"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.type }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/1.0/authorization/website"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Squarespace refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Connected to {{ response.siteTitle ?? response.url }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.pagination.nextPageUrl }}",
+      "stop": "{{ not response.pagination.hasNextPage }}"
+    }
+  },
+  "templates": {
+    "changed": {
+      "incremental": {
+        "cursor": "modified_on",
+        "start": "{{ config.start_date }}",
+        "lookback": "1h"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "use": "changed",
+      "request": {
+        "path": "/1.0/commerce/orders",
+        "query": {
+          "modifiedAfter": "{{ start | iso }}",
+          "modifiedBefore": "{{ now | iso }}"
+        }
+      },
+      "records": "result",
+      "columns": {
+        "id": "string",
+        "order_number": {
+          "type": "string",
+          "from": "orderNumber"
+        },
+        "channel": "string",
+        "testmode": "boolean",
+        "customer_email": {
+          "type": "string",
+          "from": "customerEmail"
+        },
+        "fulfillment_status": {
+          "type": "string",
+          "from": "fulfillmentStatus"
+        },
+        "subtotal": {
+          "type": "number",
+          "from": "subtotal.value"
+        },
+        "shipping_total": {
+          "type": "number",
+          "from": "shippingTotal.value"
+        },
+        "discount_total": {
+          "type": "number",
+          "from": "discountTotal.value"
+        },
+        "tax_total": {
+          "type": "number",
+          "from": "taxTotal.value"
+        },
+        "refunded_total": {
+          "type": "number",
+          "from": "refundedTotal.value"
+        },
+        "grand_total": {
+          "type": "number",
+          "from": "grandTotal.value"
+        },
+        "currency": {
+          "type": "string",
+          "from": "grandTotal.currency"
+        },
+        "line_items": {
+          "type": "json",
+          "from": "lineItems"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "modified_on": {
+          "type": "timestamp",
+          "from": "modifiedOn"
+        }
+      }
+    },
+    {
+      "name": "transactions",
+      "use": "changed",
+      "request": {
+        "path": "/1.0/commerce/transactions",
+        "query": {
+          "modifiedAfter": "{{ start | iso }}",
+          "modifiedBefore": "{{ now | iso }}"
+        }
+      },
+      "records": "documents",
+      "columns": {
+        "id": "string",
+        "sales_order_id": {
+          "type": "string",
+          "from": "salesOrderId"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customerEmail"
+        },
+        "voided": "boolean",
+        "total": {
+          "type": "number",
+          "from": "total.value"
+        },
+        "total_sales": {
+          "type": "number",
+          "from": "totalSales.value"
+        },
+        "total_net_sales": {
+          "type": "number",
+          "from": "totalNetSales.value"
+        },
+        "total_taxes": {
+          "type": "number",
+          "from": "totalTaxes.value"
+        },
+        "currency": {
+          "type": "string",
+          "from": "total.currency"
+        },
+        "payments": "json",
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "modified_on": {
+          "type": "timestamp",
+          "from": "modifiedOn"
+        }
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/1.1/commerce/products"
+      },
+      "records": "products",
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "store_page_id": {
+          "type": "string",
+          "from": "storePageId"
+        },
+        "name": "string",
+        "description": "string",
+        "url": "string",
+        "url_slug": {
+          "type": "string",
+          "from": "urlSlug"
+        },
+        "is_visible": {
+          "type": "boolean",
+          "from": "isVisible"
+        },
+        "tags": "json",
+        "variants": "json",
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "modified_on": {
+          "type": "timestamp",
+          "from": "modifiedOn"
+        }
+      }
+    },
+    {
+      "name": "inventory",
+      "primaryKey": "variant_id",
+      "request": {
+        "path": "/1.0/commerce/inventory"
+      },
+      "records": "inventory",
+      "columns": {
+        "variant_id": {
+          "type": "string",
+          "from": "variantId"
+        },
+        "sku": "string",
+        "descriptor": "string",
+        "is_unlimited": {
+          "type": "boolean",
+          "from": "isUnlimited"
+        },
+        "quantity": "integer"
+      }
+    },
+    {
+      "name": "profiles",
+      "request": {
+        "path": "/1.0/profiles"
+      },
+      "records": "profiles",
+      "columns": {
+        "id": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "has_account": {
+          "type": "boolean",
+          "from": "hasAccount"
+        },
+        "is_customer": {
+          "type": "boolean",
+          "from": "isCustomer"
+        },
+        "accepts_marketing": {
+          "type": "boolean",
+          "from": "acceptsMarketing"
+        },
+        "transactions_summary": {
+          "type": "json",
+          "from": "transactionsSummary"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        }
+      }
+    }
+  ]
+}

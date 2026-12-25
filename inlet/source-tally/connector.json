@@ -1,0 +1,180 @@
+{
+  "inlet": 1,
+  "type": "source-tally",
+  "displayName": "Tally",
+  "description": "Reads the forms, form submissions and workspaces of a Tally account.",
+  "icon": {
+    "badge": "TY",
+    "color": "#0070d7"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-tally",
+  "spec": {
+    "type": "object",
+    "title": "Tally",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Tally API key (tly-…): Settings → API keys → Create API key.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read submissions made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim | replace('Bearer ', '') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Tally API key (Settings → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.tally.so",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Tally refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Tally as {{ response.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ not response.hasMore }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "forms",
+      "request": {
+        "path": "/forms",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "records": "items",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "status": "string",
+        "number_of_submissions": {
+          "type": "integer",
+          "from": "numberOfSubmissions"
+        },
+        "is_closed": {
+          "type": "boolean",
+          "from": "isClosed"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "submissions",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.id }}/submissions",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100,
+          "startDate": "{{ start | iso }}"
+        }
+      },
+      "records": "submissions",
+      "columns": {
+        "id": "string",
+        "form_id": {
+          "type": "string",
+          "from": "formId"
+        },
+        "respondent_id": {
+          "type": "string",
+          "from": "respondentId"
+        },
+        "is_completed": {
+          "type": "boolean",
+          "from": "isCompleted"
+        },
+        "responses": "json",
+        "submitted_at": {
+          "type": "timestamp",
+          "from": "submittedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "submitted_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1h",
+        "filter": true
+      }
+    },
+    {
+      "name": "workspaces",
+      "request": {
+        "path": "/workspaces",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": "items",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "members": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    }
+  ]
+}
