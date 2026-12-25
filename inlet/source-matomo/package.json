@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-matomo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Matomo",
+  "description": "A Matomo source for Rosetta Inlet: reads the websites, goals and visit log of a Matomo instance (on premise or Matomo Cloud), and each website's daily visits, page URLs and referrers; the visit log and daily numbers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

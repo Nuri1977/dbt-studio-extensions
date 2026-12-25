@@ -1,0 +1,470 @@
+{
+  "inlet": 1,
+  "type": "source-matomo",
+  "displayName": "Matomo",
+  "description": "Reads the websites, goals, visit log and daily numbers (visits, page URLs, referrers) of a Matomo instance, on premise or Matomo Cloud.",
+  "icon": {
+    "badge": "MA",
+    "color": "#3152a0"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-matomo",
+  "spec": {
+    "type": "object",
+    "title": "Matomo",
+    "required": [
+      "base_url",
+      "token_auth"
+    ],
+    "properties": {
+      "base_url": {
+        "type": "string",
+        "title": "Matomo address",
+        "description": "The address you open Matomo at, such as https://analytics.example.com or https://example.matomo.cloud.",
+        "order": 0
+      },
+      "token_auth": {
+        "type": "string",
+        "title": "Auth token",
+        "description": "A personal security token: in Matomo, Administration → Personal → Security → Auth tokens, create a token for a user with view access to the websites. It is sent in the body of a POST, never in the address.",
+        "secret": true,
+        "order": 1
+      },
+      "site_ids": {
+        "type": "string",
+        "title": "Website IDs",
+        "description": "Only these websites, as IDs with commas (such as 1,3). Empty for every website the token can view.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day of numbers and visits to read (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each sync reads this many days of daily numbers before the last one again, as Matomo can archive a day again.",
+        "default": 2,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "base": "{{ (config.base_url ?? '') | trim | replace('/index.php', '') | match('^(https?://[^?#]+?)/*$', 1) }}",
+    "token": "{{ (config.token_auth ?? '') | trim }}",
+    "ids": "{{ (config.site_ids ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.base }}",
+      "message": "Type the address you open Matomo at, starting with https://."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Matomo auth token (Administration → Personal → Security)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "none"
+    },
+    "error": [
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/index.php",
+      "form": {
+        "module": "API",
+        "method": "SitesManager.getSitesWithAtLeastViewAccess",
+        "format": "JSON",
+        "token_auth": "{{ vars.token }}"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Matomo refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.result == 'error' }}",
+        "message": "Matomo refused the request ({{ response.message }})."
+      },
+      {
+        "when": "{{ (response | length) == 0 }}",
+        "message": "The token can view no websites; give its user view access first."
+      }
+    ],
+    "success": "Signed in to Matomo: {{ response | length }} websites."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "sites",
+      "primaryKey": "idsite",
+      "request": {
+        "method": "POST",
+        "path": "/index.php",
+        "form": {
+          "module": "API",
+          "method": "SitesManager.getSitesWithAtLeastViewAccess",
+          "format": "JSON",
+          "token_auth": "{{ vars.token }}"
+        }
+      },
+      "records": {
+        "hook": "sites"
+      },
+      "columns": {
+        "idsite": "integer",
+        "name": "string",
+        "main_url": "string",
+        "ts_created": "timestamp",
+        "timezone": "string",
+        "currency": "string",
+        "ecommerce": "integer",
+        "sitesearch": "integer",
+        "type": "string",
+        "group": "string",
+        "exclude_unknown_urls": "integer",
+        "creator_login": "string"
+      }
+    },
+    {
+      "name": "goals",
+      "primaryKey": [
+        "idsite",
+        "idgoal"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/index.php",
+        "form": {
+          "module": "API",
+          "method": "Goals.getGoals",
+          "format": "JSON",
+          "token_auth": "{{ vars.token }}",
+          "idSite": "{{ slice.parent.idsite }}"
+        }
+      },
+      "records": {
+        "hook": "list"
+      },
+      "columns": {
+        "idsite": {
+          "type": "integer",
+          "value": "{{ slice.parent.idsite }}"
+        },
+        "idgoal": "integer",
+        "name": "string",
+        "description": "string",
+        "match_attribute": "string",
+        "pattern": "string",
+        "pattern_type": "string",
+        "case_sensitive": "integer",
+        "allow_multiple": "integer",
+        "revenue": "number",
+        "deleted": "integer"
+      }
+    },
+    {
+      "name": "daily_visits",
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "records": {
+        "hook": "byDate"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "primaryKey": [
+        "idsite",
+        "date"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/index.php",
+        "form": {
+          "module": "API",
+          "method": "VisitsSummary.get",
+          "format": "JSON",
+          "token_auth": "{{ vars.token }}",
+          "idSite": "{{ slice.parent.idsite }}",
+          "period": "day",
+          "date": "{{ start | date }},{{ now | date }}"
+        }
+      },
+      "columns": {
+        "idsite": {
+          "type": "integer",
+          "value": "{{ slice.parent.idsite }}"
+        },
+        "date": "date",
+        "nb_visits": "integer",
+        "nb_uniq_visitors": "integer",
+        "nb_actions": "integer",
+        "bounce_count": "integer",
+        "sum_visit_length": "integer",
+        "nb_visits_converted": "integer",
+        "nb_users": "integer",
+        "max_actions": "integer",
+        "bounce_rate": "string",
+        "nb_actions_per_visit": "number",
+        "avg_time_on_site": "integer"
+      }
+    },
+    {
+      "name": "daily_page_urls",
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "records": {
+        "hook": "byDate"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "primaryKey": [
+        "idsite",
+        "date",
+        "label"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/index.php",
+        "form": {
+          "module": "API",
+          "method": "Actions.getPageUrls",
+          "format": "JSON",
+          "token_auth": "{{ vars.token }}",
+          "idSite": "{{ slice.parent.idsite }}",
+          "period": "day",
+          "date": "{{ start | date }},{{ now | date }}",
+          "flat": 1,
+          "filter_limit": -1
+        }
+      },
+      "columns": {
+        "idsite": {
+          "type": "integer",
+          "value": "{{ slice.parent.idsite }}"
+        },
+        "date": "date",
+        "label": "string",
+        "url": "string",
+        "nb_visits": "integer",
+        "nb_uniq_visitors": "integer",
+        "nb_hits": "integer",
+        "sum_time_spent": "integer",
+        "avg_time_on_page": "integer",
+        "bounce_rate": "string",
+        "exit_rate": "string"
+      }
+    },
+    {
+      "name": "daily_referrers",
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "records": {
+        "hook": "byDate"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "primaryKey": [
+        "idsite",
+        "date",
+        "referer_type",
+        "label"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/index.php",
+        "form": {
+          "module": "API",
+          "method": "Referrers.getAll",
+          "format": "JSON",
+          "token_auth": "{{ vars.token }}",
+          "idSite": "{{ slice.parent.idsite }}",
+          "period": "day",
+          "date": "{{ start | date }},{{ now | date }}",
+          "flat": 1,
+          "filter_limit": -1
+        }
+      },
+      "columns": {
+        "idsite": {
+          "type": "integer",
+          "value": "{{ slice.parent.idsite }}"
+        },
+        "date": "date",
+        "label": "string",
+        "referer_type": "integer",
+        "nb_visits": "integer",
+        "nb_uniq_visitors": "integer",
+        "nb_actions": "integer",
+        "bounce_count": "integer",
+        "sum_visit_length": "integer",
+        "nb_visits_converted": "integer"
+      }
+    },
+    {
+      "name": "visits",
+      "primaryKey": [
+        "idsite",
+        "id_visit"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "records": {
+        "hook": "list"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/index.php",
+        "form": {
+          "module": "API",
+          "method": "Live.getLastVisitsDetails",
+          "format": "JSON",
+          "token_auth": "{{ vars.token }}",
+          "idSite": "{{ slice.parent.idsite }}",
+          "period": "range",
+          "date": "{{ start | date }},{{ now | date }}",
+          "minTimestamp": "{{ start | unix }}",
+          "filter_sort_order": "asc",
+          "filter_limit": 100,
+          "filter_offset": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "last_action_timestamp",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h",
+        "sorted": true
+      },
+      "columns": {
+        "idsite": {
+          "type": "integer",
+          "value": "{{ slice.parent.idsite }}"
+        },
+        "id_visit": {
+          "type": "integer",
+          "from": "idVisit"
+        },
+        "visitor_id": {
+          "type": "string",
+          "from": "visitorId"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "visitor_type": {
+          "type": "string",
+          "from": "visitorType"
+        },
+        "visit_count": {
+          "type": "integer",
+          "from": "visitCount"
+        },
+        "visit_ip": {
+          "type": "string",
+          "from": "visitIp"
+        },
+        "first_action_timestamp": {
+          "type": "timestamp",
+          "from": "firstActionTimestamp"
+        },
+        "last_action_timestamp": {
+          "type": "timestamp",
+          "from": "lastActionTimestamp"
+        },
+        "server_timestamp": {
+          "type": "timestamp",
+          "from": "serverTimestamp"
+        },
+        "visit_duration": {
+          "type": "integer",
+          "from": "visitDuration"
+        },
+        "actions": "integer",
+        "referrer_type": {
+          "type": "string",
+          "from": "referrerType"
+        },
+        "referrer_name": {
+          "type": "string",
+          "from": "referrerName"
+        },
+        "referrer_url": {
+          "type": "string",
+          "from": "referrerUrl"
+        },
+        "device_type": {
+          "type": "string",
+          "from": "deviceType"
+        },
+        "operating_system": {
+          "type": "string",
+          "from": "operatingSystem"
+        },
+        "browser_name": {
+          "type": "string",
+          "from": "browserName"
+        },
+        "country_code": {
+          "type": "string",
+          "from": "countryCode"
+        },
+        "city": "string",
+        "goal_conversions": {
+          "type": "integer",
+          "from": "goalConversions"
+        },
+        "action_details": {
+          "type": "json",
+          "from": "actionDetails"
+        }
+      }
+    }
+  ]
+}
