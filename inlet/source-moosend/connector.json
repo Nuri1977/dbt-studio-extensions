@@ -1,0 +1,304 @@
+{
+  "inlet": 1,
+  "type": "source-moosend",
+  "displayName": "Moosend",
+  "description": "Reads the mailing lists, subscribed members and campaigns of a Moosend account.",
+  "icon": {
+    "badge": "MO",
+    "color": "#7041e6"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-moosend",
+  "spec": {
+    "type": "object",
+    "title": "Moosend",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Moosend, Settings → API key.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Moosend API key (Settings → API key)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.moosend.com/v3",
+    "auth": {
+      "type": "query",
+      "name": "apikey",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.Error }}",
+      "{{ response.Message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/lists/1/1.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Moosend refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.Code != 0 }}",
+        "message": "Moosend refused the API key ({{ response.Error ?? 'error ' + response.Code }})."
+      }
+    ],
+    "success": "Signed in to Moosend; {{ response.Context.Paging.TotalResults }} mailing lists."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "mailing_lists",
+      "request": {
+        "path": "/lists/{{ page.number }}/100.json"
+      },
+      "records": "Context.MailingLists",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.Context.Paging.CurrentPage >= response.Context.Paging.TotalPageCount }}"
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "ID"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "status": {
+          "type": "integer",
+          "from": "Status"
+        },
+        "active_member_count": {
+          "type": "integer",
+          "from": "ActiveMemberCount"
+        },
+        "bounced_member_count": {
+          "type": "integer",
+          "from": "BouncedMemberCount"
+        },
+        "removed_member_count": {
+          "type": "integer",
+          "from": "RemovedMemberCount"
+        },
+        "unsubscribed_member_count": {
+          "type": "integer",
+          "from": "UnsubscribedMemberCount"
+        },
+        "custom_fields_definition": {
+          "type": "json",
+          "from": "CustomFieldsDefinition"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "CreatedBy"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "value": "{{ record.CreatedOn | match('Date\\((\\d+)', 1) | int }}"
+        },
+        "updated_by": {
+          "type": "string",
+          "from": "UpdatedBy"
+        },
+        "updated_on": {
+          "type": "timestamp",
+          "value": "{{ record.UpdatedOn | match('Date\\((\\d+)', 1) | int }}"
+        }
+      }
+    },
+    {
+      "name": "subscribers",
+      "primaryKey": [
+        "list_id",
+        "id"
+      ],
+      "request": {
+        "path": "/lists/{{ slice.parent.id }}/subscribers/Subscribed.json",
+        "query": {
+          "Page": "{{ page.number }}",
+          "PageSize": 100
+        }
+      },
+      "records": "Context.Subscribers",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.Context.Paging.CurrentPage >= response.Context.Paging.TotalPageCount }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "mailing_lists"
+      },
+      "columns": {
+        "list_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": {
+          "type": "string",
+          "from": "ID"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "email": {
+          "type": "string",
+          "from": "Email"
+        },
+        "mobile": {
+          "type": "string",
+          "from": "Mobile"
+        },
+        "subscribe_type": {
+          "type": "integer",
+          "from": "SubscribeType"
+        },
+        "subscribe_method": {
+          "type": "integer",
+          "from": "SubscribeMethod"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "CustomFields"
+        },
+        "tags": {
+          "type": "json",
+          "from": "Tags"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "value": "{{ record.CreatedOn | match('Date\\((\\d+)', 1) | int }}"
+        },
+        "updated_on": {
+          "type": "timestamp",
+          "value": "{{ record.UpdatedOn | match('Date\\((\\d+)', 1) | int }}"
+        }
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/campaigns/{{ page.number }}/100.json"
+      },
+      "records": "Context.Campaigns",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.Context.Paging.CurrentPage >= response.Context.Paging.TotalPageCount }}"
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "ID"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "subject": {
+          "type": "string",
+          "from": "Subject"
+        },
+        "site_name": {
+          "type": "string",
+          "from": "SiteName"
+        },
+        "status": {
+          "type": "integer",
+          "from": "Status"
+        },
+        "is_transactional": {
+          "type": "boolean",
+          "from": "IsTransactional"
+        },
+        "campaign_source": {
+          "type": "string",
+          "from": "CampaignSource"
+        },
+        "mailing_lists": {
+          "type": "json",
+          "from": "MailingLists"
+        },
+        "recipients_count": {
+          "type": "integer",
+          "from": "RecipientsCount"
+        },
+        "total_sent": {
+          "type": "integer",
+          "from": "TotalSent"
+        },
+        "total_opens": {
+          "type": "integer",
+          "from": "TotalOpens"
+        },
+        "unique_opens": {
+          "type": "integer",
+          "from": "UniqueOpens"
+        },
+        "total_bounces": {
+          "type": "integer",
+          "from": "TotalBounces"
+        },
+        "total_link_clicks": {
+          "type": "integer",
+          "from": "TotalLinkClicks"
+        },
+        "unique_link_clicks": {
+          "type": "integer",
+          "from": "UniqueLinkClicks"
+        },
+        "total_complaints": {
+          "type": "integer",
+          "from": "TotalComplaints"
+        },
+        "total_unsubscribes": {
+          "type": "integer",
+          "from": "TotalUnsubscribes"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "value": "{{ record.CreatedOn | match('Date\\((\\d+)', 1) | int }}"
+        },
+        "delivered_on": {
+          "type": "timestamp",
+          "value": "{{ record.DeliveredOn | match('Date\\((\\d+)', 1) | int }}"
+        },
+        "scheduled_for": {
+          "type": "timestamp",
+          "value": "{{ record.ScheduledFor | match('Date\\((\\d+)', 1) | int }}"
+        }
+      }
+    }
+  ]
+}

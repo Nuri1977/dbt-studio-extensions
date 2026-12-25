@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-aweber",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: AWeber",
+  "description": "An AWeber source for Rosetta Inlet: reads the accounts, lists, subscribers and sent broadcasts of an AWeber login.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
