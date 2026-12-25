@@ -1,0 +1,283 @@
+{
+  "inlet": 1,
+  "type": "source-ecwid",
+  "displayName": "Ecwid",
+  "description": "Reads the orders, products, customers, categories and discount coupons of an Ecwid store.",
+  "icon": {
+    "badge": "EC",
+    "color": "#0087cd"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-ecwid",
+  "spec": {
+    "type": "object",
+    "title": "Ecwid",
+    "required": [
+      "store_id",
+      "secret_token"
+    ],
+    "properties": {
+      "store_id": {
+        "type": "string",
+        "title": "Store ID",
+        "description": "Your store ID: in Ecwid, at the bottom of the control panel, or in Apps → My apps → your custom app → Details.",
+        "order": 0
+      },
+      "secret_token": {
+        "type": "string",
+        "title": "Secret token",
+        "description": "The secret token (secret_…) of a custom app with read access, from its Details page in the Ecwid control panel. It is sent as a bearer token.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders and products changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "store": "{{ (config.store_id ?? '') | trim | match('([0-9]+)', 1) }}",
+    "token": "{{ (config.secret_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.store or not vars.token }}",
+      "message": "Fill in your Ecwid store ID (a number) and a custom app's secret token."
+    }
+  ],
+  "requester": {
+    "base": "https://app.ecwid.com/api/v3/{{ vars.store }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errorMessage }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/profile"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Ecwid refused the secret token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Ecwid store {{ response.generalInfo.storeId }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "items",
+    "paginate": {
+      "type": "offset",
+      "size": 100
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "updatedFrom": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "update_timestamp",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "order_number": {
+          "type": "integer",
+          "from": "orderNumber"
+        },
+        "email": "string",
+        "customer_id": {
+          "type": "integer",
+          "from": "customerId"
+        },
+        "payment_status": {
+          "type": "string",
+          "from": "paymentStatus"
+        },
+        "fulfillment_status": {
+          "type": "string",
+          "from": "fulfillmentStatus"
+        },
+        "payment_method": {
+          "type": "string",
+          "from": "paymentMethod"
+        },
+        "total": "number",
+        "subtotal": "number",
+        "tax": "number",
+        "coupon_discount": {
+          "type": "number",
+          "from": "couponDiscount"
+        },
+        "items": "json",
+        "shipping_person": {
+          "type": "json",
+          "from": "shippingPerson"
+        },
+        "create_timestamp": {
+          "type": "timestamp",
+          "from": "createTimestamp"
+        },
+        "update_timestamp": {
+          "type": "timestamp",
+          "from": "updateTimestamp"
+        }
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "updatedFrom": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "update_timestamp",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "sku": "string",
+        "name": "string",
+        "price": "number",
+        "quantity": "integer",
+        "unlimited": "boolean",
+        "in_stock": {
+          "type": "boolean",
+          "from": "inStock"
+        },
+        "enabled": "boolean",
+        "category_ids": {
+          "type": "json",
+          "from": "categoryIds"
+        },
+        "create_timestamp": {
+          "type": "timestamp",
+          "from": "createTimestamp"
+        },
+        "update_timestamp": {
+          "type": "timestamp",
+          "from": "updateTimestamp"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "name": "string",
+        "customer_group_id": {
+          "type": "integer",
+          "from": "customerGroupId"
+        },
+        "customer_group_name": {
+          "type": "string",
+          "from": "customerGroupName"
+        },
+        "total_order_count": {
+          "type": "integer",
+          "from": "totalOrderCount"
+        },
+        "accept_marketing": {
+          "type": "boolean",
+          "from": "acceptMarketing"
+        },
+        "registered": "string",
+        "updated": "string"
+      }
+    },
+    {
+      "name": "categories",
+      "request": {
+        "path": "/categories",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "parent_id": {
+          "type": "integer",
+          "from": "parentId"
+        },
+        "name": "string",
+        "order_by": {
+          "type": "integer",
+          "from": "orderBy"
+        },
+        "enabled": "boolean",
+        "product_count": {
+          "type": "integer",
+          "from": "productCount"
+        }
+      }
+    },
+    {
+      "name": "discount_coupons",
+      "request": {
+        "path": "/discount_coupons",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "code": "string",
+        "discount_type": {
+          "type": "string",
+          "from": "discountType"
+        },
+        "status": "string",
+        "discount": "number",
+        "launch_date": {
+          "type": "string",
+          "from": "launchDate"
+        },
+        "expiration_date": {
+          "type": "string",
+          "from": "expirationDate"
+        },
+        "order_count": {
+          "type": "integer",
+          "from": "orderCount"
+        }
+      }
+    }
+  ]
+}
