@@ -1,0 +1,181 @@
+{
+  "inlet": 1,
+  "type": "source-frill",
+  "displayName": "Frill",
+  "description": "Reads the ideas, announcements, topics, statuses and followers of a Frill workspace.",
+  "icon": {
+    "badge": "FR",
+    "color": "#7a5af8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-frill",
+  "spec": {
+    "type": "object",
+    "title": "Frill",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Frill API key: in Frill, Settings → API (on plans with API access). It is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Frill API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.frill.co/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/statuses"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Frill refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Frill."
+  },
+  "defaults": {
+    "primaryKey": "idx",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.pagination.after }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "ideas",
+      "request": {
+        "path": "/ideas",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "idx": "string",
+        "name": "string",
+        "slug": "string",
+        "description": "string",
+        "vote_count": "integer",
+        "comment_count": "integer",
+        "is_private": "boolean",
+        "is_completed": "boolean",
+        "is_archived": "boolean",
+        "status_idx": {
+          "type": "string",
+          "from": "status.idx"
+        },
+        "topics": "json",
+        "author_idx": {
+          "type": "string",
+          "from": "author.idx"
+        },
+        "approval_status": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "announcements",
+      "request": {
+        "path": "/announcements",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "idx": "string",
+        "name": "string",
+        "slug": "string",
+        "excerpt": "string",
+        "is_published": "boolean",
+        "published_at": "timestamp",
+        "reaction_count": "integer",
+        "categories": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "topics",
+      "request": {
+        "path": "/topics",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "idx": "string",
+        "name": "string",
+        "slug": "string",
+        "is_private": "boolean",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "statuses",
+      "request": {
+        "path": "/statuses",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "idx": "string",
+        "name": "string",
+        "color": "string",
+        "is_completed": "boolean",
+        "position": "integer"
+      }
+    },
+    {
+      "name": "followers",
+      "request": {
+        "path": "/followers",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "idx": "string",
+        "name": "string",
+        "email": "string",
+        "vote_count": "integer",
+        "idea_count": "integer",
+        "comment_count": "integer",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}
