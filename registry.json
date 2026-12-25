@@ -1695,6 +1695,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-appcues",
+      "name": "inlet-source-appcues",
+      "displayName": "Inlet source: Appcues",
+      "description": "An Appcues source for Rosetta Inlet: reads the flows, checklists, pins and segments of an Appcues account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-appcues",
+      "download": "dist/rosetta-studio.inlet-source-appcues-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-asana",
       "name": "inlet-source-asana",
       "displayName": "Inlet source: Asana",
@@ -2059,6 +2073,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-chameleon",
+      "name": "inlet-source-chameleon",
+      "displayName": "Inlet source: Chameleon",
+      "description": "A Chameleon source for Rosetta Inlet: reads the tours, microsurveys, launchers and segments of a Chameleon account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-chameleon",
+      "download": "dist/rosetta-studio.inlet-source-chameleon-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-chargebee",
       "name": "inlet-source-chargebee",
       "displayName": "Inlet source: Chargebee",
@@ -2152,6 +2180,20 @@
       "category": "ingestion",
       "path": "inlet/source-clickup",
       "download": "dist/rosetta-studio.inlet-source-clickup-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-clicky",
+      "name": "inlet-source-clicky",
+      "displayName": "Inlet source: Clicky",
+      "description": "A Clicky source for Rosetta Inlet: reads the visitors, actions and daily visitor and action counts of a Clicky site.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-clicky",
+      "download": "dist/rosetta-studio.inlet-source-clicky-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -2591,6 +2633,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-featurebase",
+      "name": "inlet-source-featurebase",
+      "displayName": "Inlet source: Featurebase",
+      "description": "A Featurebase source for Rosetta Inlet: reads the posts (feedback), changelogs and boards of a Featurebase organization.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-featurebase",
+      "download": "dist/rosetta-studio.inlet-source-featurebase-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-freshbooks",
       "name": "inlet-source-freshbooks",
       "displayName": "Inlet source: FreshBooks",
@@ -2642,6 +2698,20 @@
       "category": "ingestion",
       "path": "inlet/source-freshservice",
       "download": "dist/rosetta-studio.inlet-source-freshservice-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-frill",
+      "name": "inlet-source-frill",
+      "displayName": "Inlet source: Frill",
+      "description": "A Frill source for Rosetta Inlet: reads the ideas, announcements, topics, statuses and followers of a Frill workspace.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-frill",
+      "download": "dist/rosetta-studio.inlet-source-frill-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3599,6 +3669,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-mouseflow",
+      "name": "inlet-source-mouseflow",
+      "displayName": "Inlet source: Mouseflow",
+      "description": "A Mouseflow source for Rosetta Inlet: reads the websites, session recordings, page stats and forms of a Mouseflow account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-mouseflow",
+      "download": "dist/rosetta-studio.inlet-source-mouseflow-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-mysql",
       "name": "inlet-source-mysql",
       "displayName": "Inlet source: MySQL",
@@ -4439,6 +4523,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-smartlook",
+      "name": "inlet-source-smartlook",
+      "displayName": "Inlet source: Smartlook",
+      "description": "A Smartlook source for Rosetta Inlet: reads the events, funnels and sessions of a Smartlook project.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-smartlook",
+      "download": "dist/rosetta-studio.inlet-source-smartlook-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-smartrecruiters",
       "name": "inlet-source-smartrecruiters",
       "displayName": "Inlet source: SmartRecruiters",
@@ -4616,6 +4714,20 @@
       "category": "ingestion",
       "path": "inlet/source-surveymonkey",
       "download": "dist/rosetta-studio.inlet-source-surveymonkey-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-survicate",
+      "name": "inlet-source-survicate",
+      "displayName": "Inlet source: Survicate",
+      "description": "A Survicate source for Rosetta Inlet: reads the surveys, questions and responses of a Survicate workspace.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-survicate",
+      "download": "dist/rosetta-studio.inlet-source-survicate-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4826,6 +4938,34 @@
       "category": "ingestion",
       "path": "inlet/source-uptimerobot",
       "download": "dist/rosetta-studio.inlet-source-uptimerobot-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-userflow",
+      "name": "inlet-source-userflow",
+      "displayName": "Inlet source: Userflow",
+      "description": "A Userflow source for Rosetta Inlet: reads the users, groups, content (flows, checklists, launchers) and content sessions of a Userflow environment.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-userflow",
+      "download": "dist/rosetta-studio.inlet-source-userflow-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-uservoice",
+      "name": "inlet-source-uservoice",
+      "displayName": "Inlet source: UserVoice",
+      "description": "A UserVoice source for Rosetta Inlet: reads the suggestions, comments, users, forums, categories, labels and statuses of a UserVoice site.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-uservoice",
+      "download": "dist/rosetta-studio.inlet-source-uservoice-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
