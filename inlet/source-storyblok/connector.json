@@ -1,0 +1,97 @@
+{
+  "inlet": 1,
+  "type": "source-storyblok",
+  "displayName": "Storyblok",
+  "description": "Reads the stories, components, assets, datasources and tags of a Storyblok space.",
+  "icon": { "badge": "SB", "color": "#00b3b0" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-storyblok",
+  "spec": {
+    "type": "object",
+    "title": "Storyblok",
+    "required": ["access_token", "space_id"],
+    "properties": {
+      "access_token": { "type": "string", "title": "Personal access token", "description": "A Storyblok personal access token: My Account → Account settings → Personal access token → Generate new token.", "secret": true, "order": 0 },
+      "space_id": { "type": "string", "title": "Space ID", "description": "The number in the space's Settings → General (also in its address in the app).", "order": 1 },
+      "region": { "type": "string", "title": "Region", "description": "Where the space is kept, as chosen when it was made.", "enum": ["eu", "us", "ap", "ca", "cn"], "default": "eu", "order": 2 },
+      "start_date": { "type": "string", "format": "date", "title": "Stories changed from", "description": "The first sync keeps stories changed on or after this day.", "default": "2020-01-01", "order": 3 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "space": "{{ (config.space_id ?? '') | trim }}",
+    "host": "{{ if(config.region == 'us', 'api-us.storyblok.com', if(config.region == 'ap', 'api-ap.storyblok.com', if(config.region == 'ca', 'api-ca.storyblok.com', if(config.region == 'cn', 'app.storyblokchina.cn', 'mapi.storyblok.com')))) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Storyblok personal access token (My Account → Account settings → Personal access token)." },
+    { "when": "{{ not (vars.space | matches('^[0-9]+$')) }}", "message": "The space ID is a number, shown in the space's Settings → General." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v1/spaces/{{ vars.space }}",
+    "auth": { "type": "header", "name": "Authorization", "value": "{{ vars.token }}" },
+    "error": ["{{ response.error }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "" },
+    "errors": [
+      { "status": [401, 403], "message": "Storyblok refused the personal access token ({{ error ?? 'Unauthorized' }})." },
+      { "status": 404, "message": "Storyblok has no space {{ vars.space }} in this region that the token can read." }
+    ],
+    "success": "Signed in to Storyblok; the token reads the {{ response.space.name }} space."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "paginate": { "type": "page_number", "size": 100 },
+    "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } }
+  },
+  "streams": [
+    {
+      "name": "stories",
+      "request": { "path": "/stories" },
+      "records": "stories",
+      "columns": {
+        "id": "integer", "uuid": "string", "name": "string", "slug": "string", "full_slug": "string", "content_type": "string",
+        "is_folder": "boolean", "is_startpage": "boolean", "published": "boolean", "unpublished_changes": "boolean",
+        "parent_id": "integer", "position": "integer", "tag_list": "json", "lang": "string",
+        "last_author_id": { "type": "integer", "from": "last_author.id" },
+        "created_at": "timestamp", "updated_at": "timestamp", "published_at": "timestamp", "first_published_at": "timestamp"
+      },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date ?? '2020-01-01' }}", "lookback": "1d", "filter": true }
+    },
+    {
+      "name": "components",
+      "request": { "path": "/components" },
+      "records": "components",
+      "columns": {
+        "id": "integer", "name": "string", "display_name": "string", "is_root": "boolean", "is_nestable": "boolean",
+        "component_group_uuid": "string", "schema": "json",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "assets",
+      "request": { "path": "/assets" },
+      "records": "assets",
+      "columns": {
+        "id": "integer", "filename": "string", "content_type": "string", "content_length": "integer",
+        "asset_folder_id": "integer", "alt": "string", "title": "string", "is_private": "boolean",
+        "created_at": "timestamp", "updated_at": "timestamp", "deleted_at": "timestamp"
+      }
+    },
+    {
+      "name": "datasources",
+      "request": { "path": "/datasources" },
+      "records": "datasources",
+      "columns": {
+        "id": "integer", "name": "string", "slug": "string", "dimensions": "json",
+        "created_at": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "request": { "path": "/tags" },
+      "records": "tags",
+      "primaryKey": "name",
+      "columns": { "name": "string", "taggings_count": "integer" }
+    }
+  ]
+}

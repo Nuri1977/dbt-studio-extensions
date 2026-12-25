@@ -1,0 +1,98 @@
+{
+  "inlet": 1,
+  "type": "source-buildkite",
+  "displayName": "Buildkite",
+  "description": "Reads the pipelines, builds, agents, clusters and teams of a Buildkite organization.",
+  "icon": { "badge": "BK", "color": "#14cc80" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-buildkite",
+  "spec": {
+    "type": "object",
+    "title": "Buildkite",
+    "required": ["api_token", "organization"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API access token", "description": "A Buildkite API access token with the read_organizations, read_pipelines, read_builds, read_agents, read_clusters and read_teams scopes: Personal Settings → API Access Tokens.", "secret": true, "order": 0 },
+      "organization": { "type": "string", "title": "Organization slug", "description": "The organization's slug, the part after buildkite.com/ in its address.", "order": 1 },
+      "start_date": { "type": "string", "format": "date", "title": "Builds from", "description": "The first sync reads builds created on or after this day.", "default": "2024-01-01", "order": 2 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "org": "{{ (config.organization ?? '') | trim | lower | replace('https://buildkite.com/', '') | replace('/', '') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Buildkite API access token (Personal Settings → API Access Tokens)." },
+    { "when": "{{ not (vars.org | matches('^[a-z0-9][a-z0-9-]*$')) }}", "message": "The organization slug is the part after buildkite.com/ in its address, such as acme-inc." }
+  ],
+  "requester": {
+    "base": "https://api.buildkite.com/v2/organizations/{{ vars.org }}",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "" },
+    "errors": [
+      { "status": [401, 403], "message": "Buildkite refused the API access token ({{ error ?? 'Unauthorized' }})." },
+      { "status": 404, "message": "Buildkite has no organization {{ vars.org }} that this token can read." }
+    ],
+    "success": "Signed in to Buildkite; the token reads the {{ response.name }} organization."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": { "type": "link_header" },
+    "request": { "query": { "per_page": 100 } }
+  },
+  "streams": [
+    {
+      "name": "pipelines",
+      "request": { "path": "/pipelines" },
+      "columns": {
+        "id": "string", "slug": "string", "name": "string", "description": "string", "repository": "string",
+        "default_branch": "string", "visibility": "string", "cluster_id": "string",
+        "builds_url": "string", "web_url": "string",
+        "created_at": "timestamp", "archived_at": "timestamp"
+      }
+    },
+    {
+      "name": "builds",
+      "request": { "path": "/builds", "query": { "created_from": "{{ start | iso }}" } },
+      "columns": {
+        "id": "string", "number": "integer", "state": "string", "blocked": "boolean",
+        "pipeline_slug": { "type": "string", "from": "pipeline.slug" },
+        "branch": "string", "commit": "string", "message": "string", "source": "string",
+        "creator_name": { "type": "string", "from": "creator.name" },
+        "job_count": { "type": "integer", "value": "{{ record.jobs | length }}" },
+        "web_url": "string",
+        "created_at": "timestamp", "scheduled_at": "timestamp", "started_at": "timestamp", "finished_at": "timestamp"
+      },
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date ?? '2024-01-01' }}", "lookback": "2d" }
+    },
+    {
+      "name": "agents",
+      "request": { "path": "/agents" },
+      "columns": {
+        "id": "string", "name": "string", "connection_state": "string", "hostname": "string", "ip_address": "string",
+        "version": "string", "user_agent": "string", "meta_data": "json",
+        "job_id": { "type": "string", "from": "job.id" },
+        "created_at": "timestamp", "last_job_finished_at": "timestamp"
+      }
+    },
+    {
+      "name": "clusters",
+      "request": { "path": "/clusters" },
+      "columns": {
+        "id": "string", "name": "string", "description": "string", "color": "string", "emoji": "string",
+        "default_queue_id": { "type": "string", "from": "default_queue.id" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": { "path": "/teams" },
+      "columns": {
+        "id": "string", "name": "string", "slug": "string", "description": "string", "privacy": "string", "default": "boolean",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}
