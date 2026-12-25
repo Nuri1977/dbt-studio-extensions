@@ -1,0 +1,285 @@
+{
+  "inlet": 1,
+  "type": "source-mouseflow",
+  "displayName": "Mouseflow",
+  "description": "Reads the websites, session recordings, page stats and forms of a Mouseflow account.",
+  "icon": {
+    "badge": "MF",
+    "color": "#0e1c3d"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mouseflow",
+  "spec": {
+    "type": "object",
+    "title": "Mouseflow",
+    "required": [
+      "email",
+      "api_key"
+    ],
+    "properties": {
+      "email": {
+        "type": "string",
+        "title": "Email",
+        "description": "The email address you sign in to Mouseflow with.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Mouseflow, Account → API keys, create a key. It is sent with the email as a basic sign-in.",
+        "secret": true,
+        "order": 1
+      },
+      "region": {
+        "type": "string",
+        "title": "Data center",
+        "description": "Where your account is kept: us (api-us.mouseflow.com) or eu (api-eu.mouseflow.com). The API keys page shows which.",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day to read recordings and page stats from (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "email": "{{ (config.email ?? '') | trim }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "region": "{{ config.region or 'us' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.email or not vars.key }}",
+      "message": "Fill in the email you sign in with and a Mouseflow API key (Account → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api-{{ vars.region }}.mouseflow.com",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.email }}",
+      "password": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.Message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/websites"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Mouseflow refused the email and API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Mouseflow: {{ response | length }} websites."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "websites",
+      "records": "",
+      "request": {
+        "path": "/websites"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "created": "timestamp",
+        "status": "string",
+        "read_only": {
+          "type": "boolean",
+          "from": "readOnly"
+        },
+        "cdn_domain_name": {
+          "type": "string",
+          "from": "cdnDomainName"
+        },
+        "is_demo": {
+          "type": "boolean",
+          "from": "isDemo"
+        },
+        "is_locked": {
+          "type": "boolean",
+          "from": "isLocked"
+        },
+        "type": "string",
+        "sub_type": {
+          "type": "string",
+          "from": "subType"
+        }
+      }
+    },
+    {
+      "name": "recordings",
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "records": "recordings",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/recordings",
+        "query": {
+          "fromDate": "{{ start | iso | before('.') }}",
+          "toDate": "{{ now | iso | before('.') }}",
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "token": "string",
+        "created": "timestamp",
+        "last_activity": {
+          "type": "timestamp",
+          "from": "lastActivity"
+        },
+        "pages": "integer",
+        "duration": "integer",
+        "engagement_time": {
+          "type": "integer",
+          "from": "engagementTime"
+        },
+        "friction": "number",
+        "country": "string",
+        "city": "string",
+        "lang": "string",
+        "browser": "string",
+        "browser_version": {
+          "type": "string",
+          "from": "browserVersion"
+        },
+        "os": "string",
+        "os_version": {
+          "type": "string",
+          "from": "osVersion"
+        },
+        "device": "string",
+        "referrer": "string",
+        "referrer_type": {
+          "type": "string",
+          "from": "referrerType"
+        },
+        "screen_res": {
+          "type": "string",
+          "from": "screenRes"
+        },
+        "entry_page": {
+          "type": "string",
+          "from": "entryPage"
+        },
+        "tags": "json",
+        "variables": "json",
+        "watched": "boolean",
+        "starred": "boolean",
+        "visitor_id": {
+          "type": "string",
+          "from": "visitorId"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "records": "pages",
+      "primaryKey": [
+        "website_id",
+        "display_url"
+      ],
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/pagelist",
+        "query": {
+          "fromDate": "{{ config.start_date or (now | minus('30d') | date) }}",
+          "toDate": "{{ now | date }}",
+          "limit": 500
+        }
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "display_url": {
+          "type": "string",
+          "from": "displayUrl"
+        },
+        "title": "string",
+        "views": "integer",
+        "visit_time": {
+          "type": "number",
+          "from": "visitTime"
+        },
+        "engagement_time": {
+          "type": "number",
+          "from": "engagementTime"
+        },
+        "render_time": {
+          "type": "number",
+          "from": "renderTime"
+        },
+        "scroll": "number",
+        "clicks": "integer",
+        "friction": "number"
+      }
+    },
+    {
+      "name": "forms",
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "records": "",
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/forms"
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "url": "string",
+        "created": "timestamp",
+        "fields": "json"
+      }
+    }
+  ]
+}

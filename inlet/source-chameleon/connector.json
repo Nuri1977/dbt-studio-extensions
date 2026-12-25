@@ -1,0 +1,180 @@
+{
+  "inlet": 1,
+  "type": "source-chameleon",
+  "displayName": "Chameleon",
+  "description": "Reads the tours, microsurveys, launchers and segments of a Chameleon account.",
+  "icon": {
+    "badge": "CH",
+    "color": "#272a4a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-chameleon",
+  "spec": {
+    "type": "object",
+    "title": "Chameleon",
+    "required": [
+      "account_secret"
+    ],
+    "properties": {
+      "account_secret": {
+        "type": "string",
+        "title": "API secret",
+        "description": "Your Chameleon API secret: in Chameleon, Settings → Integrations → API (the secret, not the public token). It is sent in the X-Account-Secret header.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "secret": "{{ (config.account_secret ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.secret }}",
+      "message": "Paste your Chameleon API secret (Settings → Integrations → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.chameleon.io/v3",
+    "auth": {
+      "type": "header",
+      "name": "X-Account-Secret",
+      "value": "{{ vars.secret }}"
+    },
+    "error": [
+      "{{ response.messages[0] }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/edit/tours",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Chameleon refused the API secret ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Chameleon."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "tours",
+      "records": "tours",
+      "request": {
+        "path": "/edit/tours",
+        "query": {
+          "limit": 100,
+          "before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.cursor.before }}",
+        "stop": "{{ (response.tours | length) < 100 }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "published_at": "timestamp",
+        "segment_id": "string",
+        "tag_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "position": "integer",
+        "style": "string",
+        "rate_unique": "number",
+        "stats": "json"
+      }
+    },
+    {
+      "name": "microsurveys",
+      "records": "surveys",
+      "request": {
+        "path": "/edit/surveys",
+        "query": {
+          "limit": 100,
+          "before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.cursor.before }}",
+        "stop": "{{ (response.surveys | length) < 100 }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "published_at": "timestamp",
+        "segment_id": "string",
+        "tag_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "position": "integer",
+        "rate_unique": "number",
+        "stats": "json"
+      }
+    },
+    {
+      "name": "launchers",
+      "records": "launchers",
+      "request": {
+        "path": "/edit/launchers",
+        "query": {
+          "limit": 100,
+          "before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.cursor.before }}",
+        "stop": "{{ (response.launchers | length) < 100 }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "published_at": "timestamp",
+        "segment_id": "string",
+        "tag_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "style": "string",
+        "items": "json"
+      }
+    },
+    {
+      "name": "segments",
+      "records": "segments",
+      "request": {
+        "path": "/edit/segments",
+        "query": {
+          "limit": 100,
+          "before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.cursor.before }}",
+        "stop": "{{ (response.segments | length) < 100 }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "items": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

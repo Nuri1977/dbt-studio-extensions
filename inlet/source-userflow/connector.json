@@ -1,0 +1,162 @@
+{
+  "inlet": 1,
+  "type": "source-userflow",
+  "displayName": "Userflow",
+  "description": "Reads the users, groups, content and content sessions of a Userflow environment.",
+  "icon": {
+    "badge": "UF",
+    "color": "#1c6dfa"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-userflow",
+  "spec": {
+    "type": "object",
+    "title": "Userflow",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A secret API key of the environment to read: in Userflow, Settings → API, create a key (it starts with ak_). It is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Userflow API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.userflow.com",
+    "headers": {
+      "userflow-version": "2020-01-03"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Userflow refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Userflow."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next_page_url }}",
+      "stop": "{{ not response.has_more }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "signed_up_at": {
+          "type": "timestamp",
+          "from": "attributes.signed_up_at"
+        },
+        "attributes": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/groups",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "attributes": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "content",
+      "request": {
+        "path": "/content",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": "string",
+        "draft_version_id": "string",
+        "published_version_id": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "content_sessions",
+      "request": {
+        "path": "/content_sessions",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "content_id": "string",
+        "version_id": "string",
+        "user_id": "string",
+        "group_id": "string",
+        "completed": "boolean",
+        "is_preview": "boolean",
+        "progress": "number",
+        "created_at": "timestamp",
+        "last_activity_at": "timestamp"
+      }
+    }
+  ]
+}

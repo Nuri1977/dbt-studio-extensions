@@ -1,0 +1,280 @@
+{
+  "inlet": 1,
+  "type": "source-uservoice",
+  "displayName": "UserVoice",
+  "description": "Reads the suggestions, comments, users, forums, categories, labels and statuses of a UserVoice site.",
+  "icon": {
+    "badge": "UV",
+    "color": "#ee4b4c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-uservoice",
+  "spec": {
+    "type": "object",
+    "title": "UserVoice",
+    "required": [
+      "subdomain",
+      "api_token"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Subdomain",
+        "description": "The first part of your UserVoice address: acme for acme.uservoice.com.",
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A bearer token for the Admin API: in UserVoice, Settings → Integrations → API, add an API key and make a token for it (it starts with an admin user's rights).",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read suggestions, comments and users changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "sub": "{{ (config.subdomain ?? '') | trim | replace('.uservoice.com', '') | replace('https://', '') }}",
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.sub or not vars.token }}",
+      "message": "Fill in your UserVoice subdomain and an Admin API token (Settings → Integrations → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.sub }}.uservoice.com/api/v2/admin",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors.message }}",
+      "{{ response.errors[0].message }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/forums",
+      "query": {
+        "per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "UserVoice refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to UserVoice: {{ response.pagination.total_records }} forums."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.pagination.cursor }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "suggestions",
+      "records": "suggestions",
+      "request": {
+        "path": "/suggestions",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}",
+          "updated_after": "{{ start | iso }}",
+          "sort": "updated_at"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "body": "string",
+        "state": "string",
+        "supporters_count": "integer",
+        "comments_count": "integer",
+        "forum_id": {
+          "type": "integer",
+          "from": "links.forum"
+        },
+        "category_id": {
+          "type": "integer",
+          "from": "links.category"
+        },
+        "status_id": {
+          "type": "integer",
+          "from": "links.status"
+        },
+        "created_by": {
+          "type": "integer",
+          "from": "links.created_by"
+        },
+        "labels": {
+          "type": "json",
+          "from": "links.labels"
+        },
+        "closed_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "comments",
+      "records": "comments",
+      "request": {
+        "path": "/comments",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}",
+          "updated_after": "{{ start | iso }}",
+          "sort": "updated_at"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "body": "string",
+        "state": "string",
+        "is_admin_comment": "boolean",
+        "suggestion_id": {
+          "type": "integer",
+          "from": "links.suggestion"
+        },
+        "created_by": {
+          "type": "integer",
+          "from": "links.created_by"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "records": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}",
+          "updated_after": "{{ start | iso }}",
+          "sort": "updated_at"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email_address": "string",
+        "is_admin": "boolean",
+        "supported_suggestions_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "forums",
+      "records": "forums",
+      "request": {
+        "path": "/forums",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_public": "boolean",
+        "open_suggestions_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "categories",
+      "records": "categories",
+      "request": {
+        "path": "/categories",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "forum_id": {
+          "type": "integer",
+          "from": "links.forum"
+        },
+        "open_suggestions_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "labels",
+      "records": "labels",
+      "request": {
+        "path": "/labels",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "full_name": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "statuses",
+      "records": "statuses",
+      "request": {
+        "path": "/statuses",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_open": "boolean",
+        "hex_color": "string",
+        "position": "integer"
+      }
+    }
+  ]
+}

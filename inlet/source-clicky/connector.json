@@ -1,0 +1,274 @@
+{
+  "inlet": 1,
+  "type": "source-clicky",
+  "displayName": "Clicky",
+  "description": "Reads the visitors, actions and daily visitor and action counts of a Clicky site.",
+  "icon": {
+    "badge": "CK",
+    "color": "#2b8ac6"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-clicky",
+  "spec": {
+    "type": "object",
+    "title": "Clicky",
+    "required": [
+      "site_id",
+      "site_key"
+    ],
+    "properties": {
+      "site_id": {
+        "type": "string",
+        "title": "Site ID",
+        "description": "The ID of the site: in Clicky, open the site, then Preferences → Info.",
+        "order": 0
+      },
+      "site_key": {
+        "type": "string",
+        "title": "Site key",
+        "description": "The site key shown on the same page. It reads the site's stats.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day to read (YYYY-MM-DD). Empty for the last 30 days. Clicky keeps visitor and action lists for as long as your plan's history allows.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each sync reads this many days of daily counts before the last one again, as a day keeps changing until it is over.",
+        "default": 2,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "site": "{{ (config.site_id ?? '') | trim }}",
+    "key": "{{ (config.site_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.site or not vars.key }}",
+      "message": "Paste the site ID and site key of your Clicky site (Preferences → Info)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.clicky.com",
+    "error": [
+      "{{ response[0].error }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/api/stats/4",
+      "query": {
+        "site_id": "{{ vars.site }}",
+        "sitekey": "{{ vars.key }}",
+        "type": "visitors",
+        "date": "today",
+        "output": "json"
+      }
+    },
+    "fail": [
+      {
+        "when": "{{ response[0].error }}",
+        "message": "Clicky refused the site key ({{ response[0].error }})."
+      }
+    ],
+    "success": "Signed in to Clicky: {{ response[0].dates[0].items[0].value ?? 0 }} visitors today."
+  },
+  "defaults": {
+    "dedupe": true,
+    "request": {
+      "path": "/api/stats/4"
+    }
+  },
+  "streams": [
+    {
+      "name": "visitors",
+      "primaryKey": "session_id",
+      "paginate": {
+        "type": "page_number",
+        "size": 1000,
+        "startAt": 1
+      },
+      "request": {
+        "query": {
+          "site_id": "{{ vars.site }}",
+          "sitekey": "{{ vars.key }}",
+          "type": "visitors-list",
+          "date": "{{ start | date }},{{ now | date }}",
+          "output": "json",
+          "limit": 1000,
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": {
+        "path": "0.dates",
+        "each": "items"
+      },
+      "incremental": {
+        "cursor": "time",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h",
+        "filter": true
+      },
+      "columns": {
+        "session_id": "string",
+        "uid": "string",
+        "time": {
+          "type": "timestamp",
+          "value": "{{ record.time | int }}"
+        },
+        "time_total": "integer",
+        "ip_address": "string",
+        "actions": "integer",
+        "total_visits": "integer",
+        "landing_page": "string",
+        "web_browser": "string",
+        "operating_system": "string",
+        "screen_resolution": "string",
+        "language": "string",
+        "referrer_url": "string",
+        "referrer_domain": "string",
+        "referrer_search": "string",
+        "geolocation": "string",
+        "country_code": "string",
+        "latitude": "number",
+        "longitude": "number",
+        "hostname": "string",
+        "organization": "string",
+        "custom": "json"
+      }
+    },
+    {
+      "name": "actions",
+      "primaryKey": [
+        "session_id",
+        "time",
+        "action_url"
+      ],
+      "paginate": {
+        "type": "page_number",
+        "size": 1000,
+        "startAt": 1
+      },
+      "request": {
+        "query": {
+          "site_id": "{{ vars.site }}",
+          "sitekey": "{{ vars.key }}",
+          "type": "actions-list",
+          "date": "{{ start | date }},{{ now | date }}",
+          "output": "json",
+          "limit": 1000,
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": {
+        "path": "0.dates",
+        "each": "items"
+      },
+      "incremental": {
+        "cursor": "time",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h",
+        "filter": true
+      },
+      "columns": {
+        "session_id": "string",
+        "time": {
+          "type": "timestamp",
+          "value": "{{ record.time | int }}"
+        },
+        "action_url": {
+          "type": "string",
+          "value": "{{ record.action_url ?? '' }}"
+        },
+        "uid": "string",
+        "ip_address": "string",
+        "action_type": "string",
+        "action_title": "string",
+        "referrer_url": "string"
+      }
+    },
+    {
+      "name": "daily_visitors",
+      "primaryKey": "date",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "query": {
+          "site_id": "{{ vars.site }}",
+          "sitekey": "{{ vars.key }}",
+          "type": "visitors",
+          "date": "{{ start | date }},{{ now | date }}",
+          "output": "json",
+          "daily": 1
+        }
+      },
+      "records": {
+        "path": "0.dates",
+        "each": "items"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ parent.date }}"
+        },
+        "value": {
+          "type": "integer",
+          "value": "{{ record.value | int }}"
+        }
+      }
+    },
+    {
+      "name": "daily_actions",
+      "primaryKey": "date",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "query": {
+          "site_id": "{{ vars.site }}",
+          "sitekey": "{{ vars.key }}",
+          "type": "actions",
+          "date": "{{ start | date }},{{ now | date }}",
+          "output": "json",
+          "daily": 1
+        }
+      },
+      "records": {
+        "path": "0.dates",
+        "each": "items"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "date": {
+          "type": "date",
+          "value": "{{ parent.date }}"
+        },
+        "value": {
+          "type": "integer",
+          "value": "{{ record.value | int }}"
+        }
+      }
+    }
+  ]
+}

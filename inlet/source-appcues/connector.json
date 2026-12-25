@@ -1,0 +1,235 @@
+{
+  "inlet": 1,
+  "type": "source-appcues",
+  "displayName": "Appcues",
+  "description": "Reads the flows, checklists, pins and segments of an Appcues account.",
+  "icon": {
+    "badge": "AC",
+    "color": "#5c5cff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-appcues",
+  "spec": {
+    "type": "object",
+    "title": "Appcues",
+    "required": [
+      "account_id",
+      "api_key",
+      "api_secret"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "Your Appcues account ID: in Appcues, Settings → Account.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key: in Appcues, Settings → Integrations → API keys, create a key.",
+        "order": 1
+      },
+      "api_secret": {
+        "type": "string",
+        "title": "API secret",
+        "description": "The secret shown once with that key. The two are sent as a basic sign-in.",
+        "secret": true,
+        "order": 2
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "us (api.appcues.com) for most accounts, or eu (api.eu.appcues.com) for an account kept in the EU.",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | trim }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "secret": "{{ (config.api_secret ?? '') | trim }}",
+    "host": "{{ 'api.' + (config.region == 'eu' and 'eu.' or '') + 'appcues.com' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.account or not vars.key or not vars.secret }}",
+      "message": "Fill in your Appcues account ID and an API key and secret (Settings → Integrations → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v2/accounts/{{ vars.account }}",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "{{ vars.secret }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}",
+      "{{ response.title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/flows"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Appcues refused the API key and secret ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Appcues has no account with that ID ({{ error ?? \"not found\" }})."
+      }
+    ],
+    "success": "Signed in to Appcues: {{ response | length }} flows."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "flows",
+      "request": {
+        "path": "/flows"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "state": "string",
+        "published": "boolean",
+        "frequency": "string",
+        "preview_url": {
+          "type": "string",
+          "from": "previewUrl"
+        },
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "published_at": {
+          "type": "timestamp",
+          "from": "publishedAt"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "createdBy"
+        },
+        "updated_by": {
+          "type": "string",
+          "from": "updatedBy"
+        }
+      }
+    },
+    {
+      "name": "checklists",
+      "request": {
+        "path": "/checklists"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "state": "string",
+        "published": "boolean",
+        "items": "json",
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "published_at": {
+          "type": "timestamp",
+          "from": "publishedAt"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "createdBy"
+        },
+        "updated_by": {
+          "type": "string",
+          "from": "updatedBy"
+        }
+      }
+    },
+    {
+      "name": "pins",
+      "request": {
+        "path": "/pins"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "state": "string",
+        "published": "boolean",
+        "preview_url": {
+          "type": "string",
+          "from": "previewUrl"
+        },
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "published_at": {
+          "type": "timestamp",
+          "from": "publishedAt"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "createdBy"
+        },
+        "updated_by": {
+          "type": "string",
+          "from": "updatedBy"
+        }
+      }
+    },
+    {
+      "name": "segments",
+      "request": {
+        "path": "/segments"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "conditions": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}

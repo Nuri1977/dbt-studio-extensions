@@ -1,0 +1,182 @@
+{
+  "inlet": 1,
+  "type": "source-featurebase",
+  "displayName": "Featurebase",
+  "description": "Reads the posts, changelogs and boards of a Featurebase organization.",
+  "icon": {
+    "badge": "FB",
+    "color": "#3b82f6"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-featurebase",
+  "spec": {
+    "type": "object",
+    "title": "Featurebase",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Featurebase API key: in Featurebase, Settings → API, create a key. It is sent in the X-API-Key header.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Featurebase API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://do.featurebase.app/v2",
+    "auth": {
+      "type": "header",
+      "name": "X-API-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/posts",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Featurebase refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Featurebase: {{ response.totalResults }} posts."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results"
+  },
+  "streams": [
+    {
+      "name": "posts",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page >= response.totalPages }}"
+      },
+      "request": {
+        "path": "/posts",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "sortBy": "date:asc"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "slug": "string",
+        "content": "string",
+        "board": {
+          "type": "string",
+          "from": "postCategory.category"
+        },
+        "board_id": {
+          "type": "string",
+          "from": "postCategory.id"
+        },
+        "status": {
+          "type": "string",
+          "from": "postStatus.name"
+        },
+        "status_type": {
+          "type": "string",
+          "from": "postStatus.type"
+        },
+        "upvotes": "integer",
+        "comment_count": {
+          "type": "integer",
+          "from": "commentCount"
+        },
+        "author": "string",
+        "author_email": {
+          "type": "string",
+          "from": "authorEmail"
+        },
+        "tags": "json",
+        "eta": "timestamp",
+        "date": "timestamp",
+        "last_modified": {
+          "type": "timestamp",
+          "from": "lastModified"
+        }
+      }
+    },
+    {
+      "name": "changelogs",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page >= response.totalPages }}"
+      },
+      "request": {
+        "path": "/changelog",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "slug": "string",
+        "content": "string",
+        "categories": "json",
+        "state": "string",
+        "date": "timestamp",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "boards",
+      "records": "results",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/boards"
+      },
+      "columns": {
+        "id": "string",
+        "category": "string",
+        "private": "boolean",
+        "roles": "json",
+        "hide_post_creation": {
+          "type": "boolean",
+          "from": "hidePostCreation"
+        }
+      }
+    }
+  ]
+}
