@@ -1,0 +1,287 @@
+{
+  "inlet": 1,
+  "type": "source-discourse",
+  "displayName": "Discourse",
+  "description": "Reads the topics, posts, categories, users, groups and tags of a Discourse forum.",
+  "icon": {
+    "badge": "DC",
+    "color": "#231f20"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-discourse",
+  "spec": {
+    "type": "object",
+    "title": "Discourse",
+    "required": [
+      "forum_url",
+      "api_key"
+    ],
+    "properties": {
+      "forum_url": {
+        "type": "string",
+        "title": "Forum address",
+        "description": "The address of your forum, such as https://forum.example.com.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An admin API key: Admin → Advanced → API keys → New API key, for all users or one user, read-only scope is enough.",
+        "secret": true,
+        "order": 1
+      },
+      "api_username": {
+        "type": "string",
+        "title": "API user name",
+        "description": "The user the key acts as. system for a key made for all users; an admin user for the users stream.",
+        "default": "system",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read posts made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "origin": "{{ ((config.forum_url ?? '') | trim | match('^(https?://[^/?#]+)', 1)) ?? (if(((config.forum_url ?? '') | trim) == '', '', 'https://' + (config.forum_url | trim | host))) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "user": "{{ ((config.api_username ?? '') | trim) or 'system' }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.origin | matches('^https?://[a-z0-9.-]+(:[0-9]+)?$')) }}",
+      "message": "The forum address is a web address such as https://forum.example.com."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Discourse API key (Admin → Advanced → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}",
+    "headers": {
+      "Api-Username": "{{ vars.user }}"
+    },
+    "auth": {
+      "type": "header",
+      "name": "Api-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors[0] }}",
+      "{{ response.error_type }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/session/current.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403,
+          404
+        ],
+        "message": "Discourse ({{ vars.origin | host }}) refused the API key for {{ vars.user }} ({{ error ?? 'not allowed' }})."
+      }
+    ],
+    "success": "Signed in to {{ vars.origin | host }} as {{ response.current_user.username }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "topics",
+      "request": {
+        "path": "/latest.json",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": "topic_list.topics",
+      "paginate": {
+        "type": "page_number",
+        "size": 30,
+        "startAt": 0,
+        "stop": "{{ not response.topic_list.more_topics_url }}"
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "slug": "string",
+        "category_id": "integer",
+        "posts_count": "integer",
+        "reply_count": "integer",
+        "views": "integer",
+        "like_count": "integer",
+        "created_at": "timestamp",
+        "last_posted_at": "timestamp",
+        "bumped_at": "timestamp",
+        "pinned": "boolean",
+        "closed": "boolean",
+        "archived": "boolean",
+        "visible": "boolean",
+        "has_accepted_answer": "boolean",
+        "tags": "json",
+        "posters": "json"
+      }
+    },
+    {
+      "name": "posts",
+      "request": {
+        "path": "/posts.json",
+        "query": {
+          "before": "{{ page.token }}"
+        }
+      },
+      "records": {
+        "path": "latest_posts",
+        "where": "{{ (record.created_at | unix) >= (start | unix) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.id }}",
+        "stop": "{{ (response.latest_posts[-1].created_at | unix) < (start | unix) }}"
+      },
+      "columns": {
+        "id": "integer",
+        "topic_id": "integer",
+        "post_number": "integer",
+        "post_type": "integer",
+        "username": "string",
+        "user_id": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "reply_to_post_number": "integer",
+        "reply_count": "integer",
+        "reads": "integer",
+        "score": "number",
+        "raw": "string",
+        "cooked": "string",
+        "category_id": "integer",
+        "topic_title": "string",
+        "topic_slug": "string",
+        "hidden": "boolean",
+        "wiki": "boolean"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "categories",
+      "request": {
+        "path": "/categories.json",
+        "query": {
+          "include_subcategories": true
+        }
+      },
+      "records": "category_list.categories",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "color": "string",
+        "description_text": "string",
+        "parent_category_id": "integer",
+        "position": "integer",
+        "topic_count": "integer",
+        "post_count": "integer",
+        "read_restricted": "boolean",
+        "subcategory_ids": "json"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/admin/users/list/all.json",
+        "query": {
+          "page": "{{ page.number }}",
+          "show_emails": true
+        }
+      },
+      "records": "",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "integer",
+        "username": "string",
+        "name": "string",
+        "email": "string",
+        "active": "boolean",
+        "admin": "boolean",
+        "moderator": "boolean",
+        "trust_level": "integer",
+        "suspended_till": "timestamp",
+        "silenced_till": "timestamp",
+        "staged": "boolean",
+        "created_at": "timestamp",
+        "last_seen_at": "timestamp",
+        "last_emailed_at": "timestamp",
+        "post_count": "integer",
+        "topics_entered": "integer",
+        "days_visited": "integer",
+        "time_read": "integer"
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/groups.json",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": "groups",
+      "paginate": {
+        "type": "page_number",
+        "size": 36,
+        "startAt": 0,
+        "stop": "{{ not response.load_more_groups }}"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "full_name": "string",
+        "display_name": "string",
+        "automatic": "boolean",
+        "user_count": "integer",
+        "visibility_level": "integer",
+        "mentionable_level": "integer",
+        "messageable_level": "integer",
+        "public_admission": "boolean",
+        "allow_membership_requests": "boolean",
+        "title": "string",
+        "bio_raw": "string"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags.json"
+      },
+      "records": "tags",
+      "columns": {
+        "id": "string",
+        "text": "string",
+        "name": "string",
+        "count": "integer",
+        "pm_count": "integer",
+        "target_tag": "string"
+      }
+    }
+  ]
+}

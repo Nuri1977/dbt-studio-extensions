@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-discourse",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Discourse",
+  "description": "A Discourse source for Rosetta Inlet: reads the topics, posts, categories, users, groups and tags of a Discourse forum, hosted or self-hosted; posts incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
