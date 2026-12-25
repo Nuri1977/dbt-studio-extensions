@@ -1,0 +1,235 @@
+{
+  "inlet": 1,
+  "type": "source-circle",
+  "displayName": "Circle",
+  "description": "Reads the members, spaces, posts, comments and events of a Circle community.",
+  "icon": {
+    "badge": "CI",
+    "color": "#506cf0"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-circle",
+  "spec": {
+    "type": "object",
+    "title": "Circle",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Admin API token",
+        "description": "A token for the Admin API v2: in your community, Settings → Developers → Tokens, create a token of the Admin V2 type. Only community admins can make one.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Circle Admin API v2 token (Settings → Developers → Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://app.circle.so/api/admin/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/community"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Circle refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to the Circle community {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ not response.has_next_page }}"
+    },
+    "records": "records"
+  },
+  "streams": [
+    {
+      "name": "community_members",
+      "request": {
+        "path": "/community_members",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "user_id": "integer",
+        "community_id": "integer",
+        "public_uid": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "headline": "string",
+        "bio": "string",
+        "location": "string",
+        "profile_url": "string",
+        "avatar_url": "string",
+        "active": "boolean",
+        "accepted_invitation": "string",
+        "posts_count": "integer",
+        "comments_count": "integer",
+        "member_tags": "json",
+        "last_seen_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "spaces",
+      "request": {
+        "path": "/spaces",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "url": "string",
+        "space_type": "string",
+        "is_private": "boolean",
+        "hide_from_featured_areas": "boolean",
+        "space_group_id": "integer",
+        "space_group_name": "string",
+        "emoji": "string",
+        "post_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "posts",
+      "request": {
+        "path": "/posts",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "status": "string",
+        "url": "string",
+        "space_id": "integer",
+        "space_name": "string",
+        "user_id": "integer",
+        "user_email": "string",
+        "user_name": "string",
+        "comments_count": "integer",
+        "likes_count": "integer",
+        "is_pinned": "boolean",
+        "is_comments_enabled": "boolean",
+        "topics": "json",
+        "published_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "comments",
+      "request": {
+        "path": "/comments",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "post_id": {
+          "type": "integer",
+          "from": "post.id"
+        },
+        "space_id": {
+          "type": "integer",
+          "from": "space.id"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "user.id"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "user.email"
+        },
+        "body_text": {
+          "type": "string",
+          "from": "body.body"
+        },
+        "parent_comment_id": "integer",
+        "likes_count": "integer",
+        "replies_count": "integer",
+        "url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "request": {
+        "path": "/events",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "url": "string",
+        "space_id": "integer",
+        "host": "string",
+        "location_type": "string",
+        "starts_at": {
+          "type": "timestamp",
+          "from": "event_setting_attributes.starts_at"
+        },
+        "duration_in_seconds": {
+          "type": "integer",
+          "from": "event_setting_attributes.duration_in_seconds"
+        },
+        "rsvp_count": {
+          "type": "integer",
+          "from": "event_setting_attributes.rsvp_count"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
