@@ -1,0 +1,207 @@
+{
+  "inlet": 1,
+  "type": "source-learnworlds",
+  "displayName": "LearnWorlds",
+  "description": "Reads the users, courses, bundles and payments of a LearnWorlds school.",
+  "icon": {
+    "badge": "LW",
+    "color": "#0057ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-learnworlds",
+  "spec": {
+    "type": "object",
+    "title": "LearnWorlds",
+    "required": [
+      "school_domain",
+      "client_id",
+      "access_token"
+    ],
+    "properties": {
+      "school_domain": {
+        "type": "string",
+        "title": "School address",
+        "description": "Your school's address, like yourschool.learnworlds.com or your own domain.",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "In your school admin, Settings → Developers → API: the Client ID. Sent as the Lw-Client header.",
+        "order": 1
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "On the same page, the server-to-server access token (generate one if there is none).",
+        "secret": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.school_domain ?? '') | trim | lower | host }}",
+    "client": "{{ (config.client_id ?? '') | trim }}",
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "Fill in your school address, like yourschool.learnworlds.com."
+    },
+    {
+      "when": "{{ not (vars.client and vars.token) }}",
+      "message": "Paste the Client ID and access token from Settings → Developers → API in your school admin."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/admin/api/v2",
+    "headers": {
+      "Lw-Client": "{{ vars.client }}"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors[0].message }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/courses",
+      "query": {
+        "items_per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "LearnWorlds refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to the LearnWorlds school at {{ vars.host }}; {{ response.meta.totalItems }} courses."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "page_number",
+      "size": 50,
+      "startAt": 1,
+      "stop": "{{ response.meta.page >= response.meta.totalPages }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 50
+        }
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "username": "string",
+        "is_admin": "boolean",
+        "is_instructor": "boolean",
+        "is_suspended": "boolean",
+        "signup_approval_status": "string",
+        "role_name": {
+          "type": "string",
+          "from": "role.name"
+        },
+        "tags": "json",
+        "utms": "json",
+        "fields": "json",
+        "created": "timestamp",
+        "last_login": "timestamp"
+      }
+    },
+    {
+      "name": "courses",
+      "request": {
+        "path": "/courses",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 50
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "description": "string",
+        "access": "string",
+        "price": "number",
+        "original_price": "number",
+        "discount_price": "number",
+        "categories": "json",
+        "author": "json",
+        "identifiers": "json",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "bundles",
+      "request": {
+        "path": "/bundles",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 50
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "description": "string",
+        "price": "number",
+        "products": "json",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "payments",
+      "request": {
+        "path": "/payments",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 50
+        }
+      },
+      "columns": {
+        "id": "string",
+        "user_id": "string",
+        "product_id": {
+          "type": "string",
+          "from": "product.id"
+        },
+        "product_name": {
+          "type": "string",
+          "from": "product.name"
+        },
+        "product_type": {
+          "type": "string",
+          "from": "product.type"
+        },
+        "price": "number",
+        "currency": "string",
+        "type": "string",
+        "gateway": "string",
+        "coupon": "string",
+        "refunded": "boolean",
+        "invoice_url": "string",
+        "created": "timestamp"
+      }
+    }
+  ]
+}
