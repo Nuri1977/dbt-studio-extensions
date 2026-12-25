@@ -1,0 +1,210 @@
+{
+  "inlet": 1,
+  "type": "source-instantly",
+  "displayName": "Instantly",
+  "description": "Reads the campaigns, leads, sending accounts and emails of an Instantly workspace.",
+  "icon": {
+    "badge": "IN",
+    "color": "#2f6bff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-instantly",
+  "spec": {
+    "type": "object",
+    "title": "Instantly",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read emails sent or received on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API v2 key: in Instantly, Settings → Integrations → API keys, create a key with read scopes (all:read, or campaigns, leads, accounts and emails read).",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Instantly API v2 key (Settings → Integrations → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.instantly.ai/api/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/workspaces/current"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Instantly refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to the Instantly workspace {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "items",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.next_starting_after }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/campaigns",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": "integer",
+        "pl_value": "number",
+        "is_evergreen": "boolean",
+        "campaign_schedule": "json",
+        "sequences": "json",
+        "email_list": "json",
+        "daily_limit": "integer",
+        "stop_on_reply": "boolean",
+        "link_tracking": "boolean",
+        "open_tracking": "boolean",
+        "text_only": "boolean",
+        "email_gap": "integer",
+        "organization": "string",
+        "timestamp_created": "timestamp",
+        "timestamp_updated": "timestamp"
+      }
+    },
+    {
+      "name": "leads",
+      "request": {
+        "method": "POST",
+        "path": "/leads/list",
+        "json": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "company_name": "string",
+        "company_domain": "string",
+        "website": "string",
+        "phone": "string",
+        "personalization": "string",
+        "campaign": "string",
+        "list_id": "string",
+        "status": "integer",
+        "lt_interest_status": "integer",
+        "esp_code": "integer",
+        "email_open_count": "integer",
+        "email_reply_count": "integer",
+        "email_click_count": "integer",
+        "payload": "json",
+        "organization": "string",
+        "timestamp_last_contact": "timestamp",
+        "timestamp_created": "timestamp",
+        "timestamp_updated": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "primaryKey": "email",
+      "request": {
+        "path": "/accounts",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "status": "integer",
+        "provider_code": "integer",
+        "setup_pending": "boolean",
+        "warmup_status": "integer",
+        "daily_limit": "integer",
+        "sending_gap": "integer",
+        "stat_warmup_score": "number",
+        "organization": "string",
+        "timestamp_last_used": "timestamp",
+        "timestamp_created": "timestamp",
+        "timestamp_updated": "timestamp"
+      }
+    },
+    {
+      "name": "emails",
+      "request": {
+        "path": "/emails",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}",
+          "min_timestamp_created": "{{ start | iso }}",
+          "sort_order": "asc"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "message_id": "string",
+        "thread_id": "string",
+        "subject": "string",
+        "from_address_email": "string",
+        "to_address_email_list": "string",
+        "cc_address_email_list": "string",
+        "eaccount": "string",
+        "campaign_id": "string",
+        "lead": "string",
+        "ue_type": "integer",
+        "step": "string",
+        "is_unread": "boolean",
+        "i_status": "integer",
+        "ai_interest_value": "number",
+        "content_preview": "string",
+        "timestamp_email": "timestamp",
+        "timestamp_created": "timestamp"
+      },
+      "incremental": {
+        "cursor": "timestamp_created",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h",
+        "sorted": true
+      }
+    }
+  ]
+}
