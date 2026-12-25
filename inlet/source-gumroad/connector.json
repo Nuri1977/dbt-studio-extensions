@@ -1,0 +1,187 @@
+{
+  "inlet": 1,
+  "type": "source-gumroad",
+  "displayName": "Gumroad",
+  "description": "Reads the products, sales and subscribers of a Gumroad creator account.",
+  "icon": {
+    "badge": "GR",
+    "color": "#ff90e8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gumroad",
+  "spec": {
+    "type": "object",
+    "title": "Gumroad",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "An access token for your own account: Settings → Advanced → Applications → create an application, then Generate access token.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read sales made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Gumroad access token (Settings → Advanced → Applications)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.gumroad.com/v2",
+    "auth": {
+      "type": "query",
+      "name": "access_token",
+      "value": "{{ vars.token }}"
+    },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Gumroad refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Gumroad as {{ response.user.name ?? response.user.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "products",
+      "request": {
+        "path": "/products"
+      },
+      "records": "products",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "custom_permalink": "string",
+        "short_url": "string",
+        "url": "string",
+        "price": "integer",
+        "currency": "string",
+        "formatted_price": "string",
+        "published": "boolean",
+        "deleted": "boolean",
+        "is_tiered_membership": "boolean",
+        "recurrences": "json",
+        "customizable_price": "boolean",
+        "max_purchase_count": "integer",
+        "sales_count": "integer",
+        "sales_usd_cents": "integer",
+        "tags": "json",
+        "variants": "json"
+      }
+    },
+    {
+      "name": "sales",
+      "request": {
+        "path": "/sales",
+        "query": {
+          "after": "{{ start | date }}",
+          "page_key": "{{ page.token }}"
+        }
+      },
+      "records": "sales",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_key }}"
+      },
+      "columns": {
+        "id": "string",
+        "order_id": "integer",
+        "created_at": "timestamp",
+        "product_id": "string",
+        "product_name": "string",
+        "product_permalink": "string",
+        "email": "string",
+        "full_name": "string",
+        "price": "integer",
+        "gumroad_fee": "integer",
+        "currency_symbol": "string",
+        "formatted_display_price": "string",
+        "quantity": "integer",
+        "variants": "json",
+        "paid": "boolean",
+        "refunded": "boolean",
+        "partially_refunded": "boolean",
+        "chargedback": "boolean",
+        "disputed": "boolean",
+        "subscription_id": "string",
+        "recurring_charge": "boolean",
+        "cancelled": "boolean",
+        "ended": "boolean",
+        "offer_code": "json",
+        "affiliate": "json",
+        "country": "string",
+        "ip_country": "string",
+        "referrer": "string",
+        "discover_fee_charged": "boolean",
+        "can_contact": "boolean"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "subscribers",
+      "request": {
+        "path": "/products/{{ slice.parent.id }}/subscribers"
+      },
+      "records": "subscribers",
+      "slices": {
+        "type": "parent",
+        "stream": "products",
+        "where": "{{ record.is_tiered_membership or (record.recurrences ?? []) | length > 0 }}"
+      },
+      "columns": {
+        "id": "string",
+        "product_id": "string",
+        "product_name": "string",
+        "user_id": "string",
+        "user_email": "string",
+        "purchase_ids": "json",
+        "status": "string",
+        "recurrence": "string",
+        "charge_occurrence_count": "integer",
+        "created_at": "timestamp",
+        "user_requested_cancellation_at": "timestamp",
+        "cancelled_at": "timestamp",
+        "ended_at": "timestamp",
+        "failed_at": "timestamp",
+        "free_trial_ends_at": "timestamp"
+      }
+    }
+  ]
+}
