@@ -1,0 +1,396 @@
+{
+  "inlet": 1,
+  "type": "source-clover",
+  "displayName": "Clover",
+  "description": "Reads the orders, payments, refunds, customers, items, categories and employees of a Clover merchant.",
+  "icon": {
+    "badge": "CL",
+    "color": "#228800"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-clover",
+  "spec": {
+    "type": "object",
+    "title": "Clover",
+    "required": [
+      "merchant_id",
+      "api_token",
+      "start_date"
+    ],
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where the merchant account lives.",
+        "enum": [
+          "north_america",
+          "europe",
+          "latin_america",
+          "sandbox"
+        ],
+        "default": "north_america",
+        "order": 0
+      },
+      "merchant_id": {
+        "type": "string",
+        "title": "Merchant ID",
+        "description": "The 13-character merchant ID, shown in the Clover dashboard under Account & Setup → Merchants, and in its address.",
+        "order": 1
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Clover dashboard → Account & Setup → API Tokens → Create new token, with read access to Orders, Payments, Customers, Inventory and Employees. An app's OAuth access token works too.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders, payments and customers changed on or after this day (YYYY-MM-DD).",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.region == 'europe', 'api.eu.clover.com', if(config.region == 'latin_america', 'api.la.clover.com', if(config.region == 'sandbox', 'apisandbox.dev.clover.com', 'api.clover.com'))) }}",
+    "mid": "{{ (config.merchant_id ?? '') | trim | upper | match('^([0-9A-Z]{10,16})$', 1) }}",
+    "token": "{{ (config.api_token ?? '') | trim | replace('Bearer ', '') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.mid }}",
+      "message": "The merchant ID is the 13 letters and digits in the Clover dashboard address (…/merchants/<ID>/…)."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Clover API token (Account & Setup → API Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v3/merchants/{{ vars.mid }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.details }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": ""
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Clover ({{ vars.host }}) refused the API token for merchant {{ vars.mid }} ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Clover ({{ vars.host }}) has no merchant {{ vars.mid }}. Check the merchant ID and the region."
+      }
+    ],
+    "success": "Connected to {{ response.name }} ({{ vars.mid }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "elements",
+    "paginate": {
+      "type": "offset",
+      "size": 100
+    }
+  },
+  "templates": {
+    "changed": {
+      "incremental": {
+        "cursor": "modified_at",
+        "start": "{{ config.start_date }}",
+        "lookback": "1h"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "use": "changed",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "filter": "modifiedTime>={{ start | unix_ms }}",
+          "expand": "lineItems"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "currency": "string",
+        "total": "integer",
+        "state": "string",
+        "payment_state": {
+          "type": "string",
+          "from": "paymentState"
+        },
+        "title": "string",
+        "note": "string",
+        "test_mode": {
+          "type": "boolean",
+          "from": "testMode"
+        },
+        "manual_transaction": {
+          "type": "boolean",
+          "from": "manualTransaction"
+        },
+        "employee_id": {
+          "type": "string",
+          "from": "employee.id"
+        },
+        "customer_ids": {
+          "type": "json",
+          "value": "{{ (record.customers.elements ?? []) | map('id') }}"
+        },
+        "line_items": {
+          "type": "json",
+          "from": "lineItems.elements"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "client_created_at": {
+          "type": "timestamp",
+          "from": "clientCreatedTime"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedTime"
+        }
+      }
+    },
+    {
+      "name": "payments",
+      "use": "changed",
+      "request": {
+        "path": "/payments",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "filter": "modifiedTime>={{ start | unix_ms }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "order_id": {
+          "type": "string",
+          "from": "order.id"
+        },
+        "amount": "integer",
+        "tip_amount": {
+          "type": "integer",
+          "from": "tipAmount"
+        },
+        "tax_amount": {
+          "type": "integer",
+          "from": "taxAmount"
+        },
+        "cashback_amount": {
+          "type": "integer",
+          "from": "cashbackAmount"
+        },
+        "result": "string",
+        "tender": {
+          "type": "string",
+          "from": "tender.label"
+        },
+        "employee_id": {
+          "type": "string",
+          "from": "employee.id"
+        },
+        "card_type": {
+          "type": "string",
+          "from": "cardTransaction.cardType"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdTime"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedTime"
+        }
+      }
+    },
+    {
+      "name": "refunds",
+      "request": {
+        "path": "/refunds",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "payment_id": {
+          "type": "string",
+          "from": "payment.id"
+        },
+        "order_id": {
+          "type": "string",
+          "from": "orderRef.id"
+        },
+        "amount": "integer",
+        "tax_amount": {
+          "type": "integer",
+          "from": "taxAmount"
+        },
+        "tip_amount": {
+          "type": "integer",
+          "from": "tipAmount"
+        },
+        "employee_id": {
+          "type": "string",
+          "from": "employee.id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdTime"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "use": "changed",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "filter": "modifiedTime>={{ start | unix_ms }}",
+          "expand": "emailAddresses"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "marketing_allowed": {
+          "type": "boolean",
+          "from": "marketingAllowed"
+        },
+        "email": {
+          "type": "string",
+          "value": "{{ (record.emailAddresses.elements ?? []) | map('emailAddress') | first }}"
+        },
+        "customer_since": {
+          "type": "timestamp",
+          "from": "customerSince"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedTime"
+        }
+      }
+    },
+    {
+      "name": "items",
+      "request": {
+        "path": "/items",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "expand": "categories"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "alternate_name": {
+          "type": "string",
+          "from": "alternateName"
+        },
+        "code": "string",
+        "sku": "string",
+        "price": "integer",
+        "price_type": {
+          "type": "string",
+          "from": "priceType"
+        },
+        "unit_name": {
+          "type": "string",
+          "from": "unitName"
+        },
+        "cost": "integer",
+        "hidden": "boolean",
+        "is_revenue": {
+          "type": "boolean",
+          "from": "isRevenue"
+        },
+        "category_ids": {
+          "type": "json",
+          "value": "{{ (record.categories.elements ?? []) | map('id') }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedTime"
+        }
+      }
+    },
+    {
+      "name": "categories",
+      "request": {
+        "path": "/categories",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "sort_order": {
+          "type": "integer",
+          "from": "sortOrder"
+        }
+      }
+    },
+    {
+      "name": "employees",
+      "request": {
+        "path": "/employees",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "nickname": "string",
+        "role": "string",
+        "is_owner": {
+          "type": "boolean",
+          "from": "isOwner"
+        },
+        "email": "string",
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedTime"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-clover",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Clover",
+  "description": "A Clover source for Rosetta Inlet: reads the orders, payments, refunds, customers, items, categories and employees of a Clover merchant; orders, payments and customers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
