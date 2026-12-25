@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-podium",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Podium",
+  "description": "A Podium source for Rosetta Inlet: reads the locations, contacts, conversations, reviews and invoices of a Podium organization.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

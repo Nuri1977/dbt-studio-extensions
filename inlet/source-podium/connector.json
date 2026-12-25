@@ -1,0 +1,303 @@
+{
+  "inlet": 1,
+  "type": "source-podium",
+  "displayName": "Podium",
+  "description": "Reads the locations, contacts, conversations, reviews and invoices of a Podium organization.",
+  "icon": {
+    "badge": "PO",
+    "color": "#1c1c1c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-podium",
+  "spec": {
+    "type": "object",
+    "title": "Podium",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "Your app's Client ID from the Podium Developer Portal (developer.podium.com → your app → OAuth).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "Your app's Client secret.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "From authorizing your app for the organization, with the read scopes for what you sync: read_locations, read_contacts, read_messages, read_reviews and read_payments.",
+        "secret": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.client_id ?? '') | trim }}",
+    "secret": "{{ (config.client_secret ?? '') | trim }}",
+    "refresh": "{{ (config.refresh_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.id and vars.secret and vars.refresh) }}",
+      "message": "Fill in the Client ID, Client secret and refresh token of your Podium app."
+    }
+  ],
+  "requester": {
+    "base": "https://api.podium.com/v4",
+    "auth": {
+      "type": "oauth_refresh",
+      "tokenUrl": "https://accounts.podium.com/oauth/token",
+      "clientId": "{{ vars.id }}",
+      "clientSecret": "{{ vars.secret }}",
+      "refreshToken": "{{ vars.refresh }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/locations",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401,
+          403
+        ],
+        "message": "Podium refused the sign-in ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Podium; the first location is {{ response.data[0].name ?? 'none' }}."
+  },
+  "defaults": {
+    "primaryKey": "uid",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.metadata.nextCursor }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "locations",
+      "request": {
+        "path": "/locations",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "name": "string",
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "organization_uid": {
+          "type": "string",
+          "from": "organizationUid"
+        },
+        "phone_number": {
+          "type": "string",
+          "from": "phoneNumber"
+        },
+        "timezone": "string",
+        "address": "json",
+        "archived": "boolean",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "name": "string",
+        "emails": "json",
+        "phone_numbers": {
+          "type": "json",
+          "from": "phoneNumbers"
+        },
+        "locations": "json",
+        "tags": "json",
+        "attributes": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "conversations",
+      "request": {
+        "path": "/conversations",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "channel_type": {
+          "type": "string",
+          "from": "channel.type"
+        },
+        "channel_identifier": {
+          "type": "string",
+          "from": "channel.identifier"
+        },
+        "contact_uid": {
+          "type": "string",
+          "from": "contact.uid"
+        },
+        "location_uid": {
+          "type": "string",
+          "from": "location.uid"
+        },
+        "assigned_user_uid": {
+          "type": "string",
+          "from": "assignedUserUid"
+        },
+        "closed": "boolean",
+        "started_at": {
+          "type": "timestamp",
+          "from": "startedAt"
+        },
+        "last_item_at": {
+          "type": "timestamp",
+          "from": "lastItemAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "reviews",
+      "request": {
+        "path": "/reviews",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "rating": "number",
+        "body": "string",
+        "author_name": {
+          "type": "string",
+          "from": "authorName"
+        },
+        "site_name": {
+          "type": "string",
+          "from": "site.name"
+        },
+        "location_uid": {
+          "type": "string",
+          "from": "location.uid"
+        },
+        "review_url": {
+          "type": "string",
+          "from": "reviewUrl"
+        },
+        "response": "json",
+        "publish_date": {
+          "type": "timestamp",
+          "from": "publishDate"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "invoices",
+      "request": {
+        "path": "/invoices",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "uid": "string",
+        "invoice_number": {
+          "type": "string",
+          "from": "invoiceNumber"
+        },
+        "status": "string",
+        "amount": "integer",
+        "currency": "string",
+        "customer_name": {
+          "type": "string",
+          "from": "customerName"
+        },
+        "location_uid": {
+          "type": "string",
+          "from": "locationUid"
+        },
+        "line_items": {
+          "type": "json",
+          "from": "lineItems"
+        },
+        "paid_at": {
+          "type": "timestamp",
+          "from": "paidAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}
