@@ -1,0 +1,354 @@
+{
+  "inlet": 1,
+  "type": "source-paylocity",
+  "displayName": "Paylocity",
+  "description": "Reads the employees, their job and pay details, their earnings and the company codes of a Paylocity company.",
+  "icon": {
+    "badge": "PL",
+    "color": "#e2231a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-paylocity",
+  "spec": {
+    "type": "object",
+    "title": "Paylocity",
+    "required": [
+      "client_id",
+      "client_secret",
+      "company_id"
+    ],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "production for your live company (api.paylocity.com), or sandbox for the test company Paylocity gives you (apisandbox.paylocity.com).",
+        "enum": [
+          "production",
+          "sandbox"
+        ],
+        "default": "production",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of your Paylocity Web Link API credentials. Paylocity sends these to your company administrator once the API integration is set up for your company.",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The client secret of those credentials. Paylocity has it renewed each year.",
+        "secret": true,
+        "order": 2
+      },
+      "company_id": {
+        "type": "string",
+        "title": "Company ID",
+        "description": "Your Paylocity company ID, as Paylocity shows it beside the company name.",
+        "order": 3
+      },
+      "code_types": {
+        "type": "string",
+        "title": "Code lists",
+        "description": "The company code lists to read, separated by commas, such as costcenter1, costcenter2, costcenter3, deductions, earnings, taxes, paygrade, positions.",
+        "default": "costcenter1,costcenter2,costcenter3,deductions,earnings,taxes,paygrade,positions",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.environment == 'sandbox', 'https://apisandbox.paylocity.com', 'https://api.paylocity.com') }}",
+    "company": "{{ (config.company_id ?? '') | trim }}",
+    "codes": "{{ (config.code_types or 'costcenter1,costcenter2,costcenter3,deductions,earnings,taxes,paygrade,positions') | lower | split(',') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.company | matches('^[A-Za-z0-9]+$')) }}",
+      "message": "The company ID is the short code Paylocity shows beside the company name."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.host }}",
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "{{ vars.host }}/IdentityServer/connect/token",
+      "clientId": "{{ (config.client_id ?? '') | trim }}",
+      "clientSecret": "{{ (config.client_secret ?? '') | trim }}",
+      "scope": "WebLinkAPI"
+    },
+    "error": [
+      "{{ if(response.errors, response.errors | map('message') | join('; '), null) }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/api/v2/companies/{{ vars.company }}/employees",
+      "query": {
+        "pagesize": 1,
+        "pagenumber": 0,
+        "includetotalcount": "true"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401
+        ],
+        "message": "Paylocity refused the client ID and secret ({{ error ?? 'invalid client' }}). Check the environment, too."
+      },
+      {
+        "status": [
+          403,
+          404
+        ],
+        "message": "Paylocity would not open company {{ vars.company }} ({{ error ?? 'forbidden' }}). Check the company ID, and that the API integration covers that company."
+      }
+    ],
+    "success": "Signed in to Paylocity company {{ vars.company }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "employees",
+      "request": {
+        "path": "/api/v2/companies/{{ vars.company }}/employees",
+        "query": {
+          "pagesize": 500,
+          "pagenumber": "{{ page.number }}",
+          "includetotalcount": "false"
+        }
+      },
+      "records": "",
+      "primaryKey": "employee_id",
+      "paginate": {
+        "type": "page_number",
+        "size": 500,
+        "startAt": 0
+      },
+      "columns": {
+        "employee_id": {
+          "type": "string",
+          "from": "employeeId"
+        },
+        "status_code": {
+          "type": "string",
+          "from": "statusCode",
+          "description": "A for active, T for terminated, and so on"
+        },
+        "status_type_code": {
+          "type": "string",
+          "from": "statusTypeCode"
+        }
+      }
+    },
+    {
+      "name": "employee_details",
+      "slices": {
+        "type": "parent",
+        "stream": "employees"
+      },
+      "request": {
+        "path": "/api/v2/companies/{{ vars.company }}/employees/{{ slice.parent.employee_id }}"
+      },
+      "records": "",
+      "primaryKey": "employee_id",
+      "columns": {
+        "employee_id": {
+          "type": "string",
+          "from": "employeeId"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "companyName"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "preferred_name": {
+          "type": "string",
+          "from": "preferredName"
+        },
+        "employee_status": {
+          "type": "string",
+          "from": "status.employeeStatus"
+        },
+        "status_type": {
+          "type": "string",
+          "from": "status.statusType"
+        },
+        "status_effective_date": {
+          "type": "date",
+          "from": "status.effectiveDate"
+        },
+        "hire_date": {
+          "type": "date",
+          "from": "status.hireDate"
+        },
+        "termination_date": {
+          "type": "date",
+          "from": "status.terminationDate"
+        },
+        "cost_center_1": {
+          "type": "string",
+          "from": "departmentPosition.costCenter1"
+        },
+        "cost_center_2": {
+          "type": "string",
+          "from": "departmentPosition.costCenter2"
+        },
+        "cost_center_3": {
+          "type": "string",
+          "from": "departmentPosition.costCenter3"
+        },
+        "job_title": {
+          "type": "string",
+          "from": "departmentPosition.jobTitle"
+        },
+        "position_code": {
+          "type": "string",
+          "from": "departmentPosition.positionCode"
+        },
+        "supervisor_employee_id": {
+          "type": "string",
+          "from": "departmentPosition.supervisorEmployeeId"
+        },
+        "employee_type": {
+          "type": "string",
+          "from": "departmentPosition.employeeType"
+        },
+        "pay_type": {
+          "type": "string",
+          "from": "primaryPayRate.payType"
+        },
+        "pay_frequency": {
+          "type": "string",
+          "from": "primaryPayRate.payFrequency"
+        },
+        "base_rate": {
+          "type": "number",
+          "from": "primaryPayRate.baseRate"
+        },
+        "salary": {
+          "type": "number",
+          "from": "primaryPayRate.salary"
+        },
+        "pay_rate_effective_date": {
+          "type": "date",
+          "from": "primaryPayRate.effectiveDate"
+        },
+        "work_email": {
+          "type": "string",
+          "from": "workAddress.emailAddress"
+        },
+        "work_city": {
+          "type": "string",
+          "from": "workAddress.city"
+        },
+        "work_state": {
+          "type": "string",
+          "from": "workAddress.state"
+        },
+        "work_country": {
+          "type": "string",
+          "from": "workAddress.country"
+        }
+      }
+    },
+    {
+      "name": "earnings",
+      "slices": {
+        "type": "parent",
+        "stream": "employees"
+      },
+      "request": {
+        "path": "/api/v2/companies/{{ vars.company }}/employees/{{ slice.parent.employee_id }}/earnings"
+      },
+      "records": "",
+      "primaryKey": [
+        "employee_id",
+        "earning_code",
+        "start_date"
+      ],
+      "columns": {
+        "employee_id": {
+          "type": "string",
+          "value": "{{ slice.parent.employee_id }}"
+        },
+        "earning_code": {
+          "type": "string",
+          "from": "earningCode"
+        },
+        "earning_type": {
+          "type": "string",
+          "from": "earningType"
+        },
+        "amount": "number",
+        "rate": "number",
+        "calculation_code": {
+          "type": "string",
+          "from": "calculationCode"
+        },
+        "frequency": "string",
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "end_date": {
+          "type": "date",
+          "from": "endDate"
+        },
+        "is_self_insured": {
+          "type": "boolean",
+          "from": "isSelfInsured"
+        },
+        "annual_maximum": {
+          "type": "number",
+          "from": "annualMaximum"
+        },
+        "goal": "number",
+        "paid_towards_goal": {
+          "type": "number",
+          "from": "paidTowardsGoal"
+        },
+        "cost_center1": {
+          "type": "string",
+          "from": "costCenter1"
+        }
+      }
+    },
+    {
+      "name": "company_codes",
+      "slices": {
+        "type": "list",
+        "values": "{{ vars.codes }}"
+      },
+      "request": {
+        "path": "/api/v1/companies/{{ vars.company }}/codes/{{ slice.value }}"
+      },
+      "records": "",
+      "primaryKey": [
+        "code_type",
+        "code"
+      ],
+      "columns": {
+        "code_type": {
+          "type": "string",
+          "value": "{{ slice.value }}"
+        },
+        "code": "string",
+        "description": "string"
+      }
+    }
+  ]
+}
