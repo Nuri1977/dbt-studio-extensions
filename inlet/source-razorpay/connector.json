@@ -1,0 +1,303 @@
+{
+  "inlet": 1,
+  "type": "source-razorpay",
+  "displayName": "Razorpay",
+  "description": "Reads the payments, orders, refunds, customers, settlements, invoices, plans and subscriptions of a Razorpay account.",
+  "icon": {
+    "badge": "RP",
+    "color": "#0c2451"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-razorpay",
+  "spec": {
+    "type": "object",
+    "title": "Razorpay",
+    "required": [
+      "key_id",
+      "key_secret"
+    ],
+    "properties": {
+      "key_id": {
+        "type": "string",
+        "title": "Key id",
+        "description": "Your API key id (rzp_live_… or rzp_test_…): Account & Settings → API Keys in the Razorpay dashboard.",
+        "order": 0
+      },
+      "key_secret": {
+        "type": "string",
+        "title": "Key secret",
+        "description": "The secret shown once when the key was made.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read payments, orders and refunds made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.key_id ?? '') | trim }}",
+    "secret": "{{ (config.key_secret ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.secret }}",
+      "message": "Fill in the Razorpay key id and key secret (Account & Settings → API Keys)."
+    },
+    {
+      "when": "{{ not (vars.id | matches('^rzp_(live|test)_')) }}",
+      "message": "The key id starts with rzp_live_ or rzp_test_."
+    }
+  ],
+  "requester": {
+    "base": "https://api.razorpay.com/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.id }}",
+      "password": "{{ vars.secret }}"
+    },
+    "error": "{{ response.error.description }}"
+  },
+  "check": {
+    "request": {
+      "path": "/payments",
+      "query": {
+        "count": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Razorpay refused the key {{ vars.id }} ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Razorpay with {{ if(vars.id | matches('^rzp_test_'), 'a test key', 'a live key') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "items",
+    "request": {
+      "query": {
+        "count": 100,
+        "skip": "{{ page.offset }}"
+      }
+    },
+    "paginate": {
+      "type": "offset",
+      "size": 100
+    }
+  },
+  "streams": [
+    {
+      "name": "payments",
+      "request": {
+        "path": "/payments",
+        "query": {
+          "from": "{{ start | unix }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "amount": "integer",
+        "currency": "string",
+        "status": "string",
+        "method": "string",
+        "order_id": "string",
+        "invoice_id": "string",
+        "international": "boolean",
+        "amount_refunded": "integer",
+        "refund_status": "string",
+        "captured": "boolean",
+        "description": "string",
+        "card_id": "string",
+        "bank": "string",
+        "wallet": "string",
+        "vpa": "string",
+        "email": "string",
+        "contact": "string",
+        "fee": "integer",
+        "tax": "integer",
+        "error_code": "string",
+        "error_description": "string",
+        "notes": "json",
+        "created_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "from": "{{ start | unix }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "amount": "integer",
+        "amount_paid": "integer",
+        "amount_due": "integer",
+        "currency": "string",
+        "receipt": "string",
+        "offer_id": "string",
+        "status": "string",
+        "attempts": "integer",
+        "notes": "json",
+        "created_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "refunds",
+      "request": {
+        "path": "/refunds",
+        "query": {
+          "from": "{{ start | unix }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "payment_id": "string",
+        "amount": "integer",
+        "currency": "string",
+        "status": "string",
+        "receipt": "string",
+        "speed_requested": "string",
+        "speed_processed": "string",
+        "batch_id": "string",
+        "notes": "json",
+        "created_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "contact": "string",
+        "gstin": "string",
+        "notes": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "settlements",
+      "request": {
+        "path": "/settlements"
+      },
+      "columns": {
+        "id": "string",
+        "amount": "integer",
+        "status": "string",
+        "fees": "integer",
+        "tax": "integer",
+        "utr": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "request": {
+        "path": "/invoices"
+      },
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "status": "string",
+        "customer_id": "string",
+        "order_id": "string",
+        "payment_id": "string",
+        "amount": "integer",
+        "amount_paid": "integer",
+        "amount_due": "integer",
+        "currency": "string",
+        "description": "string",
+        "short_url": "string",
+        "issued_at": "timestamp",
+        "paid_at": "timestamp",
+        "expired_at": "timestamp",
+        "cancelled_at": "timestamp",
+        "line_items": "json",
+        "notes": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "plans",
+      "request": {
+        "path": "/plans"
+      },
+      "columns": {
+        "id": "string",
+        "period": "string",
+        "interval": "integer",
+        "item_name": {
+          "type": "string",
+          "from": "item.name"
+        },
+        "item_amount": {
+          "type": "integer",
+          "from": "item.amount"
+        },
+        "item_currency": {
+          "type": "string",
+          "from": "item.currency"
+        },
+        "notes": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": {
+        "path": "/subscriptions"
+      },
+      "columns": {
+        "id": "string",
+        "plan_id": "string",
+        "customer_id": "string",
+        "status": "string",
+        "quantity": "integer",
+        "total_count": "integer",
+        "paid_count": "integer",
+        "remaining_count": "integer",
+        "auth_attempts": "integer",
+        "current_start": "timestamp",
+        "current_end": "timestamp",
+        "charge_at": "timestamp",
+        "start_at": "timestamp",
+        "end_at": "timestamp",
+        "ended_at": "timestamp",
+        "short_url": "string",
+        "notes": "json",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}
