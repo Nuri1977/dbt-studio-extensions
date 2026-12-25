@@ -1,0 +1,223 @@
+{
+  "inlet": 1,
+  "type": "source-acuity",
+  "displayName": "Acuity Scheduling",
+  "description": "Reads the appointments, calendars, appointment types and intake forms of an Acuity Scheduling account.",
+  "icon": {
+    "badge": "AS",
+    "color": "#1e7d82"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-acuity",
+  "spec": {
+    "type": "object",
+    "title": "Acuity Scheduling",
+    "required": [
+      "user_id",
+      "api_key"
+    ],
+    "properties": {
+      "user_id": {
+        "type": "string",
+        "title": "User ID",
+        "description": "Your numeric user ID: in Acuity Scheduling, Integrations → API → View credentials.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The API key on the same page. The user ID and key are sent as basic sign-in.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read appointments on or after this day (YYYY-MM-DD). Empty for the last two years.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "days_ahead": {
+        "type": "integer",
+        "title": "Days ahead",
+        "description": "How many days of booked appointments ahead of today to read.",
+        "default": 180,
+        "minimum": 0,
+        "maximum": 730,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "user": "{{ (config.user_id ?? '') | string | trim }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.user or not vars.key }}",
+      "message": "Fill in your Acuity Scheduling user ID and API key (Integrations → API → View credentials)."
+    }
+  ],
+  "requester": {
+    "base": "https://acuityscheduling.com/api/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.user }}",
+      "password": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Acuity Scheduling refused the user ID and API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Acuity Scheduling as {{ response.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "appointments",
+      "request": {
+        "path": "/appointments",
+        "query": {
+          "minDate": "{{ slice.start | date }}",
+          "maxDate": "{{ slice.end | minus('1d') | date }}",
+          "max": 10000,
+          "direction": "ASC"
+        }
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ config.start_date or (now | minus('730d') | date) }}",
+        "to": "{{ now | plus_days(config.days_ahead ?? 180) | date }}",
+        "step": "30d"
+      },
+      "columns": {
+        "id": "integer",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "phone": "string",
+        "datetime": "timestamp",
+        "date": "string",
+        "time": "string",
+        "end_time": {
+          "type": "string",
+          "from": "endTime"
+        },
+        "duration": "integer",
+        "timezone": "string",
+        "type": "string",
+        "appointment_type_id": {
+          "type": "integer",
+          "from": "appointmentTypeID"
+        },
+        "calendar": "string",
+        "calendar_id": {
+          "type": "integer",
+          "from": "calendarID"
+        },
+        "location": "string",
+        "price": "number",
+        "price_sold": {
+          "type": "number",
+          "from": "priceSold"
+        },
+        "paid": "string",
+        "amount_paid": {
+          "type": "number",
+          "from": "amountPaid"
+        },
+        "canceled": "boolean",
+        "datetime_created": {
+          "type": "timestamp",
+          "from": "datetimeCreated"
+        },
+        "labels": "json",
+        "forms": "json"
+      }
+    },
+    {
+      "name": "calendars",
+      "request": {
+        "path": "/calendars"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "reply_to": {
+          "type": "string",
+          "from": "replyTo"
+        },
+        "description": "string",
+        "location": "string",
+        "timezone": "string"
+      }
+    },
+    {
+      "name": "appointment_types",
+      "request": {
+        "path": "/appointment-types"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "active": "boolean",
+        "description": "string",
+        "duration": "integer",
+        "price": "number",
+        "category": "string",
+        "color": "string",
+        "private": "boolean",
+        "type": "string",
+        "scheduling_url": {
+          "type": "string",
+          "from": "schedulingUrl"
+        },
+        "calendar_ids": {
+          "type": "json",
+          "from": "calendarIDs"
+        }
+      }
+    },
+    {
+      "name": "forms",
+      "request": {
+        "path": "/forms"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "hidden": "boolean",
+        "fields": "json"
+      }
+    }
+  ]
+}
