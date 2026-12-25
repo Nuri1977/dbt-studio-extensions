@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-umami",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Umami",
+  "description": "An Umami source for Rosetta Inlet: reads the websites of an Umami Cloud account and each website's daily pageviews and visits, sessions and events; all but websites incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

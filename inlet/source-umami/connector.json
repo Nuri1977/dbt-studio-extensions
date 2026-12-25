@@ -1,0 +1,354 @@
+{
+  "inlet": 1,
+  "type": "source-umami",
+  "displayName": "Umami",
+  "description": "Reads the websites, daily pageviews and visits, sessions and events of an Umami Cloud account.",
+  "icon": {
+    "badge": "UM",
+    "color": "#1f1f1f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-umami",
+  "spec": {
+    "type": "object",
+    "title": "Umami",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An Umami Cloud API key: in Umami Cloud, Settings → API keys, create a key. It is sent in the x-umami-api-key header.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day to read (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each sync reads this many days of daily numbers before the last one again, as a day keeps changing until it is over.",
+        "default": 2,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Umami Cloud API key (Settings → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.umami.is/v1",
+    "auth": {
+      "type": "header",
+      "name": "x-umami-api-key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/websites",
+      "query": {
+        "page": 1,
+        "pageSize": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Umami refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Umami Cloud: {{ response.count }} websites."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data"
+  },
+  "streams": [
+    {
+      "name": "websites",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page * response.pageSize >= response.count }}"
+      },
+      "request": {
+        "path": "/websites",
+        "query": {
+          "page": "{{ page.number }}",
+          "pageSize": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "domain": "string",
+        "share_id": {
+          "type": "string",
+          "from": "shareId"
+        },
+        "team_id": {
+          "type": "string",
+          "from": "teamId"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "reset_at": {
+          "type": "timestamp",
+          "from": "resetAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "daily_pageviews",
+      "primaryKey": [
+        "website_id",
+        "date"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "records": "pageviews",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/pageviews",
+        "query": {
+          "startAt": "{{ start | unix_ms }}",
+          "endAt": "{{ now | unix_ms }}",
+          "unit": "day",
+          "timezone": "UTC"
+        }
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ record.x | before('T') | before(' ') }}"
+        },
+        "pageviews": {
+          "type": "integer",
+          "from": "y"
+        }
+      }
+    },
+    {
+      "name": "daily_sessions",
+      "primaryKey": [
+        "website_id",
+        "date"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "records": "sessions",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/pageviews",
+        "query": {
+          "startAt": "{{ start | unix_ms }}",
+          "endAt": "{{ now | unix_ms }}",
+          "unit": "day",
+          "timezone": "UTC"
+        }
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ record.x | before('T') | before(' ') }}"
+        },
+        "sessions": {
+          "type": "integer",
+          "from": "y"
+        }
+      }
+    },
+    {
+      "name": "sessions",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page * response.pageSize >= response.count }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/sessions",
+        "query": {
+          "startAt": "{{ start | unix_ms }}",
+          "endAt": "{{ now | unix_ms }}",
+          "page": "{{ page.number }}",
+          "pageSize": 100
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "hostname": "string",
+        "browser": "string",
+        "os": "string",
+        "device": "string",
+        "screen": "string",
+        "language": "string",
+        "country": "string",
+        "subdivision1": "string",
+        "city": "string",
+        "visits": "integer",
+        "views": "integer",
+        "first_at": {
+          "type": "timestamp",
+          "from": "firstAt"
+        },
+        "last_at": {
+          "type": "timestamp",
+          "from": "lastAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "events",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page * response.pageSize >= response.count }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "websites"
+      },
+      "request": {
+        "path": "/websites/{{ slice.parent.id }}/events",
+        "query": {
+          "startAt": "{{ start | unix_ms }}",
+          "endAt": "{{ now | unix_ms }}",
+          "page": "{{ page.number }}",
+          "pageSize": 100
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "website_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "session_id": {
+          "type": "string",
+          "from": "sessionId"
+        },
+        "url_path": {
+          "type": "string",
+          "from": "urlPath"
+        },
+        "url_query": {
+          "type": "string",
+          "from": "urlQuery"
+        },
+        "referrer_path": {
+          "type": "string",
+          "from": "referrerPath"
+        },
+        "referrer_query": {
+          "type": "string",
+          "from": "referrerQuery"
+        },
+        "referrer_domain": {
+          "type": "string",
+          "from": "referrerDomain"
+        },
+        "page_title": {
+          "type": "string",
+          "from": "pageTitle"
+        },
+        "event_type": {
+          "type": "integer",
+          "from": "eventType"
+        },
+        "event_name": {
+          "type": "string",
+          "from": "eventName"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    }
+  ]
+}
