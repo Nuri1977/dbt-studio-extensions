@@ -1,0 +1,445 @@
+{
+  "inlet": 1,
+  "type": "source-teamtailor",
+  "displayName": "Teamtailor",
+  "description": "Reads the candidates, job applications, jobs, stages, users, departments and locations of a Teamtailor company.",
+  "icon": {
+    "badge": "TT",
+    "color": "#f4506b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-teamtailor",
+  "spec": {
+    "type": "object",
+    "title": "Teamtailor",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Teamtailor API key with Read access (Admin scope to read users): Settings → Integrations → API keys.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your Teamtailor account lives: eu (api.teamtailor.com) or na (api.na.teamtailor.com).",
+        "enum": [
+          "eu",
+          "na"
+        ],
+        "default": "eu",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read candidates and applications changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim | replace('Token token=', '') }}",
+    "host": "{{ if(config.region == 'na', 'api.na.teamtailor.com', 'api.teamtailor.com') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Teamtailor API key (Settings → Integrations → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v1",
+    "headers": {
+      "X-Api-Version": "20240404",
+      "accept": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "Token token={{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/company"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Teamtailor ({{ vars.host }}) refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Teamtailor as {{ response.data.attributes.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "page[size]": 30
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "candidates",
+      "request": {
+        "path": "/candidates",
+        "query": {
+          "filter[updated-at][from]": "{{ start | iso }}",
+          "sort": "updated-at"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "first_name": {
+          "type": "string",
+          "from": "attributes.first-name"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "attributes.last-name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "phone": {
+          "type": "string",
+          "from": "attributes.phone"
+        },
+        "linkedin_url": {
+          "type": "string",
+          "from": "attributes.linkedin-url"
+        },
+        "pitch": {
+          "type": "string",
+          "from": "attributes.pitch"
+        },
+        "sourced": {
+          "type": "boolean",
+          "from": "attributes.sourced"
+        },
+        "referring_site": {
+          "type": "string",
+          "from": "attributes.referring-site"
+        },
+        "internal": {
+          "type": "boolean",
+          "from": "attributes.internal"
+        },
+        "unsubscribed": {
+          "type": "boolean",
+          "from": "attributes.unsubscribed"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created-at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated-at"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "job_applications",
+      "request": {
+        "path": "/job-applications",
+        "query": {
+          "include": "candidate,job,stage",
+          "filter[updated-at][from]": "{{ start | iso }}",
+          "sort": "updated-at"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "cover_letter": {
+          "type": "string",
+          "from": "attributes.cover-letter"
+        },
+        "sourced": {
+          "type": "boolean",
+          "from": "attributes.sourced"
+        },
+        "referring_site": {
+          "type": "string",
+          "from": "attributes.referring-site"
+        },
+        "rejected_at": {
+          "type": "timestamp",
+          "from": "attributes.rejected-at"
+        },
+        "changed_stage_at": {
+          "type": "timestamp",
+          "from": "attributes.changed-stage-at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created-at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated-at"
+        },
+        "candidate_id": {
+          "type": "string",
+          "from": "relationships.candidate.data.id"
+        },
+        "job_id": {
+          "type": "string",
+          "from": "relationships.job.data.id"
+        },
+        "stage_id": {
+          "type": "string",
+          "from": "relationships.stage.data.id"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "jobs",
+      "request": {
+        "path": "/jobs",
+        "query": {
+          "filter[status]": "all",
+          "include": "department,location"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "employment_type": {
+          "type": "string",
+          "from": "attributes.employment-type"
+        },
+        "employment_level": {
+          "type": "string",
+          "from": "attributes.employment-level"
+        },
+        "remote_status": {
+          "type": "string",
+          "from": "attributes.remote-status"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "salary_time_unit": {
+          "type": "string",
+          "from": "attributes.salary-time-unit"
+        },
+        "min_salary": {
+          "type": "number",
+          "from": "attributes.min-salary"
+        },
+        "max_salary": {
+          "type": "number",
+          "from": "attributes.max-salary"
+        },
+        "internal": {
+          "type": "boolean",
+          "from": "attributes.internal"
+        },
+        "tags": {
+          "type": "json",
+          "from": "attributes.tags"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "attributes.start-date"
+        },
+        "end_date": {
+          "type": "date",
+          "from": "attributes.end-date"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created-at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated-at"
+        },
+        "department_id": {
+          "type": "string",
+          "from": "relationships.department.data.id"
+        },
+        "location_id": {
+          "type": "string",
+          "from": "relationships.location.data.id"
+        },
+        "url": {
+          "type": "string",
+          "from": "links.careersite-job-url"
+        }
+      }
+    },
+    {
+      "name": "stages",
+      "request": {
+        "path": "/stages",
+        "query": {
+          "include": "job"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "stage_type": {
+          "type": "string",
+          "from": "attributes.stage-type"
+        },
+        "row_order": {
+          "type": "integer",
+          "from": "attributes.row-order"
+        },
+        "active_job_applications_count": {
+          "type": "integer",
+          "from": "attributes.active-job-applications-count"
+        },
+        "rejected_job_applications_count": {
+          "type": "integer",
+          "from": "attributes.rejected-job-applications-count"
+        },
+        "job_id": {
+          "type": "string",
+          "from": "relationships.job.data.id"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "role": {
+          "type": "string",
+          "from": "attributes.role"
+        },
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "visible": {
+          "type": "boolean",
+          "from": "attributes.visible"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created-at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated-at"
+        }
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        }
+      }
+    },
+    {
+      "name": "locations",
+      "request": {
+        "path": "/locations"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "city": {
+          "type": "string",
+          "from": "attributes.city"
+        },
+        "country": {
+          "type": "string",
+          "from": "attributes.country"
+        },
+        "zip": {
+          "type": "string",
+          "from": "attributes.zip"
+        },
+        "address": {
+          "type": "string",
+          "from": "attributes.address"
+        },
+        "headquarters": {
+          "type": "boolean",
+          "from": "attributes.headquarters"
+        },
+        "lat": {
+          "type": "number",
+          "from": "attributes.lat"
+        },
+        "long": {
+          "type": "number",
+          "from": "attributes.long"
+        }
+      }
+    }
+  ]
+}
