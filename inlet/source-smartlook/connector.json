@@ -1,0 +1,214 @@
+{
+  "inlet": 1,
+  "type": "source-smartlook",
+  "displayName": "Smartlook",
+  "description": "Reads the events, funnels and sessions of a Smartlook project.",
+  "icon": {
+    "badge": "SL",
+    "color": "#ff6d4a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-smartlook",
+  "spec": {
+    "type": "object",
+    "title": "Smartlook",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A REST API token of the project: in Smartlook, Project settings → REST API → New token (the project owner can make one). A token unused for 90 days stops working.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where the project is kept: eu (api.eu.smartlook.cloud) or us (api.us.smartlook.cloud). Organization → Project settings shows it.",
+        "enum": [
+          "eu",
+          "us"
+        ],
+        "default": "eu",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day to read sessions from (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "region": "{{ config.region or 'eu' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Smartlook REST API token (Project settings → REST API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.{{ vars.region }}.smartlook.cloud",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/api/v1/events",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Smartlook refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Smartlook."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.pagination.after }}",
+      "stop": "{{ not response._links.nextPage }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "events",
+      "request": {
+        "path": "/api/v1/events",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": "string",
+        "category_id": {
+          "type": "string",
+          "from": "categoryId"
+        },
+        "source": "string",
+        "description": "string",
+        "definition": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "funnels",
+      "request": {
+        "path": "/api/v1/funnels",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "steps": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "sessions",
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/sessions/search",
+        "json": {
+          "limit": 100,
+          "after": "{{ page.token }}",
+          "sort": {
+            "field": "startedAt",
+            "order": "asc"
+          },
+          "filters": [
+            {
+              "name": "startedAt",
+              "operator": "gte",
+              "value": "{{ start | iso }}"
+            }
+          ]
+        }
+      },
+      "incremental": {
+        "cursor": "started_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "visitor_id": {
+          "type": "string",
+          "from": "visitorId"
+        },
+        "started_at": {
+          "type": "timestamp",
+          "from": "startedAt"
+        },
+        "ended_at": {
+          "type": "timestamp",
+          "from": "endedAt"
+        },
+        "duration": "integer",
+        "page_count": {
+          "type": "integer",
+          "from": "pageCount"
+        },
+        "event_count": {
+          "type": "integer",
+          "from": "eventCount"
+        },
+        "country": "string",
+        "city": "string",
+        "browser": "string",
+        "os": "string",
+        "device": "string",
+        "referrer": "string",
+        "landing_page": {
+          "type": "string",
+          "from": "landingPage"
+        },
+        "properties": "json"
+      }
+    }
+  ]
+}
