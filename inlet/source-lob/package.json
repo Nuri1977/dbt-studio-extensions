@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-lob",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Lob",
+  "description": "A Lob source for Rosetta Inlet: reads the addresses, postcards, letters, checks, self mailers and templates of a Lob account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

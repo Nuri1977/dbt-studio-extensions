@@ -1,0 +1,277 @@
+{
+  "inlet": 1,
+  "type": "source-lob",
+  "displayName": "Lob",
+  "description": "Reads the addresses, postcards, letters, checks, self mailers and templates of a Lob account.",
+  "icon": {
+    "badge": "LO",
+    "color": "#0099d7"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lob",
+  "spec": {
+    "type": "object",
+    "title": "Lob",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A secret API key: in Lob, Settings → API Keys. A live key (live_...) reads real mail; a test key (test_...) reads the test environment.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Lob secret API key (Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.lob.com/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/addresses",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Lob refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Lob."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next_url }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "addresses",
+      "request": {
+        "path": "/addresses",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "name": "string",
+        "company": "string",
+        "email": "string",
+        "phone": "string",
+        "address_line1": "string",
+        "address_line2": "string",
+        "address_city": "string",
+        "address_state": "string",
+        "address_zip": "string",
+        "address_country": "string",
+        "recipient_moved": "boolean",
+        "metadata": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "deleted": "boolean"
+      }
+    },
+    {
+      "name": "postcards",
+      "request": {
+        "path": "/postcards",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "to_id": {
+          "type": "string",
+          "from": "to.id"
+        },
+        "from_id": {
+          "type": "string",
+          "from": "from.id"
+        },
+        "mail_type": "string",
+        "send_date": "timestamp",
+        "expected_delivery_date": "date",
+        "carrier": "string",
+        "tracking_number": "string",
+        "tracking_events": "json",
+        "url": "string",
+        "campaign_id": "string",
+        "use_type": "string",
+        "size": "string",
+        "metadata": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "deleted": "boolean"
+      }
+    },
+    {
+      "name": "letters",
+      "request": {
+        "path": "/letters",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "to_id": {
+          "type": "string",
+          "from": "to.id"
+        },
+        "from_id": {
+          "type": "string",
+          "from": "from.id"
+        },
+        "mail_type": "string",
+        "send_date": "timestamp",
+        "expected_delivery_date": "date",
+        "carrier": "string",
+        "tracking_number": "string",
+        "tracking_events": "json",
+        "url": "string",
+        "campaign_id": "string",
+        "use_type": "string",
+        "color": "boolean",
+        "double_sided": "boolean",
+        "address_placement": "string",
+        "return_envelope": "json",
+        "extra_service": "string",
+        "page_count": "integer",
+        "metadata": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "deleted": "boolean"
+      }
+    },
+    {
+      "name": "checks",
+      "request": {
+        "path": "/checks",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "to_id": {
+          "type": "string",
+          "from": "to.id"
+        },
+        "from_id": {
+          "type": "string",
+          "from": "from.id"
+        },
+        "mail_type": "string",
+        "send_date": "timestamp",
+        "expected_delivery_date": "date",
+        "carrier": "string",
+        "tracking_number": "string",
+        "tracking_events": "json",
+        "url": "string",
+        "campaign_id": "string",
+        "use_type": "string",
+        "amount": "number",
+        "check_number": "integer",
+        "memo": "string",
+        "bank_account_id": {
+          "type": "string",
+          "from": "bank_account.id"
+        },
+        "metadata": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "deleted": "boolean"
+      }
+    },
+    {
+      "name": "self_mailers",
+      "request": {
+        "path": "/self_mailers",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "to_id": {
+          "type": "string",
+          "from": "to.id"
+        },
+        "from_id": {
+          "type": "string",
+          "from": "from.id"
+        },
+        "mail_type": "string",
+        "send_date": "timestamp",
+        "expected_delivery_date": "date",
+        "carrier": "string",
+        "tracking_number": "string",
+        "tracking_events": "json",
+        "url": "string",
+        "campaign_id": "string",
+        "use_type": "string",
+        "size": "string",
+        "metadata": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "deleted": "boolean"
+      }
+    },
+    {
+      "name": "templates",
+      "request": {
+        "path": "/templates",
+        "query": {
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "published_version_id": {
+          "type": "string",
+          "from": "published_version.id"
+        },
+        "metadata": "json",
+        "date_created": "timestamp",
+        "date_modified": "timestamp",
+        "deleted": "boolean"
+      }
+    }
+  ]
+}
