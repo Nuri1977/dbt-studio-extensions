@@ -1,0 +1,196 @@
+{
+  "inlet": 1,
+  "type": "source-beehiiv",
+  "displayName": "beehiiv",
+  "description": "Reads the subscriptions, posts, segments and custom fields of a beehiiv publication.",
+  "icon": {
+    "badge": "BH",
+    "color": "#ffd000"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-beehiiv",
+  "spec": {
+    "type": "object",
+    "title": "beehiiv",
+    "required": [
+      "api_key",
+      "publication_id"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In beehiiv, Settings → Workspace settings → API, then Create new API key.",
+        "secret": true,
+        "order": 0
+      },
+      "publication_id": {
+        "type": "string",
+        "title": "Publication ID",
+        "description": "The publication to read, starting with pub_ (shown beside the API keys).",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "pub": "{{ (config.publication_id ?? '') | trim | match('^(pub_[0-9a-fA-F-]+)$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a beehiiv API key (Settings → Workspace settings → API)."
+    },
+    {
+      "when": "{{ not vars.pub }}",
+      "message": "The publication ID starts with pub_ (shown beside the API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.beehiiv.com/v2/publications/{{ vars.pub }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors[0].message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": ""
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403,
+          404
+        ],
+        "message": "beehiiv refused the API key or publication ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to the beehiiv publication {{ response.data.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data"
+  },
+  "streams": [
+    {
+      "name": "subscriptions",
+      "request": {
+        "path": "/subscriptions",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}",
+          "expand": "custom_fields"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_cursor }}",
+        "stop": "{{ not response.has_more }}"
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "status": "string",
+        "created": "timestamp",
+        "subscription_tier": "string",
+        "subscription_premium_tier_names": "json",
+        "utm_source": "string",
+        "utm_medium": "string",
+        "utm_channel": "string",
+        "utm_campaign": "string",
+        "referring_site": "string",
+        "referral_code": "string",
+        "custom_fields": "json"
+      }
+    },
+    {
+      "name": "posts",
+      "request": {
+        "path": "/posts",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "expand": "stats"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page >= response.total_pages }}"
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "subtitle": "string",
+        "slug": "string",
+        "status": "string",
+        "audience": "string",
+        "platform": "string",
+        "authors": "json",
+        "content_tags": "json",
+        "web_url": "string",
+        "thumbnail_url": "string",
+        "split_test": "boolean",
+        "hidden_from_feed": "boolean",
+        "stats": "json",
+        "created": "timestamp",
+        "publish_date": "timestamp",
+        "displayed_date": "timestamp"
+      }
+    },
+    {
+      "name": "segments",
+      "request": {
+        "path": "/segments",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page >= response.total_pages }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "type": "string",
+        "status": "string",
+        "active": "boolean",
+        "total_results": "integer",
+        "last_calculated": "timestamp"
+      }
+    },
+    {
+      "name": "custom_fields",
+      "request": {
+        "path": "/custom_fields",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ response.page >= response.total_pages }}"
+      },
+      "columns": {
+        "id": "string",
+        "kind": "string",
+        "display": "string",
+        "created": "timestamp"
+      }
+    }
+  ]
+}
