@@ -1,0 +1,218 @@
+{
+  "inlet": 1,
+  "type": "source-groove",
+  "displayName": "Groove",
+  "description": "Reads the tickets, ticket messages, customers, agents, groups and mailboxes of a Groove account.",
+  "icon": {
+    "badge": "GR",
+    "color": "#1c75bc"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-groove",
+  "spec": {
+    "type": "object",
+    "title": "Groove",
+    "required": [
+      "token"
+    ],
+    "properties": {
+      "token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Groove API token: in Groove, Settings → Company → API (the private token there).",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Groove API token (Settings → Company → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.groovehq.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/mailboxes"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Groove refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Groove: {{ response.mailboxes | length }} mailboxes."
+  },
+  "defaults": {
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "primaryKey": "number",
+      "records": "tickets",
+      "request": {
+        "path": "/tickets",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 50
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50,
+        "stop": "{{ not response.meta.pagination.next_page }}"
+      },
+      "columns": {
+        "number": "integer",
+        "title": "string",
+        "state": "string",
+        "priority": "string",
+        "assigned_group": "string",
+        "assignee": "string",
+        "closed_by": "string",
+        "message_count": "integer",
+        "summary": "string",
+        "tags": "json",
+        "customer_href": {
+          "type": "string",
+          "from": "links.customer.href"
+        },
+        "mailbox_href": {
+          "type": "string",
+          "from": "links.mailbox.href"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "primaryKey": "id",
+      "records": "messages",
+      "slices": {
+        "type": "parent",
+        "stream": "tickets"
+      },
+      "request": {
+        "path": "/tickets/{{ slice.parent.number }}/messages",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 50
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50,
+        "stop": "{{ not response.meta.pagination.next_page }}"
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "value": "{{ record.href | split('/') | last }}"
+        },
+        "ticket_number": {
+          "type": "integer",
+          "value": "{{ slice.parent.number }}"
+        },
+        "note": "boolean",
+        "plain_text_body": "string",
+        "author_href": {
+          "type": "string",
+          "from": "links.author.href"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "customers",
+      "primaryKey": "email",
+      "records": "customers",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 50
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50,
+        "stop": "{{ not response.meta.pagination.next_page }}"
+      },
+      "columns": {
+        "email": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "title": "string",
+        "company_name": "string",
+        "phone_number": "string",
+        "location": "string",
+        "about": "string",
+        "twitter_username": "string",
+        "linkedin_username": "string",
+        "custom": "json"
+      }
+    },
+    {
+      "name": "agents",
+      "primaryKey": "email",
+      "records": "agents",
+      "request": {
+        "path": "/agents"
+      },
+      "columns": {
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string"
+      }
+    },
+    {
+      "name": "groups",
+      "primaryKey": "id",
+      "records": "groups",
+      "request": {
+        "path": "/groups"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string"
+      }
+    },
+    {
+      "name": "mailboxes",
+      "primaryKey": "id",
+      "records": "mailboxes",
+      "request": {
+        "path": "/mailboxes"
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "name": "string"
+      }
+    }
+  ]
+}
