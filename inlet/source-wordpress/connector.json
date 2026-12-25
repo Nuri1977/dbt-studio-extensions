@@ -1,0 +1,354 @@
+{
+  "inlet": 1,
+  "type": "source-wordpress",
+  "displayName": "WordPress",
+  "description": "Reads the posts, pages, comments, categories, tags, users and media of a WordPress site.",
+  "icon": {
+    "badge": "WP",
+    "color": "#21759b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-wordpress",
+  "spec": {
+    "type": "object",
+    "title": "WordPress",
+    "required": [
+      "site_url",
+      "username",
+      "application_password"
+    ],
+    "properties": {
+      "site_url": {
+        "type": "string",
+        "title": "Site address",
+        "description": "The address of the site, such as https://blog.example.com (WordPress 5.6 or later, with the REST API on).",
+        "order": 0
+      },
+      "username": {
+        "type": "string",
+        "title": "User name",
+        "description": "The WordPress user name the application password belongs to.",
+        "order": 1
+      },
+      "application_password": {
+        "type": "string",
+        "title": "Application password",
+        "description": "Users → Profile → Application Passwords → Add New. The spaces in it can stay.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read posts and pages changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "url": "{{ (config.site_url ?? '') | trim | replace('/wp-json', '') | replace('/wp-admin', '') | match('^(https?://[^?#]*[^/?#])/*$', 1) }}",
+    "user": "{{ (config.username ?? '') | trim }}",
+    "password": "{{ (config.application_password ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.url }}",
+      "message": "The site address is a web address such as https://blog.example.com."
+    },
+    {
+      "when": "{{ not vars.user or not vars.password }}",
+      "message": "Fill in the user name and an application password (Users → Profile → Application Passwords)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.url }}/wp-json/wp/v2",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.user }}",
+      "password": "{{ vars.password }}"
+    },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "WordPress ({{ vars.url | host }}) refused the sign-in ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "No WordPress REST API at {{ vars.url }} ({{ error ?? 'not found' }}). Check the address, and that the REST API is on."
+      }
+    ],
+    "success": "Signed in to {{ vars.url | host }} as {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "templates": {
+    "content": {
+      "columns": {
+        "id": "integer",
+        "slug": "string",
+        "status": "string",
+        "type": "string",
+        "link": "string",
+        "title": {
+          "type": "string",
+          "from": "title.rendered"
+        },
+        "excerpt": {
+          "type": "string",
+          "from": "excerpt.rendered"
+        },
+        "content": {
+          "type": "string",
+          "from": "content.rendered"
+        },
+        "author": "integer",
+        "parent": "integer",
+        "menu_order": {
+          "type": "integer",
+          "from": "menuOrder"
+        },
+        "comment_status": {
+          "type": "string",
+          "from": "commentStatus"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_gmt, concat(record.date_gmt, 'Z')) }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.modified_gmt, concat(record.modified_gmt, 'Z')) }}"
+        }
+      },
+      "incremental": {
+        "cursor": "modified_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1h",
+        "sorted": true
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "posts",
+      "use": "content",
+      "request": {
+        "path": "/posts",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "status": "any",
+          "orderby": "modified",
+          "order": "asc",
+          "modified_after": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "slug": "string",
+        "status": "string",
+        "type": "string",
+        "link": "string",
+        "title": {
+          "type": "string",
+          "from": "title.rendered"
+        },
+        "excerpt": {
+          "type": "string",
+          "from": "excerpt.rendered"
+        },
+        "content": {
+          "type": "string",
+          "from": "content.rendered"
+        },
+        "author": "integer",
+        "sticky": "boolean",
+        "format": "string",
+        "categories": "json",
+        "tags": "json",
+        "featured_media": {
+          "type": "integer",
+          "from": "featuredMedia"
+        },
+        "comment_status": {
+          "type": "string",
+          "from": "commentStatus"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_gmt, concat(record.date_gmt, 'Z')) }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.modified_gmt, concat(record.modified_gmt, 'Z')) }}"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "use": "content",
+      "request": {
+        "path": "/pages",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "status": "any",
+          "orderby": "modified",
+          "order": "asc",
+          "modified_after": "{{ start | iso }}"
+        }
+      }
+    },
+    {
+      "name": "comments",
+      "request": {
+        "path": "/comments",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "orderby": "id",
+          "order": "asc"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "post": "integer",
+        "parent": "integer",
+        "author": "integer",
+        "author_name": {
+          "type": "string",
+          "from": "authorName"
+        },
+        "status": "string",
+        "type": "string",
+        "link": "string",
+        "content": {
+          "type": "string",
+          "from": "content.rendered"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_gmt, concat(record.date_gmt, 'Z')) }}"
+        }
+      }
+    },
+    {
+      "name": "categories",
+      "request": {
+        "path": "/categories",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "description": "string",
+        "parent": "integer",
+        "count": "integer",
+        "link": "string"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "description": "string",
+        "count": "integer",
+        "link": "string"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "description": "string",
+        "url": "string",
+        "link": "string"
+      }
+    },
+    {
+      "name": "media",
+      "request": {
+        "path": "/media",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "orderby": "id",
+          "order": "asc"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "slug": "string",
+        "title": {
+          "type": "string",
+          "from": "title.rendered"
+        },
+        "media_type": {
+          "type": "string",
+          "from": "mediaType"
+        },
+        "mime_type": {
+          "type": "string",
+          "from": "mimeType"
+        },
+        "source_url": {
+          "type": "string",
+          "from": "sourceUrl"
+        },
+        "alt_text": {
+          "type": "string",
+          "from": "altText"
+        },
+        "post": "integer",
+        "author": "integer",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_gmt, concat(record.date_gmt, 'Z')) }}"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.modified_gmt, concat(record.modified_gmt, 'Z')) }}"
+        }
+      }
+    }
+  ]
+}
