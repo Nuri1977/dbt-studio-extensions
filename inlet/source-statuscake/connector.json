@@ -1,0 +1,287 @@
+{
+  "inlet": 1,
+  "type": "source-statuscake",
+  "displayName": "StatusCake",
+  "description": "Reads the uptime checks with their history and alerts, SSL, page speed and heartbeat checks, and contact groups of a StatusCake account.",
+  "icon": {
+    "badge": "SC",
+    "color": "#6cbe45"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-statuscake",
+  "spec": {
+    "type": "object",
+    "title": "StatusCake",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "In StatusCake, My Account → API Keys: an API token. It reads the whole account.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read uptime history and alerts on or after this day (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a StatusCake API token (My Account → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.statuscake.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.errors }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/uptime",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "StatusCake refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to StatusCake: {{ response.metadata.total_count }} uptime checks."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "uptime_checks",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "request": {
+        "path": "/uptime",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "test_type": "string",
+        "website_url": "string",
+        "check_rate": "integer",
+        "status": "string",
+        "paused": "boolean",
+        "uptime": "number",
+        "contact_groups": "json",
+        "tags": "json"
+      }
+    },
+    {
+      "name": "uptime_history",
+      "primaryKey": [
+        "test_id",
+        "created_at",
+        "location"
+      ],
+      "records": "data",
+      "slices": {
+        "type": "parent",
+        "stream": "uptime_checks"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}"
+      },
+      "request": {
+        "path": "/uptime/{{ slice.parent.id }}/history",
+        "query": {
+          "limit": 100,
+          "after": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "test_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "created_at": "timestamp",
+        "location": {
+          "type": "string",
+          "value": "{{ record.location ?? '' }}"
+        },
+        "status_code": "integer",
+        "performance": "integer"
+      }
+    },
+    {
+      "name": "uptime_alerts",
+      "primaryKey": "id",
+      "records": "data",
+      "slices": {
+        "type": "parent",
+        "stream": "uptime_checks"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.links.next }}"
+      },
+      "request": {
+        "path": "/uptime/{{ slice.parent.id }}/alerts",
+        "query": {
+          "limit": 100,
+          "after": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "triggered_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "test_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "status": "string",
+        "status_code": "integer",
+        "triggered_at": "timestamp"
+      }
+    },
+    {
+      "name": "ssl_checks",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "request": {
+        "path": "/ssl",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "website_url": "string",
+        "check_rate": "integer",
+        "paused": "boolean",
+        "certificate_status": "string",
+        "issuer_common_name": "string",
+        "cipher": "string",
+        "valid_from": "timestamp",
+        "valid_until": "timestamp",
+        "alert_at": "json",
+        "contact_groups": "json",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "pagespeed_checks",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "request": {
+        "path": "/pagespeed",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "website_url": "string",
+        "check_rate": "integer",
+        "location_iso": "string",
+        "region": "string",
+        "paused": "boolean",
+        "latest_stats": "json",
+        "contact_groups": "json"
+      }
+    },
+    {
+      "name": "heartbeat_checks",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "request": {
+        "path": "/heartbeat",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "period": "integer",
+        "status": "string",
+        "paused": "boolean",
+        "contact_groups": "json",
+        "tags": "json"
+      }
+    },
+    {
+      "name": "contact_groups",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "request": {
+        "path": "/contact-groups",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email_addresses": "json",
+        "integrations": "json"
+      }
+    }
+  ]
+}
