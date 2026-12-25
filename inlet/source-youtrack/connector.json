@@ -1,0 +1,291 @@
+{
+  "inlet": 1,
+  "type": "source-youtrack",
+  "displayName": "YouTrack",
+  "description": "Reads the issues, projects, users, work items and tags of a YouTrack instance.",
+  "icon": {
+    "badge": "YT",
+    "color": "#6b57ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-youtrack",
+  "spec": {
+    "type": "object",
+    "title": "YouTrack",
+    "required": [
+      "instance_url",
+      "token"
+    ],
+    "properties": {
+      "instance_url": {
+        "type": "string",
+        "title": "YouTrack address",
+        "description": "The address you open YouTrack at, such as https://acme.youtrack.cloud, or https://example.com/youtrack for YouTrack Server.",
+        "order": 0
+      },
+      "token": {
+        "type": "string",
+        "title": "Permanent token",
+        "description": "A permanent token (perm:…): your profile → Account Security → Tokens → New token, with the YouTrack scope.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read issues updated on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "url": "{{ (config.instance_url ?? '') | trim | replace('/api', '') | match('^(https?://[^?#]*[^/?#])/*$', 1) }}",
+    "token": "{{ (config.token ?? '') | trim | replace('Bearer ', '') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.url }}",
+      "message": "The YouTrack address is a web address such as https://acme.youtrack.cloud."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a YouTrack permanent token (profile → Account Security → Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.url }}/api",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me",
+      "query": {
+        "fields": "login,fullName"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "YouTrack ({{ vars.url | host }}) refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to YouTrack ({{ vars.url | host }}) as {{ response.login }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "offset",
+      "size": 100
+    }
+  },
+  "streams": [
+    {
+      "name": "issues",
+      "request": {
+        "path": "/issues",
+        "query": {
+          "fields": "id,idReadable,summary,description,created,updated,resolved,votes,commentsCount,project(id,shortName,name),reporter(login),updater(login),tags(name),customFields(name,$type,value(name,login,presentation,minutes))",
+          "$top": 100,
+          "$skip": "{{ page.offset }}",
+          "query": "updated: {{ start | date }} .. Today sort by: updated asc"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "id_readable": {
+          "type": "string",
+          "from": "idReadable"
+        },
+        "summary": "string",
+        "description": "string",
+        "project_id": {
+          "type": "string",
+          "from": "project.id"
+        },
+        "project_short_name": {
+          "type": "string",
+          "from": "project.shortName"
+        },
+        "reporter": {
+          "type": "string",
+          "from": "reporter.login"
+        },
+        "updater": {
+          "type": "string",
+          "from": "updater.login"
+        },
+        "votes": "integer",
+        "comments_count": {
+          "type": "integer",
+          "from": "commentsCount"
+        },
+        "tags": {
+          "type": "json",
+          "value": "{{ (record.tags ?? []) | map('name') }}"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "created"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updated"
+        },
+        "resolved_at": {
+          "type": "timestamp",
+          "from": "resolved"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "projects",
+      "request": {
+        "path": "/admin/projects",
+        "query": {
+          "fields": "id,shortName,name,description,archived,leader(login)",
+          "$top": 100,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "short_name": {
+          "type": "string",
+          "from": "shortName"
+        },
+        "name": "string",
+        "description": "string",
+        "archived": "boolean",
+        "leader": {
+          "type": "string",
+          "from": "leader.login"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "fields": "id,login,fullName,email,banned,guest,online,ringId",
+          "$top": 100,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "login": "string",
+        "full_name": {
+          "type": "string",
+          "from": "fullName"
+        },
+        "email": "string",
+        "banned": "boolean",
+        "guest": "boolean",
+        "online": "boolean",
+        "ring_id": {
+          "type": "string",
+          "from": "ringId"
+        }
+      }
+    },
+    {
+      "name": "work_items",
+      "request": {
+        "path": "/workItems",
+        "query": {
+          "fields": "id,created,updated,date,text,duration(minutes,presentation),author(login),creator(login),issue(id,idReadable),type(name)",
+          "$top": 100,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "issue_id": {
+          "type": "string",
+          "from": "issue.id"
+        },
+        "issue_id_readable": {
+          "type": "string",
+          "from": "issue.idReadable"
+        },
+        "author": {
+          "type": "string",
+          "from": "author.login"
+        },
+        "creator": {
+          "type": "string",
+          "from": "creator.login"
+        },
+        "type": {
+          "type": "string",
+          "from": "type.name"
+        },
+        "minutes": {
+          "type": "integer",
+          "from": "duration.minutes"
+        },
+        "duration": {
+          "type": "string",
+          "from": "duration.presentation"
+        },
+        "text": "string",
+        "date": "timestamp",
+        "created_at": {
+          "type": "timestamp",
+          "from": "created"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updated"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/issueTags",
+        "query": {
+          "fields": "id,name,untagOnResolve,owner(login)",
+          "$top": 100,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "untag_on_resolve": {
+          "type": "boolean",
+          "from": "untagOnResolve"
+        },
+        "owner": {
+          "type": "string",
+          "from": "owner.login"
+        }
+      }
+    }
+  ]
+}

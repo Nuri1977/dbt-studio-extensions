@@ -1,0 +1,455 @@
+{
+  "inlet": 1,
+  "type": "source-ashby",
+  "displayName": "Ashby",
+  "description": "Reads the candidates, applications, jobs, offers, users, departments, locations and sources of an Ashby recruiting account.",
+  "icon": {
+    "badge": "AS",
+    "color": "#4b3bdb"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-ashby",
+  "spec": {
+    "type": "object",
+    "title": "Ashby",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An Ashby API key with read access: Admin → Integrations → API Keys. Give it the candidates, jobs, offers and organization read permissions.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read applications made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Ashby API key (Admin → Integrations → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.ashbyhq.com",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.errors[0] }}",
+      "{{ response.errorInfo.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/apiKey.info",
+      "json": {}
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Ashby refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "fail": [
+      {
+        "when": "{{ response.success == false }}",
+        "message": "Ashby did not accept the API key ({{ response.errors[0] ?? 'no reason given' }})."
+      }
+    ],
+    "success": "Signed in to Ashby with the API key \"{{ response.results.title }}\"."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "request": {
+      "method": "POST",
+      "json": {
+        "limit": 100,
+        "cursor": "{{ page.token }}"
+      }
+    },
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.nextCursor }}",
+      "stop": "{{ not response.moreDataAvailable }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "candidates",
+      "request": {
+        "path": "/candidate.list"
+      },
+      "columns": {
+        "id": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "name": "string",
+        "primary_email": {
+          "type": "string",
+          "from": "primaryEmailAddress.value"
+        },
+        "primary_phone": {
+          "type": "string",
+          "from": "primaryPhoneNumber.value"
+        },
+        "email_addresses": {
+          "type": "json",
+          "from": "emailAddresses"
+        },
+        "phone_numbers": {
+          "type": "json",
+          "from": "phoneNumbers"
+        },
+        "social_links": {
+          "type": "json",
+          "from": "socialLinks"
+        },
+        "tags": "json",
+        "position": "string",
+        "company": "string",
+        "school": "string",
+        "application_ids": {
+          "type": "json",
+          "from": "applicationIds"
+        },
+        "source_id": {
+          "type": "string",
+          "from": "source.id"
+        },
+        "source_title": {
+          "type": "string",
+          "from": "source.title"
+        },
+        "credited_to_user_id": {
+          "type": "string",
+          "from": "creditedToUser.id"
+        },
+        "timezone": "string",
+        "location_summary": {
+          "type": "string",
+          "from": "location.locationSummary"
+        },
+        "profile_url": {
+          "type": "string",
+          "from": "profileUrl"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        }
+      }
+    },
+    {
+      "name": "applications",
+      "request": {
+        "path": "/application.list",
+        "json": {
+          "createdAfter": "{{ start | unix_ms }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "status": "string",
+        "candidate_id": {
+          "type": "string",
+          "from": "candidate.id"
+        },
+        "candidate_name": {
+          "type": "string",
+          "from": "candidate.name"
+        },
+        "job_id": {
+          "type": "string",
+          "from": "job.id"
+        },
+        "job_title": {
+          "type": "string",
+          "from": "job.title"
+        },
+        "current_stage_id": {
+          "type": "string",
+          "from": "currentInterviewStage.id"
+        },
+        "current_stage_title": {
+          "type": "string",
+          "from": "currentInterviewStage.title"
+        },
+        "current_stage_type": {
+          "type": "string",
+          "from": "currentInterviewStage.type"
+        },
+        "source_id": {
+          "type": "string",
+          "from": "source.id"
+        },
+        "source_title": {
+          "type": "string",
+          "from": "source.title"
+        },
+        "archive_reason": {
+          "type": "string",
+          "from": "archiveReason.text"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "credited_to_user_id": {
+          "type": "string",
+          "from": "creditedToUser.id"
+        },
+        "hiring_team": {
+          "type": "json",
+          "from": "hiringTeam"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "jobs",
+      "request": {
+        "path": "/job.list",
+        "json": {
+          "includeUnpublishedJobPostingsIds": true
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "status": "string",
+        "confidential": "boolean",
+        "employment_type": {
+          "type": "string",
+          "from": "employmentType"
+        },
+        "location_id": {
+          "type": "string",
+          "from": "locationId"
+        },
+        "department_id": {
+          "type": "string",
+          "from": "departmentId"
+        },
+        "default_interview_plan_id": {
+          "type": "string",
+          "from": "defaultInterviewPlanId"
+        },
+        "interview_plan_ids": {
+          "type": "json",
+          "from": "interviewPlanIds"
+        },
+        "job_posting_ids": {
+          "type": "json",
+          "from": "jobPostingIds"
+        },
+        "custom_requisition_id": {
+          "type": "string",
+          "from": "customRequisitionId"
+        },
+        "hiring_team": {
+          "type": "json",
+          "from": "hiringTeam"
+        },
+        "openings": "json",
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "offers",
+      "request": {
+        "path": "/offer.list"
+      },
+      "columns": {
+        "id": "string",
+        "application_id": {
+          "type": "string",
+          "from": "applicationId"
+        },
+        "decided_at": {
+          "type": "timestamp",
+          "from": "decidedAt"
+        },
+        "acceptance_status": {
+          "type": "string",
+          "from": "acceptanceStatus"
+        },
+        "offer_status": {
+          "type": "string",
+          "from": "offerStatus"
+        },
+        "latest_version_id": {
+          "type": "string",
+          "from": "latestVersion.id"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "latestVersion.startDate"
+        },
+        "salary": {
+          "type": "json",
+          "from": "latestVersion.salary"
+        },
+        "latest_version": {
+          "type": "json",
+          "from": "latestVersion"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/user.list"
+      },
+      "columns": {
+        "id": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "email": "string",
+        "global_role": {
+          "type": "string",
+          "from": "globalRole"
+        },
+        "is_enabled": {
+          "type": "boolean",
+          "from": "isEnabled"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/department.list"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "parent_id": {
+          "type": "string",
+          "from": "parentId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "locations",
+      "request": {
+        "path": "/location.list"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "is_remote": {
+          "type": "boolean",
+          "from": "isRemote"
+        },
+        "address": "json",
+        "parent_location_id": {
+          "type": "string",
+          "from": "parentLocationId"
+        },
+        "type": "string"
+      }
+    },
+    {
+      "name": "sources",
+      "request": {
+        "path": "/source.list"
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "is_archived": {
+          "type": "boolean",
+          "from": "isArchived"
+        },
+        "source_type_id": {
+          "type": "string",
+          "from": "sourceType.id"
+        },
+        "source_type_title": {
+          "type": "string",
+          "from": "sourceType.title"
+        }
+      }
+    }
+  ]
+}

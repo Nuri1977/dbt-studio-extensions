@@ -1,0 +1,314 @@
+{
+  "inlet": 1,
+  "type": "source-cal-com",
+  "displayName": "Cal.com",
+  "description": "Reads the bookings, event types, schedules, teams and webhooks of a Cal.com account.",
+  "icon": {
+    "badge": "CA",
+    "color": "#111111"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-cal-com",
+  "spec": {
+    "type": "object",
+    "title": "Cal.com",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Cal.com API key (it starts with cal_live_ or cal_): Settings → Developer → API keys.",
+        "secret": true,
+        "order": 0
+      },
+      "api_url": {
+        "type": "string",
+        "title": "API address",
+        "description": "Empty for Cal.com (api.cal.com). A self-hosted Cal.com: the address of its API v2, such as https://cal-api.example.com.",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read bookings changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim | replace('Bearer ', '') }}",
+    "origin": "{{ if(((config.api_url ?? '') | trim) == '', 'https://api.cal.com', ((config.api_url | trim | match('^(https?://[^/?#]+)', 1)) ?? ('https://' + (config.api_url | trim | host)))) }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Cal.com API key (Settings → Developer → API keys)."
+    },
+    {
+      "when": "{{ not (vars.origin | matches('^https?://[a-z0-9.-]+(:[0-9]+)?$')) }}",
+      "message": "The API address is a web address such as https://cal-api.example.com, or empty for Cal.com."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Cal.com ({{ vars.origin | host }}) refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Cal.com as {{ response.data.username ?? response.data.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "bookings",
+      "request": {
+        "path": "/bookings",
+        "headers": {
+          "cal-api-version": "2024-08-13"
+        },
+        "query": {
+          "take": 100,
+          "skip": "{{ page.offset }}",
+          "afterUpdatedAt": "{{ start | iso }}",
+          "sortUpdatedAt": "asc"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ not response.pagination.hasNextPage }}"
+      },
+      "columns": {
+        "id": "integer",
+        "uid": "string",
+        "title": "string",
+        "description": "string",
+        "status": "string",
+        "start_time": {
+          "type": "timestamp",
+          "from": "start"
+        },
+        "end_time": {
+          "type": "timestamp",
+          "from": "end"
+        },
+        "duration": "integer",
+        "event_type_id": {
+          "type": "integer",
+          "from": "eventTypeId"
+        },
+        "event_type_slug": {
+          "type": "string",
+          "from": "eventType.slug"
+        },
+        "meeting_url": {
+          "type": "string",
+          "from": "meetingUrl"
+        },
+        "location": "string",
+        "cancellation_reason": {
+          "type": "string",
+          "from": "cancellationReason"
+        },
+        "rescheduled_from_uid": {
+          "type": "string",
+          "from": "rescheduledFromUid"
+        },
+        "hosts": "json",
+        "attendees": "json",
+        "guests": "json",
+        "booking_fields_responses": {
+          "type": "json",
+          "from": "bookingFieldsResponses"
+        },
+        "absent_host": {
+          "type": "boolean",
+          "from": "absentHost"
+        },
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "event_types",
+      "request": {
+        "path": "/event-types",
+        "headers": {
+          "cal-api-version": "2024-06-14"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "slug": "string",
+        "description": "string",
+        "length_in_minutes": {
+          "type": "integer",
+          "from": "lengthInMinutes"
+        },
+        "hidden": "boolean",
+        "schedule_id": {
+          "type": "integer",
+          "from": "scheduleId"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "ownerId"
+        },
+        "locations": "json",
+        "booking_fields": {
+          "type": "json",
+          "from": "bookingFields"
+        },
+        "price": "number",
+        "currency": "string",
+        "minimum_booking_notice": {
+          "type": "integer",
+          "from": "minimumBookingNotice"
+        },
+        "before_event_buffer": {
+          "type": "integer",
+          "from": "beforeEventBuffer"
+        },
+        "after_event_buffer": {
+          "type": "integer",
+          "from": "afterEventBuffer"
+        },
+        "booking_url": {
+          "type": "string",
+          "from": "bookingUrl"
+        }
+      }
+    },
+    {
+      "name": "schedules",
+      "request": {
+        "path": "/schedules",
+        "headers": {
+          "cal-api-version": "2024-06-11"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "owner_id": {
+          "type": "integer",
+          "from": "ownerId"
+        },
+        "name": "string",
+        "time_zone": {
+          "type": "string",
+          "from": "timeZone"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "availability": "json",
+        "overrides": "json"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "slug": "string",
+        "parent_id": {
+          "type": "integer",
+          "from": "parentId"
+        },
+        "is_organization": {
+          "type": "boolean",
+          "from": "isOrganization"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "timeZone"
+        },
+        "week_start": {
+          "type": "string",
+          "from": "weekStart"
+        },
+        "hide_branding": {
+          "type": "boolean",
+          "from": "hideBranding"
+        }
+      }
+    },
+    {
+      "name": "webhooks",
+      "request": {
+        "path": "/webhooks",
+        "query": {
+          "take": 100,
+          "skip": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "columns": {
+        "id": "integer",
+        "subscriber_url": {
+          "type": "string",
+          "from": "subscriberUrl"
+        },
+        "triggers": "json",
+        "active": "boolean",
+        "payload_template": {
+          "type": "string",
+          "from": "payloadTemplate"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "userId"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,783 @@
+{
+  "inlet": 1,
+  "type": "source-lemon-squeezy",
+  "displayName": "Lemon Squeezy",
+  "description": "Reads the stores, products, variants, customers, orders, order items, subscriptions, subscription invoices, discounts and license keys of a Lemon Squeezy account.",
+  "icon": {
+    "badge": "LS",
+    "color": "#7047eb"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-lemon-squeezy",
+  "spec": {
+    "type": "object",
+    "title": "Lemon Squeezy",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Lemon Squeezy API key: Settings → API → add a key. A test-mode key reads test data.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim | replace('Bearer ', '') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Lemon Squeezy API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.lemonsqueezy.com/v1",
+    "headers": {
+      "accept": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Lemon Squeezy refused the API key ({{ error ?? 'unauthenticated' }})."
+      }
+    ],
+    "success": "Signed in to Lemon Squeezy as {{ response.data.attributes.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "page[size]": 100
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "stores",
+      "request": {
+        "path": "/stores"
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "slug": {
+          "type": "string",
+          "from": "attributes.slug"
+        },
+        "domain": {
+          "type": "string",
+          "from": "attributes.domain"
+        },
+        "url": {
+          "type": "string",
+          "from": "attributes.url"
+        },
+        "plan": {
+          "type": "string",
+          "from": "attributes.plan"
+        },
+        "country": {
+          "type": "string",
+          "from": "attributes.country"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "total_sales": {
+          "type": "integer",
+          "from": "attributes.total_sales"
+        },
+        "total_revenue": {
+          "type": "integer",
+          "from": "attributes.total_revenue"
+        },
+        "thirty_day_sales": {
+          "type": "integer",
+          "from": "attributes.thirty_day_sales"
+        },
+        "thirty_day_revenue": {
+          "type": "integer",
+          "from": "attributes.thirty_day_revenue"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "slug": {
+          "type": "string",
+          "from": "attributes.slug"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "price": {
+          "type": "integer",
+          "from": "attributes.price"
+        },
+        "price_formatted": {
+          "type": "string",
+          "from": "attributes.price_formatted"
+        },
+        "from_price": {
+          "type": "integer",
+          "from": "attributes.from_price"
+        },
+        "to_price": {
+          "type": "integer",
+          "from": "attributes.to_price"
+        },
+        "pay_what_you_want": {
+          "type": "boolean",
+          "from": "attributes.pay_what_you_want"
+        },
+        "buy_now_url": {
+          "type": "string",
+          "from": "attributes.buy_now_url"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "variants",
+      "request": {
+        "path": "/variants"
+      },
+      "columns": {
+        "id": "string",
+        "product_id": {
+          "type": "integer",
+          "from": "attributes.product_id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "slug": {
+          "type": "string",
+          "from": "attributes.slug"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "price": {
+          "type": "integer",
+          "from": "attributes.price"
+        },
+        "is_subscription": {
+          "type": "boolean",
+          "from": "attributes.is_subscription"
+        },
+        "interval": {
+          "type": "string",
+          "from": "attributes.interval"
+        },
+        "interval_count": {
+          "type": "integer",
+          "from": "attributes.interval_count"
+        },
+        "has_free_trial": {
+          "type": "boolean",
+          "from": "attributes.has_free_trial"
+        },
+        "trial_interval": {
+          "type": "string",
+          "from": "attributes.trial_interval"
+        },
+        "trial_interval_count": {
+          "type": "integer",
+          "from": "attributes.trial_interval_count"
+        },
+        "has_license_keys": {
+          "type": "boolean",
+          "from": "attributes.has_license_keys"
+        },
+        "sort": {
+          "type": "integer",
+          "from": "attributes.sort"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "city": {
+          "type": "string",
+          "from": "attributes.city"
+        },
+        "region": {
+          "type": "string",
+          "from": "attributes.region"
+        },
+        "country": {
+          "type": "string",
+          "from": "attributes.country"
+        },
+        "total_revenue_currency": {
+          "type": "integer",
+          "from": "attributes.total_revenue_currency"
+        },
+        "mrr": {
+          "type": "integer",
+          "from": "attributes.mrr"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "customer_id": {
+          "type": "integer",
+          "from": "attributes.customer_id"
+        },
+        "identifier": {
+          "type": "string",
+          "from": "attributes.identifier"
+        },
+        "order_number": {
+          "type": "integer",
+          "from": "attributes.order_number"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "attributes.user_name"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "attributes.user_email"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "currency_rate": {
+          "type": "number",
+          "from": "attributes.currency_rate"
+        },
+        "subtotal": {
+          "type": "integer",
+          "from": "attributes.subtotal"
+        },
+        "discount_total": {
+          "type": "integer",
+          "from": "attributes.discount_total"
+        },
+        "tax": {
+          "type": "integer",
+          "from": "attributes.tax"
+        },
+        "total": {
+          "type": "integer",
+          "from": "attributes.total"
+        },
+        "subtotal_usd": {
+          "type": "integer",
+          "from": "attributes.subtotal_usd"
+        },
+        "total_usd": {
+          "type": "integer",
+          "from": "attributes.total_usd"
+        },
+        "tax_name": {
+          "type": "string",
+          "from": "attributes.tax_name"
+        },
+        "tax_rate": {
+          "type": "number",
+          "from": "attributes.tax_rate"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "refunded": {
+          "type": "boolean",
+          "from": "attributes.refunded"
+        },
+        "refunded_at": {
+          "type": "timestamp",
+          "from": "attributes.refunded_at"
+        },
+        "first_order_item": {
+          "type": "json",
+          "from": "attributes.first_order_item"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "order_items",
+      "request": {
+        "path": "/order-items"
+      },
+      "columns": {
+        "id": "string",
+        "order_id": {
+          "type": "integer",
+          "from": "attributes.order_id"
+        },
+        "product_id": {
+          "type": "integer",
+          "from": "attributes.product_id"
+        },
+        "variant_id": {
+          "type": "integer",
+          "from": "attributes.variant_id"
+        },
+        "product_name": {
+          "type": "string",
+          "from": "attributes.product_name"
+        },
+        "variant_name": {
+          "type": "string",
+          "from": "attributes.variant_name"
+        },
+        "price": {
+          "type": "integer",
+          "from": "attributes.price"
+        },
+        "quantity": {
+          "type": "integer",
+          "from": "attributes.quantity"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": {
+        "path": "/subscriptions"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "customer_id": {
+          "type": "integer",
+          "from": "attributes.customer_id"
+        },
+        "order_id": {
+          "type": "integer",
+          "from": "attributes.order_id"
+        },
+        "order_item_id": {
+          "type": "integer",
+          "from": "attributes.order_item_id"
+        },
+        "product_id": {
+          "type": "integer",
+          "from": "attributes.product_id"
+        },
+        "variant_id": {
+          "type": "integer",
+          "from": "attributes.variant_id"
+        },
+        "product_name": {
+          "type": "string",
+          "from": "attributes.product_name"
+        },
+        "variant_name": {
+          "type": "string",
+          "from": "attributes.variant_name"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "attributes.user_name"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "attributes.user_email"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "cancelled": {
+          "type": "boolean",
+          "from": "attributes.cancelled"
+        },
+        "pause": {
+          "type": "json",
+          "from": "attributes.pause"
+        },
+        "billing_anchor": {
+          "type": "integer",
+          "from": "attributes.billing_anchor"
+        },
+        "card_brand": {
+          "type": "string",
+          "from": "attributes.card_brand"
+        },
+        "trial_ends_at": {
+          "type": "timestamp",
+          "from": "attributes.trial_ends_at"
+        },
+        "renews_at": {
+          "type": "timestamp",
+          "from": "attributes.renews_at"
+        },
+        "ends_at": {
+          "type": "timestamp",
+          "from": "attributes.ends_at"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "subscription_invoices",
+      "request": {
+        "path": "/subscription-invoices"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "subscription_id": {
+          "type": "integer",
+          "from": "attributes.subscription_id"
+        },
+        "customer_id": {
+          "type": "integer",
+          "from": "attributes.customer_id"
+        },
+        "billing_reason": {
+          "type": "string",
+          "from": "attributes.billing_reason"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "subtotal": {
+          "type": "integer",
+          "from": "attributes.subtotal"
+        },
+        "discount_total": {
+          "type": "integer",
+          "from": "attributes.discount_total"
+        },
+        "tax": {
+          "type": "integer",
+          "from": "attributes.tax"
+        },
+        "total": {
+          "type": "integer",
+          "from": "attributes.total"
+        },
+        "total_usd": {
+          "type": "integer",
+          "from": "attributes.total_usd"
+        },
+        "refunded": {
+          "type": "boolean",
+          "from": "attributes.refunded"
+        },
+        "refunded_at": {
+          "type": "timestamp",
+          "from": "attributes.refunded_at"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "discounts",
+      "request": {
+        "path": "/discounts"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "code": {
+          "type": "string",
+          "from": "attributes.code"
+        },
+        "amount": {
+          "type": "integer",
+          "from": "attributes.amount"
+        },
+        "amount_type": {
+          "type": "string",
+          "from": "attributes.amount_type"
+        },
+        "is_limited_to_products": {
+          "type": "boolean",
+          "from": "attributes.is_limited_to_products"
+        },
+        "is_limited_redemptions": {
+          "type": "boolean",
+          "from": "attributes.is_limited_redemptions"
+        },
+        "max_redemptions": {
+          "type": "integer",
+          "from": "attributes.max_redemptions"
+        },
+        "starts_at": {
+          "type": "timestamp",
+          "from": "attributes.starts_at"
+        },
+        "expires_at": {
+          "type": "timestamp",
+          "from": "attributes.expires_at"
+        },
+        "duration": {
+          "type": "string",
+          "from": "attributes.duration"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "license_keys",
+      "request": {
+        "path": "/license-keys"
+      },
+      "columns": {
+        "id": "string",
+        "store_id": {
+          "type": "integer",
+          "from": "attributes.store_id"
+        },
+        "customer_id": {
+          "type": "integer",
+          "from": "attributes.customer_id"
+        },
+        "order_id": {
+          "type": "integer",
+          "from": "attributes.order_id"
+        },
+        "order_item_id": {
+          "type": "integer",
+          "from": "attributes.order_item_id"
+        },
+        "product_id": {
+          "type": "integer",
+          "from": "attributes.product_id"
+        },
+        "key_short": {
+          "type": "string",
+          "from": "attributes.key_short"
+        },
+        "activation_limit": {
+          "type": "integer",
+          "from": "attributes.activation_limit"
+        },
+        "instances_count": {
+          "type": "integer",
+          "from": "attributes.instances_count"
+        },
+        "disabled": {
+          "type": "boolean",
+          "from": "attributes.disabled"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "expires_at": {
+          "type": "timestamp",
+          "from": "attributes.expires_at"
+        },
+        "test_mode": {
+          "type": "boolean",
+          "from": "attributes.test_mode"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    }
+  ]
+}
