@@ -1,0 +1,291 @@
+{
+  "inlet": 1,
+  "type": "source-humaans",
+  "displayName": "Humaans",
+  "description": "Reads the people, job roles, time away, locations and companies of a Humaans workspace.",
+  "icon": {
+    "badge": "HU",
+    "color": "#2b2bd6"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-humaans",
+  "spec": {
+    "type": "object",
+    "title": "Humaans",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API access token",
+        "description": "An access token: in Humaans, Settings → API access tokens, with the private:read and public:read scopes. It is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Humaans API access token (Settings → API access tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://app.humaans.io/api",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Humaans refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Humaans as {{ response.firstName }} {{ response.lastName }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "offset",
+      "size": 250,
+      "stop": "{{ response.skip + response.limit >= response.total }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "people",
+      "request": {
+        "path": "/people",
+        "query": {
+          "$limit": 250,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "middle_name": {
+          "type": "string",
+          "from": "middleName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "preferred_name": {
+          "type": "string",
+          "from": "preferredName"
+        },
+        "email": "string",
+        "status": "string",
+        "location_id": {
+          "type": "string",
+          "from": "locationId"
+        },
+        "employment_start_date": {
+          "type": "date",
+          "from": "employmentStartDate"
+        },
+        "employment_end_date": {
+          "type": "date",
+          "from": "employmentEndDate"
+        },
+        "probation_end_date": {
+          "type": "date",
+          "from": "probationEndDate"
+        },
+        "working_days": {
+          "type": "json",
+          "from": "workingDays"
+        },
+        "teams": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "job_roles",
+      "request": {
+        "path": "/job-roles",
+        "query": {
+          "$limit": 250,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "person_id": {
+          "type": "string",
+          "from": "personId"
+        },
+        "job_title": {
+          "type": "string",
+          "from": "jobTitle"
+        },
+        "department": "string",
+        "manager_id": {
+          "type": "string",
+          "from": "managerId"
+        },
+        "effective_date": {
+          "type": "date",
+          "from": "effectiveDate"
+        },
+        "end_date": {
+          "type": "date",
+          "from": "endDate"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "time_away",
+      "request": {
+        "path": "/time-away",
+        "query": {
+          "$limit": 250,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "person_id": {
+          "type": "string",
+          "from": "personId"
+        },
+        "time_away_type_id": {
+          "type": "string",
+          "from": "timeAwayTypeId"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "start_period": {
+          "type": "string",
+          "from": "startPeriod"
+        },
+        "end_date": {
+          "type": "date",
+          "from": "endDate"
+        },
+        "end_period": {
+          "type": "string",
+          "from": "endPeriod"
+        },
+        "days": "number",
+        "request_status": {
+          "type": "string",
+          "from": "requestStatus"
+        },
+        "note": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "locations",
+      "request": {
+        "path": "/locations",
+        "query": {
+          "$limit": 250,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        },
+        "label": "string",
+        "city": "string",
+        "country_code": {
+          "type": "string",
+          "from": "countryCode"
+        },
+        "timezone": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "companies",
+      "request": {
+        "path": "/companies",
+        "query": {
+          "$limit": 250,
+          "$skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "domains": "json",
+        "trial_end_date": {
+          "type": "date",
+          "from": "trialEndDate"
+        },
+        "status": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}
