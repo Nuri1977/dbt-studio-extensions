@@ -1,0 +1,152 @@
+{
+  "inlet": 1,
+  "type": "source-healthchecks",
+  "displayName": "Healthchecks.io",
+  "description": "Reads the checks, their status flips and the notification channels of a Healthchecks.io project.",
+  "icon": {
+    "badge": "HC",
+    "color": "#16a34a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-healthchecks",
+  "spec": {
+    "type": "object",
+    "title": "Healthchecks.io",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A project API key: in Healthchecks.io, open the project → Settings → API Access. A read-only key is enough. It is sent in the X-Api-Key header.",
+        "secret": true,
+        "order": 0
+      },
+      "base_url": {
+        "type": "string",
+        "title": "Server address",
+        "description": "Leave as it is for healthchecks.io, or put the address of your own Healthchecks server.",
+        "default": "https://healthchecks.io",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "base": "{{ (config.base_url or 'https://healthchecks.io') | trim | replace('/api/v3', '') | match('^(https?://[^/]+)', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Healthchecks.io project API key (project Settings → API Access)."
+    },
+    {
+      "when": "{{ not vars.base }}",
+      "message": "The server address starts with https://, like https://healthchecks.io."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}/api/v3",
+    "auth": {
+      "type": "header",
+      "name": "X-Api-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/checks/"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Healthchecks.io refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Healthchecks.io: {{ response.checks | length }} checks."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "checks",
+      "request": {
+        "path": "/checks/"
+      },
+      "records": "checks",
+      "columns": {
+        "id": {
+          "type": "string",
+          "value": "{{ record.uuid ?? record.unique_key }}"
+        },
+        "uuid": "string",
+        "unique_key": "string",
+        "name": "string",
+        "slug": "string",
+        "tags": "string",
+        "desc": "string",
+        "status": "string",
+        "grace": "integer",
+        "timeout": "integer",
+        "schedule": "string",
+        "tz": "string",
+        "n_pings": "integer",
+        "methods": "string",
+        "manual_resume": "boolean",
+        "started": "boolean",
+        "last_ping": "timestamp",
+        "next_ping": "timestamp",
+        "last_duration": "integer"
+      }
+    },
+    {
+      "name": "flips",
+      "request": {
+        "path": "/checks/{{ slice.parent.id }}/flips/"
+      },
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "checks"
+      },
+      "primaryKey": [
+        "check_id",
+        "timestamp"
+      ],
+      "columns": {
+        "check_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "timestamp": "timestamp",
+        "up": {
+          "type": "boolean",
+          "value": "{{ record.up == 1 or record.up == true }}"
+        }
+      }
+    },
+    {
+      "name": "channels",
+      "request": {
+        "path": "/channels/"
+      },
+      "records": "channels",
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "kind": "string"
+      }
+    }
+  ]
+}
