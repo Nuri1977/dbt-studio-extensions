@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-livechat",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: LiveChat",
+  "description": "A LiveChat source for Rosetta Inlet: reads the agents, groups, customers and archived chats of a LiveChat account through the v3.5 APIs; archived chats incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

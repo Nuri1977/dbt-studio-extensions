@@ -1,0 +1,243 @@
+{
+  "inlet": 1,
+  "type": "source-livechat",
+  "displayName": "LiveChat",
+  "description": "Reads the agents, groups, customers and archived chats of a LiveChat account.",
+  "icon": {
+    "badge": "LC",
+    "color": "#ff5100"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-livechat",
+  "spec": {
+    "type": "object",
+    "title": "LiveChat",
+    "required": [
+      "account_id",
+      "token"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "Your LiveChat account ID: in the Developer Console (platform.text.com/console), Settings → Authorization → Personal Access Tokens shows it beside your tokens.",
+        "order": 0
+      },
+      "token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A personal access token from the same page, with the scopes agents--all:ro, groups--all:ro, customers:ro and archives_read:ro (or archives--all:ro). It reads what your agent can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read chats started on or after this day (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | trim }}",
+    "token": "{{ (config.token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.account or not vars.token }}",
+      "message": "Fill in your LiveChat account ID and a personal access token (Developer Console → Settings → Authorization)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.livechatinc.com/v3.5",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.account }}",
+      "password": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "method": "POST",
+      "path": "/configuration/action/list_groups",
+      "json": {}
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "LiveChat refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to LiveChat: {{ response | length }} groups."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "agents",
+      "records": "",
+      "request": {
+        "method": "POST",
+        "path": "/configuration/action/list_agents",
+        "json": {
+          "fields": [
+            "job_title",
+            "max_chats_count",
+            "groups",
+            "last_logout",
+            "work_scheduler"
+          ]
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "role": "string",
+        "job_title": "string",
+        "avatar": "string",
+        "max_chats_count": "integer",
+        "groups": "json",
+        "last_logout": "timestamp",
+        "suspended": "boolean",
+        "awaiting_approval": "boolean"
+      }
+    },
+    {
+      "name": "groups",
+      "records": "",
+      "request": {
+        "method": "POST",
+        "path": "/configuration/action/list_groups",
+        "json": {
+          "fields": [
+            "agent_priorities",
+            "routing_status"
+          ]
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "language_code": "string",
+        "agent_priorities": "json",
+        "routing_status": "string"
+      }
+    },
+    {
+      "name": "customers",
+      "records": "customers",
+      "request": {
+        "method": "POST",
+        "path": "/agent/action/list_customers",
+        "json": "{{ customersBody(page.token) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_id }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "avatar": "string",
+        "session_fields": "json",
+        "chats_count": {
+          "type": "integer",
+          "from": "statistics.chats_count"
+        },
+        "threads_count": {
+          "type": "integer",
+          "from": "statistics.threads_count"
+        },
+        "visits_count": {
+          "type": "integer",
+          "from": "statistics.visits_count"
+        },
+        "page_views_count": {
+          "type": "integer",
+          "from": "statistics.page_views_count"
+        },
+        "chat_ids": "json",
+        "agent_last_event_created_at": "timestamp",
+        "customer_last_event_created_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "archives",
+      "primaryKey": [
+        "id",
+        "thread_id"
+      ],
+      "records": "chats",
+      "request": {
+        "method": "POST",
+        "path": "/agent/action/list_archives",
+        "json": "{{ archivesBody(page.token, start | iso) }}"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.next_page_id }}"
+      },
+      "incremental": {
+        "cursor": "thread_created_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "thread_id": {
+          "type": "string",
+          "from": "thread.id"
+        },
+        "thread_active": {
+          "type": "boolean",
+          "from": "thread.active"
+        },
+        "thread_created_at": {
+          "type": "timestamp",
+          "from": "thread.created_at"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "thread.properties.routing.customer_id"
+        },
+        "group_ids": {
+          "type": "json",
+          "from": "access.group_ids"
+        },
+        "tags": {
+          "type": "json",
+          "from": "thread.tags"
+        },
+        "user_ids": {
+          "type": "json",
+          "from": "thread.user_ids"
+        },
+        "users": "json",
+        "events": {
+          "type": "json",
+          "from": "thread.events"
+        },
+        "properties": {
+          "type": "json",
+          "from": "thread.properties"
+        }
+      }
+    }
+  ]
+}
