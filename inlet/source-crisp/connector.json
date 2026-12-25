@@ -1,0 +1,314 @@
+{
+  "inlet": 1,
+  "type": "source-crisp",
+  "displayName": "Crisp",
+  "description": "Reads the website, operators, conversations, messages and contact profiles of a Crisp workspace.",
+  "icon": {
+    "badge": "CR",
+    "color": "#1972f5"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-crisp",
+  "spec": {
+    "type": "object",
+    "title": "Crisp",
+    "required": [
+      "identifier",
+      "key",
+      "website_id"
+    ],
+    "properties": {
+      "identifier": {
+        "type": "string",
+        "title": "Token identifier",
+        "description": "The identifier of a Crisp REST API token: make a plugin in the Crisp Marketplace (marketplace.crisp.chat) with read scopes for website, operators, conversations, messages and people, install it on your website and copy its production token.",
+        "order": 0
+      },
+      "key": {
+        "type": "string",
+        "title": "Token key",
+        "description": "The key of the same token.",
+        "secret": true,
+        "order": 1
+      },
+      "website_id": {
+        "type": "string",
+        "title": "Website ID",
+        "description": "The website ID: in Crisp, Settings → Website settings → Setup instructions, or the ID in the address of your inbox.",
+        "order": 2
+      },
+      "tier": {
+        "type": "string",
+        "title": "Token type",
+        "description": "plugin for a Marketplace plugin token (the usual), user for a user token.",
+        "enum": [
+          "plugin",
+          "user"
+        ],
+        "default": "plugin",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.identifier ?? '') | trim }}",
+    "key": "{{ (config.key ?? '') | trim }}",
+    "website": "{{ (config.website_id ?? '') | trim | lower }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.key }}",
+      "message": "Paste the identifier and key of a Crisp plugin token (marketplace.crisp.chat)."
+    },
+    {
+      "when": "{{ not (vars.website | matches('^[0-9a-f-]{36}$')) }}",
+      "message": "The website ID looks like 8c842203-7ed8-4e29-a608-7cf78a7d2fcc (Settings → Website settings)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.crisp.chat/v1",
+    "headers": {
+      "x-crisp-tier": "{{ config.tier or 'plugin' }}"
+    },
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.id }}",
+      "password": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.reason }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/website/{{ vars.website }}"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Crisp refused the token ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Crisp found no website {{ vars.website }} for this token ({{ error ?? 'not found' }})."
+      }
+    ],
+    "success": "Signed in to the Crisp website {{ response.data.name }}."
+  },
+  "defaults": {
+    "records": "data",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "website",
+      "primaryKey": "website_id",
+      "request": {
+        "path": "/website/{{ vars.website }}"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "website_id": "string",
+        "name": "string",
+        "domain": "string",
+        "logo": "string"
+      }
+    },
+    {
+      "name": "operators",
+      "primaryKey": "user_id",
+      "request": {
+        "path": "/website/{{ vars.website }}/operators/list"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "user_id": {
+          "type": "string",
+          "from": "details.user_id"
+        },
+        "type": "string",
+        "email": {
+          "type": "string",
+          "from": "details.email"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "details.first_name"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "details.last_name"
+        },
+        "role": {
+          "type": "string",
+          "from": "details.role"
+        },
+        "title": {
+          "type": "string",
+          "from": "details.title"
+        },
+        "availability": {
+          "type": "string",
+          "from": "details.availability"
+        },
+        "has_token": {
+          "type": "boolean",
+          "from": "details.has_token"
+        }
+      }
+    },
+    {
+      "name": "conversations",
+      "primaryKey": "session_id",
+      "request": {
+        "path": "/website/{{ vars.website }}/conversations/{{ page.number }}"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 20,
+        "startAt": 1
+      },
+      "columns": {
+        "session_id": "string",
+        "website_id": "string",
+        "people_id": "string",
+        "state": "string",
+        "status": "integer",
+        "is_verified": "boolean",
+        "is_blocked": "boolean",
+        "availability": "string",
+        "topic": "string",
+        "last_message": "string",
+        "nickname": {
+          "type": "string",
+          "from": "meta.nickname"
+        },
+        "email": {
+          "type": "string",
+          "from": "meta.email"
+        },
+        "phone": {
+          "type": "string",
+          "from": "meta.phone"
+        },
+        "segments": {
+          "type": "json",
+          "from": "meta.segments"
+        },
+        "unread_operator": {
+          "type": "integer",
+          "from": "unread.operator"
+        },
+        "unread_visitor": {
+          "type": "integer",
+          "from": "unread.visitor"
+        },
+        "assigned_user_id": {
+          "type": "string",
+          "from": "assigned.user_id"
+        },
+        "last_active_at": {
+          "type": "timestamp",
+          "from": "active.last"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "primaryKey": [
+        "session_id",
+        "fingerprint"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "conversations"
+      },
+      "request": {
+        "path": "/website/{{ vars.website }}/conversation/{{ slice.parent.session_id }}/messages",
+        "query": {
+          "timestamp_before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.data[0].timestamp }}"
+      },
+      "columns": {
+        "content_text": {
+          "type": "string",
+          "value": "{{ if((record.content | type) == 'text', record.content, null) }}"
+        },
+        "content": {
+          "type": "json",
+          "value": "{{ if((record.content | type) == 'object', record.content, null) }}"
+        },
+        "session_id": "string",
+        "fingerprint": "integer",
+        "type": "string",
+        "from": "string",
+        "origin": "string",
+        "read": "string",
+        "delivered": "string",
+        "stamped": "boolean",
+        "user_id": {
+          "type": "string",
+          "from": "user.user_id"
+        },
+        "user_nickname": {
+          "type": "string",
+          "from": "user.nickname"
+        },
+        "timestamp": "timestamp"
+      }
+    },
+    {
+      "name": "people",
+      "primaryKey": "people_id",
+      "request": {
+        "path": "/website/{{ vars.website }}/people/profiles/{{ page.number }}"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 20,
+        "startAt": 1
+      },
+      "columns": {
+        "people_id": "string",
+        "email": "string",
+        "nickname": {
+          "type": "string",
+          "from": "person.nickname"
+        },
+        "phone": {
+          "type": "string",
+          "from": "person.phone"
+        },
+        "country": {
+          "type": "string",
+          "from": "person.geolocation.country"
+        },
+        "city": {
+          "type": "string",
+          "from": "person.geolocation.city"
+        },
+        "company_name": {
+          "type": "string",
+          "from": "company.name"
+        },
+        "segments": "json",
+        "active": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
