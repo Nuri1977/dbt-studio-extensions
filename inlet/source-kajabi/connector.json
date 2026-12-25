@@ -1,0 +1,475 @@
+{
+  "inlet": 1,
+  "type": "source-kajabi",
+  "displayName": "Kajabi",
+  "description": "Reads the sites, products, offers, customers, purchases and contacts of a Kajabi account.",
+  "icon": {
+    "badge": "KJ",
+    "color": "#2e91fc"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-kajabi",
+  "spec": {
+    "type": "object",
+    "title": "Kajabi",
+    "required": [
+      "client_id",
+      "client_secret"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "In Kajabi, Settings → Public API → Create API key; copy the Client ID.",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The Client secret shown with it.",
+        "secret": true,
+        "order": 1
+      },
+      "site_id": {
+        "type": "string",
+        "title": "Site ID",
+        "description": "Read only this site. Empty for every site the key can see.",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.client_id ?? '') | trim }}",
+    "secret": "{{ (config.client_secret ?? '') | trim }}",
+    "site": "{{ (config.site_id ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.id and vars.secret) }}",
+      "message": "Paste the Client ID and Client secret of a Kajabi API key (Settings → Public API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.kajabi.com/v1",
+    "headers": {
+      "accept": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://api.kajabi.com/v1/oauth/token",
+      "clientId": "{{ vars.id }}",
+      "clientSecret": "{{ vars.secret }}",
+      "sendAs": "body"
+    },
+    "error": [
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].title }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/sites",
+      "query": {
+        "page[size]": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          400,
+          401,
+          403
+        ],
+        "message": "Kajabi refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Kajabi; the key sees {{ response.meta.total_count ?? (response.data | length) }} site(s)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "sites",
+      "request": {
+        "path": "/sites",
+        "query": {
+          "page[number]": "{{ page.number }}",
+          "page[size]": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "url": {
+          "type": "string",
+          "from": "attributes.url"
+        },
+        "subdomain": {
+          "type": "string",
+          "from": "attributes.subdomain"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "attributes.time_zone"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products",
+        "query": {
+          "page[number]": "{{ page.number }}",
+          "page[size]": 100,
+          "filter[site_id]": "{{ vars.site or null }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "product_type_name": {
+          "type": "string",
+          "from": "attributes.product_type_name"
+        },
+        "publish_status": {
+          "type": "string",
+          "from": "attributes.publish_status"
+        },
+        "thumbnail_url": {
+          "type": "string",
+          "from": "attributes.thumbnail_url"
+        },
+        "members_aggregate_count": {
+          "type": "integer",
+          "from": "attributes.members_aggregate_count"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "site_id": {
+          "type": "string",
+          "from": "relationships.site.data.id"
+        }
+      }
+    },
+    {
+      "name": "offers",
+      "request": {
+        "path": "/offers",
+        "query": {
+          "page[number]": "{{ page.number }}",
+          "page[size]": 100,
+          "filter[site_id]": "{{ vars.site or null }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "internal_title": {
+          "type": "string",
+          "from": "attributes.internal_title"
+        },
+        "price_in_cents": {
+          "type": "integer",
+          "from": "attributes.price_in_cents"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "payment_type": {
+          "type": "string",
+          "from": "attributes.payment_type"
+        },
+        "subscription": {
+          "type": "boolean",
+          "from": "attributes.subscription"
+        },
+        "recurring_offer": {
+          "type": "boolean",
+          "from": "attributes.recurring_offer"
+        },
+        "token": {
+          "type": "string",
+          "from": "attributes.token"
+        },
+        "checkout_url": {
+          "type": "string",
+          "from": "attributes.checkout_url"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "site_id": {
+          "type": "string",
+          "from": "relationships.site.data.id"
+        },
+        "product_ids": {
+          "type": "json",
+          "value": "{{ (record.relationships.products.data ?? []) | map('id') }}"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "page[number]": "{{ page.number }}",
+          "page[size]": 100,
+          "filter[site_id]": "{{ vars.site or null }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "avatar": {
+          "type": "string",
+          "from": "attributes.avatar"
+        },
+        "external_user_id": {
+          "type": "string",
+          "from": "attributes.external_user_id"
+        },
+        "public_bio": {
+          "type": "string",
+          "from": "attributes.public_bio"
+        },
+        "public_location": {
+          "type": "string",
+          "from": "attributes.public_location"
+        },
+        "net_revenue": {
+          "type": "integer",
+          "from": "attributes.net_revenue"
+        },
+        "sign_in_count": {
+          "type": "integer",
+          "from": "attributes.sign_in_count"
+        },
+        "last_request_at": {
+          "type": "timestamp",
+          "from": "attributes.last_request_at"
+        },
+        "bounced_at": {
+          "type": "timestamp",
+          "from": "attributes.bounced_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "contact_id": {
+          "type": "string",
+          "from": "relationships.contact.data.id"
+        }
+      }
+    },
+    {
+      "name": "purchases",
+      "request": {
+        "path": "/purchases",
+        "query": {
+          "page[number]": "{{ page.number }}",
+          "page[size]": 100,
+          "filter[site_id]": "{{ vars.site or null }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "amount_in_cents": {
+          "type": "integer",
+          "from": "attributes.amount_in_cents"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "payment_type": {
+          "type": "string",
+          "from": "attributes.payment_type"
+        },
+        "multipay_payments_made": {
+          "type": "integer",
+          "from": "attributes.multipay_payments_made"
+        },
+        "coupon_code": {
+          "type": "string",
+          "from": "attributes.coupon_code"
+        },
+        "source": {
+          "type": "string",
+          "from": "attributes.source"
+        },
+        "referrer": {
+          "type": "string",
+          "from": "attributes.referrer"
+        },
+        "quantity": {
+          "type": "integer",
+          "from": "attributes.quantity"
+        },
+        "deactivated_at": {
+          "type": "timestamp",
+          "from": "attributes.deactivated_at"
+        },
+        "deactivation_reason": {
+          "type": "string",
+          "from": "attributes.deactivation_reason"
+        },
+        "effective_start_at": {
+          "type": "timestamp",
+          "from": "attributes.effective_start_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "relationships.customer.data.id"
+        },
+        "offer_id": {
+          "type": "string",
+          "from": "relationships.offer.data.id"
+        }
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "page[number]": "{{ page.number }}",
+          "page[size]": 100,
+          "filter[site_id]": "{{ vars.site or null }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "phone_number": {
+          "type": "string",
+          "from": "attributes.phone_number"
+        },
+        "business_number": {
+          "type": "string",
+          "from": "attributes.business_number"
+        },
+        "address_line_1": {
+          "type": "string",
+          "from": "attributes.address_line_1"
+        },
+        "address_city": {
+          "type": "string",
+          "from": "attributes.address_city"
+        },
+        "address_state": {
+          "type": "string",
+          "from": "attributes.address_state"
+        },
+        "address_country": {
+          "type": "string",
+          "from": "attributes.address_country"
+        },
+        "address_zip": {
+          "type": "string",
+          "from": "attributes.address_zip"
+        },
+        "subscribed": {
+          "type": "boolean",
+          "from": "attributes.subscribed"
+        },
+        "external_user_id": {
+          "type": "string",
+          "from": "attributes.external_user_id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "tag_ids": {
+          "type": "json",
+          "value": "{{ (record.relationships.tags.data ?? []) | map('id') }}"
+        }
+      }
+    }
+  ]
+}
