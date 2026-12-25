@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-fathom",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Fathom Analytics",
+  "description": "A Fathom Analytics source for Rosetta Inlet: reads the sites and events of a Fathom account and the daily visits, pageviews and bounce rate of each site, also by page and referrer; daily numbers incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

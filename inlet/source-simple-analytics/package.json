@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-simple-analytics",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Simple Analytics",
+  "description": "A Simple Analytics source for Rosetta Inlet: reads a website's daily pageviews and visitors, and its pages, referrers and countries by day, from the Stats API; all incremental by day.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

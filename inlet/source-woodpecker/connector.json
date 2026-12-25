@@ -1,0 +1,165 @@
+{
+  "inlet": 1,
+  "type": "source-woodpecker",
+  "displayName": "Woodpecker",
+  "description": "Reads the campaigns, prospects and campaign prospects of a Woodpecker account.",
+  "icon": {
+    "badge": "WP",
+    "color": "#e8553b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-woodpecker",
+  "spec": {
+    "type": "object",
+    "title": "Woodpecker",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Woodpecker API key: in Woodpecker, Marketplace → Integrations → API keys, create a key. It is sent in the x-api-key header.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Woodpecker API key (Marketplace → Integrations → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.woodpecker.co/rest/v1",
+    "auth": {
+      "type": "header",
+      "name": "x-api-key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.status.msg }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/campaign_list"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Woodpecker refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Woodpecker ({{ response | length }} campaigns)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": ""
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/campaign_list"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "status": "string",
+        "created": "timestamp",
+        "from_name": "string",
+        "from_email": "string",
+        "folder_id": "integer",
+        "folder_name": "string",
+        "gdpr_unsubscribe": "boolean"
+      }
+    },
+    {
+      "name": "prospects",
+      "request": {
+        "path": "/prospects",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 500,
+          "sort": "+id"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 500,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "company": "string",
+        "industry": "string",
+        "website": "string",
+        "linkedin_url": "string",
+        "title": "string",
+        "phone": "string",
+        "address": "string",
+        "city": "string",
+        "state": "string",
+        "country": "string",
+        "tags": "string",
+        "status": "string",
+        "last_contacted": "timestamp",
+        "last_replied": "timestamp",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "campaign_prospects",
+      "primaryKey": [
+        "campaign_id",
+        "id"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "campaigns"
+      },
+      "request": {
+        "path": "/prospects",
+        "query": {
+          "campaigns_id": "{{ slice.parent.id }}",
+          "page": "{{ page.number }}",
+          "per_page": 500,
+          "sort": "+id"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 500,
+        "startAt": 1
+      },
+      "columns": {
+        "campaign_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "integer",
+        "email": "string",
+        "status": "string",
+        "campaigns_details": "json",
+        "last_contacted": "timestamp",
+        "last_replied": "timestamp",
+        "updated": "timestamp"
+      }
+    }
+  ]
+}

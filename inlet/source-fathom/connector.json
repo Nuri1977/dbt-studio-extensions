@@ -1,0 +1,259 @@
+{
+  "inlet": 1,
+  "type": "source-fathom",
+  "displayName": "Fathom Analytics",
+  "description": "Reads the sites, events and daily visit numbers (with pages and referrers) of a Fathom Analytics account.",
+  "icon": {
+    "badge": "FA",
+    "color": "#533feb"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-fathom",
+  "spec": {
+    "type": "object",
+    "title": "Fathom Analytics",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Fathom API key: in Fathom, Settings → API, create a key with read access to all sites (or to the sites you want).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day of numbers to read (YYYY-MM-DD). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each sync reads this many days before the last one again, as a day keeps changing until it is over.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Fathom API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.usefathom.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/account"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Fathom refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to the Fathom account {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data"
+  },
+  "templates": {
+    "daily": {
+      "records": "",
+      "paginate": {
+        "type": "none"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('90d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "sites",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.id }}",
+        "stop": "{{ not response.has_more }}"
+      },
+      "request": {
+        "path": "/sites",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "sharing": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.id }}",
+        "stop": "{{ not response.has_more }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "sites"
+      },
+      "request": {
+        "path": "/sites/{{ slice.parent.id }}/events",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "daily_pageviews",
+      "use": "daily",
+      "primaryKey": [
+        "site_id",
+        "date"
+      ],
+      "request": {
+        "path": "/aggregations",
+        "query": {
+          "entity": "pageview",
+          "entity_id": "{{ slice.parent.id }}",
+          "aggregates": "visits,uniques,pageviews,avg_duration,bounce_rate",
+          "date_grouping": "day",
+          "date_from": "{{ start | date }} 00:00:00",
+          "date_to": "{{ now | date }} 23:59:59",
+          "timezone": "UTC",
+          "sort_by": "timestamp:asc"
+        }
+      },
+      "columns": {
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "date": "date",
+        "visits": "integer",
+        "uniques": "integer",
+        "pageviews": "integer",
+        "avg_duration": "number",
+        "bounce_rate": "number"
+      }
+    },
+    {
+      "name": "daily_pages",
+      "use": "daily",
+      "primaryKey": [
+        "site_id",
+        "date",
+        "hostname",
+        "pathname"
+      ],
+      "request": {
+        "path": "/aggregations",
+        "query": {
+          "entity": "pageview",
+          "entity_id": "{{ slice.parent.id }}",
+          "aggregates": "visits,uniques,pageviews,avg_duration,bounce_rate",
+          "date_grouping": "day",
+          "date_from": "{{ start | date }} 00:00:00",
+          "date_to": "{{ now | date }} 23:59:59",
+          "timezone": "UTC",
+          "sort_by": "timestamp:asc",
+          "field_grouping": "hostname,pathname"
+        }
+      },
+      "columns": {
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "date": "date",
+        "hostname": "string",
+        "pathname": "string",
+        "visits": "integer",
+        "uniques": "integer",
+        "pageviews": "integer",
+        "avg_duration": "number",
+        "bounce_rate": "number"
+      }
+    },
+    {
+      "name": "daily_referrers",
+      "use": "daily",
+      "primaryKey": [
+        "site_id",
+        "date",
+        "referrer_hostname"
+      ],
+      "request": {
+        "path": "/aggregations",
+        "query": {
+          "entity": "pageview",
+          "entity_id": "{{ slice.parent.id }}",
+          "aggregates": "visits,uniques,pageviews,avg_duration,bounce_rate",
+          "date_grouping": "day",
+          "date_from": "{{ start | date }} 00:00:00",
+          "date_to": "{{ now | date }} 23:59:59",
+          "timezone": "UTC",
+          "sort_by": "timestamp:asc",
+          "field_grouping": "referrer_hostname"
+        }
+      },
+      "columns": {
+        "site_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "date": "date",
+        "referrer_hostname": "string",
+        "visits": "integer",
+        "uniques": "integer",
+        "pageviews": "integer",
+        "avg_duration": "number",
+        "bounce_rate": "number"
+      }
+    }
+  ]
+}

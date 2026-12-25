@@ -1,0 +1,291 @@
+{
+  "inlet": 1,
+  "type": "source-simple-analytics",
+  "displayName": "Simple Analytics",
+  "description": "Reads the daily pageviews and visitors of a Simple Analytics website, with its pages, referrers and countries by day.",
+  "icon": {
+    "badge": "SA",
+    "color": "#ff4f64"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-simple-analytics",
+  "spec": {
+    "type": "object",
+    "title": "Simple Analytics",
+    "required": [
+      "api_key",
+      "user_id",
+      "hostname"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key: in Simple Analytics, Account settings → API keys, create a key (it starts with sa_api_key_).",
+        "secret": true,
+        "order": 0
+      },
+      "user_id": {
+        "type": "string",
+        "title": "User ID",
+        "description": "Your user ID, shown next to the API keys (it starts with sa_user_id_).",
+        "order": 1
+      },
+      "hostname": {
+        "type": "string",
+        "title": "Website",
+        "description": "The website as it is added in Simple Analytics, such as example.com.",
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day to read (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Days to read again",
+        "description": "Each sync reads this many days before the last one again, as a day keeps changing until it is over.",
+        "default": 2,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "user": "{{ (config.user_id ?? '') | trim }}",
+    "host": "{{ (config.hostname ?? '') | trim | lower | host }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Simple Analytics API key (Account settings → API keys)."
+    },
+    {
+      "when": "{{ not vars.user }}",
+      "message": "Paste your Simple Analytics user ID (shown next to the API keys)."
+    },
+    {
+      "when": "{{ not vars.host }}",
+      "message": "Type the website as it is added in Simple Analytics, such as example.com."
+    }
+  ],
+  "requester": {
+    "base": "https://simpleanalytics.com",
+    "headers": {
+      "user-id": "{{ vars.user }}"
+    },
+    "auth": {
+      "type": "header",
+      "name": "api-key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/{{ vars.host }}.json",
+      "query": {
+        "version": 6,
+        "fields": "pageviews",
+        "start": "{{ now | minus('30d') | date }}",
+        "end": "{{ now | date }}",
+        "timezone": "UTC",
+        "info": "false"
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Simple Analytics refused the key or user ID ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Simple Analytics has no website {{ vars.host }} ({{ error ?? 'not found' }})."
+      }
+    ],
+    "success": "Read {{ response.hostname }}: {{ response.pageviews }} pageviews in the last 30 days."
+  },
+  "defaults": {
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "daily_stats",
+      "primaryKey": [
+        "hostname",
+        "date"
+      ],
+      "request": {
+        "path": "/{{ vars.host }}.json",
+        "query": {
+          "version": 6,
+          "fields": "histogram",
+          "start": "{{ start | date }}",
+          "end": "{{ now | date }}",
+          "timezone": "UTC",
+          "info": "false"
+        }
+      },
+      "records": "histogram",
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "hostname": {
+          "type": "string",
+          "value": "{{ vars.host }}"
+        },
+        "date": "date",
+        "pageviews": "integer",
+        "visitors": "integer"
+      }
+    },
+    {
+      "name": "daily_pages",
+      "primaryKey": [
+        "hostname",
+        "date",
+        "value"
+      ],
+      "request": {
+        "path": "/{{ vars.host }}.json",
+        "query": {
+          "version": 6,
+          "fields": "pages",
+          "start": "{{ slice.start | date }}",
+          "end": "{{ slice.start | date }}",
+          "timezone": "UTC",
+          "info": "false"
+        }
+      },
+      "records": "pages",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "1d"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "hostname": {
+          "type": "string",
+          "value": "{{ vars.host }}"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ slice.start | date }}"
+        },
+        "value": "string",
+        "pageviews": "integer",
+        "visitors": "integer"
+      }
+    },
+    {
+      "name": "daily_referrers",
+      "primaryKey": [
+        "hostname",
+        "date",
+        "value"
+      ],
+      "request": {
+        "path": "/{{ vars.host }}.json",
+        "query": {
+          "version": 6,
+          "fields": "referrers",
+          "start": "{{ slice.start | date }}",
+          "end": "{{ slice.start | date }}",
+          "timezone": "UTC",
+          "info": "false"
+        }
+      },
+      "records": "referrers",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "1d"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "hostname": {
+          "type": "string",
+          "value": "{{ vars.host }}"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ slice.start | date }}"
+        },
+        "value": "string",
+        "pageviews": "integer",
+        "visitors": "integer"
+      }
+    },
+    {
+      "name": "daily_countries",
+      "primaryKey": [
+        "hostname",
+        "date",
+        "value"
+      ],
+      "request": {
+        "path": "/{{ vars.host }}.json",
+        "query": {
+          "version": 6,
+          "fields": "countries",
+          "start": "{{ slice.start | date }}",
+          "end": "{{ slice.start | date }}",
+          "timezone": "UTC",
+          "info": "false"
+        }
+      },
+      "records": "countries",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now }}",
+        "step": "1d"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "{{ config.lookback_days ?? 2 }}d"
+      },
+      "columns": {
+        "hostname": {
+          "type": "string",
+          "value": "{{ vars.host }}"
+        },
+        "date": {
+          "type": "date",
+          "value": "{{ slice.start | date }}"
+        },
+        "value": "string",
+        "pageviews": "integer",
+        "visitors": "integer"
+      }
+    }
+  ]
+}

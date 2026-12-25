@@ -1,0 +1,255 @@
+{
+  "inlet": 1,
+  "type": "source-chatwoot",
+  "displayName": "Chatwoot",
+  "description": "Reads the agents, teams, inboxes, contacts, conversations and messages of a Chatwoot account, on Chatwoot Cloud or your own server.",
+  "icon": {
+    "badge": "CW",
+    "color": "#1f93ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-chatwoot",
+  "spec": {
+    "type": "object",
+    "title": "Chatwoot",
+    "required": [
+      "api_token",
+      "account_id"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "Your access token: in Chatwoot, Profile settings → Access token. It is sent in the api_access_token header and reads what your user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "The number after /accounts/ in the address of your Chatwoot dashboard.",
+        "order": 1
+      },
+      "base_url": {
+        "type": "string",
+        "title": "Chatwoot address",
+        "description": "https://app.chatwoot.com for Chatwoot Cloud, or the address of your own Chatwoot server.",
+        "default": "https://app.chatwoot.com",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "account": "{{ (config.account_id ?? '') | string | trim }}",
+    "base": "{{ (config.base_url or 'https://app.chatwoot.com') | trim | match('^(https?://[^?#]+?)/*$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste your Chatwoot access token (Profile settings → Access token)."
+    },
+    {
+      "when": "{{ not (vars.account | matches('^[0-9]+$')) }}",
+      "message": "The account ID is the number after /accounts/ in the address of your Chatwoot dashboard."
+    },
+    {
+      "when": "{{ not vars.base }}",
+      "message": "Type the address of your Chatwoot, starting with https://."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "header",
+      "name": "api_access_token",
+      "value": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}",
+      "{{ response.errors | join('; ') }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/api/v1/profile"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Chatwoot refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Chatwoot as {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "agents",
+      "request": {
+        "path": "/api/v1/accounts/{{ vars.account }}/agents"
+      },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "name": "string",
+        "available_name": "string",
+        "email": "string",
+        "role": "string",
+        "availability_status": "string",
+        "auto_offline": "boolean",
+        "confirmed": "boolean"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/api/v1/accounts/{{ vars.account }}/teams"
+      },
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "name": "string",
+        "description": "string",
+        "allow_auto_assign": "boolean"
+      }
+    },
+    {
+      "name": "inboxes",
+      "request": {
+        "path": "/api/v1/accounts/{{ vars.account }}/inboxes"
+      },
+      "records": "payload",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "channel_type": "string",
+        "channel_id": "integer",
+        "greeting_enabled": "boolean",
+        "working_hours_enabled": "boolean",
+        "enable_auto_assignment": "boolean",
+        "website_url": "string",
+        "phone_number": "string"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/api/v1/accounts/{{ vars.account }}/contacts",
+        "query": {
+          "page": "{{ page.number }}",
+          "sort": "created_at"
+        }
+      },
+      "records": "payload",
+      "paginate": {
+        "type": "page_number",
+        "size": 15,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "phone_number": "string",
+        "identifier": "string",
+        "availability_status": "string",
+        "custom_attributes": "json",
+        "additional_attributes": "json",
+        "last_activity_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "conversations",
+      "request": {
+        "path": "/api/v1/accounts/{{ vars.account }}/conversations",
+        "query": {
+          "status": "all",
+          "assignee_type": "all",
+          "page": "{{ page.number }}"
+        }
+      },
+      "records": "data.payload",
+      "paginate": {
+        "type": "page_number",
+        "size": 25,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "inbox_id": "integer",
+        "status": "string",
+        "priority": "string",
+        "contact_id": {
+          "type": "integer",
+          "from": "meta.sender.id"
+        },
+        "assignee_id": {
+          "type": "integer",
+          "from": "meta.assignee.id"
+        },
+        "team_id": {
+          "type": "integer",
+          "from": "meta.team.id"
+        },
+        "unread_count": "integer",
+        "labels": "json",
+        "custom_attributes": "json",
+        "additional_attributes": "json",
+        "first_reply_created_at": "timestamp",
+        "waiting_since": "timestamp",
+        "last_activity_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "slices": {
+        "type": "parent",
+        "stream": "conversations"
+      },
+      "records": "payload",
+      "request": {
+        "path": "/api/v1/accounts/{{ vars.account }}/conversations/{{ slice.parent.id }}/messages",
+        "query": {
+          "before": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.payload[0].id }}"
+      },
+      "columns": {
+        "id": "integer",
+        "conversation_id": "integer",
+        "inbox_id": "integer",
+        "content": "string",
+        "message_type": "integer",
+        "content_type": "string",
+        "private": "boolean",
+        "status": "string",
+        "source_id": "string",
+        "sender_type": "string",
+        "sender_id": {
+          "type": "integer",
+          "from": "sender.id"
+        },
+        "attachments": "json",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

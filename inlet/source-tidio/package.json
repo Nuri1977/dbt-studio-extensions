@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-tidio",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Tidio",
+  "description": "A Tidio source for Rosetta Inlet: reads the contacts, operators, departments and tickets of a Tidio project through the Tidio OpenAPI.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
