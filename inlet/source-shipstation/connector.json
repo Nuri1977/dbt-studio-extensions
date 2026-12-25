@@ -1,0 +1,399 @@
+{
+  "inlet": 1,
+  "type": "source-shipstation",
+  "displayName": "ShipStation",
+  "description": "Reads the orders, shipments, stores, carriers and warehouses of a ShipStation account.",
+  "icon": {
+    "badge": "SS",
+    "color": "#84c041"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-shipstation",
+  "spec": {
+    "type": "object",
+    "title": "ShipStation",
+    "required": [
+      "api_key",
+      "api_secret"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Account Settings → API Settings in ShipStation.",
+        "order": 0
+      },
+      "api_secret": {
+        "type": "string",
+        "title": "API secret",
+        "description": "The API secret shown beside the key.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders changed and shipments made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "secret": "{{ (config.api_secret ?? '') | trim }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste the API key from Account Settings → API Settings in ShipStation."
+    },
+    {
+      "when": "{{ not vars.secret }}",
+      "message": "Paste the API secret shown beside the key."
+    }
+  ],
+  "requester": {
+    "base": "https://ssapi.shipstation.com",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "{{ vars.secret }}"
+    },
+    "error": [
+      "{{ response.ExceptionMessage }}",
+      "{{ response.Message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/stores"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "ShipStation refused the API key and secret ({{ error ?? 'unauthorized' }}). Check both in Account Settings → API Settings."
+      }
+    ],
+    "success": "Signed in to ShipStation; the key reads {{ response | length }} stores."
+  },
+  "templates": {
+    "paged": {
+      "request": {
+        "query": {
+          "pageSize": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "use": "paged",
+      "primaryKey": "order_id",
+      "records": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "modifyDateStart": "{{ toPacific(start) }}",
+          "sortBy": "ModifyDate",
+          "sortDir": "ASC"
+        }
+      },
+      "columns": {
+        "order_id": {
+          "type": "integer",
+          "from": "orderId"
+        },
+        "order_number": {
+          "type": "string",
+          "from": "orderNumber"
+        },
+        "order_key": {
+          "type": "string",
+          "from": "orderKey"
+        },
+        "order_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.orderDate) }}"
+        },
+        "create_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.createDate) }}"
+        },
+        "modify_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.modifyDate) }}"
+        },
+        "payment_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.paymentDate) }}"
+        },
+        "ship_by_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.shipByDate) }}"
+        },
+        "order_status": {
+          "type": "string",
+          "from": "orderStatus"
+        },
+        "customer_id": {
+          "type": "integer",
+          "from": "customerId"
+        },
+        "customer_username": {
+          "type": "string",
+          "from": "customerUsername"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customerEmail"
+        },
+        "bill_to": {
+          "type": "json",
+          "from": "billTo"
+        },
+        "ship_to": {
+          "type": "json",
+          "from": "shipTo"
+        },
+        "items": "json",
+        "order_total": {
+          "type": "number",
+          "from": "orderTotal"
+        },
+        "amount_paid": {
+          "type": "number",
+          "from": "amountPaid"
+        },
+        "tax_amount": {
+          "type": "number",
+          "from": "taxAmount"
+        },
+        "shipping_amount": {
+          "type": "number",
+          "from": "shippingAmount"
+        },
+        "carrier_code": {
+          "type": "string",
+          "from": "carrierCode"
+        },
+        "service_code": {
+          "type": "string",
+          "from": "serviceCode"
+        },
+        "store_id": {
+          "type": "integer",
+          "from": "advancedOptions.storeId"
+        },
+        "tag_ids": {
+          "type": "json",
+          "from": "tagIds"
+        }
+      },
+      "incremental": {
+        "cursor": "modify_date",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "shipments",
+      "use": "paged",
+      "primaryKey": "shipment_id",
+      "records": "shipments",
+      "request": {
+        "path": "/shipments",
+        "query": {
+          "createDateStart": "{{ toPacific(start) }}",
+          "includeShipmentItems": true,
+          "sortBy": "CreateDate",
+          "sortDir": "ASC"
+        }
+      },
+      "columns": {
+        "shipment_id": {
+          "type": "integer",
+          "from": "shipmentId"
+        },
+        "order_id": {
+          "type": "integer",
+          "from": "orderId"
+        },
+        "order_number": {
+          "type": "string",
+          "from": "orderNumber"
+        },
+        "create_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.createDate) }}"
+        },
+        "ship_date": {
+          "type": "date",
+          "from": "shipDate"
+        },
+        "shipment_cost": {
+          "type": "number",
+          "from": "shipmentCost"
+        },
+        "insurance_cost": {
+          "type": "number",
+          "from": "insuranceCost"
+        },
+        "tracking_number": {
+          "type": "string",
+          "from": "trackingNumber"
+        },
+        "carrier_code": {
+          "type": "string",
+          "from": "carrierCode"
+        },
+        "service_code": {
+          "type": "string",
+          "from": "serviceCode"
+        },
+        "package_code": {
+          "type": "string",
+          "from": "packageCode"
+        },
+        "voided": "boolean",
+        "void_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.voidDate) }}"
+        },
+        "warehouse_id": {
+          "type": "integer",
+          "from": "warehouseId"
+        },
+        "ship_to": {
+          "type": "json",
+          "from": "shipTo"
+        },
+        "weight": "json",
+        "shipment_items": {
+          "type": "json",
+          "from": "shipmentItems"
+        }
+      },
+      "incremental": {
+        "cursor": "create_date",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "stores",
+      "primaryKey": "store_id",
+      "records": "",
+      "request": {
+        "path": "/stores",
+        "query": {
+          "showInactive": true
+        }
+      },
+      "columns": {
+        "store_id": {
+          "type": "integer",
+          "from": "storeId"
+        },
+        "store_name": {
+          "type": "string",
+          "from": "storeName"
+        },
+        "marketplace_id": {
+          "type": "integer",
+          "from": "marketplaceId"
+        },
+        "marketplace_name": {
+          "type": "string",
+          "from": "marketplaceName"
+        },
+        "account_name": {
+          "type": "string",
+          "from": "accountName"
+        },
+        "email": "string",
+        "active": "boolean",
+        "create_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.createDate) }}"
+        },
+        "modify_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.modifyDate) }}"
+        }
+      }
+    },
+    {
+      "name": "carriers",
+      "primaryKey": "code",
+      "records": "",
+      "request": {
+        "path": "/carriers"
+      },
+      "columns": {
+        "code": "string",
+        "name": "string",
+        "account_number": {
+          "type": "string",
+          "from": "accountNumber"
+        },
+        "requires_funded_account": {
+          "type": "boolean",
+          "from": "requiresFundedAccount"
+        },
+        "balance": "number",
+        "nickname": "string",
+        "shipping_provider_id": {
+          "type": "integer",
+          "from": "shippingProviderId"
+        },
+        "primary": "boolean"
+      }
+    },
+    {
+      "name": "warehouses",
+      "primaryKey": "warehouse_id",
+      "records": "",
+      "request": {
+        "path": "/warehouses"
+      },
+      "columns": {
+        "warehouse_id": {
+          "type": "integer",
+          "from": "warehouseId"
+        },
+        "warehouse_name": {
+          "type": "string",
+          "from": "warehouseName"
+        },
+        "origin_address": {
+          "type": "json",
+          "from": "originAddress"
+        },
+        "return_address": {
+          "type": "json",
+          "from": "returnAddress"
+        },
+        "create_date": {
+          "type": "timestamp",
+          "value": "{{ pacific(record.createDate) }}"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        }
+      }
+    }
+  ]
+}

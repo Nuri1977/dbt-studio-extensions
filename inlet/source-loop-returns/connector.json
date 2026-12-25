@@ -1,0 +1,238 @@
+{
+  "inlet": 1,
+  "type": "source-loop-returns",
+  "displayName": "Loop Returns",
+  "description": "Reads the returns of a Loop Returns shop, with their returned items and exchanges.",
+  "icon": {
+    "badge": "LR",
+    "color": "#1c1c1c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-loop-returns",
+  "spec": {
+    "type": "object",
+    "title": "Loop Returns",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Loop: Tools & integrations → Developers → Generate API key, with the Returns scope.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read returns changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2017-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Loop API key with the Returns scope (Tools & integrations → Developers)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.loopreturns.com/api/v1",
+    "auth": {
+      "type": "header",
+      "name": "X-Authorization",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/warehouse/return/list",
+      "query": {
+        "from": "{{ now | minus_days(1) | iso | replace('T', ' ') | before('.') }}",
+        "to": "{{ now | iso | replace('T', ' ') | before('.') }}",
+        "paginate": true,
+        "pageSize": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Loop refused the API key ({{ error ?? 'unauthorized' }}). Check that it is whole and has the Returns scope."
+      }
+    ],
+    "success": "Signed in to Loop Returns; the key reads returns."
+  },
+  "defaults": {
+    "dedupe": true,
+    "incremental": {
+      "cursor": "updated_at",
+      "start": "{{ vars.start }}",
+      "lookback": "1d"
+    }
+  },
+  "streams": [
+    {
+      "name": "returns",
+      "request": {
+        "path": "/warehouse/return/list",
+        "query": {
+          "from": "{{ start | iso | replace('T', ' ') | before('.') }}",
+          "to": "{{ now | iso | replace('T', ' ') | before('.') }}",
+          "filter": "updated_at",
+          "paginate": true,
+          "pageSize": 100
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.nextPageUrl }}"
+      },
+      "primaryKey": "id",
+      "records": "returns",
+      "columns": {
+        "id": "string",
+        "state": "string",
+        "order_id": "string",
+        "order_name": "string",
+        "provider_order_id": "string",
+        "currency": "string",
+        "customer": "string",
+        "outcome": "string",
+        "total": "number",
+        "return_product_total": "number",
+        "return_discount_total": "number",
+        "return_tax_total": "number",
+        "return_total": "number",
+        "return_credit_total": "number",
+        "exchange_product_total": "number",
+        "exchange_discount_total": "number",
+        "exchange_tax_total": "number",
+        "exchange_total": "number",
+        "exchange_credit_total": "number",
+        "gift_card": "number",
+        "handling_fee": "number",
+        "refund": "number",
+        "upsell": "number",
+        "label_status": "string",
+        "label_updated_at": "timestamp",
+        "tracking_number": "string",
+        "carrier": "string",
+        "destination_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "return_line_items",
+      "request": {
+        "path": "/warehouse/return/list",
+        "query": {
+          "from": "{{ start | iso | replace('T', ' ') | before('.') }}",
+          "to": "{{ now | iso | replace('T', ' ') | before('.') }}",
+          "filter": "updated_at",
+          "paginate": true,
+          "pageSize": 100
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.nextPageUrl }}"
+      },
+      "primaryKey": "id",
+      "records": {
+        "path": "returns",
+        "each": "line_items"
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "line_item_id"
+        },
+        "provider_line_item_id": "string",
+        "product_id": "string",
+        "variant_id": "string",
+        "sku": "string",
+        "title": "string",
+        "price": "number",
+        "discount": "number",
+        "tax": "number",
+        "refund": "number",
+        "returned_at": "timestamp",
+        "return_reason": "string",
+        "parent_return_reason": "string",
+        "outcome": "string",
+        "exchange_variant": "string",
+        "barcode": "string",
+        "return_id": {
+          "type": "string",
+          "value": "{{ parent.id }}"
+        },
+        "return_updated_at": {
+          "type": "timestamp",
+          "value": "{{ parent.updated_at }}"
+        }
+      },
+      "incremental": {
+        "cursor": "return_updated_at"
+      }
+    },
+    {
+      "name": "return_exchanges",
+      "request": {
+        "path": "/warehouse/return/list",
+        "query": {
+          "from": "{{ start | iso | replace('T', ' ') | before('.') }}",
+          "to": "{{ now | iso | replace('T', ' ') | before('.') }}",
+          "filter": "updated_at",
+          "paginate": true,
+          "pageSize": 100
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.nextPageUrl }}"
+      },
+      "primaryKey": "id",
+      "records": {
+        "path": "returns",
+        "each": "exchanges"
+      },
+      "columns": {
+        "id": "string",
+        "product_id": "string",
+        "variant_id": "string",
+        "sku": "string",
+        "title": "string",
+        "price": "number",
+        "tax": "number",
+        "total": "number",
+        "provider_order_id": "string",
+        "provider_order_name": "string",
+        "return_id": {
+          "type": "string",
+          "value": "{{ parent.id }}"
+        },
+        "return_updated_at": {
+          "type": "timestamp",
+          "value": "{{ parent.updated_at }}"
+        }
+      },
+      "incremental": {
+        "cursor": "return_updated_at"
+      }
+    }
+  ]
+}

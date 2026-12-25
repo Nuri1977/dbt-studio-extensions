@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-yotpo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Yotpo",
+  "description": "A Yotpo source for Rosetta Inlet: reads the reviews and products of a Yotpo store; reviews incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

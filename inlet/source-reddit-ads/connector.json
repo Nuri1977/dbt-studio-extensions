@@ -1,0 +1,261 @@
+{
+  "inlet": 1,
+  "type": "source-reddit-ads",
+  "displayName": "Reddit Ads",
+  "description": "Reads the campaigns, ad groups and ads of a Reddit Ads account, and a daily report by campaign.",
+  "icon": {
+    "badge": "RA",
+    "color": "#ff4500"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-reddit-ads",
+  "spec": {
+    "type": "object",
+    "title": "Reddit Ads",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token",
+      "ad_account_id"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The ID of the app made at reddit.com/prefs/apps for the Reddit Ads API.",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The secret of that app.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "A refresh token for the app with the adsread scope (from Reddit's OAuth flow with duration=permanent).",
+        "secret": true,
+        "order": 2
+      },
+      "ad_account_id": {
+        "type": "string",
+        "title": "Ad account ID",
+        "description": "The ad account's ID, as in the Ads Manager address (such as a2_abcd1234).",
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "The first day of the report (YYYY-MM-DD). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look-back days",
+        "description": "Each incremental sync reads the report again from this many days before the newest day read, as conversions come in late.",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 30,
+        "order": 5
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.ad_account_id ?? '') | trim }}",
+    "refresh": "{{ (config.refresh_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.client_id ?? '') | trim) or not ((config.client_secret ?? '') | trim) }}",
+      "message": "Paste the Client ID and secret of the Reddit app made for the Ads API (reddit.com/prefs/apps)."
+    },
+    {
+      "when": "{{ not vars.refresh }}",
+      "message": "Paste a refresh token for that app with the adsread scope."
+    },
+    {
+      "when": "{{ not (vars.account | matches('^[A-Za-z0-9_-]+$')) }}",
+      "message": "Type the ad account ID as in the Ads Manager address, such as a2_abcd1234."
+    }
+  ],
+  "requester": {
+    "base": "https://ads-api.reddit.com/api/v3",
+    "headers": {
+      "User-Agent": "rosetta-inlet-source-reddit-ads/0.1"
+    },
+    "auth": {
+      "type": "client_credentials",
+      "tokenUrl": "https://www.reddit.com/api/v1/access_token",
+      "clientId": "{{ (config.client_id ?? '') | trim }}",
+      "clientSecret": "{{ (config.client_secret ?? '') | trim }}",
+      "sendAs": "basic",
+      "extra": {
+        "grant_type": "refresh_token",
+        "refresh_token": "{{ vars.refresh }}"
+      }
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/ad_accounts/{{ vars.account }}"
+    },
+    "errors": [
+      {
+        "status": [
+          403,
+          404
+        ],
+        "message": "Reddit Ads refused the request ({{ error ?? 'unauthorized' }}). Check the ad account ID and that the token has the adsread scope for it."
+      }
+    ],
+    "success": "Signed in to Reddit Ads; reading {{ response.data.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "page.size": 100
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.pagination.next_url }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/ad_accounts/{{ vars.account }}/campaigns"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "ad_account_id": "string",
+        "configured_status": "string",
+        "effective_status": "string",
+        "objective": "string",
+        "funding_instrument_id": "string",
+        "spend_cap": "integer",
+        "goal_type": "string",
+        "goal_value": "integer",
+        "is_campaign_budget_optimization": "boolean",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "ad_groups",
+      "request": {
+        "path": "/ad_accounts/{{ vars.account }}/ad_groups"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "campaign_id": "string",
+        "ad_account_id": "string",
+        "configured_status": "string",
+        "effective_status": "string",
+        "bid_strategy": "string",
+        "bid_value": "integer",
+        "goal_type": "string",
+        "goal_value": "integer",
+        "optimization_goal": "string",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "targeting": "json",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "ads",
+      "request": {
+        "path": "/ad_accounts/{{ vars.account }}/ads"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "ad_group_id": "string",
+        "campaign_id": "string",
+        "ad_account_id": "string",
+        "configured_status": "string",
+        "effective_status": "string",
+        "type": "string",
+        "post_id": "string",
+        "click_url": "string",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "campaign_report_daily",
+      "primaryKey": [
+        "date",
+        "campaign_id"
+      ],
+      "records": "data.metrics",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now | plus('1d') | date }}",
+        "step": "30d"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/ad_accounts/{{ vars.account }}/reports",
+        "query": {
+          "page.size": null
+        },
+        "json": {
+          "data": {
+            "breakdowns": [
+              "DATE",
+              "CAMPAIGN_ID"
+            ],
+            "fields": [
+              "IMPRESSIONS",
+              "CLICKS",
+              "SPEND",
+              "ECPM",
+              "CPC",
+              "CTR",
+              "VIDEO_STARTED",
+              "CONVERSION_PURCHASE_TOTAL_ITEMS"
+            ],
+            "starts_at": "{{ slice.start | date }}T00:00:00Z",
+            "ends_at": "{{ slice.end | date }}T00:00:00Z",
+            "time_zone_id": "GMT"
+          }
+        }
+      },
+      "columns": {
+        "date": "date",
+        "campaign_id": "string",
+        "impressions": "integer",
+        "clicks": "integer",
+        "spend": "integer",
+        "ecpm": "integer",
+        "cpc": "integer",
+        "ctr": "number",
+        "video_started": "integer",
+        "conversion_purchase_total_items": "integer"
+      },
+      "incremental": {
+        "cursor": "date",
+        "start": "{{ config.start_date or (now | minus_days(90) | date) }}",
+        "floor": "{{ config.start_date or null }}",
+        "lookback": "{{ config.lookback_days ?? 3 }}d"
+      }
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "inlet": 1,
+  "type": "source-shipbob",
+  "displayName": "ShipBob",
+  "description": "Reads the orders, products, inventory, fulfillment centers and channels of a ShipBob account.",
+  "icon": {
+    "badge": "SB",
+    "color": "#1a6aff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-shipbob",
+  "spec": {
+    "type": "object",
+    "title": "ShipBob",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "In ShipBob: Integrations → API Tokens → Generate New Token.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "lookback_days": {
+        "type": "integer",
+        "title": "Look-back days",
+        "description": "Each incremental sync reads again the orders made this many days before the newest one read, to pick up their changes (status, shipments).",
+        "default": 7,
+        "minimum": 0,
+        "maximum": 60,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "start": "{{ config.start_date or '2014-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a ShipBob personal access token (Integrations → API Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.shipbob.com/1.0",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.title }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/channel"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "ShipBob refused the access token ({{ error ?? 'unauthorized' }}). Check that it is a whole personal access token."
+      }
+    ],
+    "success": "Signed in to ShipBob; the token reads {{ response | length }} channels."
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "request": {
+        "path": "/order",
+        "query": {
+          "Page": "{{ page.number }}",
+          "Limit": 250,
+          "StartDate": "{{ start | iso }}",
+          "SortOrder": "Oldest"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 250
+      },
+      "primaryKey": "id",
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "created_date": "timestamp",
+        "purchase_date": "timestamp",
+        "reference_id": "string",
+        "order_number": "string",
+        "status": "string",
+        "type": "string",
+        "channel_id": {
+          "type": "integer",
+          "from": "channel.id"
+        },
+        "channel_name": {
+          "type": "string",
+          "from": "channel.name"
+        },
+        "shipping_method": "string",
+        "recipient": "json",
+        "products": "json",
+        "shipments": "json",
+        "tags": "json",
+        "financials": "json",
+        "gift_message": "string"
+      },
+      "incremental": {
+        "cursor": "created_date",
+        "start": "{{ vars.start }}",
+        "lookback": "{{ config.lookback_days ?? 7 }}d"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/product",
+        "query": {
+          "Page": "{{ page.number }}",
+          "Limit": 250
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 250
+      },
+      "primaryKey": "id",
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "reference_id": "string",
+        "name": "string",
+        "sku": "string",
+        "barcode": "string",
+        "gtin": "string",
+        "upc": "string",
+        "unit_price": "number",
+        "created_date": "timestamp",
+        "channel_id": {
+          "type": "integer",
+          "from": "channel.id"
+        },
+        "total_fulfillable_quantity": "integer",
+        "total_onhand_quantity": "integer",
+        "total_committed_quantity": "integer",
+        "bundle_root_information": "json",
+        "fulfillable_inventory_items": "json",
+        "fulfillable_quantity_by_fulfillment_center": "json"
+      }
+    },
+    {
+      "name": "inventory",
+      "request": {
+        "path": "/inventory",
+        "query": {
+          "Page": "{{ page.number }}",
+          "Limit": 250
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 250
+      },
+      "primaryKey": "id",
+      "records": "",
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_active": "boolean",
+        "is_digital": "boolean",
+        "is_case_pick": "boolean",
+        "is_lot": "boolean",
+        "weight": "number",
+        "value": "number",
+        "total_fulfillable_quantity": "integer",
+        "total_onhand_quantity": "integer",
+        "total_committed_quantity": "integer",
+        "total_sellable_quantity": "integer",
+        "total_awaiting_quantity": "integer",
+        "total_exception_quantity": "integer",
+        "total_internal_transfer_quantity": "integer",
+        "total_backordered_quantity": "integer",
+        "dimensions": "json",
+        "fulfillable_quantity_by_fulfillment_center": "json"
+      }
+    },
+    {
+      "name": "fulfillment_centers",
+      "primaryKey": "id",
+      "records": "",
+      "request": {
+        "path": "/fulfillmentCenter"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "address1": "string",
+        "address2": "string",
+        "city": "string",
+        "state": "string",
+        "zip_code": "string",
+        "country": "string",
+        "phone_number": "string",
+        "email": "string",
+        "timezone": "string"
+      }
+    },
+    {
+      "name": "channels",
+      "primaryKey": "id",
+      "records": "",
+      "request": {
+        "path": "/channel"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "application_name": "string",
+        "scopes": "json"
+      }
+    }
+  ]
+}

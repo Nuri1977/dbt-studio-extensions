@@ -1,0 +1,222 @@
+{
+  "inlet": 1,
+  "type": "source-shippo",
+  "displayName": "Shippo",
+  "description": "Reads the shipments, labels (transactions), orders, refunds and carrier accounts of a Shippo account.",
+  "icon": {
+    "badge": "SH",
+    "color": "#2b3e50"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-shippo",
+  "spec": {
+    "type": "object",
+    "title": "Shippo",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A live (or test) API token: Settings → Advanced → API in Shippo.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read shipments and orders made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim | replace('ShippoToken ', '') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Shippo API token (Settings → Advanced → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.goshippo.com",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "ShippoToken {{ vars.token }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.__all__[0] }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/carrier_accounts",
+      "query": {
+        "results": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Shippo refused the API token ({{ error ?? 'unauthorized' }}). Check that it is a whole live or test token."
+      }
+    ],
+    "success": "Signed in to Shippo; the token reads the account."
+  },
+  "defaults": {
+    "primaryKey": "object_id",
+    "dedupe": true,
+    "records": "results",
+    "request": {
+      "query": {
+        "results": 100
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "shipments",
+      "request": {
+        "path": "/shipments",
+        "query": {
+          "object_created_gt": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "object_id": "string",
+        "object_created": "timestamp",
+        "object_updated": "timestamp",
+        "object_owner": "string",
+        "status": "string",
+        "shipment_date": "timestamp",
+        "address_from": "json",
+        "address_to": "json",
+        "address_return": "json",
+        "parcels": "json",
+        "carrier_accounts": "json",
+        "extra": "json",
+        "customs_declaration": "string",
+        "order_id": {
+          "type": "string",
+          "from": "order"
+        },
+        "metadata": "string",
+        "test": "boolean"
+      },
+      "incremental": {
+        "cursor": "object_created",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/transactions"
+      },
+      "columns": {
+        "object_id": "string",
+        "object_state": "string",
+        "status": "string",
+        "object_created": "timestamp",
+        "object_updated": "timestamp",
+        "object_owner": "string",
+        "rate_id": {
+          "type": "string",
+          "from": "rate"
+        },
+        "tracking_number": "string",
+        "tracking_status": "string",
+        "tracking_url_provider": "string",
+        "label_url": "string",
+        "commercial_invoice_url": "string",
+        "eta": "timestamp",
+        "metadata": "string",
+        "messages": "json",
+        "test": "boolean"
+      }
+    },
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "start_date": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "object_id": "string",
+        "order_number": "string",
+        "order_status": "string",
+        "placed_at": "timestamp",
+        "to_address": "json",
+        "from_address": "json",
+        "line_items": "json",
+        "shipping_cost": "number",
+        "shipping_cost_currency": "string",
+        "shipping_method": "string",
+        "subtotal_price": "number",
+        "total_price": "number",
+        "total_tax": "number",
+        "currency": "string",
+        "weight": "number",
+        "weight_unit": "string",
+        "transactions": "json",
+        "notes": "string",
+        "object_owner": "string"
+      },
+      "incremental": {
+        "cursor": "placed_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "refunds",
+      "request": {
+        "path": "/refunds"
+      },
+      "columns": {
+        "object_id": "string",
+        "status": "string",
+        "transaction_id": {
+          "type": "string",
+          "from": "transaction"
+        },
+        "object_created": "timestamp",
+        "object_updated": "timestamp",
+        "object_owner": "string",
+        "test": "boolean"
+      }
+    },
+    {
+      "name": "carrier_accounts",
+      "request": {
+        "path": "/carrier_accounts"
+      },
+      "columns": {
+        "object_id": "string",
+        "carrier": "string",
+        "carrier_name": "string",
+        "account_id": "string",
+        "active": "boolean",
+        "is_shippo_account": "boolean",
+        "test": "boolean",
+        "parameters": "json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "inlet": 1,
+  "type": "source-yotpo",
+  "displayName": "Yotpo",
+  "description": "Reads the reviews and products of a Yotpo store.",
+  "icon": {
+    "badge": "YO",
+    "color": "#0042e4"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-yotpo",
+  "spec": {
+    "type": "object",
+    "title": "Yotpo",
+    "required": [
+      "app_key",
+      "secret_key"
+    ],
+    "properties": {
+      "app_key": {
+        "type": "string",
+        "title": "App key",
+        "description": "The store ID (app key): in Yotpo, Settings → General Settings → API credentials.",
+        "order": 0
+      },
+      "secret_key": {
+        "type": "string",
+        "title": "Secret key",
+        "description": "The API secret shown beside it.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read reviews changed on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "app": "{{ (config.app_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2012-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.app }}",
+      "message": "Paste the Yotpo app key (Settings → General Settings → API credentials)."
+    },
+    {
+      "when": "{{ not ((config.secret_key ?? '') | trim) }}",
+      "message": "Paste the secret key shown beside the app key."
+    }
+  ],
+  "requester": {
+    "base": "https://api.yotpo.com/v1/apps/{{ vars.app }}",
+    "auth": {
+      "type": "hook",
+      "name": "yotpoAuth"
+    },
+    "error": [
+      "{{ response.status.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/products",
+      "query": {
+        "count": 1,
+        "page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403,
+          404
+        ],
+        "message": "Yotpo refused the app key ({{ error ?? 'unauthorized' }}). Check the app key and secret key."
+      }
+    ],
+    "success": "Signed in to Yotpo; the key reads the store's products."
+  },
+  "streams": [
+    {
+      "name": "reviews",
+      "request": {
+        "path": "/reviews",
+        "query": {
+          "count": 100,
+          "page": "{{ page.number }}",
+          "since_updated_at": "{{ start | iso }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "primaryKey": "id",
+      "records": "reviews",
+      "columns": {
+        "id": "integer",
+        "title": "string",
+        "content": "string",
+        "score": "integer",
+        "votes_up": "integer",
+        "votes_down": "integer",
+        "sentiment": "number",
+        "sku": "string",
+        "product_title": "string",
+        "name": "string",
+        "email": "string",
+        "reviewer_type": "string",
+        "verified_buyer": "boolean",
+        "deleted": "boolean",
+        "archived": "boolean",
+        "user_reference": "string",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products",
+        "query": {
+          "count": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "primaryKey": "id",
+      "records": "products",
+      "columns": {
+        "id": "integer",
+        "external_product_id": "string",
+        "name": "string",
+        "description": "string",
+        "product_url": "string",
+        "image_url": "string",
+        "average_score": "number",
+        "total_reviews": "integer",
+        "category": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

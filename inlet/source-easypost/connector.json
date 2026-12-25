@@ -1,0 +1,220 @@
+{
+  "inlet": 1,
+  "type": "source-easypost",
+  "displayName": "EasyPost",
+  "description": "Reads the shipments, trackers, addresses, refunds and batches of an EasyPost account.",
+  "icon": {
+    "badge": "EP",
+    "color": "#2257f5"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-easypost",
+  "spec": {
+    "type": "object",
+    "title": "EasyPost",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A production (or test) API key: Account Settings → API Keys in EasyPost.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read shipments and trackers made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "start": "{{ config.start_date or '2012-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an EasyPost API key (Account Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.easypost.com/v2",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.error.code }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/addresses",
+      "query": {
+        "page_size": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "EasyPost refused the API key ({{ error ?? 'unauthorized' }}). Check that it is a whole production or test key."
+      }
+    ],
+    "success": "Signed in to EasyPost; the key reads the account."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "request": {
+      "query": {
+        "page_size": 100,
+        "before_id": "{{ page.token }}"
+      }
+    },
+    "paginate": {
+      "type": "token",
+      "token": "{{ page.lastRecord.id }}",
+      "stop": "{{ not response.has_more }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "shipments",
+      "records": "shipments",
+      "request": {
+        "path": "/shipments",
+        "query": {
+          "start_datetime": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "reference": "string",
+        "status": "string",
+        "tracking_code": "string",
+        "is_return": "boolean",
+        "batch_id": "string",
+        "refund_status": "string",
+        "usps_zone": "integer",
+        "to_address": "json",
+        "from_address": "json",
+        "parcel": "json",
+        "selected_rate": "json",
+        "postage_label": "json",
+        "fees": "json",
+        "options": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "trackers",
+      "records": "trackers",
+      "request": {
+        "path": "/trackers",
+        "query": {
+          "start_datetime": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "tracking_code": "string",
+        "status": "string",
+        "status_detail": "string",
+        "signed_by": "string",
+        "weight": "number",
+        "est_delivery_date": "timestamp",
+        "shipment_id": "string",
+        "carrier": "string",
+        "public_url": "string",
+        "tracking_details": "json",
+        "carrier_detail": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "addresses",
+      "records": "addresses",
+      "request": {
+        "path": "/addresses"
+      },
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "name": "string",
+        "company": "string",
+        "street1": "string",
+        "street2": "string",
+        "city": "string",
+        "state": "string",
+        "zip": "string",
+        "country": "string",
+        "phone": "string",
+        "email": "string",
+        "residential": "boolean",
+        "verifications": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "refunds",
+      "records": "refunds",
+      "request": {
+        "path": "/refunds"
+      },
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "tracking_code": "string",
+        "confirmation_number": "string",
+        "status": "string",
+        "carrier": "string",
+        "shipment_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "batches",
+      "records": "batches",
+      "request": {
+        "path": "/batches"
+      },
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "state": "string",
+        "reference": "string",
+        "num_shipments": "integer",
+        "status": "json",
+        "label_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
