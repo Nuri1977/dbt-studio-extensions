@@ -1,0 +1,197 @@
+{
+  "inlet": 1,
+  "type": "source-paymo",
+  "displayName": "Paymo",
+  "description": "Reads the clients, projects, tasks, time entries and users of a Paymo company.",
+  "icon": {
+    "badge": "PY",
+    "color": "#f7941d"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-paymo",
+  "spec": {
+    "type": "object",
+    "title": "Paymo",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key: in Paymo, your profile menu → My Account → API Keys → Generate new API key. It is sent as the user name of basic sign-in.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read tasks and time entries changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Paymo API key (My Account → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://app.paymoapp.com/api",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "X"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Paymo refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Paymo as {{ response.users[0].name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "clients",
+      "records": "clients",
+      "request": {
+        "path": "/clients"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "city": "string",
+        "country": "string",
+        "active": "boolean",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "records": "projects",
+      "request": {
+        "path": "/projects"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "code": "string",
+        "client_id": "integer",
+        "status_id": "integer",
+        "active": "boolean",
+        "billable": "boolean",
+        "budget_hours": "number",
+        "price_per_hour": "number",
+        "users": "json",
+        "managers": "json",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "records": "tasks",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "where": "updated_on>\"{{ start | iso }}\""
+        }
+      },
+      "incremental": {
+        "cursor": "updated_on",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "code": "string",
+        "project_id": "integer",
+        "tasklist_id": "integer",
+        "user_id": "integer",
+        "complete": "boolean",
+        "billable": "boolean",
+        "priority": "integer",
+        "due_date": "date",
+        "budget_hours": "number",
+        "users": "json",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "entries",
+      "records": "entries",
+      "request": {
+        "path": "/entries",
+        "query": {
+          "where": "updated_on>\"{{ start | iso }}\""
+        }
+      },
+      "incremental": {
+        "cursor": "updated_on",
+        "start": "{{ config.start_date or '2010-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "task_id": "integer",
+        "user_id": "integer",
+        "start_time": "timestamp",
+        "end_time": "timestamp",
+        "date": "date",
+        "duration": "integer",
+        "description": "string",
+        "billed": "boolean",
+        "invoice_item_id": "integer",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "records": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "type": "string",
+        "active": "boolean",
+        "timezone": "string",
+        "price_per_hour": "number",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    }
+  ]
+}
