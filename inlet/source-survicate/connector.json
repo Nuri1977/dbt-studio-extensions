@@ -1,0 +1,189 @@
+{
+  "inlet": 1,
+  "type": "source-survicate",
+  "displayName": "Survicate",
+  "description": "Reads the surveys, questions and responses of a Survicate workspace.",
+  "icon": {
+    "badge": "SV",
+    "color": "#ff9a3c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-survicate",
+  "spec": {
+    "type": "object",
+    "title": "Survicate",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Data Export API key: in Survicate, Settings → Organization → Access Keys (organization owners and workspace admins can see it).",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read responses collected on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Survicate Data Export API key (Settings → Organization → Access Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://data-api.survicate.com",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "Basic {{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v2/surveys",
+      "query": {
+        "items_per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Survicate refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Survicate."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ '/v2' + response.pagination_data.next_url }}",
+      "stop": "{{ not response.pagination_data.has_more }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "surveys",
+      "request": {
+        "path": "/v2/surveys",
+        "query": {
+          "items_per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "type": "string",
+        "name": "string",
+        "enabled": "boolean",
+        "responses": "integer",
+        "launch_start_at": {
+          "type": "timestamp",
+          "from": "launch.start_at"
+        },
+        "launch_end_at": {
+          "type": "timestamp",
+          "from": "launch.end_at"
+        },
+        "responses_limit": {
+          "type": "integer",
+          "from": "launch.responses_limit"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "questions",
+      "primaryKey": [
+        "survey_id",
+        "id"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "request": {
+        "path": "/v2/surveys/{{ slice.parent.id }}/questions",
+        "query": {
+          "items_per_page": 100
+        }
+      },
+      "columns": {
+        "survey_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "integer",
+        "type": "string",
+        "question": "string",
+        "introduction": "string",
+        "answer_choices": "json",
+        "columns": "json",
+        "fields": "json"
+      }
+    },
+    {
+      "name": "responses",
+      "primaryKey": "uuid",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "request": {
+        "path": "/v2/surveys/{{ slice.parent.id }}/responses",
+        "query": {
+          "items_per_page": 100,
+          "start": "{{ now | iso | before('.') }}.000000Z",
+          "end": "{{ start | iso | before('.') }}.000000Z"
+        }
+      },
+      "incremental": {
+        "cursor": "collected_at",
+        "start": "{{ config.start_date or '2015-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "survey_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "uuid": "string",
+        "collected_at": "timestamp",
+        "url": "string",
+        "device_type": "string",
+        "operating_system": "string",
+        "platform": "string",
+        "language": "string",
+        "answers": "json",
+        "respondent_uuid": {
+          "type": "string",
+          "from": "respondent.uuid"
+        },
+        "respondent_attributes": {
+          "type": "json",
+          "from": "respondent.attributes"
+        }
+      }
+    }
+  ]
+}
