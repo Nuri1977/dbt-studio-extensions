@@ -1,0 +1,308 @@
+{
+  "inlet": 1,
+  "type": "source-getresponse",
+  "displayName": "GetResponse",
+  "description": "Reads the lists, contacts, newsletters, autoresponders and custom fields of a GetResponse account.",
+  "icon": {
+    "badge": "GR",
+    "color": "#00baff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-getresponse",
+  "spec": {
+    "type": "object",
+    "title": "GetResponse",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In GetResponse, Tools → Integrations and API → API, then Generate API key.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts added on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      },
+      "api_base": {
+        "type": "string",
+        "title": "API address",
+        "description": "Leave as it is for GetResponse. For GetResponse MAX, https://api3.getresponse360.com/v3 (US) or https://api3.getresponse360.pl/v3 (EU), with your domain below.",
+        "default": "https://api.getresponse.com/v3",
+        "order": 2
+      },
+      "max_domain": {
+        "type": "string",
+        "title": "MAX domain",
+        "description": "GetResponse MAX only: your account domain, sent in the X-Domain header.",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "base": "{{ (config.api_base or 'https://api.getresponse.com/v3') | trim | match('^(.*?)/*$', 1) }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a GetResponse API key (Tools → Integrations and API → API)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "headers": {
+      "X-Domain": "{{ (config.max_domain | trim) or null }}"
+    },
+    "auth": {
+      "type": "header",
+      "name": "X-Auth-Token",
+      "value": "api-key {{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/accounts"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "GetResponse refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to GetResponse as {{ response.email }}."
+  },
+  "defaults": {
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "primaryKey": "campaign_id",
+      "request": {
+        "path": "/campaigns",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "campaign_id": {
+          "type": "string",
+          "from": "campaignId"
+        },
+        "name": "string",
+        "tech_name": {
+          "type": "string",
+          "from": "techName"
+        },
+        "description": "string",
+        "language_code": {
+          "type": "string",
+          "from": "languageCode"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "href": "string"
+      }
+    },
+    {
+      "name": "contacts",
+      "primaryKey": "contact_id",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100,
+          "query[createdOn][from]": "{{ start | date }}",
+          "sort[createdOn]": "ASC"
+        }
+      },
+      "columns": {
+        "contact_id": {
+          "type": "string",
+          "from": "contactId"
+        },
+        "name": "string",
+        "email": "string",
+        "note": "string",
+        "origin": "string",
+        "day_of_cycle": {
+          "type": "integer",
+          "from": "dayOfCycle"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "timeZone"
+        },
+        "ip_address": {
+          "type": "string",
+          "from": "ipAddress"
+        },
+        "activities": "string",
+        "campaign_id": {
+          "type": "string",
+          "from": "campaign.campaignId"
+        },
+        "campaign_name": {
+          "type": "string",
+          "from": "campaign.name"
+        },
+        "scoring": "number",
+        "engagement_score": {
+          "type": "integer",
+          "from": "engagementScore"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "changed_on": {
+          "type": "timestamp",
+          "from": "changedOn"
+        },
+        "href": "string"
+      },
+      "incremental": {
+        "cursor": "created_on",
+        "start": "{{ vars.start }}",
+        "lookback": "1d",
+        "sorted": true
+      }
+    },
+    {
+      "name": "newsletters",
+      "primaryKey": "newsletter_id",
+      "request": {
+        "path": "/newsletters",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "newsletter_id": {
+          "type": "string",
+          "from": "newsletterId"
+        },
+        "name": "string",
+        "type": "string",
+        "status": "string",
+        "subject": "string",
+        "editor": "string",
+        "campaign_id": {
+          "type": "string",
+          "from": "campaign.campaignId"
+        },
+        "from_email": {
+          "type": "string",
+          "from": "fromField.email"
+        },
+        "send_on": {
+          "type": "timestamp",
+          "from": "sendOn"
+        },
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "send_metrics": {
+          "type": "json",
+          "from": "sendMetrics"
+        },
+        "href": "string"
+      }
+    },
+    {
+      "name": "autoresponders",
+      "primaryKey": "autoresponder_id",
+      "request": {
+        "path": "/autoresponders",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "autoresponder_id": {
+          "type": "string",
+          "from": "autoresponderId"
+        },
+        "name": "string",
+        "subject": "string",
+        "status": "string",
+        "editor": "string",
+        "campaign_id": {
+          "type": "string",
+          "from": "campaignId"
+        },
+        "trigger_settings": {
+          "type": "json",
+          "from": "triggerSettings"
+        },
+        "statistics": "json",
+        "created_on": {
+          "type": "timestamp",
+          "from": "createdOn"
+        },
+        "href": "string"
+      }
+    },
+    {
+      "name": "custom_fields",
+      "primaryKey": "custom_field_id",
+      "request": {
+        "path": "/custom-fields",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "custom_field_id": {
+          "type": "string",
+          "from": "customFieldId"
+        },
+        "name": "string",
+        "field_type": {
+          "type": "string",
+          "from": "fieldType"
+        },
+        "value_type": {
+          "type": "string",
+          "from": "valueType"
+        },
+        "format": "string",
+        "type": "string",
+        "hidden": "boolean",
+        "values": "json",
+        "href": "string"
+      }
+    }
+  ]
+}
