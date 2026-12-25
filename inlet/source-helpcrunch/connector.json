@@ -1,0 +1,244 @@
+{
+  "inlet": 1,
+  "type": "source-helpcrunch",
+  "displayName": "HelpCrunch",
+  "description": "Reads the customers, chats, chat messages, departments and agents of a HelpCrunch organization.",
+  "icon": {
+    "badge": "HC",
+    "color": "#2b5bff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-helpcrunch",
+  "spec": {
+    "type": "object",
+    "title": "HelpCrunch",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A HelpCrunch REST API key: in HelpCrunch, Settings → Developers → Public API → Generate new key.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a HelpCrunch API key (Settings → Developers → Public API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.helpcrunch.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors[0].message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/departments"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "HelpCrunch refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to HelpCrunch: {{ response.data | length }} departments."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers",
+        "query": {
+          "offset": "{{ page.offset }}",
+          "limit": 100
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ response.meta.offset + response.meta.limit >= response.meta.total }}"
+      },
+      "columns": {
+        "id": "integer",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "company": "string",
+        "city": "string",
+        "country": "string",
+        "language": "string",
+        "unsubscribed": "boolean",
+        "tags_data": {
+          "type": "json",
+          "from": "tagsData"
+        },
+        "custom_data": {
+          "type": "json",
+          "from": "customData"
+        },
+        "first_seen": {
+          "type": "timestamp",
+          "from": "firstSeen"
+        },
+        "last_seen": {
+          "type": "timestamp",
+          "from": "lastSeen"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "chats",
+      "request": {
+        "path": "/chats",
+        "query": {
+          "offset": "{{ page.offset }}",
+          "limit": 100
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ response.meta.offset + response.meta.limit >= response.meta.total }}"
+      },
+      "columns": {
+        "id": "integer",
+        "status": "integer",
+        "customer_id": {
+          "type": "integer",
+          "from": "customer.id"
+        },
+        "agent_id": {
+          "type": "integer",
+          "from": "assignee.id"
+        },
+        "department_id": {
+          "type": "integer",
+          "from": "department.id"
+        },
+        "application_id": {
+          "type": "integer",
+          "from": "application.id"
+        },
+        "rating": "string",
+        "last_message_text": {
+          "type": "string",
+          "from": "lastMessageText"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "from": "closedAt"
+        },
+        "last_message_at": {
+          "type": "timestamp",
+          "from": "lastMessageAt"
+        }
+      }
+    },
+    {
+      "name": "messages",
+      "primaryKey": [
+        "chat_id",
+        "id"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "chats"
+      },
+      "request": {
+        "path": "/chats/{{ slice.parent.id }}/messages",
+        "query": {
+          "offset": "{{ page.offset }}",
+          "limit": 100
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100,
+        "stop": "{{ response.meta.offset + response.meta.limit >= response.meta.total }}"
+      },
+      "columns": {
+        "chat_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "integer",
+        "from": "string",
+        "type": "string",
+        "text": "string",
+        "read": "boolean",
+        "agent_id": {
+          "type": "integer",
+          "from": "agent.id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        }
+      }
+    },
+    {
+      "name": "agents",
+      "request": {
+        "path": "/agents"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "role": "string",
+        "status": "string",
+        "departments": "json"
+      }
+    }
+  ]
+}
