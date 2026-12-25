@@ -1,0 +1,164 @@
+{
+  "inlet": 1,
+  "type": "source-tidio",
+  "displayName": "Tidio",
+  "description": "Reads the contacts, operators, departments and tickets of a Tidio project.",
+  "icon": {
+    "badge": "TI",
+    "color": "#0566ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-tidio",
+  "spec": {
+    "type": "object",
+    "title": "Tidio",
+    "required": [
+      "client_id",
+      "client_secret"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of your Tidio OpenAPI keys: in Tidio, Settings → Developer → OpenAPI (on plans that include it).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The client secret shown with the same keys.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.client_id ?? '') | trim }}",
+    "secret": "{{ (config.client_secret ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.secret }}",
+      "message": "Paste the client ID and secret of your Tidio OpenAPI keys (Settings → Developer → OpenAPI)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.tidio.com",
+    "headers": {
+      "accept": "application/json; version=1",
+      "x-tidio-openapi-client-id": "{{ vars.id }}"
+    },
+    "auth": {
+      "type": "header",
+      "name": "x-tidio-openapi-client-secret",
+      "value": "{{ vars.secret }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.errors[0].message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/operators"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Tidio refused the keys ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Tidio: {{ response.operators | length }} operators."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "records": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.cursor }}"
+      },
+      "columns": {
+        "id": "string",
+        "distinct_id": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "phone": "string",
+        "language": "string",
+        "country": "string",
+        "city": "string",
+        "email_consent": "string",
+        "properties": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "operators",
+      "records": "operators",
+      "request": {
+        "path": "/operators"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "role": "string",
+        "region": "string"
+      }
+    },
+    {
+      "name": "departments",
+      "records": "departments",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "operator_ids": "json"
+      }
+    },
+    {
+      "name": "tickets",
+      "records": "tickets",
+      "request": {
+        "path": "/tickets",
+        "query": {
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.cursor }}"
+      },
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "status": "string",
+        "priority": "string",
+        "contact_id": "string",
+        "assigned_operator_id": "string",
+        "department_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
