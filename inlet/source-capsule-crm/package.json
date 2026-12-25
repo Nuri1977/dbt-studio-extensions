@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-capsule-crm",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Capsule CRM",
+  "description": "A Capsule CRM source for Rosetta Inlet: reads the parties, opportunities, projects, tasks, users, pipelines and milestones of a Capsule account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
