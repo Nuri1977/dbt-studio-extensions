@@ -1,0 +1,305 @@
+{
+  "inlet": 1,
+  "type": "source-toast",
+  "displayName": "Toast",
+  "description": "Reads the orders, employees, jobs, dining options and revenue centers of a Toast restaurant.",
+  "icon": {
+    "badge": "TO",
+    "color": "#ff4c00"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-toast",
+  "spec": {
+    "type": "object",
+    "title": "Toast",
+    "required": [
+      "client_id",
+      "client_secret",
+      "restaurant_guid",
+      "start_date"
+    ],
+    "properties": {
+      "environment": {
+        "type": "string",
+        "title": "Environment",
+        "description": "Production, or the Toast sandbox for test credentials.",
+        "enum": [
+          "production",
+          "sandbox"
+        ],
+        "default": "production",
+        "order": 0
+      },
+      "client_id": {
+        "type": "string",
+        "title": "Client ID",
+        "description": "The client ID of a Toast API access credential (Toast Web → Integrations → Toast API access → Manage credentials), with the orders:read, labor:read and config:read scopes.",
+        "order": 1
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "Client secret",
+        "description": "The client secret of that credential.",
+        "secret": true,
+        "order": 2
+      },
+      "restaurant_guid": {
+        "type": "string",
+        "title": "Restaurant GUID",
+        "description": "The GUID of the restaurant location to read, shown with the credential's locations.",
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders changed on or after this day (YYYY-MM-DD).",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.environment == 'sandbox', 'ws-sandbox-api.eng.toasttab.com', 'ws-api.toasttab.com') }}",
+    "restaurant": "{{ (config.restaurant_guid ?? '') | trim | lower | match('^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not ((config.client_id ?? '') | trim) or not config.client_secret }}",
+      "message": "Fill in the client ID and secret of a Toast API access credential."
+    },
+    {
+      "when": "{{ not vars.restaurant }}",
+      "message": "The restaurant GUID looks like 6e9c2b12-9f2a-4c1e-8a64-0b5d3c7e1f20."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "headers": {
+      "Toast-Restaurant-External-ID": "{{ vars.restaurant }}"
+    },
+    "auth": {
+      "type": "hook",
+      "name": "toastAuth"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.developerMessage }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/labor/v1/jobs"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Toast refused access to restaurant {{ vars.restaurant }} ({{ error ?? 'forbidden' }}). Check that the credential has this location and the labor:read scope."
+      }
+    ],
+    "success": "Signed in to Toast; restaurant {{ vars.restaurant }} has {{ response | length }} jobs."
+  },
+  "defaults": {
+    "primaryKey": "guid",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "step": "7d"
+      },
+      "request": {
+        "path": "/orders/v2/ordersBulk",
+        "query": {
+          "startDate": "{{ slice.start | iso | replace('Z', '+0000') }}",
+          "endDate": "{{ slice.end | iso | replace('Z', '+0000') }}",
+          "pageSize": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1
+      },
+      "columns": {
+        "guid": "string",
+        "display_number": {
+          "type": "string",
+          "from": "displayNumber"
+        },
+        "source": "string",
+        "business_date": {
+          "type": "integer",
+          "from": "businessDate"
+        },
+        "number_of_guests": {
+          "type": "integer",
+          "from": "numberOfGuests"
+        },
+        "voided": "boolean",
+        "deleted": "boolean",
+        "server_guid": {
+          "type": "string",
+          "from": "server.guid"
+        },
+        "dining_option_guid": {
+          "type": "string",
+          "from": "diningOption.guid"
+        },
+        "revenue_center_guid": {
+          "type": "string",
+          "from": "revenueCenter.guid"
+        },
+        "total_amount": {
+          "type": "number",
+          "value": "{{ (record.checks ?? []) | map('totalAmount') | first }}"
+        },
+        "checks": "json",
+        "opened_at": {
+          "type": "timestamp",
+          "from": "openedDate"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "from": "closedDate"
+        },
+        "paid_at": {
+          "type": "timestamp",
+          "from": "paidDate"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdDate"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedDate"
+        }
+      },
+      "incremental": {
+        "cursor": "modified_at",
+        "start": "{{ config.start_date }}",
+        "lookback": "1h"
+      }
+    },
+    {
+      "name": "employees",
+      "request": {
+        "path": "/labor/v1/employees"
+      },
+      "columns": {
+        "guid": "string",
+        "external_employee_id": {
+          "type": "string",
+          "from": "externalEmployeeId"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "chosen_name": {
+          "type": "string",
+          "from": "chosenName"
+        },
+        "email": "string",
+        "deleted": "boolean",
+        "job_references": {
+          "type": "json",
+          "value": "{{ (record.jobReferences ?? []) | map('guid') }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdDate"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedDate"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedDate"
+        }
+      }
+    },
+    {
+      "name": "jobs",
+      "request": {
+        "path": "/labor/v1/jobs"
+      },
+      "columns": {
+        "guid": "string",
+        "title": "string",
+        "code": "string",
+        "default_wage": {
+          "type": "number",
+          "from": "defaultWage"
+        },
+        "wage_frequency": {
+          "type": "string",
+          "from": "wageFrequency"
+        },
+        "tipped": "boolean",
+        "deleted": "boolean",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdDate"
+        },
+        "modified_at": {
+          "type": "timestamp",
+          "from": "modifiedDate"
+        }
+      }
+    },
+    {
+      "name": "dining_options",
+      "request": {
+        "path": "/config/v2/diningOptions",
+        "query": {
+          "pageToken": "{{ page.token ?? null }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ headers['toast-next-page-token'] }}"
+      },
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "behavior": "string",
+        "curbside": "boolean"
+      }
+    },
+    {
+      "name": "revenue_centers",
+      "request": {
+        "path": "/config/v2/revenueCenters",
+        "query": {
+          "pageToken": "{{ page.token ?? null }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ headers['toast-next-page-token'] }}"
+      },
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "description": "string"
+      }
+    }
+  ]
+}
