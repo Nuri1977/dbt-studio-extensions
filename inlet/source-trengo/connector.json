@@ -1,0 +1,220 @@
+{
+  "inlet": 1,
+  "type": "source-trengo",
+  "displayName": "Trengo",
+  "description": "Reads the users, teams, channels, contacts, tickets and ticket messages of a Trengo workspace.",
+  "icon": {
+    "badge": "TR",
+    "color": "#1d1d9c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-trengo",
+  "spec": {
+    "type": "object",
+    "title": "Trengo",
+    "required": [
+      "token"
+    ],
+    "properties": {
+      "token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A Trengo personal access token: in Trengo, Settings → Apps & integrations → Rest API → Create token. It reads what your user can see.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Trengo personal access token (Settings → Apps & integrations → Rest API)."
+    }
+  ],
+  "requester": {
+    "base": "https://app.trengo.com/api/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Trengo refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Trengo: {{ response.meta.total }} users."
+  },
+  "defaults": {
+    "records": "data",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "phone": "string",
+        "status": "string",
+        "is_online": "integer",
+        "authorization": "string",
+        "locale_code": "string",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "assignment_mode": "string",
+        "users": "json"
+      }
+    },
+    {
+      "name": "channels",
+      "request": {
+        "path": "/channels"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "title": "string",
+        "type": "string",
+        "display_name": "string",
+        "is_private": "boolean"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "full_name": "string",
+        "email": "string",
+        "phone": "string",
+        "is_private": "boolean",
+        "profile": "json",
+        "custom_field_data": "json",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "tickets",
+      "request": {
+        "path": "/tickets",
+        "query": {
+          "sort": "-date"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "status": "string",
+        "subject": "string",
+        "channel_id": {
+          "type": "integer",
+          "from": "channel.id"
+        },
+        "channel_type": {
+          "type": "string",
+          "from": "channel.type"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "contact.id"
+        },
+        "contact_name": {
+          "type": "string",
+          "from": "contact.name"
+        },
+        "user_id": "integer",
+        "team_id": "integer",
+        "labels": "json",
+        "last_message_type": "string",
+        "messages_count": "integer",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated_at, (record.updated_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.closed_at, (record.closed_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "messages",
+      "slices": {
+        "type": "parent",
+        "stream": "tickets"
+      },
+      "request": {
+        "path": "/tickets/{{ slice.parent.id }}/messages"
+      },
+      "columns": {
+        "ticket_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "integer",
+        "type": "string",
+        "message": "string",
+        "agent_id": {
+          "type": "integer",
+          "from": "agent.id"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "contact.id"
+        },
+        "attachments": "json",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    }
+  ]
+}
