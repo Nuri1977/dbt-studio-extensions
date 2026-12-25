@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-mailerlite",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: MailerLite",
+  "description": "A MailerLite source for Rosetta Inlet: reads the subscribers, groups, segments, campaigns and automations of a MailerLite account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

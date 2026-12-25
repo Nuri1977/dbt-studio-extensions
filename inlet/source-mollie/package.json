@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-mollie",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Mollie",
+  "description": "A Mollie source for Rosetta Inlet: reads the payments, refunds, chargebacks, customers and subscriptions of a Mollie account, live or test mode.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

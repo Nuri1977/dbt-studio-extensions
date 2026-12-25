@@ -1,0 +1,82 @@
+{
+  "inlet": 1,
+  "type": "source-smartrecruiters",
+  "displayName": "SmartRecruiters",
+  "description": "Reads the jobs, candidates and users of a SmartRecruiters company.",
+  "icon": { "badge": "SR", "color": "#0e72ed" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-smartrecruiters",
+  "spec": {
+    "type": "object",
+    "title": "SmartRecruiters",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "A SmartRecruiters API key (SmartToken): Settings → Admin → Apps and integrations → API key. Sent in the X-SmartToken header.", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read candidates updated on or after this day (YYYY-MM-DD) on the first sync. Empty for all of them. Jobs and users are always read whole.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 1 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a SmartRecruiters API key (Settings → Admin → Apps and integrations)." }
+  ],
+  "requester": {
+    "base": "https://api.smartrecruiters.com",
+    "auth": { "type": "header", "name": "X-SmartToken", "value": "{{ vars.key }}" },
+    "error": ["{{ response.message }}", "{{ (response.errors | first).message }}"]
+  },
+  "check": {
+    "request": { "path": "/jobs", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "SmartRecruiters refused the API key ({{ error ?? 'unauthorized' }}). Copy it again from Settings → Admin → Apps and integrations." },
+      { "status": 403, "message": "This SmartRecruiters API key cannot read jobs ({{ error ?? 'forbidden' }}); it needs the jobs, candidates and users read scopes." }
+    ],
+    "success": "Signed in to SmartRecruiters; the company has {{ response.totalFound }} jobs."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "content",
+    "dedupe": true,
+    "paginate": { "type": "token", "token": "{{ response.nextPageId }}", "stop": "{{ not response.nextPageId }}" },
+    "request": { "query": { "limit": 100, "pageId": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "jobs",
+      "request": { "path": "/jobs" },
+      "columns": {
+        "id": "string", "title": "string", "ref_number": { "type": "string", "from": "refNumber" },
+        "status": { "type": "string", "description": "CREATED, SOURCING, FILLED, INTERVIEW, OFFER, CANCELLED or ON_HOLD" },
+        "posting_status": { "type": "string", "from": "postingStatus", "description": "PUBLIC, INTERNAL, NOT_PUBLISHED or PRIVATE" },
+        "department_id": { "type": "string", "from": "department.id" }, "department": { "type": "string", "from": "department.label" },
+        "city": { "type": "string", "from": "location.city" }, "country": { "type": "string", "from": "location.country" }, "remote": { "type": "boolean", "from": "location.remote" },
+        "creator_id": { "type": "string", "from": "creator.id" },
+        "created_on": { "type": "timestamp", "from": "createdOn" }, "updated_on": { "type": "timestamp", "from": "updatedOn" }, "last_activity_on": { "type": "timestamp", "from": "lastActivityOn" }
+      }
+    },
+    {
+      "name": "candidates",
+      "request": { "path": "/candidates", "query": { "updatedAfter": "{{ start | iso }}" } },
+      "incremental": { "cursor": "updated_on", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "string", "first_name": { "type": "string", "from": "firstName" }, "last_name": { "type": "string", "from": "lastName" }, "email": "string",
+        "phone_number": { "type": "string", "from": "phoneNumber" }, "internal": "boolean",
+        "city": { "type": "string", "from": "location.city" }, "country": { "type": "string", "from": "location.country" },
+        "job_id": { "type": "string", "from": "primaryAssignment.job.id" }, "job_title": { "type": "string", "from": "primaryAssignment.job.title" },
+        "status": { "type": "string", "from": "primaryAssignment.status", "description": "LEAD, NEW, IN_REVIEW, INTERVIEW, OFFER, HIRED, REJECTED, WITHDRAWN or TRANSFERRED" },
+        "sub_status": { "type": "string", "from": "primaryAssignment.subStatus" },
+        "secondary_assignments": { "type": "json", "from": "secondaryAssignments" },
+        "created_on": { "type": "timestamp", "from": "createdOn" }, "updated_on": { "type": "timestamp", "from": "updatedOn" }
+      }
+    },
+    {
+      "name": "users",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "string", "email": "string", "first_name": { "type": "string", "from": "firstName" }, "last_name": { "type": "string", "from": "lastName" },
+        "role": { "type": "string", "description": "EMPLOYEE, RESTRICTED, EXTENDED, ADMINISTRATOR and so on" }, "active": "boolean",
+        "updated_on": { "type": "timestamp", "from": "updatedOn" }
+      }
+    }
+  ]
+}

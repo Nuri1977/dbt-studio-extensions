@@ -1,0 +1,96 @@
+{
+  "inlet": 1,
+  "type": "source-omnisend",
+  "displayName": "Omnisend",
+  "description": "Reads the contacts, campaigns, products and orders of an Omnisend store.",
+  "icon": { "badge": "OS", "color": "#1d1e20" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-omnisend",
+  "spec": {
+    "type": "object",
+    "title": "Omnisend",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "An Omnisend API key: Store settings → Integrations & API → API keys → Create API key. Sent in the X-API-KEY header.", "secret": true, "order": 0 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste an Omnisend API key (Store settings → Integrations & API → API keys)." }
+  ],
+  "requester": {
+    "base": "https://api.omnisend.com/v3",
+    "auth": { "type": "header", "name": "X-API-KEY", "value": "{{ vars.key }}" },
+    "error": ["{{ response.error }}", "{{ response.message }}"]
+  },
+  "check": {
+    "request": { "path": "/contacts", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "Omnisend refused the API key ({{ error ?? 'unauthorized' }}). Create a new one under Store settings → Integrations & API." },
+      { "status": 403, "message": "This Omnisend API key cannot read contacts ({{ error ?? 'forbidden' }}); give it read access to contacts, campaigns, products and orders." }
+    ],
+    "success": "Signed in to Omnisend."
+  },
+  "defaults": {
+    "dedupe": true,
+    "paginate": { "type": "next_url", "url": "{{ response.paging.next }}" },
+    "request": { "query": { "limit": 250 } }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": { "path": "/contacts" },
+      "records": "contacts",
+      "primaryKey": "contact_id",
+      "columns": {
+        "contact_id": { "type": "string", "from": "contactID" },
+        "email": "string", "phone": { "type": "string", "value": "{{ record.phone | first }}" },
+        "first_name": { "type": "string", "from": "firstName" }, "last_name": { "type": "string", "from": "lastName" },
+        "status": { "type": "string", "description": "subscribed, unsubscribed or nonSubscribed (email)" },
+        "country": "string", "country_code": { "type": "string", "from": "countryCode" }, "city": "string", "gender": "string", "birthdate": "date",
+        "tags": "json", "identifiers": { "type": "json", "description": "Email and phone channels, each with its own consent status" },
+        "custom_properties": { "type": "json", "from": "customProperties" },
+        "created_at": { "type": "timestamp", "from": "createdAt" }
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": { "path": "/campaigns" },
+      "records": "campaigns",
+      "primaryKey": "campaign_id",
+      "columns": {
+        "campaign_id": { "type": "string", "from": "campaignID" }, "name": "string", "type": { "type": "string", "description": "normal, automated or abtest" },
+        "status": { "type": "string", "description": "draft, scheduled, inProgress, sent, paused or canceled" },
+        "subject": "string", "from_name": { "type": "string", "from": "fromName" },
+        "sent": "integer", "opened": "integer", "clicked": "integer", "bounced": "integer", "unsubscribed": "integer",
+        "created_at": { "type": "timestamp", "from": "createdAt" }, "updated_at": { "type": "timestamp", "from": "updatedAt" },
+        "start_date": { "type": "timestamp", "from": "startDate" }, "end_date": { "type": "timestamp", "from": "endDate" }
+      }
+    },
+    {
+      "name": "products",
+      "request": { "path": "/products" },
+      "records": "products",
+      "primaryKey": "product_id",
+      "columns": {
+        "product_id": { "type": "string", "from": "productID" }, "title": "string", "status": "string", "currency": "string", "vendor": "string", "type": "string",
+        "product_url": { "type": "string", "from": "productUrl" }, "category_ids": { "type": "json", "from": "categoryIDs" }, "tags": "json", "variants": "json",
+        "created_at": { "type": "timestamp", "from": "createdAt" }, "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    },
+    {
+      "name": "orders",
+      "request": { "path": "/orders" },
+      "records": "orders",
+      "primaryKey": "order_id",
+      "columns": {
+        "order_id": { "type": "string", "from": "orderID" }, "order_number": { "type": "integer", "from": "orderNumber" }, "email": "string", "contact_id": { "type": "string", "from": "contactID" },
+        "currency": "string", "order_sum": { "type": "integer", "from": "orderSum", "description": "In cents" }, "sub_total_sum": { "type": "integer", "from": "subTotalSum" },
+        "discount_sum": { "type": "integer", "from": "discountSum" }, "tax_sum": { "type": "integer", "from": "taxSum" }, "shipping_sum": { "type": "integer", "from": "shippingSum" },
+        "payment_status": { "type": "string", "from": "paymentStatus" }, "fulfillment_status": { "type": "string", "from": "fulfillmentStatus" },
+        "products": "json", "created_at": { "type": "timestamp", "from": "createdAt" }, "updated_at": { "type": "timestamp", "from": "updatedAt" }
+      }
+    }
+  ]
+}

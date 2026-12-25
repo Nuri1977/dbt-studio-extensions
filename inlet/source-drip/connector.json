@@ -1,0 +1,85 @@
+{
+  "inlet": 1,
+  "type": "source-drip",
+  "displayName": "Drip",
+  "description": "Reads the subscribers, email series campaigns, single-email campaigns and workflows of a Drip account.",
+  "icon": { "badge": "DR", "color": "#e83e8c" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-drip",
+  "spec": {
+    "type": "object",
+    "title": "Drip",
+    "required": ["api_token", "account_id"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API token", "description": "Your Drip API token: User Settings → User Info → API Token. Sent as the user name of HTTP basic sign-in.", "secret": true, "order": 0 },
+      "account_id": { "type": "string", "title": "Account ID", "description": "The number in your Drip address (www.getdrip.com/<account ID>/dashboard), or Settings → General Info.", "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read subscribers who joined on or after this day (YYYY-MM-DD) on the first sync. Empty for all of them. The other streams are always read whole.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "account": "{{ ((config.account_id ?? '') | string | trim) | match('^([0-9]+)$', 1) }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste your Drip API token (User Settings → User Info → API Token)." },
+    { "when": "{{ not vars.account }}", "message": "The account ID is the number in your Drip address, such as 9999999 in www.getdrip.com/9999999/dashboard." }
+  ],
+  "requester": {
+    "base": "https://api.getdrip.com/v2/{{ vars.account }}",
+    "auth": { "type": "basic", "username": "{{ vars.token }}", "password": "" },
+    "error": "{{ (response.errors | first).message }}"
+  },
+  "check": {
+    "request": { "url": "https://api.getdrip.com/v2/accounts/{{ vars.account }}" },
+    "errors": [
+      { "status": 401, "message": "Drip refused the API token ({{ error ?? 'unauthorized' }}). Copy it again from User Settings → User Info." },
+      { "status": [403, 404], "message": "Drip found no account {{ vars.account }} for this token ({{ error ?? 'not found' }}). Check the account ID." }
+    ],
+    "success": "Signed in to Drip{{ if((response.accounts | first).name, ' (' + (response.accounts | first).name + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 100, "stop": "{{ response.meta.page >= response.meta.total_pages }}" },
+    "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } }
+  },
+  "streams": [
+    {
+      "name": "subscribers",
+      "request": { "path": "/subscribers", "query": { "per_page": 1000, "status": "all", "subscribed_after": "{{ start | iso }}", "sort": "created_at", "direction": "asc" } },
+      "paginate": { "type": "page_number", "size": 1000, "stop": "{{ response.meta.page >= response.meta.total_pages }}" },
+      "records": "subscribers",
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "string", "email": "string", "first_name": "string", "last_name": "string",
+        "status": { "type": "string", "description": "active or unsubscribed" },
+        "time_zone": "string", "utc_offset": "integer", "visitor_uuid": "string", "lifetime_value": "number", "base_lead_score": "integer", "lead_score": "integer",
+        "prospect": "boolean", "eu_consent": "string", "sms_consent": "boolean", "original_referrer": "string", "landing_url": "string",
+        "tags": "json", "custom_fields": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": { "path": "/campaigns", "query": { "status": "all" } },
+      "records": "campaigns",
+      "columns": {
+        "id": "string", "name": "string", "status": { "type": "string", "description": "draft, active or paused" }, "from_name": "string", "from_email": "string",
+        "email_count": "integer", "active_subscriber_count": "integer", "unsubscribed_subscriber_count": "integer", "double_optin": "boolean", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "broadcasts",
+      "request": { "path": "/broadcasts", "query": { "status": "all" } },
+      "records": "broadcasts",
+      "columns": {
+        "id": "string", "name": "string", "subject": "string", "status": { "type": "string", "description": "draft, scheduled or sent" }, "from_name": "string", "from_email": "string",
+        "send_at": "timestamp", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "workflows",
+      "request": { "path": "/workflows" },
+      "records": "workflows",
+      "columns": { "id": "string", "name": "string", "status": { "type": "string", "description": "draft, active or paused" }, "created_at": "timestamp", "updated_at": "timestamp" }
+    }
+  ]
+}

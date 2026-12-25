@@ -1,0 +1,11 @@
+{
+  "readme": "Reads the customers, mandates, payments, payouts and subscriptions of a GoCardless account; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Reads the customers, mandates, payments, payouts and subscriptions of a GoCardless account (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

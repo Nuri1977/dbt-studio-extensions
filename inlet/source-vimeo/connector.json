@@ -1,0 +1,75 @@
+{
+  "inlet": 1,
+  "type": "source-vimeo",
+  "displayName": "Vimeo",
+  "description": "Reads the videos, folders and showcases of a Vimeo account.",
+  "icon": { "badge": "VI", "color": "#17d5ff" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-vimeo",
+  "spec": {
+    "type": "object",
+    "title": "Vimeo",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": { "type": "string", "title": "Personal access token", "description": "A token of an app at developer.vimeo.com (My Apps → your app → Generate an access token), with the Private and Public scopes. Sent as a Bearer token.", "secret": true, "order": 0 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Vimeo personal access token (developer.vimeo.com → My Apps → Generate an access token)." }
+  ],
+  "requester": {
+    "base": "https://api.vimeo.com",
+    "headers": { "accept": "application/vnd.vimeo.*+json;version=3.4" },
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": ["{{ response.developer_message }}", "{{ response.error }}"]
+  },
+  "check": {
+    "request": { "path": "/me" },
+    "errors": [{ "status": [401, 403], "message": "Vimeo refused the access token ({{ error ?? 'unauthorized' }}). Generate a new one with the Private and Public scopes." }],
+    "success": "Signed in to Vimeo as {{ response.name }}{{ if(response.account, ' (' + response.account + ' account)', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "dedupe": true,
+    "paginate": { "type": "next_url", "url": "{{ response.paging.next }}" },
+    "request": { "query": { "per_page": 100, "sort": "date", "direction": "asc" } }
+  },
+  "streams": [
+    {
+      "name": "videos",
+      "request": { "path": "/me/videos" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ record.uri | after('/videos/') }}" },
+        "uri": "string", "name": "string", "description": "string", "link": "string", "duration": { "type": "integer", "description": "Seconds" },
+        "width": "integer", "height": "integer", "language": "string", "status": "string",
+        "privacy_view": { "type": "string", "from": "privacy.view", "description": "anybody, nobody, password, unlisted, disable and so on" },
+        "plays": { "type": "integer", "from": "stats.plays" }, "folder_uri": { "type": "string", "from": "parent_folder.uri" },
+        "tags": { "type": "json", "value": "{{ (record.tags ?? []) | map('name') }}" },
+        "created_time": "timestamp", "modified_time": "timestamp", "release_time": "timestamp"
+      }
+    },
+    {
+      "name": "folders",
+      "request": { "path": "/me/folders" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ record.uri | after('/projects/') }}" },
+        "uri": "string", "name": "string", "privacy_view": { "type": "string", "from": "privacy.view" },
+        "video_count": { "type": "integer", "from": "metadata.connections.videos.total" },
+        "created_time": "timestamp", "modified_time": "timestamp"
+      }
+    },
+    {
+      "name": "showcases",
+      "request": { "path": "/me/albums" },
+      "columns": {
+        "id": { "type": "string", "value": "{{ record.uri | after('/albums/') }}" },
+        "uri": "string", "name": "string", "description": "string", "link": "string", "privacy_view": { "type": "string", "from": "privacy.view" },
+        "video_count": { "type": "integer", "from": "metadata.connections.videos.total" },
+        "created_time": "timestamp", "modified_time": "timestamp"
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "inlet": 1,
+  "type": "source-gocardless",
+  "displayName": "GoCardless",
+  "description": "Reads the customers, mandates, payments, payouts and subscriptions of a GoCardless account.",
+  "icon": { "badge": "GC", "color": "#1c1b18" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gocardless",
+  "spec": {
+    "type": "object",
+    "title": "GoCardless",
+    "required": ["access_token"],
+    "properties": {
+      "access_token": { "type": "string", "title": "Access token", "description": "A read-only access token: Developers → Create → Access token. Sent as a Bearer token.", "secret": true, "order": 0 },
+      "environment": { "type": "string", "title": "Environment", "description": "live for real payments; sandbox for a sandbox account's token.", "enum": ["live", "sandbox"], "default": "live", "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read payments created on or after this day (YYYY-MM-DD) on the first sync. Empty for all of them. The other streams are always read whole.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "host": "{{ if(config.environment == 'sandbox', 'api-sandbox.gocardless.com', 'api.gocardless.com') }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a GoCardless access token (Developers → Create → Access token)." }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}",
+    "headers": { "GoCardless-Version": "2015-07-06" },
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": "{{ response.error.message }}"
+  },
+  "check": {
+    "request": { "path": "/creditors", "query": { "limit": 1 } },
+    "errors": [
+      { "status": 401, "message": "GoCardless ({{ vars.host }}) refused the access token ({{ error ?? 'unauthorized' }}). Check it, and that the environment matches it (live or sandbox)." },
+      { "status": 403, "message": "This GoCardless access token cannot read ({{ error ?? 'forbidden' }})." }
+    ],
+    "success": "Signed in to GoCardless ({{ vars.host }}){{ if((response.creditors | first).name, ' as ' + (response.creditors | first).name, '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": { "type": "token", "token": "{{ response.meta.cursors.after }}", "stop": "{{ not response.meta.cursors.after }}" },
+    "request": { "query": { "limit": 500, "after": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "customers",
+      "request": { "path": "/customers" },
+      "records": "customers",
+      "columns": {
+        "id": "string", "email": "string", "given_name": "string", "family_name": "string", "company_name": "string",
+        "address_line1": "string", "city": "string", "postal_code": "string", "country_code": "string", "language": "string", "phone_number": "string",
+        "metadata": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "mandates",
+      "request": { "path": "/mandates" },
+      "records": "mandates",
+      "columns": {
+        "id": "string", "reference": "string", "status": { "type": "string", "description": "pending_submission, submitted, active, failed, cancelled, expired, consumed, blocked and so on" },
+        "scheme": { "type": "string", "description": "bacs, sepa_core, ach, becs, autogiro and so on" }, "next_possible_charge_date": "date", "payments_require_approval": "boolean",
+        "customer_id": { "type": "string", "from": "links.customer" }, "customer_bank_account_id": { "type": "string", "from": "links.customer_bank_account" }, "creditor_id": { "type": "string", "from": "links.creditor" },
+        "metadata": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "payments",
+      "request": { "path": "/payments", "query": { "created_at[gte]": "{{ start | iso }}" } },
+      "records": "payments",
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "string", "amount": { "type": "integer", "description": "In the currency's smallest unit (pence, cents)" }, "amount_refunded": "integer", "currency": "string",
+        "status": { "type": "string", "description": "pending_submission, submitted, confirmed, paid_out, cancelled, failed, charged_back and so on" },
+        "charge_date": "date", "description": "string", "reference": "string", "retry_if_possible": "boolean",
+        "mandate_id": { "type": "string", "from": "links.mandate" }, "subscription_id": { "type": "string", "from": "links.subscription" }, "payout_id": { "type": "string", "from": "links.payout" },
+        "metadata": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "payouts",
+      "request": { "path": "/payouts" },
+      "records": "payouts",
+      "columns": {
+        "id": "string", "amount": "integer", "deducted_fees": "integer", "currency": "string", "arrival_date": "date", "payout_type": "string", "reference": "string",
+        "status": { "type": "string", "description": "pending, paid or bounced" }, "creditor_id": { "type": "string", "from": "links.creditor" }, "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": { "path": "/subscriptions" },
+      "records": "subscriptions",
+      "columns": {
+        "id": "string", "name": "string", "amount": "integer", "currency": "string", "status": { "type": "string", "description": "pending_customer_approval, active, finished, cancelled, paused and so on" },
+        "interval": "integer", "interval_unit": { "type": "string", "description": "weekly, monthly or yearly" }, "day_of_month": "integer", "start_date": "date", "end_date": "date", "count": "integer",
+        "payment_reference": "string", "mandate_id": { "type": "string", "from": "links.mandate" }, "upcoming_payments": "json", "metadata": "json", "created_at": "timestamp"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-gocardless",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: GoCardless",
+  "description": "A GoCardless source for Rosetta Inlet: reads the customers, mandates, payments, payouts and subscriptions of a GoCardless account, live or sandbox; payments incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

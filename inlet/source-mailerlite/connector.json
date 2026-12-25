@@ -1,0 +1,267 @@
+{
+  "inlet": 1,
+  "type": "source-mailerlite",
+  "displayName": "MailerLite",
+  "description": "Reads the subscribers, groups, segments, campaigns and automations of a MailerLite account.",
+  "icon": {
+    "badge": "ML",
+    "color": "#09c269"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mailerlite",
+  "spec": {
+    "type": "object",
+    "title": "MailerLite",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A MailerLite API token: Integrations → MailerLite API → Generate new token. Sent as a Bearer token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a MailerLite API token (Integrations → MailerLite API)."
+    }
+  ],
+  "requester": {
+    "base": "https://connect.mailerlite.com/api",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/subscribers",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "MailerLite refused the API token ({{ error ?? 'Unauthenticated' }}). Make a new one under Integrations → MailerLite API."
+      }
+    ],
+    "success": "Signed in to MailerLite."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "data",
+    "dedupe": true
+  },
+  "templates": {
+    "paged": {
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.meta.current_page >= response.meta.last_page }}"
+      },
+      "request": {
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "subscribers",
+      "request": {
+        "path": "/subscribers",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.next_cursor }}",
+        "stop": "{{ not response.meta.next_cursor }}"
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "status": {
+          "type": "string",
+          "description": "active, unsubscribed, unconfirmed, bounced or junk"
+        },
+        "source": "string",
+        "sent": "integer",
+        "opens_count": "integer",
+        "clicks_count": "integer",
+        "open_rate": "number",
+        "click_rate": "number",
+        "fields": {
+          "type": "json",
+          "description": "The subscriber's custom fields"
+        },
+        "group_ids": {
+          "type": "json",
+          "value": "{{ (record.groups ?? []) | map('id') }}"
+        },
+        "subscribed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.subscribed_at, (record.subscribed_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "unsubscribed_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.unsubscribed_at, (record.unsubscribed_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "opted_in_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.opted_in_at, (record.opted_in_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated_at, (record.updated_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "use": "paged",
+      "request": {
+        "path": "/groups"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "active_count": "integer",
+        "sent_count": "integer",
+        "opens_count": "integer",
+        "open_rate": {
+          "type": "number",
+          "from": "open_rate.float"
+        },
+        "clicks_count": "integer",
+        "click_rate": {
+          "type": "number",
+          "from": "click_rate.float"
+        },
+        "unsubscribed_count": "integer",
+        "unconfirmed_count": "integer",
+        "bounced_count": "integer",
+        "junk_count": "integer",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "segments",
+      "use": "paged",
+      "request": {
+        "path": "/segments"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "total": "integer",
+        "open_rate": {
+          "type": "number",
+          "from": "open_rate.float"
+        },
+        "click_rate": {
+          "type": "number",
+          "from": "click_rate.float"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "campaigns",
+      "use": "paged",
+      "request": {
+        "path": "/campaigns",
+        "query": {
+          "filter[status]": "{{ slice.value }}"
+        }
+      },
+      "slices": {
+        "type": "list",
+        "values": "{{ 'sent,draft,ready' | split(',') }}"
+      },
+      "columns": {
+        "id": "string",
+        "account_id": "string",
+        "name": "string",
+        "type": {
+          "type": "string",
+          "description": "regular, ab, resend or rss"
+        },
+        "status": {
+          "type": "string",
+          "description": "sent, draft or ready"
+        },
+        "emails": {
+          "type": "json",
+          "description": "Subject, sender and content of each email"
+        },
+        "stats": {
+          "type": "json",
+          "description": "Sent, opens, clicks and unsubscribes"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated_at, (record.updated_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "scheduled_for": {
+          "type": "timestamp",
+          "value": "{{ if(record.scheduled_for, (record.scheduled_for | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "started_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.started_at, (record.started_at | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "finished_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.finished_at, (record.finished_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "automations",
+      "use": "paged",
+      "request": {
+        "path": "/automations"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "enabled": "boolean",
+        "trigger_data": "json",
+        "stats": "json",
+        "emails_count": "integer",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.created_at, (record.created_at | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    }
+  ]
+}

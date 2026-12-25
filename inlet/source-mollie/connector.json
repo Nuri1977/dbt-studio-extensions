@@ -1,0 +1,338 @@
+{
+  "inlet": 1,
+  "type": "source-mollie",
+  "displayName": "Mollie",
+  "description": "Reads the payments, refunds, chargebacks, customers and subscriptions of a Mollie account.",
+  "icon": {
+    "badge": "MO",
+    "color": "#000000"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mollie",
+  "spec": {
+    "type": "object",
+    "title": "Mollie",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A live_ or test_ API key of a website profile: Developers → API keys. Sent as a Bearer token. A test_ key reads test mode.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "mode": "{{ if(((config.api_key ?? '') | trim) | matches('^test_'), 'test', 'live') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.key | matches('^(live|test)_[A-Za-z0-9]+$')) }}",
+      "message": "Paste a Mollie API key: it starts with live_ or test_ (Developers → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.mollie.com/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/payments",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": 401,
+        "message": "Mollie refused the API key ({{ error ?? 'unauthorized' }}). Copy a live_ or test_ key again from Developers → API keys."
+      }
+    ],
+    "success": "Signed in to Mollie ({{ vars.mode }} mode)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response._links.next.href }}"
+    },
+    "request": {
+      "query": {
+        "limit": 250
+      }
+    }
+  },
+  "streams": [
+    {
+      "name": "payments",
+      "request": {
+        "path": "/payments"
+      },
+      "records": "_embedded.payments",
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "status": {
+          "type": "string",
+          "description": "open, pending, authorized, paid, canceled, expired or failed"
+        },
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.value | number }}",
+          "description": "In the currency's main unit, such as 10.00"
+        },
+        "currency": {
+          "type": "string",
+          "from": "amount.currency"
+        },
+        "amount_refunded": {
+          "type": "number",
+          "value": "{{ record.amountRefunded.value | number }}"
+        },
+        "amount_remaining": {
+          "type": "number",
+          "value": "{{ record.amountRemaining.value | number }}"
+        },
+        "amount_charged_back": {
+          "type": "number",
+          "value": "{{ record.amountChargedBack.value | number }}"
+        },
+        "settlement_amount": {
+          "type": "number",
+          "value": "{{ record.settlementAmount.value | number }}"
+        },
+        "description": "string",
+        "method": "string",
+        "sequence_type": {
+          "type": "string",
+          "from": "sequenceType"
+        },
+        "country_code": {
+          "type": "string",
+          "from": "countryCode"
+        },
+        "locale": "string",
+        "profile_id": {
+          "type": "string",
+          "from": "profileId"
+        },
+        "customer_id": {
+          "type": "string",
+          "from": "customerId"
+        },
+        "mandate_id": {
+          "type": "string",
+          "from": "mandateId"
+        },
+        "subscription_id": {
+          "type": "string",
+          "from": "subscriptionId"
+        },
+        "order_id": {
+          "type": "string",
+          "from": "orderId"
+        },
+        "settlement_id": {
+          "type": "string",
+          "from": "settlementId"
+        },
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "paid_at": {
+          "type": "timestamp",
+          "from": "paidAt"
+        },
+        "canceled_at": {
+          "type": "timestamp",
+          "from": "canceledAt"
+        },
+        "expired_at": {
+          "type": "timestamp",
+          "from": "expiredAt"
+        },
+        "failed_at": {
+          "type": "timestamp",
+          "from": "failedAt"
+        }
+      }
+    },
+    {
+      "name": "refunds",
+      "request": {
+        "path": "/refunds"
+      },
+      "records": "_embedded.refunds",
+      "columns": {
+        "id": "string",
+        "status": {
+          "type": "string",
+          "description": "queued, pending, processing, refunded or failed"
+        },
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.value | number }}"
+        },
+        "currency": {
+          "type": "string",
+          "from": "amount.currency"
+        },
+        "settlement_amount": {
+          "type": "number",
+          "value": "{{ record.settlementAmount.value | number }}"
+        },
+        "description": "string",
+        "payment_id": {
+          "type": "string",
+          "from": "paymentId"
+        },
+        "settlement_id": {
+          "type": "string",
+          "from": "settlementId"
+        },
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "chargebacks",
+      "request": {
+        "path": "/chargebacks"
+      },
+      "records": "_embedded.chargebacks",
+      "columns": {
+        "id": "string",
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.value | number }}"
+        },
+        "currency": {
+          "type": "string",
+          "from": "amount.currency"
+        },
+        "settlement_amount": {
+          "type": "number",
+          "value": "{{ record.settlementAmount.value | number }}"
+        },
+        "reason_code": {
+          "type": "string",
+          "from": "reason.code"
+        },
+        "reason": {
+          "type": "string",
+          "from": "reason.description"
+        },
+        "payment_id": {
+          "type": "string",
+          "from": "paymentId"
+        },
+        "settlement_id": {
+          "type": "string",
+          "from": "settlementId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "reversed_at": {
+          "type": "timestamp",
+          "from": "reversedAt"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customers"
+      },
+      "records": "_embedded.customers",
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "name": "string",
+        "email": "string",
+        "locale": "string",
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": {
+        "path": "/subscriptions"
+      },
+      "records": "_embedded.subscriptions",
+      "columns": {
+        "id": "string",
+        "mode": "string",
+        "status": {
+          "type": "string",
+          "description": "pending, active, canceled, suspended or completed"
+        },
+        "amount": {
+          "type": "number",
+          "value": "{{ record.amount.value | number }}"
+        },
+        "currency": {
+          "type": "string",
+          "from": "amount.currency"
+        },
+        "times": "integer",
+        "times_remaining": {
+          "type": "integer",
+          "from": "timesRemaining"
+        },
+        "interval": {
+          "type": "string",
+          "description": "Such as 1 month or 14 days"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "next_payment_date": {
+          "type": "date",
+          "from": "nextPaymentDate"
+        },
+        "description": "string",
+        "method": "string",
+        "customer_id": {
+          "type": "string",
+          "from": "customerId"
+        },
+        "mandate_id": {
+          "type": "string",
+          "from": "mandateId"
+        },
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "canceled_at": {
+          "type": "timestamp",
+          "from": "canceledAt"
+        }
+      }
+    }
+  ]
+}

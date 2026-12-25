@@ -1,0 +1,74 @@
+{
+  "inlet": 1,
+  "type": "source-wistia",
+  "displayName": "Wistia",
+  "description": "Reads the medias, projects and viewing events of a Wistia account.",
+  "icon": { "badge": "WI", "color": "#2949e5" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-wistia",
+  "spec": {
+    "type": "object",
+    "title": "Wistia",
+    "required": ["api_token"],
+    "properties": {
+      "api_token": { "type": "string", "title": "API token", "description": "A Wistia API token with read access: Account → Settings → API Access. Sent as a Bearer token.", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read viewing events from this day (YYYY-MM-DD) on the first sync. Empty for every event Wistia still keeps. Medias and projects are always read whole.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 1 }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.token }}", "message": "Paste a Wistia API token (Account → Settings → API Access)." }
+  ],
+  "requester": {
+    "base": "https://api.wistia.com/v1",
+    "auth": { "type": "bearer", "token": "{{ vars.token }}" },
+    "error": "{{ response.error }}"
+  },
+  "check": {
+    "request": { "path": "/account.json" },
+    "errors": [{ "status": [401, 403], "message": "Wistia refused the API token ({{ error ?? 'unauthorized' }}). Make a token with read access under Account → Settings → API Access." }],
+    "success": "Signed in to Wistia{{ if(response.name, ' (' + response.name + ')', '') }}."
+  },
+  "defaults": {
+    "records": "",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 100 },
+    "request": { "query": { "page": "{{ page.number }}", "per_page": 100 } }
+  },
+  "streams": [
+    {
+      "name": "medias",
+      "request": { "path": "/medias.json", "query": { "sort_by": "created", "sort_direction": 1 } },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer", "hashed_id": "string", "name": "string", "type": { "type": "string", "description": "Video, Audio, Image, PdfDocument and so on" },
+        "status": { "type": "string", "description": "queued, processing, ready or failed" }, "duration": { "type": "number", "description": "Seconds" },
+        "description": "string", "section": "string", "archived": "boolean",
+        "project_id": { "type": "integer", "from": "project.id" }, "project_hashed_id": { "type": "string", "from": "project.hashed_id" },
+        "thumbnail_url": { "type": "string", "from": "thumbnail.url" }, "created": "timestamp", "updated": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "request": { "path": "/projects.json", "query": { "sort_by": "created", "sort_direction": 1 } },
+      "primaryKey": "id",
+      "columns": {
+        "id": "integer", "hashed_id": "string", "name": "string", "description": "string", "media_count": { "type": "integer", "from": "mediaCount" },
+        "public": "boolean", "public_id": { "type": "string", "from": "publicId" }, "created": "timestamp", "updated": "timestamp"
+      }
+    },
+    {
+      "name": "events",
+      "request": { "path": "/stats/events.json", "query": { "start_date": "{{ start | date }}" } },
+      "primaryKey": "event_key",
+      "incremental": { "cursor": "received_at", "start": "{{ config.start_date or null }}", "filter": true },
+      "columns": {
+        "event_key": "string", "received_at": "timestamp", "visitor_key": "string", "media_id": { "type": "string", "description": "The media's hashed ID" }, "media_name": "string",
+        "percent_viewed": { "type": "number", "description": "From 0 to 1" }, "email": "string", "embed_url": "string",
+        "ip": "string", "org": "string", "country": "string", "region": "string", "city": "string", "lat": "number", "lon": "number",
+        "user_agent_details": "json"
+      }
+    }
+  ]
+}
