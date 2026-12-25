@@ -1,0 +1,90 @@
+{
+  "inlet": 1,
+  "type": "source-thinkific",
+  "displayName": "Thinkific",
+  "description": "Reads the users, courses, enrollments, orders and products of a Thinkific school.",
+  "icon": { "badge": "TF", "color": "#3f2d8c" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-thinkific",
+  "spec": {
+    "type": "object",
+    "title": "Thinkific",
+    "required": ["subdomain", "api_key"],
+    "properties": {
+      "subdomain": { "type": "string", "title": "Subdomain", "description": "The first part of your school's address: yourschool in yourschool.thinkific.com.", "order": 0 },
+      "api_key": { "type": "string", "title": "API key", "description": "The school's API key: Settings → Code & analytics → API. Sent in the X-Auth-API-Key header.", "secret": true, "order": 1 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read enrollments that changed on or after this day (YYYY-MM-DD) on the first sync. Empty for all of them. The other streams are always read whole.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 2 }
+    }
+  },
+  "vars": {
+    "subdomain": "{{ (config.subdomain ?? '') | trim | lower | host | match('^([a-z0-9-]+)(\\.thinkific\\.com)?$', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.subdomain }}", "message": "The subdomain is the first part of your school's address, such as yourschool in yourschool.thinkific.com." },
+    { "when": "{{ not vars.key }}", "message": "Paste the school's API key (Settings → Code & analytics → API)." }
+  ],
+  "requester": {
+    "base": "https://api.thinkific.com/api/public/v1",
+    "headers": { "X-Auth-Subdomain": "{{ vars.subdomain }}" },
+    "auth": { "type": "header", "name": "X-Auth-API-Key", "value": "{{ vars.key }}" },
+    "error": ["{{ response.error }}", "{{ (response.errors | first) }}"]
+  },
+  "check": {
+    "request": { "path": "/users", "query": { "page": 1, "limit": 1 } },
+    "errors": [{ "status": [401, 403], "message": "Thinkific refused the API key for {{ vars.subdomain }}.thinkific.com ({{ error ?? 'unauthorized' }}). Check the subdomain and copy the key again." }],
+    "success": "Signed in to Thinkific ({{ vars.subdomain }}.thinkific.com); the school has {{ response.meta.pagination.total_items }} users."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "items",
+    "dedupe": true,
+    "paginate": { "type": "page_number", "size": 100, "stop": "{{ not response.meta.pagination.next_page }}" },
+    "request": { "query": { "page": "{{ page.number }}", "limit": 100 } }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": { "path": "/users" },
+      "columns": {
+        "id": "integer", "email": "string", "first_name": "string", "last_name": "string", "full_name": "string", "company": "string", "headline": "string",
+        "roles": "json", "affiliate_code": "string", "external_source": "string", "custom_profile_fields": "json", "administered_course_ids": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "courses",
+      "request": { "path": "/courses" },
+      "columns": {
+        "id": "integer", "name": "string", "slug": "string", "subtitle": "string", "product_id": "integer", "description": "string", "keywords": "string",
+        "duration": "string", "reviews_enabled": "boolean", "user_id": "integer", "instructor_id": "integer", "chapter_ids": "json", "administrator_user_ids": "json"
+      }
+    },
+    {
+      "name": "enrollments",
+      "request": { "path": "/enrollments", "query": { "query[updated_after]": "{{ start | iso }}" } },
+      "incremental": { "cursor": "updated_at", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "integer", "user_id": "integer", "user_email": "string", "user_name": "string", "course_id": "integer", "course_name": "string",
+        "percentage_completed": { "type": "number", "description": "From 0 to 1" }, "completed": "boolean", "expired": "boolean", "is_free_trial": "boolean",
+        "activated_at": "timestamp", "started_at": "timestamp", "completed_at": "timestamp", "expiry_date": "timestamp", "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "orders",
+      "request": { "path": "/orders" },
+      "columns": {
+        "id": "integer", "user_id": "integer", "user_email": "string", "user_name": "string", "product_id": "integer", "product_name": "string",
+        "amount_cents": "integer", "amount_dollars": "number", "status": "string", "subscription": "boolean", "coupon_code": "string", "coupon_id": "integer",
+        "affiliate_referral_code": "string", "items": "json", "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": { "path": "/products" },
+      "columns": {
+        "id": "integer", "name": "string", "slug": "string", "productable_id": "integer", "productable_type": "string", "price": "string", "status": "string",
+        "private": "boolean", "hidden": "boolean", "subscription": "boolean", "days_until_expiry": "integer", "has_certificate": "boolean",
+        "collection_ids": "json", "product_prices": "json", "created_at": "timestamp"
+      }
+    }
+  ]
+}

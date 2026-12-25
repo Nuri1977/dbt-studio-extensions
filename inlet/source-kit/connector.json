@@ -1,0 +1,81 @@
+{
+  "inlet": 1,
+  "type": "source-kit",
+  "displayName": "Kit",
+  "description": "Reads the subscribers, tags, forms, sequences and broadcasts of a Kit (formerly ConvertKit) account.",
+  "icon": { "badge": "KT", "color": "#fb6970" },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-kit",
+  "spec": {
+    "type": "object",
+    "title": "Kit",
+    "required": ["api_key"],
+    "properties": {
+      "api_key": { "type": "string", "title": "API key", "description": "A v4 API key: Settings → Developer → API keys → Add a new key. Sent in the X-Kit-Api-Key header.", "secret": true, "order": 0 },
+      "start_date": { "type": "string", "title": "Start date", "description": "Read subscribers who joined on or after this day (YYYY-MM-DD) on the first sync. Empty for all of them. The other streams are always read whole.", "format": "date", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$", "order": 1 }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    { "when": "{{ not vars.key }}", "message": "Paste a Kit v4 API key (Settings → Developer → API keys)." }
+  ],
+  "requester": {
+    "base": "https://api.kit.com/v4",
+    "auth": { "type": "header", "name": "X-Kit-Api-Key", "value": "{{ vars.key }}" },
+    "error": "{{ response.errors | first }}"
+  },
+  "check": {
+    "request": { "path": "/account" },
+    "errors": [{ "status": 401, "message": "Kit refused the API key ({{ error ?? 'unauthorized' }}). Use a v4 key from Settings → Developer → API keys." }],
+    "success": "Signed in to Kit{{ if(response.account.name, ' (' + response.account.name + ')', '') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": { "type": "token", "token": "{{ response.pagination.end_cursor }}", "stop": "{{ not response.pagination.has_next_page }}" },
+    "request": { "query": { "per_page": 500, "after": "{{ page.token }}" } }
+  },
+  "streams": [
+    {
+      "name": "subscribers",
+      "request": { "path": "/subscribers", "query": { "status": "all", "created_after": "{{ start | iso }}", "sort_field": "created_at", "sort_order": "asc" } },
+      "records": "subscribers",
+      "incremental": { "cursor": "created_at", "start": "{{ config.start_date or null }}" },
+      "columns": {
+        "id": "integer", "email_address": "string", "first_name": "string",
+        "state": { "type": "string", "description": "active, inactive, bounced, complained or cancelled" },
+        "fields": { "type": "json", "description": "The subscriber's custom fields" },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "request": { "path": "/tags" },
+      "records": "tags",
+      "columns": { "id": "integer", "name": "string", "created_at": "timestamp" }
+    },
+    {
+      "name": "forms",
+      "request": { "path": "/forms", "query": { "status": "all" } },
+      "records": "forms",
+      "columns": { "id": "integer", "uid": "string", "name": "string", "type": "string", "format": "string", "embed_url": "string", "archived": "boolean", "created_at": "timestamp" }
+    },
+    {
+      "name": "sequences",
+      "request": { "path": "/sequences" },
+      "records": "sequences",
+      "columns": { "id": "integer", "name": "string", "hold": "boolean", "repeat": "boolean", "created_at": "timestamp" }
+    },
+    {
+      "name": "broadcasts",
+      "request": { "path": "/broadcasts" },
+      "records": "broadcasts",
+      "columns": {
+        "id": "integer", "subject": "string", "preview_text": "string", "description": "string", "public": "boolean", "email_address": "string",
+        "email_template_id": { "type": "integer", "from": "email_template.id" }, "subscriber_filter": "json",
+        "created_at": "timestamp", "published_at": "timestamp", "send_at": "timestamp"
+      }
+    }
+  ]
+}
