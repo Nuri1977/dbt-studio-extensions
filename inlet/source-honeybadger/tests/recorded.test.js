@@ -22,8 +22,8 @@ runRecordedApiSuite({
   badMessage: /Honeybadger refused the auth token \(Invalid authentication token\)/,
   streams: ['projects', 'faults', 'deploys', 'uptime_sites', 'teams'],
   first: { projects: 2, faults: 35, deploys: 3, uptime_sites: 1, teams: 1 },
-  // Faults seen after an hour before the last one read in each project (the
-  // last one of each project again, and the new one); the rest whole.
+  // Faults seen from an hour before the newest one read, in whole seconds
+  // (the two newest faults again, and the new one); the rest whole.
   second: { projects: 2, faults: 3, deploys: 3, uptime_sites: 1, teams: 1 },
   after: async ({ n, warehouse, requests }) => {
     assert.ok(requests.some((r) => r.path === '/v2/projects/1/faults' && r.query.get('page') === '2'));
