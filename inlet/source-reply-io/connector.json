@@ -1,0 +1,222 @@
+{
+  "inlet": 1,
+  "type": "source-reply-io",
+  "displayName": "Reply.io",
+  "description": "Reads the sequences, people, email accounts and templates of a Reply.io account.",
+  "icon": {
+    "badge": "RE",
+    "color": "#2b7fff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-reply-io",
+  "spec": {
+    "type": "object",
+    "title": "Reply.io",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Reply.io API key: in Reply, Settings → API key (or Profile → API key). It is sent in the x-api-key header.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Reply.io API key (Settings → API key)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.reply.io/v1",
+    "auth": {
+      "type": "header",
+      "name": "x-api-key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/emailAccounts"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Reply.io refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Reply.io ({{ response | length }} email accounts)."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/campaigns"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "created": "timestamp",
+        "status": "integer",
+        "email_account": {
+          "type": "string",
+          "from": "emailAccount"
+        },
+        "owner_email": {
+          "type": "string",
+          "from": "ownerEmail"
+        },
+        "deliveries_count": {
+          "type": "integer",
+          "from": "deliveriesCount"
+        },
+        "opens_count": {
+          "type": "integer",
+          "from": "opensCount"
+        },
+        "replies_count": {
+          "type": "integer",
+          "from": "repliesCount"
+        },
+        "bounces_count": {
+          "type": "integer",
+          "from": "bouncesCount"
+        },
+        "opt_outs_count": {
+          "type": "integer",
+          "from": "optOutsCount"
+        },
+        "out_of_office_count": {
+          "type": "integer",
+          "from": "outOfOfficeCount"
+        },
+        "people_count": {
+          "type": "integer",
+          "from": "peopleCount"
+        },
+        "people_finished": {
+          "type": "integer",
+          "from": "peopleFinished"
+        },
+        "people_active": {
+          "type": "integer",
+          "from": "peopleActive"
+        },
+        "people_paused": {
+          "type": "integer",
+          "from": "peoplePaused"
+        }
+      }
+    },
+    {
+      "name": "people",
+      "request": {
+        "path": "/people",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "records": "people",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1,
+        "stop": "{{ not response.next }}"
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "company": "string",
+        "title": "string",
+        "phone": "string",
+        "linked_in_profile": {
+          "type": "string",
+          "from": "linkedInProfile"
+        },
+        "city": "string",
+        "state": "string",
+        "country": "string",
+        "time_zone": {
+          "type": "string",
+          "from": "timeZone"
+        },
+        "adding_date": {
+          "type": "timestamp",
+          "from": "addingDate"
+        },
+        "custom_fields": {
+          "type": "json",
+          "from": "customFields"
+        }
+      }
+    },
+    {
+      "name": "email_accounts",
+      "request": {
+        "path": "/emailAccounts"
+      },
+      "columns": {
+        "id": "integer",
+        "email_address": {
+          "type": "string",
+          "from": "emailAddress"
+        },
+        "sender_name": {
+          "type": "string",
+          "from": "senderName"
+        },
+        "daily_limit": {
+          "type": "integer",
+          "from": "dailyLimit"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        }
+      }
+    },
+    {
+      "name": "templates",
+      "request": {
+        "path": "/templates"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "subject": "string",
+        "body": "string",
+        "created": "timestamp"
+      }
+    }
+  ]
+}
