@@ -1,0 +1,173 @@
+{
+  "inlet": 1,
+  "type": "source-gladly",
+  "displayName": "Gladly",
+  "description": "Reads the agents, teams, inboxes, conversation topics and export jobs of a Gladly organization.",
+  "icon": {
+    "badge": "GL",
+    "color": "#ff5a4f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gladly",
+  "spec": {
+    "type": "object",
+    "title": "Gladly",
+    "required": [
+      "organization",
+      "email",
+      "api_token"
+    ],
+    "properties": {
+      "organization": {
+        "type": "string",
+        "title": "Organization address",
+        "description": "The address of your Gladly organization, such as acme.gladly.com (or acme.gladly.qa for a sandbox), or just acme.",
+        "order": 0
+      },
+      "email": {
+        "type": "string",
+        "title": "Agent email",
+        "description": "The email address of the Gladly user the API token belongs to.",
+        "order": 1
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Gladly → Settings → API Tokens → Create Token (the user needs the API User permission).",
+        "secret": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.organization ?? '') | trim | lower | host | match('^([a-z0-9-]+(\\.gladly\\.(com|qa))?)$', 1) }}",
+    "base": "{{ if(vars.host | matches('\\.gladly\\.'), vars.host, concat(vars.host, '.gladly.com')) }}",
+    "email": "{{ (config.email ?? '') | trim }}",
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "The organization address is like acme.gladly.com."
+    },
+    {
+      "when": "{{ not vars.email or not vars.token }}",
+      "message": "Fill in the agent email and an API token (Settings → API Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.base }}/api/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.email }}",
+      "password": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors | map('detail') | first }}",
+      "{{ response.errors | map('code') | first }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/agents"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Gladly ({{ vars.base }}) refused the sign-in ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Gladly ({{ vars.base }}); {{ response | length }} agents."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "agents",
+      "request": {
+        "path": "/agents"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": {
+          "type": "string",
+          "from": "emailAddress"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "agent_ids": {
+          "type": "json",
+          "from": "agentIds"
+        }
+      }
+    },
+    {
+      "name": "inboxes",
+      "request": {
+        "path": "/inboxes"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "topics",
+      "request": {
+        "path": "/topics"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "disabled": "boolean",
+        "parent_id": {
+          "type": "string",
+          "from": "parentId"
+        }
+      }
+    },
+    {
+      "name": "export_jobs",
+      "request": {
+        "path": "/export/jobs"
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "type": {
+          "type": "string",
+          "from": "parameters.type"
+        },
+        "window_start": {
+          "type": "timestamp",
+          "from": "parameters.startAt"
+        },
+        "window_end": {
+          "type": "timestamp",
+          "from": "parameters.endAt"
+        },
+        "files": "json",
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}
