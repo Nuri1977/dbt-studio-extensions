@@ -1,0 +1,180 @@
+{
+  "inlet": 1,
+  "type": "source-manatal",
+  "displayName": "Manatal",
+  "description": "Reads the candidates, jobs, matches (candidates in a job pipeline), client organizations and contacts of a Manatal account.",
+  "icon": {
+    "badge": "MN",
+    "color": "#3f51b5"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-manatal",
+  "spec": {
+    "type": "object",
+    "title": "Manatal",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Manatal, Administration → Features → Open API, copy the API key (an admin on a plan with the Open API can).",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Manatal Open API key (Administration → Features → Open API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.manatal.com/open/v3",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "Token {{ vars.key }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/jobs/",
+      "query": {
+        "page_size": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Manatal refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Manatal; {{ response.count }} jobs."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "request": {
+      "query": {
+        "page_size": 100
+      }
+    },
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "candidates",
+      "request": {
+        "path": "/candidates/"
+      },
+      "columns": {
+        "id": "integer",
+        "full_name": "string",
+        "email": "string",
+        "source_type": "string",
+        "current_company": "string",
+        "current_position": "string",
+        "owner": "integer",
+        "creator": "integer",
+        "address": "string",
+        "latest_degree": "string",
+        "tags": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "jobs",
+      "request": {
+        "path": "/jobs/"
+      },
+      "columns": {
+        "id": "integer",
+        "position_name": "string",
+        "organization": "integer",
+        "status": "string",
+        "headcount": "integer",
+        "owner": "integer",
+        "address": "string",
+        "is_remote": "boolean",
+        "contract_details": "string",
+        "salary_min": "number",
+        "salary_max": "number",
+        "currency": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "matches",
+      "request": {
+        "path": "/matches/"
+      },
+      "columns": {
+        "id": "integer",
+        "candidate": "integer",
+        "job": "integer",
+        "stage_id": {
+          "type": "integer",
+          "from": "stage.id"
+        },
+        "stage_name": {
+          "type": "string",
+          "from": "stage.name"
+        },
+        "is_active": "boolean",
+        "owner": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/organizations/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "external_id": "string",
+        "website": "string",
+        "industry": "string",
+        "owner": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts/"
+      },
+      "columns": {
+        "id": "integer",
+        "full_name": "string",
+        "email": "string",
+        "position": "string",
+        "organization": "integer",
+        "owner": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
