@@ -1,0 +1,478 @@
+{
+  "inlet": 1,
+  "type": "source-vitally",
+  "displayName": "Vitally",
+  "description": "Reads the accounts, organizations, users, admins, notes, tasks, conversations and NPS responses of a Vitally workspace.",
+  "icon": {
+    "badge": "VI",
+    "color": "#5c3bfe"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-vitally",
+  "spec": {
+    "type": "object",
+    "title": "Vitally",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Vitally REST API key: Settings → Integrations → REST API → Enable, then copy the secret token.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "us for accounts on vitally.io, eu for accounts on vitally-eu.io.",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 1
+      },
+      "subdomain": {
+        "type": "string",
+        "title": "Subdomain",
+        "description": "US accounts only: the first part of your REST address, acme in https://acme.rest.vitally.io (Vitally shows it next to the key).",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "sub": "{{ (config.subdomain ?? '') | trim | lower | host | match('^([a-z0-9-]+)', 1) }}",
+    "origin": "{{ if(config.region == 'eu', 'https://rest.vitally-eu.io', 'https://' + (vars.sub ?? '') + '.rest.vitally.io') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Vitally REST API key (Settings → Integrations → REST API)."
+    },
+    {
+      "when": "{{ config.region != 'eu' and not vars.sub }}",
+      "message": "Fill in your subdomain: acme in https://acme.rest.vitally.io."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/resources",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/accounts",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Vitally ({{ vars.origin | host }}) refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Vitally ({{ vars.origin | host }})."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "request": {
+      "query": {
+        "limit": 100,
+        "from": "{{ page.token }}"
+      }
+    },
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "accounts",
+      "request": {
+        "path": "/accounts",
+        "query": {
+          "status": "activeOrChurned"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "name": "string",
+        "organization_id": {
+          "type": "string",
+          "from": "organizationId"
+        },
+        "account_owner_id": {
+          "type": "string",
+          "from": "accountOwnerId"
+        },
+        "csm_id": {
+          "type": "string",
+          "from": "csmId"
+        },
+        "health_score": {
+          "type": "number",
+          "from": "healthScore"
+        },
+        "mrr": "number",
+        "next_renewal_date": {
+          "type": "timestamp",
+          "from": "nextRenewalDate"
+        },
+        "churned_at": {
+          "type": "timestamp",
+          "from": "churnedAt"
+        },
+        "first_seen_timestamp": {
+          "type": "timestamp",
+          "from": "firstSeenTimestamp"
+        },
+        "last_seen_timestamp": {
+          "type": "timestamp",
+          "from": "lastSeenTimestamp"
+        },
+        "users_count": {
+          "type": "integer",
+          "from": "usersCount"
+        },
+        "nps_score": {
+          "type": "number",
+          "from": "npsScore"
+        },
+        "nps_promoter_count": {
+          "type": "integer",
+          "from": "npsPromoterCount"
+        },
+        "nps_passive_count": {
+          "type": "integer",
+          "from": "npsPassiveCount"
+        },
+        "nps_detractor_count": {
+          "type": "integer",
+          "from": "npsDetractorCount"
+        },
+        "segments": "json",
+        "key_roles": {
+          "type": "json",
+          "from": "keyRoles"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    },
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/organizations"
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "name": "string",
+        "health_score": {
+          "type": "number",
+          "from": "healthScore"
+        },
+        "mrr": "number",
+        "next_renewal_date": {
+          "type": "timestamp",
+          "from": "nextRenewalDate"
+        },
+        "churned_at": {
+          "type": "timestamp",
+          "from": "churnedAt"
+        },
+        "account_owner_id": {
+          "type": "string",
+          "from": "accountOwnerId"
+        },
+        "segments": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "name": "string",
+        "email": "string",
+        "accounts": "json",
+        "organizations": "json",
+        "first_known": {
+          "type": "timestamp",
+          "from": "firstKnown"
+        },
+        "last_seen_timestamp": {
+          "type": "timestamp",
+          "from": "lastSeenTimestamp"
+        },
+        "nps_last_score": {
+          "type": "number",
+          "from": "npsLastScore"
+        },
+        "nps_last_responded_at": {
+          "type": "timestamp",
+          "from": "npsLastRespondedAt"
+        },
+        "unsubscribed_from_conversations": {
+          "type": "boolean",
+          "from": "unsubscribedFromConversations"
+        },
+        "segments": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    },
+    {
+      "name": "admins",
+      "request": {
+        "path": "/admins"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "license_status": {
+          "type": "string",
+          "from": "licenseStatus"
+        }
+      }
+    },
+    {
+      "name": "notes",
+      "request": {
+        "path": "/notes"
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "account_id": {
+          "type": "string",
+          "from": "accountId"
+        },
+        "organization_id": {
+          "type": "string",
+          "from": "organizationId"
+        },
+        "author_id": {
+          "type": "string",
+          "from": "authorId"
+        },
+        "category_id": {
+          "type": "string",
+          "from": "categoryId"
+        },
+        "subject": "string",
+        "note": "string",
+        "note_date": {
+          "type": "timestamp",
+          "from": "noteDate"
+        },
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    },
+    {
+      "name": "tasks",
+      "request": {
+        "path": "/tasks"
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "name": "string",
+        "description": "string",
+        "account_id": {
+          "type": "string",
+          "from": "accountId"
+        },
+        "organization_id": {
+          "type": "string",
+          "from": "organizationId"
+        },
+        "assigned_to_id": {
+          "type": "string",
+          "from": "assignedToId"
+        },
+        "category_id": {
+          "type": "string",
+          "from": "categoryId"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        },
+        "completed_by_id": {
+          "type": "string",
+          "from": "completedById"
+        },
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    },
+    {
+      "name": "conversations",
+      "request": {
+        "path": "/conversations"
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "subject": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    },
+    {
+      "name": "nps_responses",
+      "request": {
+        "path": "/npsResponses"
+      },
+      "columns": {
+        "id": "string",
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "score": "integer",
+        "feedback": "string",
+        "responded_at": {
+          "type": "timestamp",
+          "from": "respondedAt"
+        },
+        "dismissed_at": {
+          "type": "timestamp",
+          "from": "dismissedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "archivedAt"
+        },
+        "traits": "json"
+      }
+    }
+  ]
+}
