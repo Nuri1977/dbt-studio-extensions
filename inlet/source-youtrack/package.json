@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-youtrack",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: YouTrack",
+  "description": "A YouTrack source for Rosetta Inlet: reads the issues, projects, users, work items and tags of a YouTrack instance, Cloud or Server; issues incremental.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
