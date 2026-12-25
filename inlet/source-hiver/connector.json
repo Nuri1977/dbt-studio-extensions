@@ -1,0 +1,203 @@
+{
+  "inlet": 1,
+  "type": "source-hiver",
+  "displayName": "Hiver",
+  "description": "Reads the shared inboxes, their users, tags and conversations of a Hiver account.",
+  "icon": {
+    "badge": "HV",
+    "color": "#ff6a3d"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-hiver",
+  "spec": {
+    "type": "object",
+    "title": "Hiver",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A Hiver API key, made by a Hiver admin in the Hiver admin panel (see developer.hiverhq.com). It reads the inboxes the key can see.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Hiver API key (made by a Hiver admin in the admin panel)."
+    }
+  ],
+  "requester": {
+    "base": "https://api2.hiverhq.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error.message }}",
+      "{{ response.detail }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/inboxes",
+      "query": {
+        "limit": 10
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Hiver refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Hiver: {{ response.results | length }} inboxes on the first page."
+  },
+  "defaults": {
+    "records": "results",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.pagination.next_page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "inboxes",
+      "request": {
+        "path": "/inboxes",
+        "query": {
+          "limit": 100,
+          "next_page": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "display_name": "string",
+        "channel_type": "string",
+        "email": "string",
+        "inbox_type": "string",
+        "is_authorised": "boolean",
+        "source_user_id": {
+          "type": "string",
+          "from": "source_user.id"
+        },
+        "source_user_email": {
+          "type": "string",
+          "from": "source_user.email"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "inbox_users",
+      "primaryKey": [
+        "inbox_id",
+        "id"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "inboxes"
+      },
+      "request": {
+        "path": "/inboxes/{{ slice.parent.id }}/users",
+        "query": {
+          "limit": 100,
+          "next_page": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "inbox_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "email": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "role": "string",
+        "status": "string"
+      }
+    },
+    {
+      "name": "tags",
+      "primaryKey": [
+        "inbox_id",
+        "id"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "inboxes"
+      },
+      "request": {
+        "path": "/inboxes/{{ slice.parent.id }}/tags",
+        "query": {
+          "limit": 100,
+          "next_page": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "inbox_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "name": "string",
+        "color": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "conversations",
+      "primaryKey": [
+        "inbox_id",
+        "id"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "inboxes"
+      },
+      "request": {
+        "path": "/inboxes/{{ slice.parent.id }}/conversations",
+        "query": {
+          "limit": 100,
+          "next_page": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "inbox_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "subject": "string",
+        "status": "string",
+        "gmail_thread_id": "string",
+        "assignee_id": {
+          "type": "string",
+          "from": "assignee.id"
+        },
+        "assignee_email": {
+          "type": "string",
+          "from": "assignee.email"
+        },
+        "tags": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

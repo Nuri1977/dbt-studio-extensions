@@ -1,0 +1,260 @@
+{
+  "inlet": 1,
+  "type": "source-reamaze",
+  "displayName": "Re:amaze",
+  "description": "Reads the conversations, messages, contacts, staff and channels of a Re:amaze brand.",
+  "icon": {
+    "badge": "RA",
+    "color": "#f4511e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-reamaze",
+  "spec": {
+    "type": "object",
+    "title": "Re:amaze",
+    "required": [
+      "brand",
+      "email",
+      "api_token"
+    ],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "title": "Brand",
+        "description": "The brand part of your Re:amaze address: acme for acme.reamaze.com.",
+        "order": 0
+      },
+      "email": {
+        "type": "string",
+        "title": "Login email",
+        "description": "The email you sign in to Re:amaze with.",
+        "order": 1
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "Your API token: in Re:amaze, Settings → Developer → API Token → Generate new token.",
+        "secret": true,
+        "order": 2
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read conversations and messages from this day (YYYY-MM-DD). Empty for the last year.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "brand": "{{ (config.brand ?? '') | host | replace('.reamaze.com', '') | replace('.reamaze.io', '') | lower }}",
+    "email": "{{ (config.email ?? '') | trim }}",
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.email or not vars.token }}",
+      "message": "Fill in your login email and an API token (Settings → Developer → API Token)."
+    },
+    {
+      "when": "{{ not (vars.brand | matches('^[a-z0-9-]+$')) }}",
+      "message": "The brand is the first part of your Re:amaze address, like acme for acme.reamaze.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.brand }}.reamaze.io/api/v1",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.email }}",
+      "password": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.errors }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/channels"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Re:amaze refused the email and token ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Re:amaze found no brand {{ vars.brand }}."
+      }
+    ],
+    "success": "Signed in to the Re:amaze brand {{ vars.brand }}."
+  },
+  "defaults": {
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "conversations",
+      "primaryKey": "slug",
+      "records": "conversations",
+      "request": {
+        "path": "/conversations",
+        "query": {
+          "filter": "all",
+          "sort": "changed",
+          "start_date": "{{ start | iso }}",
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 30,
+        "startAt": 1
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or (now | minus('365d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "slug": "string",
+        "subject": "string",
+        "status": "integer",
+        "message_count": "integer",
+        "category_slug": {
+          "type": "string",
+          "from": "category.slug"
+        },
+        "category_name": {
+          "type": "string",
+          "from": "category.name"
+        },
+        "channel": {
+          "type": "integer",
+          "from": "category.channel"
+        },
+        "author_id": {
+          "type": "integer",
+          "from": "author.id"
+        },
+        "author_email": {
+          "type": "string",
+          "from": "author.email"
+        },
+        "assignee_email": {
+          "type": "string",
+          "from": "assignee.email"
+        },
+        "tag_list": "json",
+        "data": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "primaryKey": "id",
+      "records": "messages",
+      "request": {
+        "path": "/messages",
+        "query": {
+          "start_date": "{{ start | iso }}",
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 30,
+        "startAt": 1
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or (now | minus('365d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "body": "string",
+        "visibility": "integer",
+        "origin_id": "string",
+        "conversation_slug": {
+          "type": "string",
+          "from": "conversation.slug"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "user.email"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "user.name"
+        },
+        "staff": {
+          "type": "boolean",
+          "from": "user.staff"
+        },
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "primaryKey": "id",
+      "records": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 30,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "mobile": "string",
+        "friendly_name": "string",
+        "notes": "json",
+        "data": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "staff",
+      "primaryKey": "email",
+      "records": "staff",
+      "request": {
+        "path": "/staff"
+      },
+      "columns": {
+        "email": "string",
+        "name": "string",
+        "id": "integer"
+      }
+    },
+    {
+      "name": "channels",
+      "primaryKey": "slug",
+      "records": "channels",
+      "request": {
+        "path": "/channels"
+      },
+      "columns": {
+        "slug": "string",
+        "name": "string",
+        "channel": "integer",
+        "email": "string"
+      }
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "inlet": 1,
+  "type": "source-happyfox",
+  "displayName": "HappyFox",
+  "description": "Reads the tickets, contacts, staff, categories and statuses of a HappyFox Help Desk account.",
+  "icon": {
+    "badge": "HF",
+    "color": "#f5a623"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-happyfox",
+  "spec": {
+    "type": "object",
+    "title": "HappyFox",
+    "required": [
+      "address",
+      "api_key",
+      "auth_code"
+    ],
+    "properties": {
+      "address": {
+        "type": "string",
+        "title": "Help desk address",
+        "description": "The address of your HappyFox help desk, like acme.happyfox.com (acme.happyfox.net on the EU servers).",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key: in HappyFox, Manage → Integrations → API → Create, then copy its API key.",
+        "order": 1
+      },
+      "auth_code": {
+        "type": "string",
+        "title": "Auth code",
+        "description": "The auth code shown with the same API key.",
+        "secret": true,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.address ?? '') | host | lower }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "code": "{{ (config.auth_code ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key or not vars.code }}",
+      "message": "Paste the API key and auth code of a HappyFox API key (Manage → Integrations → API)."
+    },
+    {
+      "when": "{{ not (vars.host | matches('^[a-z0-9-]+(\\\\.[a-z0-9-]+)+$')) }}",
+      "message": "The help desk address looks like acme.happyfox.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/1.1/json",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "{{ vars.code }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/statuses/"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "HappyFox refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to HappyFox at {{ vars.host }}."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "tickets",
+      "records": "data",
+      "request": {
+        "path": "/tickets/",
+        "query": {
+          "size": 50,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50,
+        "stop": "{{ response.page_info.end_index >= response.page_info.count }}"
+      },
+      "columns": {
+        "id": "integer",
+        "display_id": "string",
+        "subject": "string",
+        "status_id": {
+          "type": "integer",
+          "from": "status.id"
+        },
+        "status": {
+          "type": "string",
+          "from": "status.name"
+        },
+        "status_behavior": {
+          "type": "string",
+          "from": "status.behavior"
+        },
+        "priority": {
+          "type": "string",
+          "from": "priority.name"
+        },
+        "category_id": {
+          "type": "integer",
+          "from": "category.id"
+        },
+        "category": {
+          "type": "string",
+          "from": "category.name"
+        },
+        "assigned_to_id": {
+          "type": "integer",
+          "from": "assigned_to.id"
+        },
+        "assigned_to": {
+          "type": "string",
+          "from": "assigned_to.name"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "user.id"
+        },
+        "contact_email": {
+          "type": "string",
+          "from": "user.email"
+        },
+        "unresponded": "boolean",
+        "messages_count": "integer",
+        "tags": "json",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "last_updated_at": "timestamp",
+        "last_modified": "timestamp",
+        "due_date": "date"
+      }
+    },
+    {
+      "name": "contacts",
+      "records": "data",
+      "request": {
+        "path": "/users/",
+        "query": {
+          "size": 50,
+          "page": "{{ page.number }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50,
+        "stop": "{{ response.page_info.end_index >= response.page_info.count }}"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "phones": "json",
+        "is_login_enabled": "boolean",
+        "custom_fields": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "staff",
+      "request": {
+        "path": "/staff/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "role": {
+          "type": "string",
+          "from": "role.name"
+        },
+        "active": "boolean",
+        "is_account_admin": "boolean",
+        "date_joined": "timestamp"
+      }
+    },
+    {
+      "name": "categories",
+      "request": {
+        "path": "/categories/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "public": "boolean",
+        "description": "string"
+      }
+    },
+    {
+      "name": "statuses",
+      "request": {
+        "path": "/statuses/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "behavior": "string",
+        "color": "string",
+        "order": "integer",
+        "default": "boolean"
+      }
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "inlet": 1,
+  "type": "source-zammad",
+  "displayName": "Zammad",
+  "description": "Reads the users, organizations, groups, tickets and ticket articles of a Zammad helpdesk.",
+  "icon": {
+    "badge": "ZM",
+    "color": "#d14836"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-zammad",
+  "spec": {
+    "type": "object",
+    "title": "Zammad",
+    "required": [
+      "url",
+      "token"
+    ],
+    "properties": {
+      "url": {
+        "type": "string",
+        "title": "Helpdesk address",
+        "description": "The address of your Zammad, like acme.zammad.com or help.acme.example (HTTPS).",
+        "order": 0
+      },
+      "token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A Zammad access token: your avatar → Profile → Token Access → Create, with the ticket.agent and admin.user permissions (admin.organization and admin.group for those lists). It reads what the token's user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read tickets changed on or after this day (YYYY-MM-DD). Empty for the last year.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.url ?? '') | host | lower }}",
+    "token": "{{ (config.token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Zammad access token (Profile → Token Access)."
+    },
+    {
+      "when": "{{ not (vars.host | matches('^[a-z0-9-]+(\\\\.[a-z0-9-]+)+(:\\\\d+)?$')) }}",
+      "message": "The helpdesk address looks like acme.zammad.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v1",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "Token token={{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error_human }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Zammad refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Zammad as {{ response.login }}."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "columns": {
+        "id": "integer",
+        "login": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "email": "string",
+        "phone": "string",
+        "organization_id": "integer",
+        "active": "boolean",
+        "vip": "boolean",
+        "role_ids": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/organizations",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "shared": "boolean",
+        "domain": "string",
+        "active": "boolean",
+        "note": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "request": {
+        "path": "/groups",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "active": "boolean",
+        "email_address_id": "integer",
+        "note": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tickets",
+      "request": {
+        "path": "/tickets/search",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100,
+          "query": "updated_at:>={{ start | iso }}",
+          "sort_by": "updated_at",
+          "order_by": "asc",
+          "expand": "true"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or (now | minus('365d') | date) }}",
+        "sorted": true
+      },
+      "columns": {
+        "id": "integer",
+        "number": "string",
+        "title": "string",
+        "group_id": "integer",
+        "group": "string",
+        "state_id": "integer",
+        "state": "string",
+        "priority_id": "integer",
+        "priority": "string",
+        "owner_id": "integer",
+        "customer_id": "integer",
+        "organization_id": "integer",
+        "article_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp",
+        "close_at": "timestamp"
+      }
+    },
+    {
+      "name": "ticket_articles",
+      "slices": {
+        "type": "parent",
+        "stream": "tickets"
+      },
+      "request": {
+        "path": "/ticket_articles/by_ticket/{{ slice.parent.id }}",
+        "query": {
+          "expand": "true"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "ticket_id": "integer",
+        "from": "string",
+        "to": "string",
+        "subject": "string",
+        "body": "string",
+        "content_type": "string",
+        "internal": "boolean",
+        "sender": "string",
+        "type": "string",
+        "created_by_id": "integer",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

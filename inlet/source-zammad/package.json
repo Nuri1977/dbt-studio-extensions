@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-zammad",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Zammad",
+  "description": "A Zammad source for Rosetta Inlet: reads the users, organizations, groups, tickets and ticket articles of a Zammad helpdesk through its REST API.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

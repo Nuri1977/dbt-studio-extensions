@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-trengo",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Trengo",
+  "description": "A Trengo source for Rosetta Inlet: reads the users, teams, channels, contacts, tickets and ticket messages of a Trengo workspace through the REST API v2.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,256 @@
+{
+  "inlet": 1,
+  "type": "source-freshchat",
+  "displayName": "Freshchat",
+  "description": "Reads the agents, groups, channels, users, conversations and messages of a Freshchat account.",
+  "icon": {
+    "badge": "FC",
+    "color": "#00a886"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freshchat",
+  "spec": {
+    "type": "object",
+    "title": "Freshchat",
+    "required": [
+      "domain",
+      "api_key"
+    ],
+    "properties": {
+      "domain": {
+        "type": "string",
+        "title": "API address",
+        "description": "The address your API key is for, shown above the key in Freshchat (Admin → Configure → API Tokens), for example acme.freshchat.com or api.eu.freshchat.com.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key from the same page (Admin → Configure → API Tokens → Generate token).",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read users made on or after this day (YYYY-MM-DD), with their conversations. Empty for the last year.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.domain ?? '') | host | lower }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Freshchat API key (Admin → Configure → API Tokens)."
+    },
+    {
+      "when": "{{ not (vars.host | matches('^[a-z0-9.-]+\\\\.freshchat\\\\.com$')) }}",
+      "message": "The API address looks like acme.freshchat.com or api.eu.freshchat.com (shown above your API key)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error_message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/agents",
+      "query": {
+        "items_per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Freshchat refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Freshchat: {{ response.pagination.total_items }} agents."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "agents",
+      "records": "agents",
+      "request": {
+        "path": "/agents",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.pagination.current_page >= response.pagination.total_pages }}"
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "availability_status": "string",
+        "is_deactivated": "boolean",
+        "role_id": "string",
+        "role_name": "string",
+        "groups": "json",
+        "created_time": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "records": "groups",
+      "request": {
+        "path": "/groups",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.pagination.current_page >= response.pagination.total_pages }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "routing_type": "string"
+      }
+    },
+    {
+      "name": "channels",
+      "records": "channels",
+      "request": {
+        "path": "/channels",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.pagination.current_page >= response.pagination.total_pages }}"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "enabled": "boolean",
+        "public": "boolean",
+        "locale": "string",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "records": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 100,
+          "created_from": "{{ start | iso }}",
+          "created_to": "{{ now | iso }}",
+          "sort_order": "asc"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.pagination.current_page >= response.pagination.total_pages }}"
+      },
+      "incremental": {
+        "cursor": "created_time",
+        "start": "{{ config.start_date or (now | minus('365d') | date) }}",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "phone": "string",
+        "reference_id": "string",
+        "properties": "json",
+        "created_time": "timestamp",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "conversations",
+      "records": "conversations",
+      "slices": {
+        "type": "parent",
+        "stream": "users"
+      },
+      "request": {
+        "path": "/users/{{ slice.parent.id }}/conversations"
+      },
+      "columns": {
+        "user_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "status": "string",
+        "channel_id": "string",
+        "assigned_agent_id": "string",
+        "assigned_group_id": "string",
+        "created_time": "timestamp",
+        "updated_time": "timestamp"
+      }
+    },
+    {
+      "name": "messages",
+      "records": "messages",
+      "slices": {
+        "type": "parent",
+        "stream": "conversations"
+      },
+      "request": {
+        "path": "/conversations/{{ slice.parent.id }}/messages",
+        "query": {
+          "page": "{{ page.number }}",
+          "items_per_page": 50
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 50
+      },
+      "columns": {
+        "id": "string",
+        "conversation_id": "string",
+        "actor_type": "string",
+        "actor_id": "string",
+        "message_type": "string",
+        "channel_id": "string",
+        "message_parts": "json",
+        "created_time": "timestamp"
+      }
+    }
+  ]
+}

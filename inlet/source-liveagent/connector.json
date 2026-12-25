@@ -1,0 +1,226 @@
+{
+  "inlet": 1,
+  "type": "source-liveagent",
+  "displayName": "LiveAgent",
+  "description": "Reads the agents, departments, tickets, contacts and tags of a LiveAgent account.",
+  "icon": {
+    "badge": "LA",
+    "color": "#f26222"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-liveagent",
+  "spec": {
+    "type": "object",
+    "title": "LiveAgent",
+    "required": [
+      "account",
+      "api_key"
+    ],
+    "properties": {
+      "account": {
+        "type": "string",
+        "title": "Account address",
+        "description": "Your LiveAgent address, like acme.ladesk.com (or your own domain if LiveAgent runs on one).",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A LiveAgent API v3 key: in LiveAgent, Configuration → System → API → Add API key, with read access.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read tickets changed on or after this day (YYYY-MM-DD). Empty for the last year.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.account ?? '') | host | lower }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a LiveAgent API v3 key (Configuration → System → API)."
+    },
+    {
+      "when": "{{ not (vars.host | matches('^[a-z0-9-]+(\\\\.[a-z0-9-]+)+$')) }}",
+      "message": "The account address looks like acme.ladesk.com."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v3",
+    "auth": {
+      "type": "header",
+      "name": "apikey",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/departments"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "LiveAgent refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to LiveAgent at {{ vars.host }}."
+  },
+  "defaults": {
+    "records": "",
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "agents",
+      "request": {
+        "path": "/agents",
+        "query": {
+          "_page": "{{ page.number }}",
+          "_perPage": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "email": "string",
+        "role": "string",
+        "status": "string",
+        "online_status": "string",
+        "avatar_url": "string",
+        "last_pswd_change": {
+          "type": "timestamp",
+          "value": "{{ if(record.last_pswd_change, (record.last_pswd_change | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "departments",
+      "primaryKey": "department_id",
+      "request": {
+        "path": "/departments"
+      },
+      "columns": {
+        "department_id": "string",
+        "name": "string",
+        "online_status": "string",
+        "agents": "json"
+      }
+    },
+    {
+      "name": "tickets",
+      "request": {
+        "path": "/tickets",
+        "query": {
+          "_page": "{{ page.number }}",
+          "_perPage": 100,
+          "_sortField": "date_changed",
+          "_sortDir": "ASC",
+          "_filters": "[[\"date_changed\",\"D>=\",\"{{ start | iso | replace('T', ' ') | before('.') }}\"]]"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "date_changed",
+        "start": "{{ config.start_date or (now | minus('365d') | date) }}",
+        "sorted": true
+      },
+      "columns": {
+        "id": "string",
+        "code": "string",
+        "subject": "string",
+        "status": "string",
+        "channel_type": "string",
+        "departmentid": "string",
+        "agentid": "string",
+        "owner_contactid": "string",
+        "owner_email": "string",
+        "owner_name": "string",
+        "tags": "json",
+        "custom_fields": "json",
+        "date_created": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_created, (record.date_created | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "date_changed": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_changed, (record.date_changed | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "date_resolved": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_resolved, (record.date_resolved | replace(' ', 'T')) + 'Z', null) }}"
+        },
+        "date_due": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_due, (record.date_due | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "_page": "{{ page.number }}",
+          "_perPage": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "columns": {
+        "id": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "type": "string",
+        "emails": "json",
+        "phones": "json",
+        "company_id": "string",
+        "language": "string",
+        "date_created": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_created, (record.date_created | replace(' ', 'T')) + 'Z', null) }}"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "color": "string",
+        "background_color": "string",
+        "is_public": "string"
+      }
+    }
+  ]
+}
