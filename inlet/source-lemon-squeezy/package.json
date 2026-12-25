@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-lemon-squeezy",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Lemon Squeezy",
+  "description": "A Lemon Squeezy source for Rosetta Inlet: reads the stores, products, variants, customers, orders, order items, subscriptions, subscription invoices, discounts and license keys of a Lemon Squeezy account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
