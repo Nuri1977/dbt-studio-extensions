@@ -1,0 +1,350 @@
+{
+  "inlet": 1,
+  "type": "source-paystack",
+  "displayName": "Paystack",
+  "description": "Reads the transactions, customers, refunds, settlements, subscriptions, plans, transfers and disputes of a Paystack business.",
+  "icon": {
+    "badge": "PS",
+    "color": "#011b33"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-paystack",
+  "spec": {
+    "type": "object",
+    "title": "Paystack",
+    "required": [
+      "secret_key"
+    ],
+    "properties": {
+      "secret_key": {
+        "type": "string",
+        "title": "Secret key",
+        "description": "Your live (sk_live_) or test (sk_test_) secret key: Settings → API Keys & Webhooks in the Paystack dashboard.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read transactions and customers made on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.secret_key ?? '') | trim | replace('Bearer ', '') }}",
+    "start": "{{ config.start_date or '2000-01-01' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Paystack secret key (Settings → API Keys & Webhooks)."
+    },
+    {
+      "when": "{{ vars.key | matches('^pk_') }}",
+      "message": "That is a public key (pk_). Paste the secret key, which starts with sk_."
+    }
+  ],
+  "requester": {
+    "base": "https://api.paystack.co",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": "{{ response.message }}"
+  },
+  "check": {
+    "request": {
+      "path": "/balance"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Paystack refused the secret key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Paystack; the account holds {{ response.data | map('currency') | join(', ') }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "request": {
+      "query": {
+        "perPage": 100,
+        "page": "{{ page.number }}"
+      }
+    },
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ response.meta.page >= response.meta.pageCount }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/transaction",
+        "query": {
+          "from": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "reference": "string",
+        "status": "string",
+        "amount": "integer",
+        "currency": "string",
+        "fees": "integer",
+        "channel": "string",
+        "gateway_response": "string",
+        "domain": "string",
+        "paid_at": "timestamp",
+        "created_at": "timestamp",
+        "customer_id": {
+          "type": "integer",
+          "from": "customer.id"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customer.email"
+        },
+        "customer_code": {
+          "type": "string",
+          "from": "customer.customer_code"
+        },
+        "card_type": {
+          "type": "string",
+          "from": "authorization.card_type"
+        },
+        "card_bank": {
+          "type": "string",
+          "from": "authorization.bank"
+        },
+        "plan": "json",
+        "subaccount": "json",
+        "metadata": "json",
+        "ip_address": "string"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/customer",
+        "query": {
+          "from": "{{ start | iso }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "customer_code": "string",
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "phone": "string",
+        "risk_action": "string",
+        "international_format_phone": "string",
+        "metadata": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ vars.start }}",
+        "lookback": "1d"
+      }
+    },
+    {
+      "name": "refunds",
+      "request": {
+        "path": "/refund"
+      },
+      "columns": {
+        "id": "integer",
+        "transaction_id": {
+          "type": "integer",
+          "value": "{{ record.transaction.id ?? record.transaction }}"
+        },
+        "amount": "integer",
+        "deducted_amount": "integer",
+        "currency": "string",
+        "status": "string",
+        "channel": "string",
+        "refunded_by": "string",
+        "refunded_at": "timestamp",
+        "customer_note": "string",
+        "merchant_note": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "settlements",
+      "request": {
+        "path": "/settlement"
+      },
+      "columns": {
+        "id": "integer",
+        "status": "string",
+        "currency": "string",
+        "total_amount": "integer",
+        "effective_amount": "integer",
+        "total_fees": "integer",
+        "total_processed": "integer",
+        "deductions": "integer",
+        "settlement_date": "timestamp",
+        "settled_by": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": {
+        "path": "/subscription"
+      },
+      "columns": {
+        "id": "integer",
+        "subscription_code": "string",
+        "status": "string",
+        "amount": "integer",
+        "quantity": "integer",
+        "cron_expression": "string",
+        "next_payment_date": "timestamp",
+        "customer_id": {
+          "type": "integer",
+          "from": "customer.id"
+        },
+        "customer_code": {
+          "type": "string",
+          "from": "customer.customer_code"
+        },
+        "plan_code": {
+          "type": "string",
+          "from": "plan.plan_code"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "plans",
+      "request": {
+        "path": "/plan"
+      },
+      "columns": {
+        "id": "integer",
+        "plan_code": "string",
+        "name": "string",
+        "description": "string",
+        "amount": "integer",
+        "interval": "string",
+        "currency": "string",
+        "send_invoices": "boolean",
+        "send_sms": "boolean",
+        "is_archived": "boolean",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "transfers",
+      "request": {
+        "path": "/transfer"
+      },
+      "columns": {
+        "id": "integer",
+        "transfer_code": "string",
+        "reference": "string",
+        "amount": "integer",
+        "currency": "string",
+        "status": "string",
+        "reason": "string",
+        "source": "string",
+        "recipient_code": {
+          "type": "string",
+          "from": "recipient.recipient_code"
+        },
+        "recipient_name": {
+          "type": "string",
+          "from": "recipient.name"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "disputes",
+      "request": {
+        "path": "/dispute"
+      },
+      "columns": {
+        "id": "integer",
+        "status": "string",
+        "category": "string",
+        "resolution": "string",
+        "refund_amount": "integer",
+        "currency": "string",
+        "transaction_reference": {
+          "type": "string",
+          "from": "transaction.reference"
+        },
+        "due_at": {
+          "type": "timestamp",
+          "from": "dueAt"
+        },
+        "resolved_at": {
+          "type": "timestamp",
+          "from": "resolvedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}
