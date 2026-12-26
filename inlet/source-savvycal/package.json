@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-savvycal",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: SavvyCal",
+  "description": "A SavvyCal source for Rosetta Inlet: reads the scheduled events and scheduling links of a SavvyCal account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "inlet": 1,
+  "type": "source-savvycal",
+  "displayName": "SavvyCal",
+  "description": "Reads the scheduled events and scheduling links of a SavvyCal account.",
+  "icon": {
+    "badge": "SC",
+    "color": "#f5a623"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-savvycal",
+  "spec": {
+    "type": "object",
+    "title": "SavvyCal",
+    "required": [
+      "token"
+    ],
+    "properties": {
+      "token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A SavvyCal personal access token: in SavvyCal, Settings → Developers, create a token (it starts with pt_secret_).",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a SavvyCal personal access token (Settings → Developers)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.savvycal.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "SavvyCal refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to SavvyCal as {{ response.display_name ?? response.email }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "entries",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.metadata.after }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "events",
+      "request": {
+        "path": "/events",
+        "query": {
+          "limit": 100,
+          "period": "all",
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "summary": "string",
+        "description": "string",
+        "state": "string",
+        "duration": "integer",
+        "start_at": "timestamp",
+        "end_at": "timestamp",
+        "link_id": {
+          "type": "string",
+          "from": "link.id"
+        },
+        "link_slug": {
+          "type": "string",
+          "from": "link.slug"
+        },
+        "organizer_email": {
+          "type": "string",
+          "from": "organizer.email"
+        },
+        "attendees": "json",
+        "location": "string",
+        "conferencing": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "links",
+      "request": {
+        "path": "/links",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "private_name": "string",
+        "slug": "string",
+        "state": "string",
+        "description": "string",
+        "durations": "json",
+        "default_duration": "integer",
+        "scope_id": {
+          "type": "string",
+          "from": "scope.id"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
