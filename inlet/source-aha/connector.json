@@ -1,0 +1,222 @@
+{
+  "inlet": 1,
+  "type": "source-aha",
+  "displayName": "Aha!",
+  "description": "Reads the features, ideas, releases and workspaces of an Aha! account.",
+  "icon": {
+    "badge": "AH",
+    "color": "#0073cf"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-aha",
+  "spec": {
+    "type": "object",
+    "title": "Aha!",
+    "required": [
+      "subdomain",
+      "api_key"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Account domain",
+        "description": "The first part of your Aha! address, as in <domain>.aha.io.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An Aha! API key: in Aha!, Settings → Personal → Developer → API keys, generate a key. It reads what your user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read features and ideas changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "sub": "{{ (config.subdomain ?? '') | trim | lower | replace('https://', '') | before('.aha.io') }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.sub }}",
+      "message": "Fill in your Aha! account domain, as in <domain>.aha.io."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Aha! API key (Settings → Personal → Developer)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.sub }}.aha.io/api/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.errors.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Aha! refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Aha! as {{ response.user.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ response.pagination.current_page >= response.pagination.total_pages }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "features",
+      "records": "features",
+      "request": {
+        "path": "/features",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "updated_since": "{{ start | iso }}",
+          "fields": "id,reference_num,name,created_at,updated_at,url,workflow_status,assigned_to_user,release,start_date,due_date,progress,score,tags"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "reference_num": "string",
+        "name": "string",
+        "url": "string",
+        "status": {
+          "type": "string",
+          "from": "workflow_status.name"
+        },
+        "status_complete": {
+          "type": "boolean",
+          "from": "workflow_status.complete"
+        },
+        "assignee_email": {
+          "type": "string",
+          "from": "assigned_to_user.email"
+        },
+        "release_id": {
+          "type": "string",
+          "from": "release.id"
+        },
+        "release_name": {
+          "type": "string",
+          "from": "release.name"
+        },
+        "start_date": "date",
+        "due_date": "date",
+        "progress": "number",
+        "score": "number",
+        "tags": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ideas",
+      "records": "ideas",
+      "request": {
+        "path": "/ideas",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "updated_since": "{{ start | iso }}",
+          "fields": "id,reference_num,name,created_at,updated_at,url,workflow_status,votes,endorsements_count,comments_count,categories,visibility,product_id"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "reference_num": "string",
+        "name": "string",
+        "url": "string",
+        "status": {
+          "type": "string",
+          "from": "workflow_status.name"
+        },
+        "votes": "integer",
+        "endorsements_count": "integer",
+        "comments_count": "integer",
+        "visibility": "string",
+        "product_id": "string",
+        "categories": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "releases",
+      "records": "releases",
+      "request": {
+        "path": "/releases",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "reference_num": "string",
+        "name": "string",
+        "start_date": "date",
+        "release_date": "date",
+        "released": "boolean",
+        "parking_lot": "boolean",
+        "url": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "records": "products",
+      "request": {
+        "path": "/products",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "reference_prefix": "string",
+        "name": "string",
+        "product_line": "boolean",
+        "workspace_type": "string",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}
