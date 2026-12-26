@@ -1,0 +1,329 @@
+{
+  "inlet": 1,
+  "type": "source-openproject",
+  "displayName": "OpenProject",
+  "description": "Reads the work packages, projects, versions, time entries and statuses of an OpenProject instance.",
+  "icon": {
+    "badge": "OP",
+    "color": "#1a67a3"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-openproject",
+  "spec": {
+    "type": "object",
+    "title": "OpenProject",
+    "required": [
+      "url",
+      "api_key"
+    ],
+    "properties": {
+      "url": {
+        "type": "string",
+        "title": "OpenProject address",
+        "description": "The address you open OpenProject at, as in https://acme.openproject.com or your own server.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In OpenProject, your avatar → My account → Access tokens, create an API token. It reads what your user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read work packages and time entries changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "url": "{{ (config.url ?? '') | trim | replace('/api/v3', '') | match('^(https?://[^/]+)', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.url }}",
+      "message": "Fill in your OpenProject address, starting with https://."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an OpenProject API token (My account → Access tokens)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.url }}/api/v3",
+    "auth": {
+      "type": "basic",
+      "username": "apikey",
+      "password": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "OpenProject refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to OpenProject as {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "_embedded.elements",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1
+    }
+  },
+  "streams": [
+    {
+      "name": "work_packages",
+      "request": {
+        "path": "/work_packages",
+        "query": {
+          "pageSize": 100,
+          "offset": "{{ page.number }}",
+          "sortBy": "[[\"updatedAt\",\"asc\"]]",
+          "filters": "[{\"updatedAt\":{\"operator\":\"<>d\",\"values\":[\"{{ start | iso }}\",\"\"]}}]"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "subject": "string",
+        "description": {
+          "type": "string",
+          "from": "description.raw"
+        },
+        "type": {
+          "type": "string",
+          "from": "_links.type.title"
+        },
+        "status": {
+          "type": "string",
+          "from": "_links.status.title"
+        },
+        "priority": {
+          "type": "string",
+          "from": "_links.priority.title"
+        },
+        "project": {
+          "type": "string",
+          "from": "_links.project.title"
+        },
+        "assignee": {
+          "type": "string",
+          "from": "_links.assignee.title"
+        },
+        "author": {
+          "type": "string",
+          "from": "_links.author.title"
+        },
+        "responsible": {
+          "type": "string",
+          "from": "_links.responsible.title"
+        },
+        "version": {
+          "type": "string",
+          "from": "_links.version.title"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "estimated_time": {
+          "type": "string",
+          "from": "estimatedTime"
+        },
+        "percentage_done": {
+          "type": "integer",
+          "from": "percentageDone"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      }
+    },
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects",
+        "query": {
+          "pageSize": 100,
+          "offset": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "identifier": "string",
+        "name": "string",
+        "active": "boolean",
+        "public": "boolean",
+        "description": {
+          "type": "string",
+          "from": "description.raw"
+        },
+        "parent": {
+          "type": "string",
+          "from": "_links.parent.title"
+        },
+        "status": {
+          "type": "string",
+          "from": "_links.status.title"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "versions",
+      "request": {
+        "path": "/versions",
+        "query": {
+          "pageSize": 100,
+          "offset": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": {
+          "type": "string",
+          "from": "description.raw"
+        },
+        "status": "string",
+        "sharing": "string",
+        "project": {
+          "type": "string",
+          "from": "_links.definingProject.title"
+        },
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "end_date": {
+          "type": "date",
+          "from": "endDate"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "time_entries",
+      "request": {
+        "path": "/time_entries",
+        "query": {
+          "pageSize": 100,
+          "offset": "{{ page.number }}",
+          "sortBy": "[[\"updatedAt\",\"asc\"]]",
+          "filters": "[{\"updatedAt\":{\"operator\":\"<>d\",\"values\":[\"{{ start | iso }}\",\"\"]}}]"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "hours": "string",
+        "spent_on": {
+          "type": "date",
+          "from": "spentOn"
+        },
+        "comment": {
+          "type": "string",
+          "from": "comment.raw"
+        },
+        "work_package": {
+          "type": "string",
+          "from": "_links.workPackage.title"
+        },
+        "project": {
+          "type": "string",
+          "from": "_links.project.title"
+        },
+        "user": {
+          "type": "string",
+          "from": "_links.user.title"
+        },
+        "activity": {
+          "type": "string",
+          "from": "_links.activity.title"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      }
+    },
+    {
+      "name": "statuses",
+      "request": {
+        "path": "/statuses"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_closed": {
+          "type": "boolean",
+          "from": "isClosed"
+        },
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "is_readonly": {
+          "type": "boolean",
+          "from": "isReadonly"
+        },
+        "color": "string",
+        "position": "integer"
+      }
+    }
+  ]
+}
