@@ -1,0 +1,150 @@
+{
+  "inlet": 1,
+  "type": "source-surveysparrow",
+  "displayName": "SurveySparrow",
+  "description": "Reads the surveys, responses and contacts of a SurveySparrow account.",
+  "icon": {
+    "badge": "SS",
+    "color": "#4ab384"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-surveysparrow",
+  "spec": {
+    "type": "object",
+    "title": "SurveySparrow",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "In SurveySparrow, Settings → Apps & Integrations → Create a custom app, give it read scopes for surveys, responses and contacts, and copy its access token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a SurveySparrow access token (Settings → Apps & Integrations → custom app)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.surveysparrow.com/v3",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/surveys",
+      "query": {
+        "page": 1,
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "SurveySparrow refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to SurveySparrow."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ not response.has_next_page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "surveys",
+      "request": {
+        "path": "/surveys",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "survey_type": "string",
+        "archived": "boolean",
+        "survey_folder_id": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "responses",
+      "slices": {
+        "type": "parent",
+        "stream": "surveys"
+      },
+      "request": {
+        "path": "/responses",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100,
+          "survey_id": "{{ slice.parent.id }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "survey_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "contact_id": "integer",
+        "channel_id": "integer",
+        "state": "string",
+        "start_time": "timestamp",
+        "completed_time": "timestamp",
+        "answers": "json",
+        "meta_data": "json"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "email": "string",
+        "full_name": "string",
+        "mobile": "string",
+        "phone": "string",
+        "job_title": "string",
+        "contact_type": "string",
+        "active": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
