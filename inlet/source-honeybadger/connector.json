@@ -1,0 +1,218 @@
+{
+  "inlet": 1,
+  "type": "source-honeybadger",
+  "displayName": "Honeybadger",
+  "description": "Reads the projects, faults, deploys, uptime checks and teams of a Honeybadger account.",
+  "icon": {
+    "badge": "HB",
+    "color": "#f2a20c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-honeybadger",
+  "spec": {
+    "type": "object",
+    "title": "Honeybadger",
+    "required": [
+      "auth_token"
+    ],
+    "properties": {
+      "auth_token": {
+        "type": "string",
+        "title": "Personal auth token",
+        "description": "In Honeybadger, open your profile → Authentication → Personal Auth Token. It reads the projects your user is on.",
+        "secret": true,
+        "order": 0
+      },
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where your account is kept: us (app.honeybadger.io) or eu (eu-app.honeybadger.io).",
+        "enum": [
+          "us",
+          "eu"
+        ],
+        "default": "us",
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read faults that happened on or after this day (YYYY-MM-DD). Empty for the last 90 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.auth_token ?? '') | trim }}",
+    "host": "{{ if(config.region == 'eu', 'eu-app.honeybadger.io', 'app.honeybadger.io') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste your Honeybadger personal auth token (profile → Authentication)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/v2",
+    "headers": {
+      "accept": "application/json"
+    },
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.token }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.errors }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/projects"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Honeybadger refused the auth token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Honeybadger: {{ response.results | length }} projects on the first page."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "active": "boolean",
+        "fault_count": "integer",
+        "unresolved_fault_count": "integer",
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "environments": "json",
+        "teams": "json",
+        "created_at": "timestamp",
+        "last_notice_at": "timestamp"
+      }
+    },
+    {
+      "name": "faults",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/faults",
+        "query": {
+          "order": "recent",
+          "limit": 25,
+          "occurred_after": "{{ start | unix }}"
+        }
+      },
+      "incremental": {
+        "cursor": "last_notice_at",
+        "start": "{{ config.start_date or (now | minus('90d') | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "project_id": "integer",
+        "klass": "string",
+        "message": "string",
+        "component": "string",
+        "action": "string",
+        "environment": "string",
+        "resolved": "boolean",
+        "ignored": "boolean",
+        "notices_count": "integer",
+        "comments_count": "integer",
+        "assignee_id": {
+          "type": "integer",
+          "from": "assignee.id"
+        },
+        "tags": "json",
+        "url": "string",
+        "created_at": "timestamp",
+        "last_notice_at": "timestamp"
+      }
+    },
+    {
+      "name": "deploys",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/deploys"
+      },
+      "columns": {
+        "id": "integer",
+        "project_id": "integer",
+        "environment": "string",
+        "revision": "string",
+        "repository": "string",
+        "local_username": "string",
+        "url": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "uptime_sites",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/sites"
+      },
+      "columns": {
+        "id": "string",
+        "project_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "url": "string",
+        "state": "string",
+        "active": "boolean",
+        "frequency": "integer",
+        "match_type": "string",
+        "last_checked_at": "timestamp"
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/teams"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

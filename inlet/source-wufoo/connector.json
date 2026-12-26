@@ -1,0 +1,337 @@
+{
+  "inlet": 1,
+  "type": "source-wufoo",
+  "displayName": "Wufoo",
+  "description": "Reads the forms, form fields, entries, reports and users of a Wufoo account.",
+  "icon": {
+    "badge": "WU",
+    "color": "#d74f2e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-wufoo",
+  "spec": {
+    "type": "object",
+    "title": "Wufoo",
+    "required": [
+      "subdomain",
+      "api_key"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Subdomain",
+        "description": "The first part of your Wufoo address: acme for acme.wufoo.com.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Wufoo, open the Forms page, then More → API Information on any form. The key reads the whole account.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "sub": "{{ (config.subdomain ?? '') | trim | host | replace('.wufoo.com', '') }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.sub or not vars.key }}",
+      "message": "Fill in your Wufoo subdomain and API key (Forms → More → API Information)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.sub }}.wufoo.com/api/v3",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": "footastic"
+    },
+    "error": [
+      "{{ response.Text }}",
+      "{{ response.ErrorText }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/forms.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Wufoo refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Wufoo: {{ response.Forms | length }} forms."
+  },
+  "defaults": {
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "forms",
+      "primaryKey": "hash",
+      "records": "Forms",
+      "request": {
+        "path": "/forms.json"
+      },
+      "columns": {
+        "hash": {
+          "type": "string",
+          "from": "Hash"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "description": {
+          "type": "string",
+          "from": "Description"
+        },
+        "url": {
+          "type": "string",
+          "from": "Url"
+        },
+        "email": {
+          "type": "string",
+          "from": "Email"
+        },
+        "is_public": {
+          "type": "boolean",
+          "value": "{{ record.IsPublic == '1' }}"
+        },
+        "language": {
+          "type": "string",
+          "from": "Language"
+        },
+        "start_date": {
+          "type": "timestamp",
+          "from": "StartDate"
+        },
+        "end_date": {
+          "type": "timestamp",
+          "from": "EndDate"
+        },
+        "entry_limit": {
+          "type": "integer",
+          "from": "EntryLimit"
+        },
+        "date_created": {
+          "type": "timestamp",
+          "from": "DateCreated"
+        },
+        "date_updated": {
+          "type": "timestamp",
+          "from": "DateUpdated"
+        }
+      }
+    },
+    {
+      "name": "form_fields",
+      "primaryKey": [
+        "form_hash",
+        "id"
+      ],
+      "records": "Fields",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.hash }}/fields.json"
+      },
+      "columns": {
+        "form_hash": {
+          "type": "string",
+          "value": "{{ slice.parent.hash }}"
+        },
+        "id": {
+          "type": "string",
+          "from": "ID"
+        },
+        "title": {
+          "type": "string",
+          "from": "Title"
+        },
+        "type": {
+          "type": "string",
+          "from": "Type"
+        },
+        "is_required": {
+          "type": "boolean",
+          "value": "{{ record.IsRequired == '1' }}"
+        },
+        "instructions": {
+          "type": "string",
+          "from": "Instructions"
+        },
+        "class_names": {
+          "type": "string",
+          "from": "ClassNames"
+        },
+        "default_val": {
+          "type": "string",
+          "from": "DefaultVal"
+        },
+        "page": {
+          "type": "integer",
+          "from": "Page"
+        },
+        "sub_fields": {
+          "type": "json",
+          "from": "SubFields"
+        },
+        "choices": {
+          "type": "json",
+          "from": "Choices"
+        }
+      }
+    },
+    {
+      "name": "entries",
+      "primaryKey": [
+        "form_hash",
+        "entry_id"
+      ],
+      "records": "Entries",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.hash }}/entries.json",
+        "query": {
+          "pageStart": "{{ page.offset }}",
+          "pageSize": 100,
+          "sort": "EntryId",
+          "sortDirection": "ASC"
+        }
+      },
+      "columns": {
+        "form_hash": {
+          "type": "string",
+          "value": "{{ slice.parent.hash }}"
+        },
+        "entry_id": {
+          "type": "integer",
+          "from": "EntryId"
+        },
+        "created_by": {
+          "type": "string",
+          "from": "CreatedBy"
+        },
+        "updated_by": {
+          "type": "string",
+          "from": "UpdatedBy"
+        },
+        "date_created": {
+          "type": "timestamp",
+          "from": "DateCreated"
+        },
+        "date_updated": {
+          "type": "timestamp",
+          "from": "DateUpdated"
+        },
+        "answers": {
+          "type": "json",
+          "value": "{{ record }}"
+        }
+      }
+    },
+    {
+      "name": "reports",
+      "primaryKey": "hash",
+      "records": "Reports",
+      "request": {
+        "path": "/reports.json"
+      },
+      "columns": {
+        "hash": {
+          "type": "string",
+          "from": "Hash"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "description": {
+          "type": "string",
+          "from": "Description"
+        },
+        "url": {
+          "type": "string",
+          "from": "Url"
+        },
+        "is_public": {
+          "type": "boolean",
+          "value": "{{ record.IsPublic == '1' }}"
+        },
+        "date_created": {
+          "type": "timestamp",
+          "from": "DateCreated"
+        },
+        "date_updated": {
+          "type": "timestamp",
+          "from": "DateUpdated"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "primaryKey": "hash",
+      "records": "Users",
+      "request": {
+        "path": "/users.json"
+      },
+      "columns": {
+        "hash": {
+          "type": "string",
+          "from": "Hash"
+        },
+        "user": {
+          "type": "string",
+          "from": "User"
+        },
+        "email": {
+          "type": "string",
+          "from": "Email"
+        },
+        "time_zone": {
+          "type": "string",
+          "from": "TimeZone"
+        },
+        "company": {
+          "type": "string",
+          "from": "Company"
+        },
+        "is_account_owner": {
+          "type": "boolean",
+          "value": "{{ record.IsAccountOwner == '1' }}"
+        },
+        "create_forms": {
+          "type": "boolean",
+          "value": "{{ record.CreateForms == '1' }}"
+        },
+        "create_reports": {
+          "type": "boolean",
+          "value": "{{ record.CreateReports == '1' }}"
+        },
+        "admin_access": {
+          "type": "boolean",
+          "value": "{{ record.AdminAccess == '1' }}"
+        }
+      }
+    }
+  ]
+}

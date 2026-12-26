@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-salesflare",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Salesflare",
+  "description": "A Salesflare source for Rosetta Inlet: reads the accounts, contacts, opportunities, tasks, users, pipelines and tags of a Salesflare team.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,277 @@
+{
+  "inlet": 1,
+  "type": "source-checkly",
+  "displayName": "Checkly",
+  "description": "Reads the checks, check groups, check statuses, alert channels and maintenance windows of a Checkly account.",
+  "icon": {
+    "badge": "CY",
+    "color": "#0075ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-checkly",
+  "spec": {
+    "type": "object",
+    "title": "Checkly",
+    "required": [
+      "account_id",
+      "api_key"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "In Checkly, Account Settings → General: the account ID.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "A user API key: in Checkly, User Settings → API Keys → Create API key. It reads what your user can see in the account.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | trim }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.account or not vars.key }}",
+      "message": "Fill in your Checkly account ID and a user API key (User Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.checklyhq.com/v1",
+    "headers": {
+      "x-checkly-account": "{{ vars.account }}"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/checks",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Checkly refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Checkly."
+  },
+  "defaults": {
+    "dedupe": true,
+    "records": "$",
+    "paginate": {
+      "type": "page_number",
+      "size": 100
+    }
+  },
+  "streams": [
+    {
+      "name": "checks",
+      "primaryKey": "id",
+      "request": {
+        "path": "/checks",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "check_type": {
+          "type": "string",
+          "from": "checkType"
+        },
+        "activated": "boolean",
+        "muted": "boolean",
+        "frequency": "integer",
+        "degraded_response_time": {
+          "type": "integer",
+          "from": "degradedResponseTime"
+        },
+        "max_response_time": {
+          "type": "integer",
+          "from": "maxResponseTime"
+        },
+        "group_id": {
+          "type": "integer",
+          "from": "groupId"
+        },
+        "locations": "json",
+        "tags": "json",
+        "runtime_id": {
+          "type": "string",
+          "from": "runtimeId"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "check_groups",
+      "primaryKey": "id",
+      "request": {
+        "path": "/check-groups",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "activated": "boolean",
+        "muted": "boolean",
+        "concurrency": "integer",
+        "locations": "json",
+        "tags": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "check_statuses",
+      "primaryKey": "check_id",
+      "request": {
+        "path": "/check-statuses",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "check_id": {
+          "type": "string",
+          "from": "checkId"
+        },
+        "name": "string",
+        "has_errors": {
+          "type": "boolean",
+          "from": "hasErrors"
+        },
+        "has_failures": {
+          "type": "boolean",
+          "from": "hasFailures"
+        },
+        "is_degraded": {
+          "type": "boolean",
+          "from": "isDegraded"
+        },
+        "longest_run": {
+          "type": "integer",
+          "from": "longestRun"
+        },
+        "shortest_run": {
+          "type": "integer",
+          "from": "shortestRun"
+        },
+        "last_run_location": {
+          "type": "string",
+          "from": "lastRunLocation"
+        },
+        "last_check_run_id": {
+          "type": "string",
+          "from": "lastCheckRunId"
+        },
+        "ssl_days_remaining": {
+          "type": "integer",
+          "from": "sslDaysRemaining"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "alert_channels",
+      "primaryKey": "id",
+      "request": {
+        "path": "/alert-channels",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "type": "string",
+        "send_recovery": {
+          "type": "boolean",
+          "from": "sendRecovery"
+        },
+        "send_failure": {
+          "type": "boolean",
+          "from": "sendFailure"
+        },
+        "send_degraded": {
+          "type": "boolean",
+          "from": "sendDegraded"
+        },
+        "ssl_expiry": {
+          "type": "boolean",
+          "from": "sslExpiry"
+        },
+        "ssl_expiry_threshold": {
+          "type": "integer",
+          "from": "sslExpiryThreshold"
+        },
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "maintenance_windows",
+      "primaryKey": "id",
+      "request": {
+        "path": "/maintenance-windows",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "starts_at": {
+          "type": "timestamp",
+          "from": "startsAt"
+        },
+        "ends_at": {
+          "type": "timestamp",
+          "from": "endsAt"
+        },
+        "repeat_unit": {
+          "type": "string",
+          "from": "repeatUnit"
+        },
+        "repeat_interval": {
+          "type": "integer",
+          "from": "repeatInterval"
+        },
+        "repeat_ends_at": {
+          "type": "timestamp",
+          "from": "repeatEndsAt"
+        },
+        "tags": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

@@ -1,0 +1,448 @@
+{
+  "inlet": 1,
+  "type": "source-productive",
+  "displayName": "Productive",
+  "description": "Reads the projects, people, companies, deals, tasks and time entries of a Productive organization.",
+  "icon": {
+    "badge": "PR",
+    "color": "#5b3cc4"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-productive",
+  "spec": {
+    "type": "object",
+    "title": "Productive",
+    "required": [
+      "organization_id",
+      "api_token"
+    ],
+    "properties": {
+      "organization_id": {
+        "type": "string",
+        "title": "Organization ID",
+        "description": "The number shown with your API tokens: in Productive, Settings → API integrations.",
+        "order": 0
+      },
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "An API token made on the same page, with read access. It reads what its user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read time entries on or after this day (YYYY-MM-DD). Empty for all of them.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "org": "{{ (config.organization_id ?? '') | trim }}",
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.org or not vars.token }}",
+      "message": "Fill in your Productive organization ID and an API token (Settings → API integrations)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.productive.io/api/v2",
+    "headers": {
+      "x-organization-id": "{{ vars.org }}",
+      "content-type": "application/vnd.api+json"
+    },
+    "auth": {
+      "type": "header",
+      "name": "x-auth-token",
+      "value": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/organization_memberships",
+      "query": {
+        "page[size]": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Productive refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Productive: {{ response.meta.total_count }} members."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "page_number",
+      "size": 200
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects",
+        "query": {
+          "page[size]": 200,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "project_number": {
+          "type": "string",
+          "from": "attributes.project_number"
+        },
+        "project_type_id": {
+          "type": "integer",
+          "from": "attributes.project_type_id"
+        },
+        "public_access": {
+          "type": "boolean",
+          "from": "attributes.public_access"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "attributes.archived_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "last_activity_at": {
+          "type": "timestamp",
+          "from": "attributes.last_activity_at"
+        },
+        "company_id": {
+          "type": "string",
+          "from": "relationships.company.data.id"
+        },
+        "project_manager_id": {
+          "type": "string",
+          "from": "relationships.project_manager.data.id"
+        },
+        "workflow_id": {
+          "type": "string",
+          "from": "relationships.workflow.data.id"
+        }
+      }
+    },
+    {
+      "name": "people",
+      "request": {
+        "path": "/people",
+        "query": {
+          "page[size]": 200,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "first_name": {
+          "type": "string",
+          "from": "attributes.first_name"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "attributes.last_name"
+        },
+        "email": {
+          "type": "string",
+          "from": "attributes.email"
+        },
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "status": {
+          "type": "integer",
+          "from": "attributes.status"
+        },
+        "joined_at": {
+          "type": "timestamp",
+          "from": "attributes.joined_at"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "attributes.archived_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "last_seen_at": {
+          "type": "timestamp",
+          "from": "attributes.last_seen_at"
+        },
+        "manager_id": {
+          "type": "string",
+          "from": "relationships.manager.data.id"
+        },
+        "company_id": {
+          "type": "string",
+          "from": "relationships.company.data.id"
+        }
+      }
+    },
+    {
+      "name": "companies",
+      "request": {
+        "path": "/companies",
+        "query": {
+          "page[size]": 200,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "company_code": {
+          "type": "string",
+          "from": "attributes.company_code"
+        },
+        "billing_name": {
+          "type": "string",
+          "from": "attributes.billing_name"
+        },
+        "domain": {
+          "type": "string",
+          "from": "attributes.domain"
+        },
+        "default_currency": {
+          "type": "string",
+          "from": "attributes.default_currency"
+        },
+        "tag_list": {
+          "type": "json",
+          "from": "attributes.tag_list"
+        },
+        "archived_at": {
+          "type": "timestamp",
+          "from": "attributes.archived_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "last_activity_at": {
+          "type": "timestamp",
+          "from": "attributes.last_activity_at"
+        },
+        "default_subsidiary_id": {
+          "type": "string",
+          "from": "relationships.default_subsidiary.data.id"
+        }
+      }
+    },
+    {
+      "name": "deals",
+      "request": {
+        "path": "/deals",
+        "query": {
+          "page[size]": 200,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "number": {
+          "type": "string",
+          "from": "attributes.number"
+        },
+        "date": {
+          "type": "date",
+          "from": "attributes.date"
+        },
+        "end_date": {
+          "type": "date",
+          "from": "attributes.end_date"
+        },
+        "budget": {
+          "type": "boolean",
+          "from": "attributes.budget"
+        },
+        "probability": {
+          "type": "integer",
+          "from": "attributes.probability"
+        },
+        "currency": {
+          "type": "string",
+          "from": "attributes.currency"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "from": "attributes.closed_at"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "company_id": {
+          "type": "string",
+          "from": "relationships.company.data.id"
+        },
+        "project_id": {
+          "type": "string",
+          "from": "relationships.project.data.id"
+        },
+        "responsible_id": {
+          "type": "string",
+          "from": "relationships.responsible.data.id"
+        },
+        "deal_status_id": {
+          "type": "string",
+          "from": "relationships.deal_status.data.id"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "page[size]": 200,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": {
+          "type": "string",
+          "from": "attributes.title"
+        },
+        "number": {
+          "type": "integer",
+          "from": "attributes.number"
+        },
+        "closed": {
+          "type": "boolean",
+          "from": "attributes.closed"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "attributes.due_date"
+        },
+        "initial_estimate": {
+          "type": "integer",
+          "from": "attributes.initial_estimate"
+        },
+        "worked_time": {
+          "type": "integer",
+          "from": "attributes.worked_time"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "closed_at": {
+          "type": "timestamp",
+          "from": "attributes.closed_at"
+        },
+        "project_id": {
+          "type": "string",
+          "from": "relationships.project.data.id"
+        },
+        "assignee_id": {
+          "type": "string",
+          "from": "relationships.assignee.data.id"
+        },
+        "task_list_id": {
+          "type": "string",
+          "from": "relationships.task_list.data.id"
+        },
+        "workflow_status_id": {
+          "type": "string",
+          "from": "relationships.workflow_status.data.id"
+        }
+      }
+    },
+    {
+      "name": "time_entries",
+      "request": {
+        "path": "/time_entries",
+        "query": {
+          "page[size]": 200,
+          "page[number]": "{{ page.number }}",
+          "filter[after]": "{{ config.start_date or '2000-01-01' }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "date": {
+          "type": "date",
+          "from": "attributes.date"
+        },
+        "time": {
+          "type": "integer",
+          "from": "attributes.time"
+        },
+        "billable_time": {
+          "type": "integer",
+          "from": "attributes.billable_time"
+        },
+        "note": {
+          "type": "string",
+          "from": "attributes.note"
+        },
+        "approved": {
+          "type": "boolean",
+          "from": "attributes.approved"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "person_id": {
+          "type": "string",
+          "from": "relationships.person.data.id"
+        },
+        "service_id": {
+          "type": "string",
+          "from": "relationships.service.data.id"
+        },
+        "task_id": {
+          "type": "string",
+          "from": "relationships.task.data.id"
+        }
+      }
+    }
+  ]
+}

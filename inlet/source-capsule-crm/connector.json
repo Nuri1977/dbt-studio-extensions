@@ -1,0 +1,428 @@
+{
+  "inlet": 1,
+  "type": "source-capsule-crm",
+  "displayName": "Capsule CRM",
+  "description": "Reads the people and organisations, opportunities, projects, tasks, users, pipelines and milestones of a Capsule CRM account.",
+  "icon": {
+    "badge": "CA",
+    "color": "#3d73c6"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-capsule-crm",
+  "spec": {
+    "type": "object",
+    "title": "Capsule CRM",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A personal access token: in Capsule, My Preferences → API Authentication Tokens → Generate new API token. It reads what your user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read parties, opportunities and projects changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Capsule API token (My Preferences → API Authentication Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.capsulecrm.com/api/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.errors[0].message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/current"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Capsule refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Capsule CRM as {{ response.user.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "streams": [
+    {
+      "name": "parties",
+      "records": "parties",
+      "request": {
+        "path": "/parties",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}",
+          "since": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "type": "string",
+        "name": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "title": "string",
+        "job_title": {
+          "type": "string",
+          "from": "jobTitle"
+        },
+        "about": "string",
+        "organisation_id": {
+          "type": "integer",
+          "from": "organisation.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "team_id": {
+          "type": "integer",
+          "from": "team.id"
+        },
+        "email_addresses": {
+          "type": "json",
+          "from": "emailAddresses"
+        },
+        "phone_numbers": {
+          "type": "json",
+          "from": "phoneNumbers"
+        },
+        "addresses": "json",
+        "websites": "json",
+        "tags": "json",
+        "fields": "json",
+        "last_contacted_at": {
+          "type": "timestamp",
+          "from": "lastContactedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "opportunities",
+      "records": "opportunities",
+      "request": {
+        "path": "/opportunities",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}",
+          "since": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "party_id": {
+          "type": "integer",
+          "from": "party.id"
+        },
+        "milestone_id": {
+          "type": "integer",
+          "from": "milestone.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "value_amount": {
+          "type": "number",
+          "from": "value.amount"
+        },
+        "value_currency": {
+          "type": "string",
+          "from": "value.currency"
+        },
+        "probability": "integer",
+        "expected_close_on": {
+          "type": "date",
+          "from": "expectedCloseOn"
+        },
+        "closed_on": {
+          "type": "date",
+          "from": "closedOn"
+        },
+        "duration": "integer",
+        "duration_basis": {
+          "type": "string",
+          "from": "durationBasis"
+        },
+        "lost_reason": {
+          "type": "string",
+          "from": "lostReason.name"
+        },
+        "tags": "json",
+        "fields": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "projects",
+      "records": "kases",
+      "request": {
+        "path": "/kases",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}",
+          "since": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "party_id": {
+          "type": "integer",
+          "from": "party.id"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "opportunity.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "stage.id"
+        },
+        "expected_close_on": {
+          "type": "date",
+          "from": "expectedCloseOn"
+        },
+        "closed_on": {
+          "type": "date",
+          "from": "closedOn"
+        },
+        "tags": "json",
+        "fields": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "records": "tasks",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}",
+          "status": "open,completed,pending"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "description": "string",
+        "detail": "string",
+        "status": "string",
+        "category": {
+          "type": "string",
+          "from": "category.name"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "party_id": {
+          "type": "integer",
+          "from": "party.id"
+        },
+        "opportunity_id": {
+          "type": "integer",
+          "from": "opportunity.id"
+        },
+        "project_id": {
+          "type": "integer",
+          "from": "kase.id"
+        },
+        "due_on": {
+          "type": "date",
+          "from": "dueOn"
+        },
+        "due_time": {
+          "type": "string",
+          "from": "dueTime"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "completedAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "users",
+      "records": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "username": "string",
+        "name": "string",
+        "party_id": {
+          "type": "integer",
+          "from": "party.id"
+        },
+        "currency": "string",
+        "timezone": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "pipelines",
+      "records": "pipelines",
+      "request": {
+        "path": "/pipelines",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "milestones",
+      "records": "milestones",
+      "request": {
+        "path": "/milestones",
+        "query": {
+          "perPage": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "pipeline_id": {
+          "type": "integer",
+          "from": "pipeline.id"
+        },
+        "probability": "integer",
+        "complete": "boolean",
+        "display_order": {
+          "type": "integer",
+          "from": "displayOrder"
+        },
+        "days_until_stale": {
+          "type": "integer",
+          "from": "daysUntilStale"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    }
+  ]
+}

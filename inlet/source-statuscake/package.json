@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-statuscake",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: StatusCake",
+  "description": "A StatusCake source for Rosetta Inlet: reads the uptime checks with their history and alerts, SSL, page speed and heartbeat checks, and contact groups of a StatusCake account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

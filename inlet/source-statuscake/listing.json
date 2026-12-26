@@ -1,0 +1,11 @@
+{
+  "readme": "StatusCake uptime checks with history and alerts, SSL, page speed and heartbeat checks, and contact groups; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "StatusCake uptime checks with history and alerts, SSL, page speed and heartbeat checks, and contact groups (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

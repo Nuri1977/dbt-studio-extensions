@@ -1,0 +1,248 @@
+{
+  "inlet": 1,
+  "type": "source-float",
+  "displayName": "Float",
+  "description": "Reads the people, projects, clients, scheduled tasks, departments, time off and accounts of a Float team.",
+  "icon": {
+    "badge": "FL",
+    "color": "#2e5fe8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-float",
+  "spec": {
+    "type": "object",
+    "title": "Float",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "The team's API key: in Float, Team Settings → Integrations → Float API (account owners and admins can see it). It reads the whole team.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste the Float API key (Team Settings → Integrations → Float API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.float.com/v3",
+    "headers": {
+      "user-agent": "Rosetta Inlet (rosetta-studio)"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response[0].message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/accounts",
+      "query": {
+        "per-page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Float refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Float."
+  },
+  "defaults": {
+    "dedupe": true,
+    "records": "$",
+    "paginate": {
+      "type": "page_number",
+      "size": 200
+    }
+  },
+  "streams": [
+    {
+      "name": "people",
+      "primaryKey": "people_id",
+      "request": {
+        "path": "/people",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "people_id": "integer",
+        "name": "string",
+        "email": "string",
+        "job_title": "string",
+        "department_id": {
+          "type": "integer",
+          "from": "department.department_id"
+        },
+        "active": "integer",
+        "employee_type": "integer",
+        "people_type_id": "integer",
+        "work_days_hours": "json",
+        "start_date": "date",
+        "end_date": "date",
+        "default_hourly_rate": "number",
+        "region_id": "integer",
+        "tags": "json",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "primaryKey": "project_id",
+      "request": {
+        "path": "/projects",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "project_id": "integer",
+        "name": "string",
+        "client_id": "integer",
+        "color": "string",
+        "notes": "string",
+        "tags": "json",
+        "budget_type": "integer",
+        "budget_total": "number",
+        "default_hourly_rate": "number",
+        "non_billable": "integer",
+        "tentative": "integer",
+        "active": "integer",
+        "project_manager": "integer",
+        "start_date": "date",
+        "end_date": "date",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "clients",
+      "primaryKey": "client_id",
+      "request": {
+        "path": "/clients",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "client_id": "integer",
+        "name": "string"
+      }
+    },
+    {
+      "name": "tasks",
+      "primaryKey": "task_id",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "task_id": "integer",
+        "project_id": "integer",
+        "phase_id": "integer",
+        "people_id": "integer",
+        "name": "string",
+        "notes": "string",
+        "start_date": "date",
+        "end_date": "date",
+        "start_time": "string",
+        "hours": "number",
+        "status": "integer",
+        "billable": "integer",
+        "repeat_state": "integer",
+        "repeat_end_date": "date",
+        "created_by": "integer",
+        "modified_by": "integer",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "departments",
+      "primaryKey": "department_id",
+      "request": {
+        "path": "/departments",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "department_id": "integer",
+        "name": "string",
+        "parent_id": "integer"
+      }
+    },
+    {
+      "name": "time_off",
+      "primaryKey": "timeoff_id",
+      "request": {
+        "path": "/timeoffs",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "timeoff_id": "integer",
+        "timeoff_type_id": "integer",
+        "timeoff_type_name": "string",
+        "people_ids": "json",
+        "start_date": "date",
+        "end_date": "date",
+        "hours": "number",
+        "full_day": "integer",
+        "timeoff_notes": "string",
+        "status": "integer",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "accounts",
+      "primaryKey": "account_id",
+      "request": {
+        "path": "/accounts",
+        "query": {
+          "per-page": 200,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "account_id": "integer",
+        "name": "string",
+        "email": "string",
+        "account_type": "integer",
+        "department_filter_id": "integer",
+        "active": "integer",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    }
+  ]
+}

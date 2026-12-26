@@ -1,0 +1,280 @@
+{
+  "inlet": 1,
+  "type": "source-cliniko",
+  "displayName": "Cliniko",
+  "description": "Reads the patients, appointments, invoices, practitioners, businesses and appointment types of a Cliniko practice.",
+  "icon": {
+    "badge": "CL",
+    "color": "#1f8a70"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-cliniko",
+  "spec": {
+    "type": "object",
+    "title": "Cliniko",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your API key: in Cliniko, My Info → Manage API keys → Add an API key. Its last part (for example -au1 or -uk2) says which Cliniko region to call. It reads what your user can see, patient records included.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read patients, appointments and invoices changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "shard": "{{ ((config.api_key ?? '') | trim | match('-([a-z]{2}[0-9]+)$', 1)) or 'au1' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Cliniko API key (My Info → Manage API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.{{ vars.shard }}.cliniko.com/v1",
+    "headers": {
+      "user-agent": "Rosetta Inlet (rosetta-studio)",
+      "accept": "application/json"
+    },
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.errors }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Cliniko refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Cliniko as {{ response.first_name }} {{ response.last_name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.links.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "patients",
+      "records": "patients",
+      "request": {
+        "path": "/patients",
+        "query": {
+          "per_page": 100,
+          "q[]": "updated_at:>{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "preferred_first_name": "string",
+        "title": "string",
+        "date_of_birth": "date",
+        "sex": "string",
+        "email": "string",
+        "patient_phone_numbers": "json",
+        "address_1": "string",
+        "address_2": "string",
+        "city": "string",
+        "state": "string",
+        "post_code": "string",
+        "country": "string",
+        "referral_source": "string",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "appointments",
+      "records": "individual_appointments",
+      "request": {
+        "path": "/individual_appointments",
+        "query": {
+          "per_page": 100,
+          "q[]": "updated_at:>{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "starts_at": "timestamp",
+        "ends_at": "timestamp",
+        "patient_id": {
+          "type": "string",
+          "value": "{{ record.patient.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "practitioner_id": {
+          "type": "string",
+          "value": "{{ record.practitioner.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "business_id": {
+          "type": "string",
+          "value": "{{ record.business.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "appointment_type_id": {
+          "type": "string",
+          "value": "{{ record.appointment_type.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "patient_arrived": "boolean",
+        "did_not_arrive": "boolean",
+        "cancelled_at": "timestamp",
+        "cancellation_reason": "integer",
+        "cancellation_reason_description": "string",
+        "online_booking_policy_accepted": "boolean",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "records": "invoices",
+      "request": {
+        "path": "/invoices",
+        "query": {
+          "per_page": 100,
+          "q[]": "updated_at:>{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "number": "integer",
+        "issue_date": "date",
+        "status": "integer",
+        "status_description": "string",
+        "total_amount": "number",
+        "net_amount": "number",
+        "tax_amount": "number",
+        "patient_id": {
+          "type": "string",
+          "value": "{{ record.patient.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "practitioner_id": {
+          "type": "string",
+          "value": "{{ record.practitioner.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "business_id": {
+          "type": "string",
+          "value": "{{ record.business.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "appointment_id": {
+          "type": "string",
+          "value": "{{ record.appointment.links.self | match('/([0-9]+)$', 1) }}"
+        },
+        "closed_at": "timestamp",
+        "deleted_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "practitioners",
+      "records": "practitioners",
+      "request": {
+        "path": "/practitioners",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "title": "string",
+        "designation": "string",
+        "active": "boolean",
+        "show_in_online_bookings": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "businesses",
+      "records": "businesses",
+      "request": {
+        "path": "/businesses",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "business_name": "string",
+        "address_1": "string",
+        "city": "string",
+        "state": "string",
+        "post_code": "string",
+        "country": "string",
+        "time_zone": "string",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "appointment_types",
+      "records": "appointment_types",
+      "request": {
+        "path": "/appointment_types",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "category": "string",
+        "color": "string",
+        "duration_in_minutes": "integer",
+        "show_in_online_bookings": "boolean",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

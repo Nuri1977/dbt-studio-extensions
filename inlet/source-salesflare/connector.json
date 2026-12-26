@@ -1,0 +1,261 @@
+{
+  "inlet": 1,
+  "type": "source-salesflare",
+  "displayName": "Salesflare",
+  "description": "Reads the accounts, contacts, opportunities, tasks, users, pipelines and tags of a Salesflare team.",
+  "icon": {
+    "badge": "SF",
+    "color": "#2b9af3"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-salesflare",
+  "spec": {
+    "type": "object",
+    "title": "Salesflare",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "An API key: in Salesflare, Settings → API keys → add one. It reads what your user can see.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Salesflare API key (Settings → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.salesflare.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Salesflare refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Salesflare as {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "$",
+    "paginate": {
+      "type": "offset",
+      "size": 100
+    }
+  },
+  "streams": [
+    {
+      "name": "accounts",
+      "request": {
+        "path": "/accounts",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "domain": "string",
+        "website": "string",
+        "description": "string",
+        "size": "integer",
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "addresses": "json",
+        "phone_numbers": "json",
+        "tags": "json",
+        "custom": "json",
+        "last_interaction_date": "timestamp",
+        "creation_date": "timestamp",
+        "modification_date": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "email": "string",
+        "role": "string",
+        "account_id": {
+          "type": "integer",
+          "from": "account.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "phone_numbers": "json",
+        "tags": "json",
+        "custom": "json",
+        "archived": "boolean",
+        "last_interaction_date": "timestamp",
+        "creation_date": "timestamp",
+        "modification_date": "timestamp"
+      }
+    },
+    {
+      "name": "opportunities",
+      "request": {
+        "path": "/opportunities",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "account_id": {
+          "type": "integer",
+          "from": "account.id"
+        },
+        "owner_id": {
+          "type": "integer",
+          "from": "owner.id"
+        },
+        "stage_id": {
+          "type": "integer",
+          "from": "stage.id"
+        },
+        "stage_name": {
+          "type": "string",
+          "from": "stage.name"
+        },
+        "pipeline_id": {
+          "type": "integer",
+          "from": "stage.pipeline.id"
+        },
+        "value": "number",
+        "currency": {
+          "type": "string",
+          "from": "currency.iso"
+        },
+        "probability": "integer",
+        "close_date": "date",
+        "done": "boolean",
+        "lost_reason": {
+          "type": "string",
+          "from": "lost_reason.name"
+        },
+        "tags": "json",
+        "custom": "json",
+        "creation_date": "timestamp",
+        "modification_date": "timestamp"
+      }
+    },
+    {
+      "name": "tasks",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "description": "string",
+        "type": "string",
+        "account_id": {
+          "type": "integer",
+          "from": "account.id"
+        },
+        "reminder_date": "timestamp",
+        "completed": "boolean",
+        "completion_date": "timestamp",
+        "assignees": "json",
+        "creation_date": "timestamp",
+        "modification_date": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "email": "string",
+        "team_id": {
+          "type": "integer",
+          "from": "team.id"
+        },
+        "is_admin": "boolean",
+        "disabled": "boolean"
+      }
+    },
+    {
+      "name": "pipelines",
+      "request": {
+        "path": "/pipelines",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "stages": "json",
+        "default": "boolean"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string"
+      }
+    }
+  ]
+}
