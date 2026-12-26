@@ -1,0 +1,285 @@
+{
+  "inlet": 1,
+  "type": "source-configcat",
+  "displayName": "ConfigCat",
+  "description": "Reads the products, environments, configs, feature flags and settings, tags and audit log of a ConfigCat organization.",
+  "icon": {
+    "badge": "CC",
+    "color": "#3b8eb0"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-configcat",
+  "spec": {
+    "type": "object",
+    "title": "ConfigCat",
+    "required": [
+      "username",
+      "password"
+    ],
+    "properties": {
+      "username": {
+        "type": "string",
+        "title": "Basic auth user name",
+        "description": "In ConfigCat, your avatar → My account → Public API credentials → Add: the user name shown.",
+        "order": 0
+      },
+      "password": {
+        "type": "string",
+        "title": "Basic auth password",
+        "description": "The password shown with those credentials, once.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Audit log from",
+        "description": "The audit log is read from this day (YYYY-MM-DD). Empty: the last 30 days.",
+        "format": "date",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "user": "{{ (config.username ?? '') | trim }}",
+    "pass": "{{ (config.password ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.user or not vars.pass }}",
+      "message": "Fill in the user name and password of ConfigCat Public API credentials (My account → Public API credentials)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.configcat.com",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.user }}",
+      "password": "{{ vars.pass }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v1/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "ConfigCat refused the credentials ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to ConfigCat as {{ response.email }}."
+  },
+  "defaults": {
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "products",
+      "primaryKey": "product_id",
+      "request": {
+        "path": "/v1/products"
+      },
+      "columns": {
+        "product_id": {
+          "type": "string",
+          "from": "productId"
+        },
+        "name": "string",
+        "description": "string",
+        "order": "integer",
+        "reason_required": {
+          "type": "boolean",
+          "from": "reasonRequired"
+        },
+        "organization_id": {
+          "type": "string",
+          "from": "organization.organizationId"
+        }
+      }
+    },
+    {
+      "name": "environments",
+      "primaryKey": "environment_id",
+      "slices": {
+        "type": "parent",
+        "stream": "products"
+      },
+      "request": {
+        "path": "/v1/products/{{ slice.parent.product_id }}/environments"
+      },
+      "columns": {
+        "environment_id": {
+          "type": "string",
+          "from": "environmentId"
+        },
+        "product_id": {
+          "type": "string",
+          "value": "{{ slice.parent.product_id }}"
+        },
+        "name": "string",
+        "color": "string",
+        "description": "string",
+        "order": "integer",
+        "reason_required": {
+          "type": "boolean",
+          "from": "reasonRequired"
+        }
+      }
+    },
+    {
+      "name": "configs",
+      "primaryKey": "config_id",
+      "slices": {
+        "type": "parent",
+        "stream": "products"
+      },
+      "request": {
+        "path": "/v1/products/{{ slice.parent.product_id }}/configs"
+      },
+      "columns": {
+        "config_id": {
+          "type": "string",
+          "from": "configId"
+        },
+        "product_id": {
+          "type": "string",
+          "value": "{{ slice.parent.product_id }}"
+        },
+        "name": "string",
+        "description": "string",
+        "order": "integer",
+        "evaluation_version": {
+          "type": "string",
+          "from": "evaluationVersion"
+        }
+      }
+    },
+    {
+      "name": "settings",
+      "primaryKey": "setting_id",
+      "slices": {
+        "type": "parent",
+        "stream": "configs"
+      },
+      "request": {
+        "path": "/v1/configs/{{ slice.parent.config_id }}/settings"
+      },
+      "columns": {
+        "setting_id": {
+          "type": "integer",
+          "from": "settingId"
+        },
+        "key": "string",
+        "name": "string",
+        "hint": "string",
+        "order": "integer",
+        "setting_type": {
+          "type": "string",
+          "from": "settingType"
+        },
+        "config_id": {
+          "type": "string",
+          "from": "configId"
+        },
+        "config_name": {
+          "type": "string",
+          "from": "configName"
+        },
+        "tags": "json",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "primaryKey": "tag_id",
+      "slices": {
+        "type": "parent",
+        "stream": "products"
+      },
+      "request": {
+        "path": "/v1/products/{{ slice.parent.product_id }}/tags"
+      },
+      "columns": {
+        "tag_id": {
+          "type": "integer",
+          "from": "tagId"
+        },
+        "product_id": {
+          "type": "string",
+          "value": "{{ slice.parent.product_id }}"
+        },
+        "name": "string",
+        "color": "string"
+      }
+    },
+    {
+      "name": "audit_logs",
+      "primaryKey": "audit_log_id",
+      "slices": {
+        "type": "parent",
+        "stream": "products"
+      },
+      "request": {
+        "path": "/v1/products/{{ slice.parent.product_id }}/auditlogs",
+        "query": {
+          "fromUtcDateTime": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "audit_log_date_time",
+        "start": "{{ config.start_date or (now | minus_days(30) | date) }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "audit_log_id": {
+          "type": "integer",
+          "from": "auditLogId"
+        },
+        "product_id": {
+          "type": "string",
+          "value": "{{ slice.parent.product_id }}"
+        },
+        "audit_log_date_time": {
+          "type": "timestamp",
+          "from": "auditLogDateTime"
+        },
+        "audit_log_type": {
+          "type": "string",
+          "from": "auditLogType"
+        },
+        "change_set_id": {
+          "type": "string",
+          "from": "changeSetId"
+        },
+        "user_email": {
+          "type": "string",
+          "from": "userEmail"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "userName"
+        },
+        "where": "string",
+        "why": "string",
+        "details": "string",
+        "action_target": {
+          "type": "string",
+          "from": "actionTarget"
+        }
+      }
+    }
+  ]
+}
