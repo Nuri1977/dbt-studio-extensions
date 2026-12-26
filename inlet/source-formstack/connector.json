@@ -1,0 +1,152 @@
+{
+  "inlet": 1,
+  "type": "source-formstack",
+  "displayName": "Formstack",
+  "description": "Reads the forms of a Formstack account and the submissions of each form.",
+  "icon": {
+    "badge": "FS",
+    "color": "#21b573"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-formstack",
+  "spec": {
+    "type": "object",
+    "title": "Formstack",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "A Formstack API access token: in Formstack, Settings → API, create an application and copy its access token.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read submissions made on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Formstack access token (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://www.formstack.com/api/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/form.json",
+      "query": {
+        "per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Formstack refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Formstack: {{ response.total }} forms."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1
+    }
+  },
+  "streams": [
+    {
+      "name": "forms",
+      "records": "forms",
+      "request": {
+        "path": "/form.json",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "folder": "string",
+        "views": "integer",
+        "submissions": "integer",
+        "submissions_unread": "integer",
+        "last_submission_time": "timestamp",
+        "url": "string",
+        "inactive": "boolean",
+        "encrypted": "boolean",
+        "timezone": "string",
+        "created": "timestamp",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "submissions",
+      "records": "submissions",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/form/{{ slice.parent.id }}/submission.json",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}",
+          "sort": "ASC",
+          "data": "true",
+          "expand_data": "false",
+          "min_time": "{{ start | iso | replace('T', ' ') | before('.') }}"
+        }
+      },
+      "incremental": {
+        "cursor": "timestamp",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1d",
+        "filter": true
+      },
+      "columns": {
+        "id": "integer",
+        "form_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "timestamp": "timestamp",
+        "read": {
+          "type": "boolean",
+          "value": "{{ record.read == '1' or record.read == 1 or record.read == true }}"
+        },
+        "user_agent": "string",
+        "remote_addr": "string",
+        "latitude": "number",
+        "longitude": "number",
+        "data": "json"
+      }
+    }
+  ]
+}

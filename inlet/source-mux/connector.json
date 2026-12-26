@@ -1,0 +1,161 @@
+{
+  "inlet": 1,
+  "type": "source-mux",
+  "displayName": "Mux",
+  "description": "Reads the video assets, live streams and direct uploads of a Mux environment.",
+  "icon": {
+    "badge": "MX",
+    "color": "#fa50b5"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-mux",
+  "spec": {
+    "type": "object",
+    "title": "Mux",
+    "required": [
+      "token_id",
+      "token_secret"
+    ],
+    "properties": {
+      "token_id": {
+        "type": "string",
+        "title": "Access token ID",
+        "description": "In the Mux dashboard, Settings → Access Tokens, create a token for one environment with Mux Video read access, and copy its ID.",
+        "order": 0
+      },
+      "token_secret": {
+        "type": "string",
+        "title": "Secret key",
+        "description": "The secret key shown with the token, once.",
+        "secret": true,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.token_id ?? '') | trim }}",
+    "secret": "{{ (config.token_secret ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.secret }}",
+      "message": "Fill in the ID and secret key of a Mux access token (Settings → Access Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.mux.com",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.id }}",
+      "password": "{{ vars.secret }}"
+    },
+    "error": [
+      "{{ response.error.messages[0] }}",
+      "{{ response.error.type }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/video/v1/assets",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Mux refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Mux."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1
+    }
+  },
+  "streams": [
+    {
+      "name": "assets",
+      "request": {
+        "path": "/video/v1/assets",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "duration": "number",
+        "aspect_ratio": "string",
+        "max_stored_resolution": "string",
+        "max_stored_frame_rate": "number",
+        "resolution_tier": "string",
+        "video_quality": "string",
+        "passthrough": "string",
+        "live_stream_id": "string",
+        "is_live": "boolean",
+        "test": "boolean",
+        "playback_ids": "json",
+        "tracks": "json",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record.created_at | int }}"
+        }
+      }
+    },
+    {
+      "name": "live_streams",
+      "request": {
+        "path": "/video/v1/live-streams",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "latency_mode": "string",
+        "reconnect_window": "number",
+        "max_continuous_duration": "integer",
+        "active_asset_id": "string",
+        "recent_asset_ids": "json",
+        "passthrough": "string",
+        "test": "boolean",
+        "playback_ids": "json",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ record.created_at | int }}"
+        }
+      }
+    },
+    {
+      "name": "uploads",
+      "request": {
+        "path": "/video/v1/uploads",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "asset_id": "string",
+        "timeout": "integer",
+        "cors_origin": "string",
+        "test": "boolean",
+        "new_asset_settings": "json"
+      }
+    }
+  ]
+}

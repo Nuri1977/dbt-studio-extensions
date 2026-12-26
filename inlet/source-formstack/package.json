@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-formstack",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Formstack",
+  "description": "A Formstack source for Rosetta Inlet: reads the forms of a Formstack account and the submissions of each form.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

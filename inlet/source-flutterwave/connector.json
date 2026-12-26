@@ -1,0 +1,174 @@
+{
+  "inlet": 1,
+  "type": "source-flutterwave",
+  "displayName": "Flutterwave",
+  "description": "Reads the transactions, transfers and subaccounts of a Flutterwave account.",
+  "icon": {
+    "badge": "FW",
+    "color": "#f5a623"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-flutterwave",
+  "spec": {
+    "type": "object",
+    "title": "Flutterwave",
+    "required": [
+      "secret_key"
+    ],
+    "properties": {
+      "secret_key": {
+        "type": "string",
+        "title": "Secret key",
+        "description": "Your Flutterwave secret key: in the dashboard, Settings → API Keys (it starts with FLWSECK). A test-mode key reads test data.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read transactions made on or after this day (YYYY-MM-DD). Empty for the last year.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.secret_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Flutterwave secret key (Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.flutterwave.com/v3",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/balances"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Flutterwave refused the secret key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Flutterwave: {{ response.data | length }} balances."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "page_number",
+      "size": 10,
+      "startAt": 1,
+      "stop": "{{ response.meta.page_info.current_page >= response.meta.page_info.total_pages }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "transactions",
+      "request": {
+        "path": "/transactions",
+        "query": {
+          "page": "{{ page.number }}",
+          "from": "{{ start | date }}",
+          "to": "{{ now | date }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or (now | minus_days(365) | date) }}",
+        "filter": true
+      },
+      "columns": {
+        "id": "integer",
+        "tx_ref": "string",
+        "flw_ref": "string",
+        "amount": "number",
+        "charged_amount": "number",
+        "app_fee": "number",
+        "merchant_fee": "number",
+        "currency": "string",
+        "status": "string",
+        "payment_type": "string",
+        "processor_response": "string",
+        "narration": "string",
+        "ip": "string",
+        "account_id": "integer",
+        "customer_id": {
+          "type": "integer",
+          "from": "customer.id"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "customer.email"
+        },
+        "card": "json",
+        "meta": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "transfers",
+      "request": {
+        "path": "/transfers",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "reference": "string",
+        "account_number": "string",
+        "bank_code": "string",
+        "bank_name": "string",
+        "full_name": "string",
+        "amount": "number",
+        "fee": "number",
+        "currency": "string",
+        "debit_currency": "string",
+        "status": "string",
+        "narration": "string",
+        "complete_message": "string",
+        "is_approved": "integer",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "subaccounts",
+      "request": {
+        "path": "/subaccounts",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "subaccount_id": "string",
+        "account_number": "string",
+        "account_bank": "string",
+        "bank_name": "string",
+        "business_name": "string",
+        "full_name": "string",
+        "country": "string",
+        "split_type": "string",
+        "split_value": "number",
+        "meta": "json",
+        "created_at": "timestamp"
+      }
+    }
+  ]
+}

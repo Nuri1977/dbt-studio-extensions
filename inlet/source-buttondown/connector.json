@@ -1,0 +1,143 @@
+{
+  "inlet": 1,
+  "type": "source-buttondown",
+  "displayName": "Buttondown",
+  "description": "Reads the subscribers, emails and tags of a Buttondown newsletter.",
+  "icon": {
+    "badge": "BD",
+    "color": "#0069ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-buttondown",
+  "spec": {
+    "type": "object",
+    "title": "Buttondown",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your Buttondown API key: in Buttondown, Settings → API. It is sent as Authorization: Token <key>.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Buttondown API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.buttondown.com/v1",
+    "headers": {
+      "Authorization": "Token {{ vars.key }}"
+    },
+    "auth": {
+      "type": "none"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/subscribers",
+      "query": {
+        "page_size": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Buttondown refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Buttondown: {{ response.count }} subscribers."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "paginate": {
+      "type": "next_url",
+      "url": "{{ response.next }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "subscribers",
+      "request": {
+        "path": "/subscribers",
+        "query": {
+          "page_size": 100,
+          "ordering": "creation_date"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "email": {
+          "type": "string",
+          "from": "email_address"
+        },
+        "type": "string",
+        "source": "string",
+        "notes": "string",
+        "tags": "json",
+        "metadata": "json",
+        "referrer_url": "string",
+        "utm_source": "string",
+        "utm_medium": "string",
+        "utm_campaign": "string",
+        "creation_date": "timestamp"
+      }
+    },
+    {
+      "name": "emails",
+      "request": {
+        "path": "/emails",
+        "query": {
+          "page_size": 100,
+          "ordering": "creation_date"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "subject": "string",
+        "slug": "string",
+        "status": "string",
+        "email_type": "string",
+        "absolute_url": "string",
+        "secondary_id": "integer",
+        "publish_date": "timestamp",
+        "creation_date": "timestamp"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/tags",
+        "query": {
+          "page_size": 100,
+          "ordering": "creation_date"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "color": "string",
+        "description": "string",
+        "creation_date": "timestamp"
+      }
+    }
+  ]
+}

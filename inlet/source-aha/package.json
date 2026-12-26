@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-aha",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Aha!",
+  "description": "An Aha! source for Rosetta Inlet: reads the features, ideas, releases and workspaces of an Aha! account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
