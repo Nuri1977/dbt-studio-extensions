@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-bitly",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Bitly",
+  "description": "A Bitly source for Rosetta Inlet: reads the organizations, groups, links, campaigns, channels and QR codes of a Bitly account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

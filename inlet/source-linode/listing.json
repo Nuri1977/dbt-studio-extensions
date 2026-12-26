@@ -1,0 +1,11 @@
+{
+  "readme": "Linode (Akamai Cloud) instances, volumes, domains, NodeBalancers, Kubernetes clusters, invoices and events; tested on recorded API responses, not yet on a real account",
+  "inletReadme": "Linode (Akamai Cloud) instances, volumes, domains, NodeBalancers, Kubernetes clusters, invoices and events (a config file)",
+  "testing": {
+    "how": "Unit tests; sample data in the API's documented shape (not yet in the desktop app)",
+    "realAccount": "not yet",
+    "tester": "",
+    "evidence": "",
+    "notes": "Never run against the real service yet; a config file run by the core engine"
+  }
+}

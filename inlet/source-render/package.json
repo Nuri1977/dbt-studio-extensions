@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-render",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Render",
+  "description": "A Render source for Rosetta Inlet: reads the services with their deploys and custom domains, workspaces, Postgres and Key Value instances, and projects of a Render account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

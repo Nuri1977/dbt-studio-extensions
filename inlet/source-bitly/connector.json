@@ -1,0 +1,235 @@
+{
+  "inlet": 1,
+  "type": "source-bitly",
+  "displayName": "Bitly",
+  "description": "Reads the organizations, groups, links, campaigns, channels and QR codes of a Bitly account.",
+  "icon": {
+    "badge": "BL",
+    "color": "#ee6123"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bitly",
+  "spec": {
+    "type": "object",
+    "title": "Bitly",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "In Bitly, Settings → Developer settings → API → Generate token. It reads the groups you belong to.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read links created on or after this day (YYYY-MM-DD). Empty for every link.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Bitly access token (Settings → Developer settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api-ssl.bitly.com/v4",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.description }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Bitly refused the access token ({{ error ?? 'forbidden' }})."
+      }
+    ],
+    "success": "Signed in to Bitly as {{ response.login }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "organizations",
+      "primaryKey": "guid",
+      "records": "organizations",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/organizations"
+      },
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "is_active": "boolean",
+        "tier": "string",
+        "tier_family": "string",
+        "tier_display_name": "string",
+        "role": "string",
+        "bsds": "json",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "primaryKey": "guid",
+      "records": "groups",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/groups"
+      },
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "organization_guid": "string",
+        "is_active": "boolean",
+        "role": "string",
+        "bsds": "json",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "bitlinks",
+      "primaryKey": "id",
+      "records": "links",
+      "slices": {
+        "type": "parent",
+        "stream": "groups"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.pagination.next }}"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date or '2008-01-01' }}",
+        "lookback": "1h"
+      },
+      "request": {
+        "path": "/groups/{{ slice.parent.guid }}/bitlinks",
+        "query": {
+          "size": 100,
+          "created_after": "{{ start | unix }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "group_guid": {
+          "type": "string",
+          "value": "{{ slice.parent.guid }}"
+        },
+        "link": "string",
+        "long_url": "string",
+        "title": "string",
+        "archived": "boolean",
+        "created_at": "timestamp",
+        "created_by": "string",
+        "client_id": "string",
+        "custom_bitlinks": "json",
+        "tags": "json",
+        "deeplinks": "json",
+        "campaign_ids": "json"
+      }
+    },
+    {
+      "name": "campaigns",
+      "primaryKey": "guid",
+      "records": "campaigns",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/campaigns"
+      },
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "description": "string",
+        "group_guid": "string",
+        "created_by": "string",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "channels",
+      "primaryKey": "guid",
+      "records": "channels",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/channels"
+      },
+      "columns": {
+        "guid": "string",
+        "name": "string",
+        "group_guid": "string",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    },
+    {
+      "name": "qr_codes",
+      "primaryKey": "qrcode_id",
+      "records": "qr_codes",
+      "slices": {
+        "type": "parent",
+        "stream": "groups"
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.pagination.next }}"
+      },
+      "request": {
+        "path": "/groups/{{ slice.parent.guid }}/qr-codes",
+        "query": {
+          "size": 100
+        }
+      },
+      "columns": {
+        "qrcode_id": "string",
+        "group_guid": {
+          "type": "string",
+          "value": "{{ slice.parent.guid }}"
+        },
+        "title": "string",
+        "qr_code_type": "string",
+        "archived": "boolean",
+        "is_customized": "boolean",
+        "serialized_content": "string",
+        "destination": "json",
+        "render_customizations": "json",
+        "created": "timestamp",
+        "modified": "timestamp"
+      }
+    }
+  ]
+}

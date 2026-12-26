@@ -1,0 +1,281 @@
+{
+  "inlet": 1,
+  "type": "source-codecov",
+  "displayName": "Codecov",
+  "description": "Reads the repositories with their coverage, commits, pull requests and branches, and the users of a Codecov owner.",
+  "icon": {
+    "badge": "CC",
+    "color": "#f01f7a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-codecov",
+  "spec": {
+    "type": "object",
+    "title": "Codecov",
+    "required": [
+      "api_token",
+      "owner"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "In Codecov, Settings → Access → Generate token: an API access token. It reads what your user can see.",
+        "secret": true,
+        "order": 0
+      },
+      "service": {
+        "type": "string",
+        "title": "Git host",
+        "description": "Where the owner's code lives.",
+        "enum": [
+          "github",
+          "gitlab",
+          "bitbucket",
+          "github_enterprise",
+          "gitlab_enterprise",
+          "bitbucket_server"
+        ],
+        "default": "github",
+        "order": 1
+      },
+      "owner": {
+        "type": "string",
+        "title": "Owner",
+        "description": "The user or organization name on the git host, as in app.codecov.io/gh/<owner>.",
+        "order": 2
+      },
+      "commits_per_repo": {
+        "type": "integer",
+        "title": "Commits per repository",
+        "description": "How many of the newest commits to read for each repository (100 a page).",
+        "default": 500,
+        "minimum": 100,
+        "maximum": 10000,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "owner": "{{ (config.owner ?? '') | trim }}",
+    "service": "{{ config.service ?? 'github' }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Codecov API token (Settings → Access)."
+    },
+    {
+      "when": "{{ not vars.owner }}",
+      "message": "Fill in the owner: the user or organization name on the git host."
+    }
+  ],
+  "requester": {
+    "base": "https://api.codecov.io/api/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/{{ vars.service }}/{{ vars.owner | urlencode }}/repos/",
+      "query": {
+        "page_size": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Codecov refused the API token ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "Codecov has no owner {{ vars.owner }} on {{ vars.service }} ({{ error ?? 'not found' }})."
+      }
+    ],
+    "success": "Signed in to Codecov: {{ response.count }} repositories of {{ vars.owner }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "repos",
+      "primaryKey": "name",
+      "records": "results",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ not response.next }}"
+      },
+      "request": {
+        "path": "/{{ vars.service }}/{{ vars.owner | urlencode }}/repos/",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "name": "string",
+        "private": "boolean",
+        "active": "boolean",
+        "activated": "boolean",
+        "language": "string",
+        "branch": "string",
+        "updatestamp": "timestamp",
+        "author": "json",
+        "totals": "json",
+        "coverage": {
+          "type": "number",
+          "from": "totals.coverage"
+        }
+      }
+    },
+    {
+      "name": "commits",
+      "primaryKey": [
+        "repo",
+        "commitid"
+      ],
+      "records": "results",
+      "slices": {
+        "type": "parent",
+        "stream": "repos"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ not response.next or page.number * 100 >= (config.commits_per_repo ?? 500) }}"
+      },
+      "request": {
+        "path": "/{{ vars.service }}/{{ vars.owner | urlencode }}/repos/{{ slice.parent.name | urlencode }}/commits/",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "repo": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "commitid": "string",
+        "message": "string",
+        "timestamp": "timestamp",
+        "branch": "string",
+        "ci_passed": "boolean",
+        "state": "string",
+        "parent": "string",
+        "author": "json",
+        "totals": "json",
+        "coverage": {
+          "type": "number",
+          "from": "totals.coverage"
+        }
+      }
+    },
+    {
+      "name": "pulls",
+      "primaryKey": [
+        "repo",
+        "pullid"
+      ],
+      "records": "results",
+      "slices": {
+        "type": "parent",
+        "stream": "repos"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ not response.next }}"
+      },
+      "request": {
+        "path": "/{{ vars.service }}/{{ vars.owner | urlencode }}/repos/{{ slice.parent.name | urlencode }}/pulls/",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "repo": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "pullid": "integer",
+        "title": "string",
+        "state": "string",
+        "ci_passed": "boolean",
+        "updatestamp": "timestamp",
+        "author": "json",
+        "base_totals": "json",
+        "head_totals": "json"
+      }
+    },
+    {
+      "name": "branches",
+      "primaryKey": [
+        "repo",
+        "name"
+      ],
+      "records": "results",
+      "slices": {
+        "type": "parent",
+        "stream": "repos"
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ not response.next }}"
+      },
+      "request": {
+        "path": "/{{ vars.service }}/{{ vars.owner | urlencode }}/repos/{{ slice.parent.name | urlencode }}/branches/",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "repo": {
+          "type": "string",
+          "value": "{{ slice.parent.name }}"
+        },
+        "name": "string",
+        "updatestamp": "timestamp"
+      }
+    },
+    {
+      "name": "users",
+      "primaryKey": "username",
+      "records": "results",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ not response.next }}"
+      },
+      "request": {
+        "path": "/{{ vars.service }}/{{ vars.owner | urlencode }}/users/",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "username": "string",
+        "service": "string",
+        "name": "string",
+        "email": "string",
+        "activated": "boolean",
+        "is_admin": "boolean"
+      }
+    }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "inlet": 1,
+  "type": "source-vultr",
+  "displayName": "Vultr",
+  "description": "Reads the instances, bare metal servers, block storage, Kubernetes clusters, load balancers, snapshots, billing history and invoices of a Vultr account.",
+  "icon": {
+    "badge": "VU",
+    "color": "#007bfc"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-vultr",
+  "spec": {
+    "type": "object",
+    "title": "Vultr",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In the Vultr customer portal, Account → API: enable the API and copy the key. Add the IP address Studio runs from to its access control list.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Vultr API key (Account → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.vultr.com/v2",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/account"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Vultr refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Vultr as {{ response.account.name }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "instances",
+      "primaryKey": "id",
+      "records": "instances",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/instances",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "label": "string",
+        "hostname": "string",
+        "os": "string",
+        "os_id": "integer",
+        "app_id": "integer",
+        "plan": "string",
+        "region": "string",
+        "ram": "integer",
+        "disk": "integer",
+        "vcpu_count": "integer",
+        "allowed_bandwidth": "integer",
+        "main_ip": "string",
+        "v6_main_ip": "string",
+        "status": "string",
+        "power_status": "string",
+        "server_status": "string",
+        "firewall_group_id": "string",
+        "features": "json",
+        "tags": "json",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "bare_metals",
+      "primaryKey": "id",
+      "records": "bare_metals",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/bare-metals",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "label": "string",
+        "os": "string",
+        "os_id": "integer",
+        "plan": "string",
+        "region": "string",
+        "ram": "string",
+        "disk": "string",
+        "cpu_count": "integer",
+        "main_ip": "string",
+        "status": "string",
+        "features": "json",
+        "tags": "json",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "block_storage",
+      "primaryKey": "id",
+      "records": "blocks",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/blocks",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "label": "string",
+        "region": "string",
+        "size_gb": "integer",
+        "cost": "number",
+        "status": "string",
+        "attached_to_instance": "string",
+        "mount_id": "string",
+        "block_type": "string",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "kubernetes_clusters",
+      "primaryKey": "id",
+      "records": "vke_clusters",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/kubernetes/clusters",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "label": "string",
+        "region": "string",
+        "version": "string",
+        "status": "string",
+        "ip": "string",
+        "endpoint": "string",
+        "cluster_subnet": "string",
+        "service_subnet": "string",
+        "node_pools": "json",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "load_balancers",
+      "primaryKey": "id",
+      "records": "load_balancers",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/load-balancers",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "label": "string",
+        "region": "string",
+        "status": "string",
+        "ipv4": "string",
+        "ipv6": "string",
+        "instances": "json",
+        "forwarding_rules": "json",
+        "generic_info": "json",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "snapshots",
+      "primaryKey": "id",
+      "records": "snapshots",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/snapshots",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "size": "integer",
+        "compressed_size": "integer",
+        "status": "string",
+        "os_id": "integer",
+        "app_id": "integer",
+        "date_created": "timestamp"
+      }
+    },
+    {
+      "name": "billing_history",
+      "primaryKey": "id",
+      "records": "billing_history",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/billing/history",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "date": "timestamp",
+        "type": "string",
+        "description": "string",
+        "amount": "number",
+        "balance": "number"
+      }
+    },
+    {
+      "name": "invoices",
+      "primaryKey": "id",
+      "records": "billing_invoices",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.meta.links.next }}"
+      },
+      "request": {
+        "path": "/billing/invoices",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "date": "timestamp",
+        "description": "string",
+        "amount": "number",
+        "balance": "number"
+      }
+    }
+  ]
+}

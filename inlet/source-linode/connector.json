@@ -1,0 +1,323 @@
+{
+  "inlet": 1,
+  "type": "source-linode",
+  "displayName": "Linode",
+  "description": "Reads the instances, volumes, domains, NodeBalancers, Kubernetes clusters, invoices and events of an Akamai Cloud (Linode) account.",
+  "icon": {
+    "badge": "LN",
+    "color": "#00a95c"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-linode",
+  "spec": {
+    "type": "object",
+    "title": "Linode",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "In Cloud Manager, your name → API Tokens → Create a Personal Access Token, with Read Only access to Linodes, Volumes, Domains, NodeBalancers, Kubernetes, Account and Events.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read events created on or after this day (YYYY-MM-DD). Empty for the last 30 days (Linode keeps about 90 days of events).",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Linode personal access token (API Tokens in Cloud Manager)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.linode.com/v4",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors[0].reason }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/profile"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Linode refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Linode as {{ response.username }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "instances",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/linode/instances",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "label": "string",
+        "region": "string",
+        "type": "string",
+        "status": "string",
+        "image": "string",
+        "group": "string",
+        "hypervisor": "string",
+        "ipv4": "json",
+        "ipv6": "string",
+        "specs": "json",
+        "backups": "json",
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, record.created + 'Z', null) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated, record.updated + 'Z', null) }}"
+        },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "volumes",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/volumes",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "label": "string",
+        "region": "string",
+        "size": "integer",
+        "status": "string",
+        "linode_id": "integer",
+        "filesystem_path": "string",
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, record.created + 'Z', null) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated, record.updated + 'Z', null) }}"
+        },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "domains",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/domains",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "domain": "string",
+        "type": "string",
+        "status": "string",
+        "soa_email": "string",
+        "description": "string",
+        "ttl_sec": "integer",
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, record.created + 'Z', null) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated, record.updated + 'Z', null) }}"
+        },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "nodebalancers",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/nodebalancers",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "label": "string",
+        "region": "string",
+        "hostname": "string",
+        "ipv4": "string",
+        "ipv6": "string",
+        "client_conn_throttle": "integer",
+        "transfer": "json",
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, record.created + 'Z', null) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated, record.updated + 'Z', null) }}"
+        },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "lke_clusters",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/lke/clusters",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "label": "string",
+        "region": "string",
+        "k8s_version": "string",
+        "control_plane": "json",
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, record.created + 'Z', null) }}"
+        },
+        "updated": {
+          "type": "timestamp",
+          "value": "{{ if(record.updated, record.updated + 'Z', null) }}"
+        },
+        "tags": "json"
+      }
+    },
+    {
+      "name": "invoices",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/account/invoices",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "date": {
+          "type": "timestamp",
+          "value": "{{ if(record.date, record.date + 'Z', null) }}"
+        },
+        "label": "string",
+        "subtotal": "number",
+        "tax": "number",
+        "total": "number"
+      }
+    },
+    {
+      "name": "events",
+      "primaryKey": "id",
+      "records": "data",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ response.page >= response.pages }}"
+      },
+      "request": {
+        "path": "/account/events",
+        "query": {
+          "page": "{{ page.number }}",
+          "page_size": 100
+        },
+        "headers": {
+          "X-Filter": "{\"created\": {\"+gte\": \"{{ start | iso | replace('.000Z', '') | replace('Z', '') }}\"}, \"+order_by\": \"created\", \"+order\": \"asc\"}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "action": "string",
+        "status": "string",
+        "username": "string",
+        "entity": "json",
+        "secondary_entity": "json",
+        "percent_complete": "integer",
+        "seen": "boolean",
+        "read": "boolean",
+        "duration": "number",
+        "message": "string",
+        "created": {
+          "type": "timestamp",
+          "value": "{{ if(record.created, record.created + 'Z', null) }}"
+        }
+      },
+      "incremental": {
+        "cursor": "created",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      }
+    }
+  ]
+}

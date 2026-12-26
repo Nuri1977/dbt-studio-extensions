@@ -1,0 +1,279 @@
+{
+  "inlet": 1,
+  "type": "source-raygun",
+  "displayName": "Raygun",
+  "description": "Reads the applications, error groups, deployments, customers and pages of a Raygun account.",
+  "icon": {
+    "badge": "RG",
+    "color": "#2a5fa8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-raygun",
+  "spec": {
+    "type": "object",
+    "title": "Raygun",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "In Raygun, your name → My settings → Personal Access Tokens: a token with read access to applications, error groups, deployments, customers and pages.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Raygun personal access token (My settings → Personal Access Tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.raygun.com/v3",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/applications",
+      "query": {
+        "count": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Raygun refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Raygun."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "applications",
+      "primaryKey": "identifier",
+      "records": "",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/applications",
+        "query": {
+          "count": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "identifier": "string",
+        "name": "string",
+        "application_url": {
+          "type": "string",
+          "from": "applicationUrl"
+        }
+      }
+    },
+    {
+      "name": "error_groups",
+      "primaryKey": "identifier",
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "applications"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/applications/{{ slice.parent.identifier }}/error-groups",
+        "query": {
+          "count": 100,
+          "offset": "{{ page.offset }}",
+          "orderby": "lastOccurredAt desc"
+        }
+      },
+      "columns": {
+        "identifier": "string",
+        "application_identifier": {
+          "type": "string",
+          "value": "{{ slice.parent.identifier }}"
+        },
+        "message": "string",
+        "status": "string",
+        "last_occurred_at": {
+          "type": "timestamp",
+          "from": "lastOccurredAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "resolved_in": {
+          "type": "json",
+          "from": "resolvedIn"
+        },
+        "discard_from_version": {
+          "type": "string",
+          "from": "discardFromVersion"
+        },
+        "application_url": {
+          "type": "string",
+          "from": "applicationUrl"
+        }
+      }
+    },
+    {
+      "name": "deployments",
+      "primaryKey": "identifier",
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "applications"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/applications/{{ slice.parent.identifier }}/deployments",
+        "query": {
+          "count": 100,
+          "offset": "{{ page.offset }}",
+          "orderby": "deployedAt desc"
+        }
+      },
+      "columns": {
+        "identifier": "string",
+        "application_identifier": {
+          "type": "string",
+          "value": "{{ slice.parent.identifier }}"
+        },
+        "version": "string",
+        "owner_name": {
+          "type": "string",
+          "from": "ownerName"
+        },
+        "email_address": {
+          "type": "string",
+          "from": "emailAddress"
+        },
+        "comment": "string",
+        "scm_identifier": {
+          "type": "string",
+          "from": "scmIdentifier"
+        },
+        "scm_type": {
+          "type": "string",
+          "from": "scmType"
+        },
+        "deployed_at": {
+          "type": "timestamp",
+          "from": "deployedAt"
+        },
+        "application_url": {
+          "type": "string",
+          "from": "applicationUrl"
+        }
+      }
+    },
+    {
+      "name": "customers",
+      "primaryKey": "identifier",
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "applications"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/applications/{{ slice.parent.identifier }}/customers",
+        "query": {
+          "count": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "identifier": "string",
+        "application_identifier": {
+          "type": "string",
+          "value": "{{ slice.parent.identifier }}"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "full_name": {
+          "type": "string",
+          "from": "fullName"
+        },
+        "email": "string",
+        "is_anonymous": {
+          "type": "boolean",
+          "from": "isAnonymous"
+        },
+        "first_seen_at": {
+          "type": "timestamp",
+          "from": "firstSeenAt"
+        },
+        "last_seen_at": {
+          "type": "timestamp",
+          "from": "lastSeenAt"
+        }
+      }
+    },
+    {
+      "name": "pages",
+      "primaryKey": "identifier",
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "applications"
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/applications/{{ slice.parent.identifier }}/pages",
+        "query": {
+          "count": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "identifier": "string",
+        "application_identifier": {
+          "type": "string",
+          "value": "{{ slice.parent.identifier }}"
+        },
+        "name": "string",
+        "uri": "string",
+        "last_seen_at": {
+          "type": "timestamp",
+          "from": "lastSeenAt"
+        }
+      }
+    }
+  ]
+}
