@@ -51,7 +51,7 @@ Install the extension from the latest pre-release, in the Rosetta Studio desktop
 | [Exasol](extensions/exasol) | `extensions/exasol` | Unit tests; test server in the desktop app ([screenshots](extensions/exasol/evidence)) | not yet | | |  |
 | [IBM Db2](extensions/db2) | `extensions/db2` | Unit tests; test server in the desktop app ([screenshots](extensions/db2/evidence)) | not yet | | |  |
 | [Materialize](extensions/materialize) | `extensions/materialize` | Unit tests; test server in the desktop app ([screenshots](extensions/materialize/evidence)) | not yet | | |  |
-| [Microsoft Fabric](extensions/fabric) | `extensions/fabric` | Unit tests; not run on a server yet | not yet | | | Waits on a live Microsoft Fabric account |
+| [Microsoft Fabric](extensions/fabric) | `extensions/fabric` | Unit tests; a live Fabric warehouse | passed | A colleague of the owner | No screenshots in the repo yet | Tested against a live Microsoft Fabric warehouse in December 2026 |
 | [Microsoft SQL Server](extensions/sqlserver) | `extensions/sqlserver` | Unit tests; test server in the desktop app ([screenshots](extensions/sqlserver/evidence)) | not yet | | |  |
 | [StarRocks](extensions/starrocks) | `extensions/starrocks` | Unit tests; test server in the desktop app ([screenshots](extensions/starrocks/evidence)) | not yet | | |  |
 | [Teradata](extensions/teradata) | `extensions/teradata` | Unit tests; not run on a server yet | not yet | | | Waits on a live Teradata account |
@@ -63,8 +63,8 @@ Install the extension from the latest pre-release, in the Rosetta Studio desktop
 | [TimescaleDB](extensions/timescaledb) | `extensions/timescaledb` | Unit tests; test server in the desktop app ([screenshots](extensions/timescaledb/evidence)) | not yet | | |  |
 | [Vertica](extensions/vertica) | `extensions/vertica` | Unit tests; test server in the desktop app ([screenshots](extensions/vertica/evidence)) | not yet | | |  |
 | [CrateDB](extensions/cratedb) | `extensions/cratedb` | Unit tests; test server in the desktop app ([screenshots](extensions/cratedb/evidence)) | not yet | | |  |
-| [SingleStore](extensions/singlestore) | `extensions/singlestore` | Unit tests; not run on a server yet | not yet | | | The SingleStore dev image could not be downloaded in the test environment |
-| [Firebolt](extensions/firebolt) | `extensions/firebolt` | Unit tests; not run on a server yet | not yet | | | The Firebolt Core image could not be downloaded in the test environment |
+| [SingleStore](extensions/singlestore) | `extensions/singlestore` | Unit tests; test server in the desktop app ([screenshots](extensions/singlestore/evidence)) | not yet | | | SingleStore Dev Image in Docker; live tests 9/9 with dbt-singlestore 1.10.1 |
+| [Firebolt](extensions/firebolt) | `extensions/firebolt` | Unit tests; test server in the desktop app ([screenshots](extensions/firebolt/evidence)) | not yet | | | Firebolt Core 4.31 in Docker; live tests 9/9 with dbt-firebolt 1.11.0 |
 | [Amazon Athena](extensions/athena) | `extensions/athena` | Unit tests; test server in the desktop app ([screenshots](extensions/athena/evidence)) | not yet | | | Tested against a Trino stand-in, since there is no AWS account for tests |
 | [Greenplum](extensions/greenplum) | `extensions/greenplum` | Unit tests; test server in the desktop app ([screenshots](extensions/greenplum/evidence)) | not yet | | |  |
 | [RisingWave](extensions/risingwave) | `extensions/risingwave` | Unit tests; test server in the desktop app ([screenshots](extensions/risingwave/evidence)) | not yet | | |  |
@@ -146,7 +146,7 @@ Install the extension from the latest pre-release, in the Rosetta Studio desktop
 | [YashanDB](extensions/yashandb) | `extensions/yashandb` | Unit tests; test server in the desktop app ([screenshots](extensions/yashandb/evidence)) | not yet | | | No dbt adapter exists. Tested on the personal edition image |
 | [GBase 8s](extensions/gbase8s) | `extensions/gbase8s` | Unit tests; test server in the desktop app ([screenshots](extensions/gbase8s/evidence)) | not yet | | | No dbt adapter exists. Tested on GBase 8s 8.8 with the driver from Maven Central (not bundled) |
 | [Kognitio](extensions/kognitio) | `extensions/kognitio` | Unit tests; test server in the desktop app ([screenshots](extensions/kognitio/evidence)) | not yet | | | No dbt adapter exists. Tested on Kognitio 8.2.4 with the driver from the image (not bundled) |
-| [NuoDB](extensions/nuodb) | `extensions/nuodb` | Unit tests; not run on a server yet | not yet | | | Waits on a NuoDB licence: current images start no database without one |
+| [NuoDB](extensions/nuodb) | `extensions/nuodb` | Unit tests; not run on a server yet | not yet | | | Waits on a NuoDB licence, which NuoDB Support gives on request (no download); current images start no database without one |
 | [SnappyData](extensions/snappydata) | `extensions/snappydata` | Unit tests; test server in the desktop app ([screenshots](extensions/snappydata/evidence)) | not yet | | | No dbt adapter exists. Tested on SnappyData 1.0.2.1 |
 
 ## Inlet sources
