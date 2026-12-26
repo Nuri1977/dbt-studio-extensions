@@ -1625,6 +1625,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-aha",
+      "name": "inlet-source-aha",
+      "displayName": "Inlet source: Aha!",
+      "description": "An Aha! source for Rosetta Inlet: reads the features, ideas, releases and workspaces of an Aha! account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-aha",
+      "download": "dist/rosetta-studio.inlet-source-aha-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-airbrake",
       "name": "inlet-source-airbrake",
       "displayName": "Inlet source: Airbrake",
@@ -2073,6 +2087,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-buttondown",
+      "name": "inlet-source-buttondown",
+      "displayName": "Inlet source: Buttondown",
+      "description": "A Buttondown source for Rosetta Inlet: reads the subscribers, emails and tags of a Buttondown newsletter.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-buttondown",
+      "download": "dist/rosetta-studio.inlet-source-buttondown-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-cal-com",
       "name": "inlet-source-cal-com",
       "displayName": "Inlet source: Cal.com",
@@ -2334,6 +2362,20 @@
       "category": "ingestion",
       "path": "inlet/source-cloudflare",
       "download": "dist/rosetta-studio.inlet-source-cloudflare-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-cloudtalk",
+      "name": "inlet-source-cloudtalk",
+      "displayName": "Inlet source: CloudTalk",
+      "description": "A CloudTalk source for Rosetta Inlet: reads the calls, contacts and agents of a CloudTalk account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-cloudtalk",
+      "download": "dist/rosetta-studio.inlet-source-cloudtalk-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -2810,6 +2852,34 @@
       "category": "ingestion",
       "path": "inlet/source-float",
       "download": "dist/rosetta-studio.inlet-source-float-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-flutterwave",
+      "name": "inlet-source-flutterwave",
+      "displayName": "Inlet source: Flutterwave",
+      "description": "A Flutterwave source for Rosetta Inlet: reads the transactions, transfers and subaccounts of a Flutterwave account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-flutterwave",
+      "download": "dist/rosetta-studio.inlet-source-flutterwave-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-formstack",
+      "name": "inlet-source-formstack",
+      "displayName": "Inlet source: Formstack",
+      "description": "A Formstack source for Rosetta Inlet: reads the forms of a Formstack account and the submissions of each form.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-formstack",
+      "download": "dist/rosetta-studio.inlet-source-formstack-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4061,6 +4131,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-mux",
+      "name": "inlet-source-mux",
+      "displayName": "Inlet source: Mux",
+      "description": "A Mux source for Rosetta Inlet: reads the video assets, live streams and direct uploads of a Mux environment.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-mux",
+      "download": "dist/rosetta-studio.inlet-source-mux-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-mysql",
       "name": "inlet-source-mysql",
       "displayName": "Inlet source: MySQL",
@@ -4495,6 +4579,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-printful",
+      "name": "inlet-source-printful",
+      "displayName": "Inlet source: Printful",
+      "description": "A Printful source for Rosetta Inlet: reads the orders and synced products of a Printful store.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-printful",
+      "download": "dist/rosetta-studio.inlet-source-printful-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-prismic",
       "name": "inlet-source-prismic",
       "displayName": "Inlet source: Prismic",
@@ -4845,6 +4943,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-savvycal",
+      "name": "inlet-source-savvycal",
+      "displayName": "Inlet source: SavvyCal",
+      "description": "A SavvyCal source for Rosetta Inlet: reads the scheduled events and scheduling links of a SavvyCal account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-savvycal",
+      "download": "dist/rosetta-studio.inlet-source-savvycal-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-segment",
       "name": "inlet-source-segment",
       "displayName": "Inlet source: Segment",
@@ -4854,6 +4966,20 @@
       "category": "ingestion",
       "path": "inlet/source-segment",
       "download": "dist/rosetta-studio.inlet-source-segment-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-sendcloud",
+      "name": "inlet-source-sendcloud",
+      "displayName": "Inlet source: Sendcloud",
+      "description": "A Sendcloud source for Rosetta Inlet: reads the parcels and shipping methods of a Sendcloud account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-sendcloud",
+      "download": "dist/rosetta-studio.inlet-source-sendcloud-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -5330,6 +5456,20 @@
       "category": "ingestion",
       "path": "inlet/source-tiktok-ads",
       "download": "dist/rosetta-studio.inlet-source-tiktok-ads-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-tito",
+      "name": "inlet-source-tito",
+      "displayName": "Inlet source: Tito",
+      "description": "A Tito source for Rosetta Inlet: reads the registrations, tickets and releases of events on Tito.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-tito",
+      "download": "dist/rosetta-studio.inlet-source-tito-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
