@@ -1625,6 +1625,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-airbrake",
+      "name": "inlet-source-airbrake",
+      "displayName": "Inlet source: Airbrake",
+      "description": "An Airbrake source for Rosetta Inlet: reads the projects, error groups with their notices, and deploys of an Airbrake account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-airbrake",
+      "download": "dist/rosetta-studio.inlet-source-airbrake-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-aircall",
       "name": "inlet-source-aircall",
       "displayName": "Inlet source: Aircall",
@@ -1914,6 +1928,34 @@
       "category": "ingestion",
       "path": "inlet/source-bitbucket",
       "download": "dist/rosetta-studio.inlet-source-bitbucket-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-bitly",
+      "name": "inlet-source-bitly",
+      "displayName": "Inlet source: Bitly",
+      "description": "A Bitly source for Rosetta Inlet: reads the organizations, groups, links, campaigns, channels and QR codes of a Bitly account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-bitly",
+      "download": "dist/rosetta-studio.inlet-source-bitly-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-bitrise",
+      "name": "inlet-source-bitrise",
+      "displayName": "Inlet source: Bitrise",
+      "description": "A Bitrise source for Rosetta Inlet: reads the apps, builds, pipelines and organizations of a Bitrise account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-bitrise",
+      "download": "dist/rosetta-studio.inlet-source-bitrise-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -2320,6 +2362,20 @@
       "category": "ingestion",
       "path": "inlet/source-coda",
       "download": "dist/rosetta-studio.inlet-source-coda-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-codecov",
+      "name": "inlet-source-codecov",
+      "displayName": "Inlet source: Codecov",
+      "description": "A Codecov source for Rosetta Inlet: reads the repositories with their coverage, commits, pull requests and branches, and the users of a Codecov owner.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-codecov",
+      "download": "dist/rosetta-studio.inlet-source-codecov-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -3235,6 +3291,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-hetzner-cloud",
+      "name": "inlet-source-hetzner-cloud",
+      "displayName": "Inlet source: Hetzner Cloud",
+      "description": "A Hetzner Cloud source for Rosetta Inlet: reads the servers, volumes, networks, load balancers, firewalls, primary IPs, certificates and snapshots of a Hetzner Cloud project.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-hetzner-cloud",
+      "download": "dist/rosetta-studio.inlet-source-hetzner-cloud-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-hibob",
       "name": "inlet-source-hibob",
       "displayName": "Inlet source: HiBob",
@@ -3678,6 +3748,20 @@
       "category": "ingestion",
       "path": "inlet/source-linkedin-ads",
       "download": "dist/rosetta-studio.inlet-source-linkedin-ads-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-linode",
+      "name": "inlet-source-linode",
+      "displayName": "Inlet source: Linode",
+      "description": "A Linode source for Rosetta Inlet: reads the instances, volumes, domains, NodeBalancers, Kubernetes clusters, invoices and events of an Akamai Cloud (Linode) account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-linode",
+      "download": "dist/rosetta-studio.inlet-source-linode-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -4495,6 +4579,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-raygun",
+      "name": "inlet-source-raygun",
+      "displayName": "Inlet source: Raygun",
+      "description": "A Raygun source for Rosetta Inlet: reads the applications, error groups, deployments, customers and pages of a Raygun account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-raygun",
+      "download": "dist/rosetta-studio.inlet-source-raygun-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-razorpay",
       "name": "inlet-source-razorpay",
       "displayName": "Inlet source: Razorpay",
@@ -4579,6 +4677,20 @@
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
     },
     {
+      "id": "rosetta-studio.inlet-source-redmine",
+      "name": "inlet-source-redmine",
+      "displayName": "Inlet source: Redmine",
+      "description": "A Redmine source for Rosetta Inlet: reads the projects, issues, time entries, versions, trackers, issue statuses and, with an admin key, users of a Redmine server.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-redmine",
+      "download": "dist/rosetta-studio.inlet-source-redmine-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
       "id": "rosetta-studio.inlet-source-remote",
       "name": "inlet-source-remote",
       "displayName": "Inlet source: Remote",
@@ -4588,6 +4700,20 @@
       "category": "ingestion",
       "path": "inlet/source-remote",
       "download": "dist/rosetta-studio.inlet-source-remote-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-render",
+      "name": "inlet-source-render",
+      "displayName": "Inlet source: Render",
+      "description": "A Render source for Rosetta Inlet: reads the services with their deploys and custom domains, workspaces, Postgres and Key Value instances, and projects of a Render account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-render",
+      "download": "dist/rosetta-studio.inlet-source-render-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
@@ -5400,6 +5526,20 @@
       "category": "ingestion",
       "path": "inlet/source-vitally",
       "download": "dist/rosetta-studio.inlet-source-vitally-0.1.0.zip",
+      "studio": ">=2.0.0",
+      "author": "Rosetta Studio core team",
+      "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
+    },
+    {
+      "id": "rosetta-studio.inlet-source-vultr",
+      "name": "inlet-source-vultr",
+      "displayName": "Inlet source: Vultr",
+      "description": "A Vultr source for Rosetta Inlet: reads the instances, bare metal servers, block storage, Kubernetes clusters, load balancers, snapshots, billing history and invoices of a Vultr account.",
+      "version": "0.1.0",
+      "tier": "official",
+      "category": "ingestion",
+      "path": "inlet/source-vultr",
+      "download": "dist/rosetta-studio.inlet-source-vultr-0.1.0.zip",
       "studio": ">=2.0.0",
       "author": "Rosetta Studio core team",
       "repository": "https://github.com/Nuri1977/rosetta-studio-extensions"
