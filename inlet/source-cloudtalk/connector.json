@@ -1,0 +1,306 @@
+{
+  "inlet": 1,
+  "type": "source-cloudtalk",
+  "displayName": "CloudTalk",
+  "description": "Reads the calls, contacts and agents of a CloudTalk account.",
+  "icon": {
+    "badge": "CT",
+    "color": "#3e64ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-cloudtalk",
+  "spec": {
+    "type": "object",
+    "title": "CloudTalk",
+    "required": [
+      "key_id",
+      "key_secret"
+    ],
+    "properties": {
+      "key_id": {
+        "type": "string",
+        "title": "API key ID",
+        "description": "In CloudTalk, Account → Settings → API keys, add a key and copy its ID.",
+        "order": 0
+      },
+      "key_secret": {
+        "type": "string",
+        "title": "API key secret",
+        "description": "The secret of the same API key.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read calls started on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "id": "{{ (config.key_id ?? '') | trim }}",
+    "secret": "{{ (config.key_secret ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.secret }}",
+      "message": "Fill in the ID and secret of a CloudTalk API key (Account → Settings → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://my.cloudtalk.io/api",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.id }}",
+      "password": "{{ vars.secret }}"
+    },
+    "error": [
+      "{{ response.responseData.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/agents/index.json",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "CloudTalk refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to CloudTalk: {{ response.responseData.itemsCount }} agents."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "responseData.data",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ response.responseData.pageNumber >= response.responseData.pageCount }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "calls",
+      "request": {
+        "path": "/calls/index.json",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}",
+          "date_from": "{{ start | iso | replace('T', ' ') | before('.') }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Cdr.id"
+        },
+        "type": {
+          "type": "string",
+          "from": "Cdr.type"
+        },
+        "billsec": {
+          "type": "integer",
+          "from": "Cdr.billsec"
+        },
+        "talking_time": {
+          "type": "integer",
+          "from": "Cdr.talking_time"
+        },
+        "waiting_time": {
+          "type": "integer",
+          "from": "Cdr.waiting_time"
+        },
+        "wrapup_time": {
+          "type": "integer",
+          "from": "Cdr.wrapup_time"
+        },
+        "public_internal": {
+          "type": "string",
+          "from": "Cdr.public_internal"
+        },
+        "public_external": {
+          "type": "string",
+          "from": "Cdr.public_external"
+        },
+        "recorded": {
+          "type": "boolean",
+          "from": "Cdr.recorded"
+        },
+        "is_voicemail": {
+          "type": "boolean",
+          "from": "Cdr.is_voicemail"
+        },
+        "is_redirected": {
+          "type": "boolean",
+          "from": "Cdr.is_redirected"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "Cdr.user_id"
+        },
+        "contact_id": {
+          "type": "integer",
+          "from": "Contact.id"
+        },
+        "contact_name": {
+          "type": "string",
+          "from": "Contact.name"
+        },
+        "agent_id": {
+          "type": "integer",
+          "from": "Agent.id"
+        },
+        "recording_link": {
+          "type": "string",
+          "from": "Cdr.recording_link"
+        },
+        "started_at": {
+          "type": "timestamp",
+          "from": "Cdr.started_at"
+        },
+        "answered_at": {
+          "type": "timestamp",
+          "from": "Cdr.answered_at"
+        },
+        "ended_at": {
+          "type": "timestamp",
+          "from": "Cdr.ended_at"
+        }
+      },
+      "incremental": {
+        "cursor": "started_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1d",
+        "filter": true
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts/index.json",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Contact.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "Contact.name"
+        },
+        "title": {
+          "type": "string",
+          "from": "Contact.title"
+        },
+        "company": {
+          "type": "string",
+          "from": "Contact.company"
+        },
+        "industry": {
+          "type": "string",
+          "from": "Contact.industry"
+        },
+        "website": {
+          "type": "string",
+          "from": "Contact.website"
+        },
+        "city": {
+          "type": "string",
+          "from": "Contact.city"
+        },
+        "country_id": {
+          "type": "integer",
+          "from": "Contact.country_id"
+        },
+        "favorite_agent": {
+          "type": "integer",
+          "from": "Contact.favorite_agent"
+        },
+        "numbers": {
+          "type": "json",
+          "from": "ContactNumber"
+        },
+        "emails": {
+          "type": "json",
+          "from": "ContactEmail"
+        },
+        "tags": {
+          "type": "json",
+          "from": "Tag"
+        },
+        "created": {
+          "type": "timestamp",
+          "from": "Contact.created"
+        },
+        "modified": {
+          "type": "timestamp",
+          "from": "Contact.modified"
+        }
+      }
+    },
+    {
+      "name": "agents",
+      "request": {
+        "path": "/agents/index.json",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Agent.id"
+        },
+        "firstname": {
+          "type": "string",
+          "from": "Agent.firstname"
+        },
+        "lastname": {
+          "type": "string",
+          "from": "Agent.lastname"
+        },
+        "email": {
+          "type": "string",
+          "from": "Agent.email"
+        },
+        "extension": {
+          "type": "string",
+          "from": "Agent.extension"
+        },
+        "availability_status": {
+          "type": "string",
+          "from": "Agent.availability_status"
+        },
+        "default_country_code": {
+          "type": "string",
+          "from": "Agent.default_country_code"
+        },
+        "default_number": {
+          "type": "string",
+          "from": "Agent.default_number"
+        },
+        "associated_numbers": {
+          "type": "json",
+          "from": "Agent.associated_numbers"
+        }
+      }
+    }
+  ]
+}
