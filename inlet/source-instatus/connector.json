@@ -1,0 +1,212 @@
+{
+  "inlet": 1,
+  "type": "source-instatus",
+  "displayName": "Instatus",
+  "description": "Reads the status pages, components, incidents and maintenances of an Instatus account.",
+  "icon": {
+    "badge": "IS",
+    "color": "#22c55e"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-instatus",
+  "spec": {
+    "type": "object",
+    "title": "Instatus",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Instatus, your avatar → User settings → Developer settings: your API key. It reads every status page you can manage.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Instatus API key (User settings → Developer settings)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.instatus.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v2/pages"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Instatus refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Instatus: {{ response | length }} status pages."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "pages",
+      "request": {
+        "path": "/v2/pages"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "subdomain": "string",
+        "custom_domain": {
+          "type": "string",
+          "from": "customDomain"
+        },
+        "website_url": {
+          "type": "string",
+          "from": "websiteUrl"
+        },
+        "status": "string",
+        "workspace_id": {
+          "type": "string",
+          "from": "workspaceId"
+        },
+        "language": "string",
+        "public_email": {
+          "type": "string",
+          "from": "publicEmail"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "components",
+      "slices": {
+        "type": "parent",
+        "stream": "pages"
+      },
+      "request": {
+        "path": "/v1/{{ slice.parent.id }}/components"
+      },
+      "columns": {
+        "id": "string",
+        "page_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "order": "integer",
+        "show_uptime": {
+          "type": "boolean",
+          "from": "showUptime"
+        },
+        "grouped": "boolean",
+        "group_id": {
+          "type": "string",
+          "from": "groupId"
+        }
+      }
+    },
+    {
+      "name": "incidents",
+      "slices": {
+        "type": "parent",
+        "stream": "pages"
+      },
+      "request": {
+        "path": "/v1/{{ slice.parent.id }}/incidents",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "string",
+        "page_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "status": "string",
+        "impact": "string",
+        "started": "timestamp",
+        "resolved": "timestamp",
+        "components": "json",
+        "updates": "json"
+      }
+    },
+    {
+      "name": "maintenances",
+      "slices": {
+        "type": "parent",
+        "stream": "pages"
+      },
+      "request": {
+        "path": "/v1/{{ slice.parent.id }}/maintenances",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "startAt": 1
+      },
+      "columns": {
+        "id": "string",
+        "page_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "status": "string",
+        "start": "timestamp",
+        "duration": "integer",
+        "auto_start": {
+          "type": "boolean",
+          "from": "autoStart"
+        },
+        "auto_end": {
+          "type": "boolean",
+          "from": "autoEnd"
+        },
+        "components": "json",
+        "updates": "json"
+      }
+    }
+  ]
+}
