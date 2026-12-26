@@ -1,0 +1,378 @@
+{
+  "inlet": 1,
+  "type": "source-redmine",
+  "displayName": "Redmine",
+  "description": "Reads the projects, issues, time entries, versions, trackers, issue statuses and, with an admin key, users of a Redmine server.",
+  "icon": {
+    "badge": "RM",
+    "color": "#b32024"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-redmine",
+  "spec": {
+    "type": "object",
+    "title": "Redmine",
+    "required": [
+      "url",
+      "api_key"
+    ],
+    "properties": {
+      "url": {
+        "type": "string",
+        "title": "Redmine address",
+        "description": "The address you open Redmine at, such as https://redmine.example.com. An administrator must switch on Administration → Settings → API → Enable REST web service.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API access key",
+        "description": "In Redmine, My account → API access key → Show. It reads what your user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read issues updated, and time entries spent, on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      },
+      "read_users": {
+        "type": "boolean",
+        "title": "Read users",
+        "description": "Also read the users list. Redmine shows it only to administrators, so switch it on only with an admin's key.",
+        "default": false,
+        "order": 3
+      }
+    }
+  },
+  "vars": {
+    "base": "{{ (config.url ?? '') | trim | match('^(.*?)/*$', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not (vars.base | matches('^https?://')) }}",
+      "message": "Fill in the Redmine address, starting with https:// (such as https://redmine.example.com)."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your Redmine API access key (My account → API access key)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "header",
+      "name": "X-Redmine-API-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors | join('; ') }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/current.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Redmine refused the API key ({{ error ?? 'unauthorized' }}); check the key, and that the REST web service is switched on."
+      }
+    ],
+    "success": "Signed in to Redmine as {{ response.user.login }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "primaryKey": "id",
+      "records": "projects",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/projects.json",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "identifier": "string",
+        "description": "string",
+        "homepage": "string",
+        "status": "integer",
+        "is_public": "boolean",
+        "parent_id": {
+          "type": "integer",
+          "from": "parent.id"
+        },
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "issues",
+      "primaryKey": "id",
+      "records": "issues",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "updated_on",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "request": {
+        "path": "/issues.json",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "status_id": "*",
+          "sort": "updated_on",
+          "updated_on": ">={{ start | iso | replace('.000Z', 'Z') }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "project_id": {
+          "type": "integer",
+          "from": "project.id"
+        },
+        "project_name": {
+          "type": "string",
+          "from": "project.name"
+        },
+        "tracker_id": {
+          "type": "integer",
+          "from": "tracker.id"
+        },
+        "tracker_name": {
+          "type": "string",
+          "from": "tracker.name"
+        },
+        "status_id": {
+          "type": "integer",
+          "from": "status.id"
+        },
+        "status_name": {
+          "type": "string",
+          "from": "status.name"
+        },
+        "priority_id": {
+          "type": "integer",
+          "from": "priority.id"
+        },
+        "priority_name": {
+          "type": "string",
+          "from": "priority.name"
+        },
+        "author_id": {
+          "type": "integer",
+          "from": "author.id"
+        },
+        "author_name": {
+          "type": "string",
+          "from": "author.name"
+        },
+        "assigned_to_id": {
+          "type": "integer",
+          "from": "assigned_to.id"
+        },
+        "assigned_to_name": {
+          "type": "string",
+          "from": "assigned_to.name"
+        },
+        "parent_id": {
+          "type": "integer",
+          "from": "parent.id"
+        },
+        "fixed_version_id": {
+          "type": "integer",
+          "from": "fixed_version.id"
+        },
+        "subject": "string",
+        "description": "string",
+        "start_date": "date",
+        "due_date": "date",
+        "done_ratio": "integer",
+        "is_private": "boolean",
+        "estimated_hours": "number",
+        "custom_fields": "json",
+        "created_on": "timestamp",
+        "updated_on": "timestamp",
+        "closed_on": "timestamp"
+      }
+    },
+    {
+      "name": "time_entries",
+      "primaryKey": "id",
+      "records": "time_entries",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "spent_on",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1d"
+      },
+      "request": {
+        "path": "/time_entries.json",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "from": "{{ start | date }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "project_id": {
+          "type": "integer",
+          "from": "project.id"
+        },
+        "project_name": {
+          "type": "string",
+          "from": "project.name"
+        },
+        "issue_id": {
+          "type": "integer",
+          "from": "issue.id"
+        },
+        "user_id": {
+          "type": "integer",
+          "from": "user.id"
+        },
+        "user_name": {
+          "type": "string",
+          "from": "user.name"
+        },
+        "activity_id": {
+          "type": "integer",
+          "from": "activity.id"
+        },
+        "activity_name": {
+          "type": "string",
+          "from": "activity.name"
+        },
+        "hours": "number",
+        "comments": "string",
+        "spent_on": "date",
+        "custom_fields": "json",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "versions",
+      "primaryKey": "id",
+      "records": "versions",
+      "paginate": {
+        "type": "none"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/versions.json"
+      },
+      "columns": {
+        "id": "integer",
+        "project_id": {
+          "type": "integer",
+          "from": "project.id"
+        },
+        "project_name": {
+          "type": "string",
+          "from": "project.name"
+        },
+        "name": "string",
+        "description": "string",
+        "status": "string",
+        "due_date": "date",
+        "sharing": "string",
+        "wiki_page_title": "string",
+        "created_on": "timestamp",
+        "updated_on": "timestamp"
+      }
+    },
+    {
+      "name": "trackers",
+      "primaryKey": "id",
+      "records": "trackers",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/trackers.json"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "default_status_id": {
+          "type": "integer",
+          "from": "default_status.id"
+        }
+      }
+    },
+    {
+      "name": "issue_statuses",
+      "primaryKey": "id",
+      "records": "issue_statuses",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/issue_statuses.json"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "is_closed": "boolean"
+      }
+    },
+    {
+      "name": "users",
+      "enabled": "{{ config.read_users ?? false }}",
+      "primaryKey": "id",
+      "records": "users",
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "request": {
+        "path": "/users.json",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}",
+          "status": ""
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "login": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "mail": "string",
+        "admin": "boolean",
+        "status": "integer",
+        "created_on": "timestamp",
+        "updated_on": "timestamp",
+        "last_login_on": "timestamp"
+      }
+    }
+  ]
+}
