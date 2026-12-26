@@ -48,7 +48,9 @@ The Rosetta CLI gets `jdbc:singlestore://<host>:<port>/<database>?sslMode=<mode>
 - 23 unit tests with a stand-in driver, including the dbt profile, the JDBC URL, Stop and the primary key fallback.
 - `dbt-singlestore` 1.10.1 with dbt-core 1.12.8 was installed to check the profile fields it reads.
 
-Not tested yet against a real SingleStore server. The free SingleStore Dev Image is on ghcr.io, which this test machine's network cannot reach, and downloading it means accepting the SingleStore Free Tier License Agreement, which needs the owner's yes. `tests/live.js` is ready (Dev Image, or Helios with `SINGLESTORE_SSL=1` and `SINGLESTORE_PORT=3333`) and includes a Stop test with `SELECT SLEEP(20)`.
+- Against the SingleStore Dev Image in Docker (December 2026): `tests/live.js` passed 9 of 9, including Stop and `dbt debug` with dbt-singlestore 1.10.1, and the extension was tried in the Rosetta Studio desktop app (connection test, SQL Editor, Notebook, `dbt debug`; screenshots in `evidence/`).
+
+Not tested yet against Helios. `tests/live.js` runs against the Dev Image (Dev Image, or Helios with `SINGLESTORE_SSL=1` and `SINGLESTORE_PORT=3333`) and includes a Stop test with `SELECT SLEEP(20)`.
 
 ## Logo
 

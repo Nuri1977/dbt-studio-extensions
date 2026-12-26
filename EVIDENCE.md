@@ -9,7 +9,7 @@ Every database extension was installed in the Rosetta Studio desktop app and tes
 
 The `evidence/` folders are left out of the installable zips in `dist/`.
 
-104 of 109 extensions have screenshots. n/a means the database has no dbt adapter.
+106 of 109 extensions have screenshots (Microsoft Fabric was tested on a live warehouse, without screenshots yet). n/a means the database has no dbt adapter.
 
 | Extension | 1 Connection | 2 SQL Editor | 3 Notebook | 4 dbt debug | Notes |
 |---|---|---|---|---|---|
@@ -48,9 +48,9 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [Apache Druid](extensions/druid) | [view](extensions/druid/evidence/1-connection.png) | [view](extensions/druid/evidence/2-sql-editor.png) | [view](extensions/druid/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Elasticsearch](extensions/elasticsearch) | [view](extensions/elasticsearch/evidence/1-connection.png) | [view](extensions/elasticsearch/evidence/2-sql-editor.png) | [view](extensions/elasticsearch/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Exasol](extensions/exasol) | [view](extensions/exasol/evidence/1-connection.png) | [view](extensions/exasol/evidence/2-sql-editor.png) | [view](extensions/exasol/evidence/3-notebook.png) | [view](extensions/exasol/evidence/4-dbt-debug.png) |  |
-| [Microsoft Fabric](extensions/fabric) | – | – | – | – | Waits on a live Microsoft Fabric account |
+| [Microsoft Fabric](extensions/fabric) | – | – | – | – | Tested by a colleague of the owner against a live Microsoft Fabric warehouse in December 2026; no screenshots in the repo yet |
 | [Firebird](extensions/firebird) | [view](extensions/firebird/evidence/1-connection.png) | [view](extensions/firebird/evidence/2-sql-editor.png) | [view](extensions/firebird/evidence/3-notebook.png) | [view](extensions/firebird/evidence/4-dbt-debug.png) |  |
-| [Firebolt](extensions/firebolt) | – | – | – | – | The Firebolt Core image could not be downloaded in the test environment |
+| [Firebolt](extensions/firebolt) | [view](extensions/firebolt/evidence/1-connection.png) | [view](extensions/firebolt/evidence/2-sql-editor.png) | [view](extensions/firebolt/evidence/3-notebook.png) | [view](extensions/firebolt/evidence/4-dbt-debug.png) | Firebolt Core 4.31 in Docker (see the note in `scripts/live/compose.yml` on locked memory) |
 | [Apache Flink](extensions/flink) | [view](extensions/flink/evidence/1-connection.png) | [view](extensions/flink/evidence/2-sql-editor.png) | [view](extensions/flink/evidence/3-notebook.png) | [view](extensions/flink/evidence/4-dbt-debug.png) |  |
 | [Greenplum](extensions/greenplum) | [view](extensions/greenplum/evidence/1-connection.png) | [view](extensions/greenplum/evidence/2-sql-editor.png) | [view](extensions/greenplum/evidence/3-notebook.png) | [view](extensions/greenplum/evidence/4-dbt-debug.png) |  |
 | [GreptimeDB](extensions/greptimedb) | [view](extensions/greptimedb/evidence/1-connection.png) | [view](extensions/greptimedb/evidence/2-sql-editor.png) | [view](extensions/greptimedb/evidence/3-notebook.png) | n/a | Browse and query only: dbt-mysql connects but cannot build models on GreptimeDB |
@@ -83,7 +83,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [NebulaGraph](extensions/nebulagraph) | [view](extensions/nebulagraph/evidence/1-connection.png) | [view](extensions/nebulagraph/evidence/2-sql-editor.png) | [view](extensions/nebulagraph/evidence/3-notebook.png) | n/a | No dbt adapter exists; NebulaGraph 3.8 in Docker |
 | [Neo4j](extensions/neo4j) | [view](extensions/neo4j/evidence/1-connection.png) | [view](extensions/neo4j/evidence/2-sql-editor.png) | [view](extensions/neo4j/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Neon](extensions/neon) | [view](extensions/neon/evidence/1-connection.png) | [view](extensions/neon/evidence/2-sql-editor.png) | [view](extensions/neon/evidence/3-notebook.png) | [view](extensions/neon/evidence/4-dbt-debug.png) |  |
-| [NuoDB](extensions/nuodb) | – | – | – | – | Waits on a NuoDB licence: current images start no database without one |
+| [NuoDB](extensions/nuodb) | – | – | – | – | Waits on a NuoDB licence, which NuoDB Support gives on request (no download); current images start no database without one |
 | [OceanBase](extensions/oceanbase) | [view](extensions/oceanbase/evidence/1-connection.png) | [view](extensions/oceanbase/evidence/2-sql-editor.png) | [view](extensions/oceanbase/evidence/3-notebook.png) | [view](extensions/oceanbase/evidence/4-dbt-debug.png) |  |
 | [openGauss](extensions/opengauss) | [view](extensions/opengauss/evidence/1-connection.png) | [view](extensions/opengauss/evidence/2-sql-editor.png) | [view](extensions/opengauss/evidence/3-notebook.png) | [view](extensions/opengauss/evidence/4-dbt-debug.png) |  |
 | [OpenLink Virtuoso](extensions/virtuoso) | [view](extensions/virtuoso/evidence/1-connection.png) | [view](extensions/virtuoso/evidence/2-sql-editor.png) | [view](extensions/virtuoso/evidence/3-notebook.png) | n/a | No dbt adapter exists |
@@ -103,7 +103,7 @@ The `evidence/` folders are left out of the installable zips in `dist/`.
 | [RisingWave](extensions/risingwave) | [view](extensions/risingwave/evidence/1-connection.png) | [view](extensions/risingwave/evidence/2-sql-editor.png) | [view](extensions/risingwave/evidence/3-notebook.png) | [view](extensions/risingwave/evidence/4-dbt-debug.png) |  |
 | [SAP HANA](extensions/saphana) | [view](extensions/saphana/evidence/1-connection.png) | [view](extensions/saphana/evidence/2-sql-editor.png) | [view](extensions/saphana/evidence/3-notebook.png) | – | the dbt adapter is unverified, so dbt debug was not run |
 | [ScyllaDB](extensions/scylladb) | [view](extensions/scylladb/evidence/1-connection.png) | [view](extensions/scylladb/evidence/2-sql-editor.png) | [view](extensions/scylladb/evidence/3-notebook.png) | n/a | No maintained dbt adapter exists |
-| [SingleStore](extensions/singlestore) | – | – | – | – | The SingleStore dev image could not be downloaded in the test environment |
+| [SingleStore](extensions/singlestore) | [view](extensions/singlestore/evidence/1-connection.png) | [view](extensions/singlestore/evidence/2-sql-editor.png) | [view](extensions/singlestore/evidence/3-notebook.png) | [view](extensions/singlestore/evidence/4-dbt-debug.png) | SingleStore Dev Image in Docker |
 | [Apache Solr](extensions/solr) | [view](extensions/solr/evidence/1-connection.png) | [view](extensions/solr/evidence/2-sql-editor.png) | [view](extensions/solr/evidence/3-notebook.png) | n/a | No dbt adapter exists |
 | [Apache Spark](extensions/spark) | [view](extensions/spark/evidence/1-connection.png) | [view](extensions/spark/evidence/2-sql-editor.png) | [view](extensions/spark/evidence/3-notebook.png) | [view](extensions/spark/evidence/4-dbt-debug.png) |  |
 | [Microsoft SQL Server](extensions/sqlserver) | [view](extensions/sqlserver/evidence/1-connection.png) | [view](extensions/sqlserver/evidence/2-sql-editor.png) | [view](extensions/sqlserver/evidence/3-notebook.png) | [view](extensions/sqlserver/evidence/4-dbt-debug.png) |  |

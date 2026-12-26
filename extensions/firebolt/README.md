@@ -55,7 +55,9 @@ Cloud: `jdbc:firebolt:<database>?account=<account>&engine=<engine>`, with the cl
 - 24 unit tests against a stand-in for both APIs: the Core request, the Cloud token, engine URL and `USE ENGINE` headers, results with big integers and arrays, several statements, errors, Stop by label, the Data tree, the dbt profiles and the JDBC URL.
 - The API details were taken from `firebolt-sdk` 1.20.0 and `dbt-firebolt` 1.11.0 (installed to read them).
 
-Not tested yet against a real Firebolt. Firebolt Core is published only on ghcr.io, which this test machine's network cannot reach, and Firebolt Cloud needs an account. `tests/live.js` is ready for a local Core (`FIREBOLT_HOST=127.0.0.1`) and includes a Stop test.
+- Against Firebolt Core 4.31 in Docker (December 2026): `tests/live.js` passed 9 of 9, including Stop and `dbt debug` with dbt-firebolt 1.11.0, and the extension was tried in the Rosetta Studio desktop app (connection test, SQL Editor, Notebook, `dbt debug`; screenshots in `evidence/`).
+
+Not tested yet against Firebolt Cloud, which needs an account. Core needs a lot of locked memory for its io_uring buffers; on a machine that caps it, see the note in `scripts/live/compose.yml`.
 
 ## Logo
 

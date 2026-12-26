@@ -306,7 +306,13 @@ services:
     command: ['single_node']
     ports: ['4566:4566']
 
-  # Firebolt Core is published on ghcr.io only.
+  # Firebolt Core is published on ghcr.io only. It registers io_uring
+  # buffers, which needs a high locked-memory limit. Where the host caps
+  # locked memory (some sandboxes allow only 8 MB) Core stops with
+  # "io_uring_register_buffers failed"; for a single-node test, replace the
+  # seccomp line with seccomp=scripts/live/firebolt-seccomp.json, which
+  # answers that one call with success so Core starts (queries still work;
+  # only multi-node shuffles would need the buffers).
   firebolt:
     profiles: [firebolt]
     image: ghcr.io/firebolt-db/firebolt-core:preview-rc

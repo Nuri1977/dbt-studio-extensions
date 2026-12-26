@@ -55,6 +55,6 @@ The Rosetta CLI gets `jdbc:sqlserver://<endpoint>:1433;databaseName=<warehouse>;
 
 - 28 unit tests (`npm test`) with a fake driver, fake sign-in and a fake Fabric REST API: profiles for every sign-in method and back, the JDBC URL, queries, errors, Stop, the catalog, warehouse listing with paging and throttling, the notebook row cap and the form's keystore writes.
 - Installed from the zip in Rosetta Studio 1.8.1 on Linux: tile, form, Test Connection, Find warehouses (Microsoft's sign-in service answered), Save, keystore entries, a new dbt project with its `profiles.yml` and Rosetta `main.conf`, and `dbt debug` with dbt-fabric 1.12.0 reading the profile.
-- **Not yet tested against a real Fabric warehouse**: that needs a Fabric workspace and a Microsoft Entra sign-in.
+- **Tested against a real Fabric warehouse**: a colleague of the owner tested the extension against a live Microsoft Fabric warehouse in December 2026, and it worked. There are no screenshots of that test in the repository yet.
 
 The tile shows Microsoft Fabric's own product icon, from Microsoft's `@fabric-msft/svg-icons` package. Third-party licenses of the bundled packages and the icon are listed in `vendor/LICENSES.md`.
