@@ -1,0 +1,209 @@
+{
+  "inlet": 1,
+  "type": "source-flagsmith",
+  "displayName": "Flagsmith",
+  "description": "Reads the organisations, projects, environments, feature flags and segments of a Flagsmith organisation.",
+  "icon": {
+    "badge": "FS",
+    "color": "#6837fc"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-flagsmith",
+  "spec": {
+    "type": "object",
+    "title": "Flagsmith",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "Organisation API key",
+        "description": "In Flagsmith, Organisation Settings → API Keys → Create API Key. It is a key for the Admin API, not an environment key.",
+        "secret": true,
+        "order": 0
+      },
+      "base_url": {
+        "type": "string",
+        "title": "API address",
+        "description": "For a self-hosted Flagsmith, the address of its API, such as https://flagsmith.example.com/api/v1. Empty: Flagsmith cloud.",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "base": "{{ (config.base_url or 'https://api.flagsmith.com/api/v1') | trim | match('^(https?://[^?#]+?)/*$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Flagsmith organisation API key (Organisation Settings → API Keys)."
+    },
+    {
+      "when": "{{ not vars.base }}",
+      "message": "The API address should start with https://, such as https://flagsmith.example.com/api/v1."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.base }}",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "Api-Key {{ vars.key }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/projects/"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Flagsmith refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Flagsmith: {{ response | length }} projects."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results"
+  },
+  "streams": [
+    {
+      "name": "organisations",
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next }}"
+      },
+      "request": {
+        "path": "/organisations/"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "created_date": "timestamp",
+        "force_2fa": "boolean",
+        "persist_trait_data": "boolean",
+        "restrict_project_create_to_admin": "boolean"
+      }
+    },
+    {
+      "name": "projects",
+      "records": "",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/projects/"
+      },
+      "columns": {
+        "id": "integer",
+        "uuid": "string",
+        "name": "string",
+        "organisation": "integer",
+        "hide_disabled_flags": "boolean",
+        "prevent_flag_defaults": "boolean",
+        "enable_realtime_updates": "boolean",
+        "only_allow_lower_case_feature_names": "boolean",
+        "feature_name_regex": "string",
+        "stale_flags_limit_days": "integer"
+      }
+    },
+    {
+      "name": "environments",
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/environments/",
+        "query": {
+          "project": "{{ slice.parent.id }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "description": "string",
+        "project": "integer",
+        "minimum_change_request_approvals": "integer",
+        "allow_client_traits": "boolean",
+        "hide_sensitive_data": "boolean",
+        "use_identity_composite_key_for_hashing": "boolean"
+      }
+    },
+    {
+      "name": "features",
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/features/",
+        "query": {
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "uuid": "string",
+        "project_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "name": "string",
+        "type": "string",
+        "description": "string",
+        "default_enabled": "boolean",
+        "initial_value": "string",
+        "is_archived": "boolean",
+        "is_server_key_only": "boolean",
+        "tags": "json",
+        "owners": "json",
+        "created_date": "timestamp"
+      }
+    },
+    {
+      "name": "segments",
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/segments/",
+        "query": {
+          "page_size": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "uuid": "string",
+        "name": "string",
+        "description": "string",
+        "project": "integer",
+        "feature": "integer",
+        "rules": "json"
+      }
+    }
+  ]
+}

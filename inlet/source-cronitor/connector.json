@@ -1,0 +1,145 @@
+{
+  "inlet": 1,
+  "type": "source-cronitor",
+  "displayName": "Cronitor",
+  "description": "Reads the monitors, groups and environments of a Cronitor account.",
+  "icon": {
+    "badge": "CR",
+    "color": "#13a36b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-cronitor",
+  "spec": {
+    "type": "object",
+    "title": "Cronitor",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Cronitor, Settings → API Keys: a key with monitor read access.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Cronitor API key (Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://cronitor.io/api",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.key }}",
+      "password": ""
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/monitors",
+      "query": {
+        "page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Cronitor refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Cronitor: {{ response.total_monitor_count }} monitors."
+  },
+  "defaults": {
+    "primaryKey": "key",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 50,
+      "startAt": 1
+    }
+  },
+  "streams": [
+    {
+      "name": "monitors",
+      "records": "monitors",
+      "request": {
+        "path": "/monitors",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "key": "string",
+        "name": "string",
+        "type": "string",
+        "schedule": "string",
+        "schedule_tolerance": "integer",
+        "grace_seconds": "integer",
+        "timezone": "string",
+        "platform": "string",
+        "passing": "boolean",
+        "paused": "boolean",
+        "disabled": "boolean",
+        "running": "boolean",
+        "group": "string",
+        "tags": "json",
+        "environments": "json",
+        "assertions": "json",
+        "notify": "json",
+        "request_url": {
+          "type": "string",
+          "from": "request.url"
+        },
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "groups",
+      "records": "groups",
+      "request": {
+        "path": "/groups",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "key": "string",
+        "name": "string",
+        "monitors": "json",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "environments",
+      "records": "environments",
+      "request": {
+        "path": "/environments",
+        "query": {
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "key": "string",
+        "name": "string",
+        "with_alerts": "boolean",
+        "active_monitors": "integer",
+        "created": "timestamp"
+      }
+    }
+  ]
+}

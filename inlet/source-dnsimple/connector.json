@@ -1,0 +1,200 @@
+{
+  "inlet": 1,
+  "type": "source-dnsimple",
+  "displayName": "DNSimple",
+  "description": "Reads the domains, DNS zones with their records, and SSL certificates of a DNSimple account.",
+  "icon": {
+    "badge": "DS",
+    "color": "#0d8ef2"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-dnsimple",
+  "spec": {
+    "type": "object",
+    "title": "DNSimple",
+    "required": [
+      "access_token",
+      "account_id"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "In DNSimple, Account → Access tokens → New access token (an account token reads that one account).",
+        "secret": true,
+        "order": 0
+      },
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "The number in your DNSimple address after /a/, such as 1385 in dnsimple.com/a/1385/domains.",
+        "order": 1
+      },
+      "sandbox": {
+        "type": "boolean",
+        "title": "Sandbox",
+        "description": "Read the DNSimple sandbox (api.sandbox.dnsimple.com) instead of production.",
+        "default": false,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}",
+    "account": "{{ (config.account_id ?? '') | string | trim | match('^([0-9]+)$', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a DNSimple access token (Account → Access tokens)."
+    },
+    {
+      "when": "{{ not vars.account }}",
+      "message": "The account ID is the number after /a/ in your DNSimple address."
+    }
+  ],
+  "requester": {
+    "base": "{{ if(config.sandbox, 'https://api.sandbox.dnsimple.com', 'https://api.dnsimple.com') }}/v2/{{ vars.account }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/domains",
+      "query": {
+        "per_page": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "DNSimple refused the access token ({{ error ?? 'unauthorized' }})."
+      },
+      {
+        "status": 404,
+        "message": "DNSimple has no account {{ vars.account }} for this token."
+      }
+    ],
+    "success": "Signed in to DNSimple: {{ response.pagination.total_entries }} domains."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ page.number >= response.pagination.total_pages }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "domains",
+      "request": {
+        "path": "/domains",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "registrant_id": "integer",
+        "name": "string",
+        "unicode_name": "string",
+        "state": "string",
+        "auto_renew": "boolean",
+        "private_whois": "boolean",
+        "expires_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "zones",
+      "request": {
+        "path": "/zones",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "account_id": "integer",
+        "name": "string",
+        "reverse": "boolean",
+        "secondary": "boolean",
+        "active": "boolean",
+        "last_transferred_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "zone_records",
+      "request": {
+        "path": "/zones/{{ slice.parent.name }}/records",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "zone_id": "string",
+        "parent_id": "integer",
+        "name": "string",
+        "type": "string",
+        "content": "string",
+        "ttl": "integer",
+        "priority": "integer",
+        "regions": "json",
+        "system_record": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "zones"
+      }
+    },
+    {
+      "name": "certificates",
+      "request": {
+        "path": "/domains/{{ slice.parent.name }}/certificates",
+        "query": {
+          "page": "{{ page.number }}",
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "domain_id": "integer",
+        "contact_id": "integer",
+        "common_name": "string",
+        "alternate_names": "json",
+        "years": "integer",
+        "state": "string",
+        "authority_identifier": "string",
+        "auto_renew": "boolean",
+        "expires_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "domains"
+      }
+    }
+  ]
+}

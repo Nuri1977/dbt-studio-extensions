@@ -1,0 +1,173 @@
+{
+  "inlet": 1,
+  "type": "source-resend",
+  "displayName": "Resend",
+  "description": "Reads the sent emails, domains, audiences with their contacts, and broadcasts of a Resend team.",
+  "icon": {
+    "badge": "RE",
+    "color": "#111111"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-resend",
+  "spec": {
+    "type": "object",
+    "title": "Resend",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Resend, API Keys → Create API key with Full access (a sending-only key cannot list). It starts with re_.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Resend API key with full access (API Keys in Resend)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.resend.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.name }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/domains"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Resend refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Resend: {{ response.data | length }} domains."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ page.lastRecord.id }}",
+      "stop": "{{ not response.has_more }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "emails",
+      "request": {
+        "path": "/emails",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "from": "string",
+        "to": "json",
+        "cc": "json",
+        "bcc": "json",
+        "reply_to": "json",
+        "subject": "string",
+        "last_event": "string",
+        "created_at": "timestamp",
+        "scheduled_at": "timestamp"
+      }
+    },
+    {
+      "name": "domains",
+      "request": {
+        "path": "/domains",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": "string",
+        "region": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "audiences",
+      "request": {
+        "path": "/audiences",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/audiences/{{ slice.parent.id }}/contacts",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "audience_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "email": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "unsubscribed": "boolean",
+        "created_at": "timestamp"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "audiences"
+      }
+    },
+    {
+      "name": "broadcasts",
+      "request": {
+        "path": "/broadcasts",
+        "query": {
+          "limit": 100,
+          "after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "audience_id": "string",
+        "status": "string",
+        "created_at": "timestamp",
+        "scheduled_at": "timestamp",
+        "sent_at": "timestamp"
+      }
+    }
+  ]
+}

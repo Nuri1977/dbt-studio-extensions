@@ -1,0 +1,190 @@
+{
+  "inlet": 1,
+  "type": "source-polar",
+  "displayName": "Polar",
+  "description": "Reads the products, customers, orders and subscriptions of a Polar organization.",
+  "icon": {
+    "badge": "PO",
+    "color": "#0062ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-polar",
+  "spec": {
+    "type": "object",
+    "title": "Polar",
+    "required": [
+      "access_token"
+    ],
+    "properties": {
+      "access_token": {
+        "type": "string",
+        "title": "Organization access token",
+        "description": "In Polar, your organization → Settings → Developers → New token, with the products:read, customers:read, orders:read and subscriptions:read scopes. It starts with polar_oat_.",
+        "secret": true,
+        "order": 0
+      },
+      "sandbox": {
+        "type": "boolean",
+        "title": "Sandbox",
+        "description": "Read the sandbox environment (sandbox-api.polar.sh) instead of production.",
+        "default": false,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Polar organization access token (Settings → Developers)."
+    }
+  ],
+  "requester": {
+    "base": "{{ if(config.sandbox, 'https://sandbox-api.polar.sh', 'https://api.polar.sh') }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error_description }}",
+      "{{ response.detail }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v1/products/",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Polar refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Polar: {{ response.pagination.total_count }} products."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "items",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ page.number >= response.pagination.max_page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "products",
+      "request": {
+        "path": "/v1/products/",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "description": "string",
+        "is_recurring": "boolean",
+        "recurring_interval": "string",
+        "is_archived": "boolean",
+        "organization_id": "string",
+        "prices": "json",
+        "metadata": "json",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "customers",
+      "request": {
+        "path": "/v1/customers/",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "email": "string",
+        "name": "string",
+        "external_id": "string",
+        "email_verified": "boolean",
+        "billing_address": "json",
+        "metadata": "json",
+        "organization_id": "string",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "orders",
+      "request": {
+        "path": "/v1/orders/",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "paid": "boolean",
+        "billing_reason": "string",
+        "subtotal_amount": "integer",
+        "discount_amount": "integer",
+        "net_amount": "integer",
+        "tax_amount": "integer",
+        "total_amount": "integer",
+        "refunded_amount": "integer",
+        "currency": "string",
+        "customer_id": "string",
+        "product_id": "string",
+        "subscription_id": "string",
+        "discount_id": "string",
+        "metadata": "json",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "request": {
+        "path": "/v1/subscriptions/",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "status": "string",
+        "amount": "integer",
+        "currency": "string",
+        "recurring_interval": "string",
+        "cancel_at_period_end": "boolean",
+        "customer_id": "string",
+        "product_id": "string",
+        "discount_id": "string",
+        "current_period_start": "timestamp",
+        "current_period_end": "timestamp",
+        "started_at": "timestamp",
+        "canceled_at": "timestamp",
+        "ended_at": "timestamp",
+        "metadata": "json",
+        "created_at": "timestamp",
+        "modified_at": "timestamp"
+      }
+    }
+  ]
+}

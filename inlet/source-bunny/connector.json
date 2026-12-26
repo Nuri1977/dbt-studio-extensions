@@ -1,0 +1,296 @@
+{
+  "inlet": 1,
+  "type": "source-bunny",
+  "displayName": "Bunny.net",
+  "description": "Reads the pull zones, storage zones, Stream video libraries and DNS zones of a Bunny.net account.",
+  "icon": {
+    "badge": "BN",
+    "color": "#ff7854"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bunny",
+  "spec": {
+    "type": "object",
+    "title": "Bunny.net",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "Account API key",
+        "description": "In the bunny.net dashboard, Account settings → API key: the key of your account (not a storage zone password).",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your bunny.net account API key (Account settings → API key)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.bunny.net",
+    "auth": {
+      "type": "header",
+      "name": "AccessKey",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.Message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/pullzone",
+      "query": {
+        "page": 1,
+        "perPage": 5
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Bunny.net refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Bunny.net: {{ response.TotalItems }} pull zones."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "Items",
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ not response.HasMoreItems }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "pull_zones",
+      "request": {
+        "path": "/pullzone",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Id"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "origin_url": {
+          "type": "string",
+          "from": "OriginUrl"
+        },
+        "enabled": {
+          "type": "boolean",
+          "from": "Enabled"
+        },
+        "suspended": {
+          "type": "boolean",
+          "from": "Suspended"
+        },
+        "type": {
+          "type": "integer",
+          "from": "Type"
+        },
+        "storage_zone_id": {
+          "type": "integer",
+          "from": "StorageZoneId"
+        },
+        "hostnames": {
+          "type": "json",
+          "from": "Hostnames"
+        },
+        "monthly_bandwidth_limit": {
+          "type": "integer",
+          "from": "MonthlyBandwidthLimit"
+        },
+        "monthly_bandwidth_used": {
+          "type": "integer",
+          "from": "MonthlyBandwidthUsed"
+        },
+        "monthly_charges": {
+          "type": "number",
+          "from": "MonthlyCharges"
+        },
+        "enable_geo_zone_us": {
+          "type": "boolean",
+          "from": "EnableGeoZoneUS"
+        },
+        "enable_geo_zone_eu": {
+          "type": "boolean",
+          "from": "EnableGeoZoneEU"
+        },
+        "enable_geo_zone_asia": {
+          "type": "boolean",
+          "from": "EnableGeoZoneASIA"
+        },
+        "cache_control_max_age_override": {
+          "type": "integer",
+          "from": "CacheControlMaxAgeOverride"
+        },
+        "zone_security_enabled": {
+          "type": "boolean",
+          "from": "ZoneSecurityEnabled"
+        }
+      }
+    },
+    {
+      "name": "storage_zones",
+      "request": {
+        "path": "/storagezone",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Id"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "region": {
+          "type": "string",
+          "from": "Region"
+        },
+        "replication_regions": {
+          "type": "json",
+          "from": "ReplicationRegions"
+        },
+        "storage_used": {
+          "type": "integer",
+          "from": "StorageUsed"
+        },
+        "files_stored": {
+          "type": "integer",
+          "from": "FilesStored"
+        },
+        "zone_tier": {
+          "type": "integer",
+          "from": "ZoneTier"
+        },
+        "deleted": {
+          "type": "boolean",
+          "from": "Deleted"
+        },
+        "date_modified": {
+          "type": "timestamp",
+          "from": "DateModified"
+        }
+      }
+    },
+    {
+      "name": "video_libraries",
+      "request": {
+        "path": "/videolibrary",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Id"
+        },
+        "name": {
+          "type": "string",
+          "from": "Name"
+        },
+        "video_count": {
+          "type": "integer",
+          "from": "VideoCount"
+        },
+        "traffic_usage": {
+          "type": "integer",
+          "from": "TrafficUsage"
+        },
+        "storage_usage": {
+          "type": "integer",
+          "from": "StorageUsage"
+        },
+        "pull_zone_id": {
+          "type": "integer",
+          "from": "PullZoneId"
+        },
+        "storage_zone_id": {
+          "type": "integer",
+          "from": "StorageZoneId"
+        },
+        "replication_regions": {
+          "type": "json",
+          "from": "ReplicationRegions"
+        },
+        "enabled_resolutions": {
+          "type": "string",
+          "from": "EnabledResolutions"
+        },
+        "date_created": {
+          "type": "timestamp",
+          "from": "DateCreated"
+        }
+      }
+    },
+    {
+      "name": "dns_zones",
+      "request": {
+        "path": "/dnszone",
+        "query": {
+          "page": "{{ page.number }}",
+          "perPage": 100
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "integer",
+          "from": "Id"
+        },
+        "domain": {
+          "type": "string",
+          "from": "Domain"
+        },
+        "records": {
+          "type": "json",
+          "from": "Records"
+        },
+        "nameservers_detected": {
+          "type": "boolean",
+          "from": "NameserversDetected"
+        },
+        "custom_nameservers_enabled": {
+          "type": "boolean",
+          "from": "CustomNameserversEnabled"
+        },
+        "date_created": {
+          "type": "timestamp",
+          "from": "DateCreated"
+        },
+        "date_modified": {
+          "type": "timestamp",
+          "from": "DateModified"
+        }
+      }
+    }
+  ]
+}
