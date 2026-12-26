@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-dnsimple",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: DNSimple",
+  "description": "A DNSimple source for Rosetta Inlet: reads the domains, DNS zones with their records, and SSL certificates of a DNSimple account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
