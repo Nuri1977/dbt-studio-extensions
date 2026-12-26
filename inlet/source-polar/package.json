@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-polar",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Polar",
+  "description": "A Polar source for Rosetta Inlet: reads the products, customers, orders and subscriptions of a Polar organization.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
