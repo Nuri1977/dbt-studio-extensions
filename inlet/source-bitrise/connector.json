@@ -1,0 +1,216 @@
+{
+  "inlet": 1,
+  "type": "source-bitrise",
+  "displayName": "Bitrise",
+  "description": "Reads the apps, builds, pipelines and organizations of a Bitrise account.",
+  "icon": {
+    "badge": "BR",
+    "color": "#683d87"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-bitrise",
+  "spec": {
+    "type": "object",
+    "title": "Bitrise",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "In Bitrise, your avatar → Profile settings → Personal access tokens. It reads the apps you can see.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read builds and pipelines triggered on or after this day (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Bitrise personal access token (Profile settings → Personal access tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.bitrise.io/v0.1",
+    "auth": {
+      "type": "header",
+      "name": "Authorization",
+      "value": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error_msg }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Bitrise refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Bitrise as {{ response.data.username }}."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "apps",
+      "primaryKey": "slug",
+      "records": "data",
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.paging.next }}"
+      },
+      "request": {
+        "path": "/apps",
+        "query": {
+          "limit": 50,
+          "next": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "slug": "string",
+        "title": "string",
+        "project_type": "string",
+        "provider": "string",
+        "repo_owner": "string",
+        "repo_slug": "string",
+        "repo_url": "string",
+        "is_disabled": "boolean",
+        "is_public": "boolean",
+        "status": "integer",
+        "owner": "json"
+      }
+    },
+    {
+      "name": "builds",
+      "primaryKey": "slug",
+      "records": "data",
+      "slices": {
+        "type": "parent",
+        "stream": "apps"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.paging.next }}"
+      },
+      "incremental": {
+        "cursor": "triggered_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h"
+      },
+      "request": {
+        "path": "/apps/{{ slice.parent.slug }}/builds",
+        "query": {
+          "limit": 50,
+          "next": "{{ page.token }}",
+          "sort_by": "created_at",
+          "after": "{{ start | unix }}"
+        }
+      },
+      "columns": {
+        "slug": "string",
+        "app_slug": {
+          "type": "string",
+          "value": "{{ slice.parent.slug }}"
+        },
+        "build_number": "integer",
+        "status": "integer",
+        "status_text": "string",
+        "abort_reason": "string",
+        "is_on_hold": "boolean",
+        "branch": "string",
+        "tag": "string",
+        "commit_hash": "string",
+        "commit_message": "string",
+        "triggered_workflow": "string",
+        "triggered_by": "string",
+        "pull_request_id": "integer",
+        "pull_request_target_branch": "string",
+        "stack_identifier": "string",
+        "machine_type_id": "string",
+        "triggered_at": "timestamp",
+        "started_on_worker_at": "timestamp",
+        "environment_prepare_finished_at": "timestamp",
+        "finished_at": "timestamp",
+        "original_build_params": "json"
+      }
+    },
+    {
+      "name": "pipelines",
+      "primaryKey": "id",
+      "records": "data",
+      "slices": {
+        "type": "parent",
+        "stream": "apps"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ response.paging.next }}"
+      },
+      "incremental": {
+        "cursor": "triggered_at",
+        "start": "{{ config.start_date or (now | minus('30d') | date) }}",
+        "lookback": "1h",
+        "filter": true
+      },
+      "request": {
+        "path": "/apps/{{ slice.parent.slug }}/pipelines",
+        "query": {
+          "limit": 50,
+          "next": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "app_slug": {
+          "type": "string",
+          "value": "{{ slice.parent.slug }}"
+        },
+        "name": "string",
+        "status": "string",
+        "triggered_by": "string",
+        "triggered_at": "timestamp",
+        "finished_at": "timestamp",
+        "trigger_params": "json"
+      }
+    },
+    {
+      "name": "organizations",
+      "primaryKey": "slug",
+      "records": "data",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/organizations"
+      },
+      "columns": {
+        "slug": "string",
+        "name": "string",
+        "concurrency_count": "integer",
+        "avatar_icon_url": "string",
+        "owners": "json"
+      }
+    }
+  ]
+}
