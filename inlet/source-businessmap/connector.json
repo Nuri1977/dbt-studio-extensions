@@ -1,0 +1,185 @@
+{
+  "inlet": 1,
+  "type": "source-businessmap",
+  "displayName": "Businessmap",
+  "description": "Reads the cards, boards, workspaces and users of a Businessmap (formerly Kanbanize) account.",
+  "icon": {
+    "badge": "BM",
+    "color": "#0f9d58"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-businessmap",
+  "spec": {
+    "type": "object",
+    "title": "Businessmap",
+    "required": [
+      "subdomain",
+      "api_key"
+    ],
+    "properties": {
+      "subdomain": {
+        "type": "string",
+        "title": "Account subdomain",
+        "description": "The first part of your Businessmap address, as in <subdomain>.kanbanize.com or <subdomain>.businessmap.io.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Businessmap, your avatar → API, copy the API key. It reads what your user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read cards changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "sub": "{{ (config.subdomain ?? '') | trim | lower | replace('https://', '') | before('.') }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.sub }}",
+      "message": "Fill in your Businessmap account subdomain, as in <subdomain>.kanbanize.com."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Businessmap API key (your avatar → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.sub }}.kanbanize.com/api/v2",
+    "auth": {
+      "type": "header",
+      "name": "apikey",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/me"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Businessmap refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Businessmap as {{ response.data.realname }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "cards",
+      "primaryKey": "card_id",
+      "records": "data.data",
+      "request": {
+        "path": "/cards",
+        "query": {
+          "per_page": 200,
+          "page": "{{ page.number }}",
+          "last_modified_from": "{{ start | iso }}"
+        }
+      },
+      "paginate": {
+        "type": "page_number",
+        "size": 200,
+        "startAt": 1,
+        "stop": "{{ response.data.pagination.current_page >= response.data.pagination.all_pages }}"
+      },
+      "incremental": {
+        "cursor": "last_modified",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "card_id": "integer",
+        "custom_id": "string",
+        "board_id": "integer",
+        "workflow_id": "integer",
+        "column_id": "integer",
+        "lane_id": "integer",
+        "title": "string",
+        "description": "string",
+        "owner_user_id": "integer",
+        "type_id": "integer",
+        "color": "string",
+        "section": "integer",
+        "position": "integer",
+        "priority": "integer",
+        "size": "number",
+        "deadline": "timestamp",
+        "is_blocked": "boolean",
+        "created_at": "timestamp",
+        "last_modified": "timestamp",
+        "in_current_position_since": "timestamp",
+        "archived_at": "timestamp",
+        "discarded_at": "timestamp"
+      }
+    },
+    {
+      "name": "boards",
+      "request": {
+        "path": "/boards"
+      },
+      "columns": {
+        "board_id": "integer",
+        "workspace_id": "integer",
+        "name": "string",
+        "description": "string",
+        "is_archived": "boolean"
+      },
+      "primaryKey": "board_id"
+    },
+    {
+      "name": "workspaces",
+      "request": {
+        "path": "/workspaces"
+      },
+      "columns": {
+        "workspace_id": "integer",
+        "type": "integer",
+        "name": "string",
+        "is_archived": "boolean"
+      },
+      "primaryKey": "workspace_id"
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "user_id": "integer",
+        "email": "string",
+        "username": "string",
+        "realname": "string",
+        "is_tfa_enabled": "boolean",
+        "is_enabled": "boolean",
+        "registration_date": "timestamp",
+        "timezone": "string"
+      },
+      "primaryKey": "user_id"
+    }
+  ]
+}

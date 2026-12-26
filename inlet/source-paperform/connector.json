@@ -1,0 +1,141 @@
+{
+  "inlet": 1,
+  "type": "source-paperform",
+  "displayName": "Paperform",
+  "description": "Reads the forms, submissions and spaces of a Paperform account.",
+  "icon": {
+    "badge": "PF",
+    "color": "#ff6b5b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-paperform",
+  "spec": {
+    "type": "object",
+    "title": "Paperform",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Paperform, Account → Developer, create an API key. The API is on Paperform's paid plans.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Paperform API key (Account → Developer)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.paperform.co/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/forms",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Paperform refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Paperform: {{ response.total }} forms."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "offset",
+      "size": 100,
+      "stop": "{{ not response.has_more }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "forms",
+      "records": "results.forms",
+      "request": {
+        "path": "/forms",
+        "query": {
+          "limit": 100,
+          "skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "slug": "string",
+        "custom_slug": "string",
+        "title": "string",
+        "description": "string",
+        "url": "string",
+        "live": "boolean",
+        "space_id": "integer",
+        "tags": "json",
+        "submission_count": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "submissions",
+      "records": "results.submissions",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.id }}/submissions",
+        "query": {
+          "limit": 100,
+          "skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "form_id": "string",
+        "data": "json",
+        "device": "json",
+        "charge": "json",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "spaces",
+      "records": "results.spaces",
+      "request": {
+        "path": "/spaces",
+        "query": {
+          "limit": 100,
+          "skip": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

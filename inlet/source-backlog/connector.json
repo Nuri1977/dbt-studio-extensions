@@ -1,0 +1,241 @@
+{
+  "inlet": 1,
+  "type": "source-backlog",
+  "displayName": "Backlog",
+  "description": "Reads the issues, projects and users of a Backlog space.",
+  "icon": {
+    "badge": "BL",
+    "color": "#42ce9f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-backlog",
+  "spec": {
+    "type": "object",
+    "title": "Backlog",
+    "required": [
+      "space",
+      "api_key"
+    ],
+    "properties": {
+      "space": {
+        "type": "string",
+        "title": "Space address",
+        "description": "Your Backlog space address, as in acme.backlog.com or acme.backlog.jp.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Backlog, your avatar → Personal settings → API, register a key. It reads what your user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read issues changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ (config.space ?? '') | trim | lower | match('^(?:https?://)?([a-z0-9-]+\\.backlog\\.(?:com|jp))', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.host }}",
+      "message": "Fill in your Backlog space address, as in acme.backlog.com or acme.backlog.jp."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Backlog API key (Personal settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://{{ vars.host }}/api/v2",
+    "auth": {
+      "type": "query",
+      "name": "apiKey",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.errors[0].message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/space"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Backlog refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to the Backlog space {{ response.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "issues",
+      "request": {
+        "path": "/issues",
+        "query": {
+          "count": 100,
+          "offset": "{{ page.offset }}",
+          "sort": "updated",
+          "order": "asc",
+          "updatedSince": "{{ start | date }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 100
+      },
+      "incremental": {
+        "cursor": "updated",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "filter": true
+      },
+      "columns": {
+        "id": "integer",
+        "project_id": {
+          "type": "integer",
+          "from": "projectId"
+        },
+        "issue_key": {
+          "type": "string",
+          "from": "issueKey"
+        },
+        "key_id": {
+          "type": "integer",
+          "from": "keyId"
+        },
+        "issue_type": {
+          "type": "string",
+          "from": "issueType.name"
+        },
+        "summary": "string",
+        "description": "string",
+        "resolution": {
+          "type": "string",
+          "from": "resolution.name"
+        },
+        "priority": {
+          "type": "string",
+          "from": "priority.name"
+        },
+        "status": {
+          "type": "string",
+          "from": "status.name"
+        },
+        "assignee": {
+          "type": "string",
+          "from": "assignee.name"
+        },
+        "category": "json",
+        "versions": "json",
+        "milestone": "json",
+        "start_date": {
+          "type": "date",
+          "from": "startDate"
+        },
+        "due_date": {
+          "type": "date",
+          "from": "dueDate"
+        },
+        "estimated_hours": {
+          "type": "number",
+          "from": "estimatedHours"
+        },
+        "actual_hours": {
+          "type": "number",
+          "from": "actualHours"
+        },
+        "parent_issue_id": {
+          "type": "integer",
+          "from": "parentIssueId"
+        },
+        "created_user": {
+          "type": "string",
+          "from": "createdUser.name"
+        },
+        "created": "timestamp",
+        "updated_user": {
+          "type": "string",
+          "from": "updatedUser.name"
+        },
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "request": {
+        "path": "/projects",
+        "query": {
+          "all": "true"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "project_key": {
+          "type": "string",
+          "from": "projectKey"
+        },
+        "name": "string",
+        "chart_enabled": {
+          "type": "boolean",
+          "from": "chartEnabled"
+        },
+        "subtasking_enabled": {
+          "type": "boolean",
+          "from": "subtaskingEnabled"
+        },
+        "text_formatting_rule": {
+          "type": "string",
+          "from": "textFormattingRule"
+        },
+        "archived": "boolean"
+      }
+    },
+    {
+      "name": "users",
+      "request": {
+        "path": "/users"
+      },
+      "columns": {
+        "id": "integer",
+        "user_id": {
+          "type": "string",
+          "from": "userId"
+        },
+        "name": "string",
+        "role_type": {
+          "type": "integer",
+          "from": "roleType"
+        },
+        "lang": "string",
+        "mail_address": {
+          "type": "string",
+          "from": "mailAddress"
+        },
+        "last_login_time": {
+          "type": "timestamp",
+          "from": "lastLoginTime"
+        }
+      }
+    }
+  ]
+}

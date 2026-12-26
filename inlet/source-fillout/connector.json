@@ -1,0 +1,156 @@
+{
+  "inlet": 1,
+  "type": "source-fillout",
+  "displayName": "Fillout",
+  "description": "Reads the forms and submissions of a Fillout account.",
+  "icon": {
+    "badge": "FO",
+    "color": "#ffc738"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-fillout",
+  "spec": {
+    "type": "object",
+    "title": "Fillout",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Fillout, Settings → Developer (or a form → Integrate → API), create an API key.",
+        "secret": true,
+        "order": 0
+      },
+      "eu": {
+        "type": "boolean",
+        "title": "EU data region",
+        "description": "On if your Fillout account keeps its data in the EU (eu-api.fillout.com).",
+        "default": false,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read submissions made on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "host": "{{ if(config.eu, 'https://eu-api.fillout.com', 'https://api.fillout.com') }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Fillout API key (Settings → Developer)."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.host }}/v1/api",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/forms"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Fillout refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Fillout: {{ response | length }} forms."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "forms",
+      "primaryKey": "form_id",
+      "records": "",
+      "request": {
+        "path": "/forms"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "form_id": {
+          "type": "string",
+          "from": "formId"
+        },
+        "name": "string"
+      }
+    },
+    {
+      "name": "submissions",
+      "primaryKey": "submission_id",
+      "records": "responses",
+      "slices": {
+        "type": "parent",
+        "stream": "forms"
+      },
+      "request": {
+        "path": "/forms/{{ slice.parent.form_id }}/submissions",
+        "query": {
+          "limit": 150,
+          "offset": "{{ page.offset }}",
+          "sort": "asc",
+          "afterDate": "{{ start | iso }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 150
+      },
+      "incremental": {
+        "cursor": "submission_time",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "submission_id": {
+          "type": "string",
+          "from": "submissionId"
+        },
+        "form_id": {
+          "type": "string",
+          "value": "{{ slice.parent.form_id }}"
+        },
+        "submission_time": {
+          "type": "timestamp",
+          "from": "submissionTime"
+        },
+        "last_updated_at": {
+          "type": "timestamp",
+          "from": "lastUpdatedAt"
+        },
+        "questions": "json",
+        "calculations": "json",
+        "url_parameters": {
+          "type": "json",
+          "from": "urlParameters"
+        },
+        "quiz": "json",
+        "documents": "json",
+        "scheduling": "json",
+        "payments": "json"
+      }
+    }
+  ]
+}

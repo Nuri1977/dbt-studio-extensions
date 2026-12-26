@@ -1,0 +1,252 @@
+{
+  "inlet": 1,
+  "type": "source-freeagent",
+  "displayName": "FreeAgent",
+  "description": "Reads the contacts, invoices, bills, projects and bank accounts of a FreeAgent company.",
+  "icon": {
+    "badge": "FA",
+    "color": "#00a65a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-freeagent",
+  "spec": {
+    "type": "object",
+    "title": "FreeAgent",
+    "required": [
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "properties": {
+      "client_id": {
+        "type": "string",
+        "title": "OAuth identifier",
+        "description": "The OAuth identifier of your app from the FreeAgent Developer Dashboard (dev.freeagent.com).",
+        "order": 0
+      },
+      "client_secret": {
+        "type": "string",
+        "title": "OAuth secret",
+        "description": "The OAuth secret of the same app.",
+        "secret": true,
+        "order": 1
+      },
+      "refresh_token": {
+        "type": "string",
+        "title": "Refresh token",
+        "description": "From authorizing your app with the FreeAgent company (OAuth 2). It reads what that user can see.",
+        "secret": true,
+        "order": 2
+      },
+      "sandbox": {
+        "type": "boolean",
+        "title": "Sandbox",
+        "description": "On for a FreeAgent sandbox company (api.sandbox.freeagent.com).",
+        "default": false,
+        "order": 3
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read contacts, invoices and bills changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 4
+      }
+    }
+  },
+  "vars": {
+    "host": "{{ if(config.sandbox, 'https://api.sandbox.freeagent.com', 'https://api.freeagent.com') }}",
+    "id": "{{ (config.client_id ?? '') | trim }}",
+    "secret": "{{ (config.client_secret ?? '') | trim }}",
+    "refresh": "{{ (config.refresh_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.id or not vars.secret or not vars.refresh }}",
+      "message": "Fill in the OAuth identifier and secret of your FreeAgent app and a refresh token."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.host }}/v2",
+    "auth": {
+      "type": "oauth_refresh",
+      "tokenUrl": "{{ vars.host }}/v2/token_endpoint",
+      "clientId": "{{ vars.id }}",
+      "clientSecret": "{{ vars.secret }}",
+      "refreshToken": "{{ vars.refresh }}"
+    },
+    "error": [
+      "{{ response.errors.error.message }}",
+      "{{ response.errors[0].message }}",
+      "{{ response.error_description }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/company"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "FreeAgent refused the sign-in ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to FreeAgent: {{ response.company.name }}."
+  },
+  "defaults": {
+    "primaryKey": "url",
+    "dedupe": true,
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "records": "contacts",
+      "request": {
+        "path": "/contacts",
+        "query": {
+          "per_page": 100,
+          "updated_since": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "url": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "organisation_name": "string",
+        "email": "string",
+        "phone_number": "string",
+        "town": "string",
+        "country": "string",
+        "status": "string",
+        "default_payment_terms_in_days": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "invoices",
+      "records": "invoices",
+      "request": {
+        "path": "/invoices",
+        "query": {
+          "per_page": 100,
+          "updated_since": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "url": "string",
+        "contact": "string",
+        "project": "string",
+        "reference": "string",
+        "dated_on": "date",
+        "due_on": "date",
+        "paid_on": "date",
+        "status": "string",
+        "long_status": "string",
+        "currency": "string",
+        "exchange_rate": "number",
+        "net_value": "number",
+        "sales_tax_value": "number",
+        "total_value": "number",
+        "paid_value": "number",
+        "due_value": "number",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "bills",
+      "records": "bills",
+      "request": {
+        "path": "/bills",
+        "query": {
+          "per_page": 100,
+          "updated_since": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "url": "string",
+        "contact": "string",
+        "reference": "string",
+        "dated_on": "date",
+        "due_on": "date",
+        "status": "string",
+        "currency": "string",
+        "total_value": "number",
+        "paid_value": "number",
+        "due_value": "number",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "projects",
+      "records": "projects",
+      "request": {
+        "path": "/projects",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "url": "string",
+        "contact": "string",
+        "name": "string",
+        "status": "string",
+        "budget": "number",
+        "budget_units": "string",
+        "currency": "string",
+        "normal_billing_rate": "number",
+        "starts_on": "date",
+        "ends_on": "date",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "bank_accounts",
+      "records": "bank_accounts",
+      "request": {
+        "path": "/bank_accounts",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "url": "string",
+        "name": "string",
+        "type": "string",
+        "bank_name": "string",
+        "currency": "string",
+        "current_balance": "number",
+        "opening_balance": "number",
+        "is_personal": "boolean",
+        "is_primary": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
