@@ -1,0 +1,320 @@
+{
+  "inlet": 1,
+  "type": "source-twenty",
+  "displayName": "Twenty",
+  "description": "Reads the companies, people, opportunities, tasks and notes of a Twenty CRM workspace, cloud or self-hosted.",
+  "icon": {
+    "badge": "TW",
+    "color": "#141414"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-twenty",
+  "spec": {
+    "type": "object",
+    "title": "Twenty",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Twenty, Settings → APIs & Webhooks → Create API key. It reads the whole workspace.",
+        "secret": true,
+        "order": 0
+      },
+      "base_url": {
+        "type": "string",
+        "title": "Server address",
+        "description": "For a self-hosted Twenty, its address, such as https://crm.example.com. Empty: Twenty cloud.",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "origin": "{{ (config.base_url or 'https://api.twenty.com') | trim | match('^(https?://[^/?#]+)', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Twenty API key (Settings → APIs & Webhooks)."
+    },
+    {
+      "when": "{{ not vars.origin }}",
+      "message": "The server address should start with https://, such as https://crm.example.com."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.origin }}/rest",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.messages[0] }}",
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/companies",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Twenty refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Twenty: {{ response.totalCount }} companies."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.pageInfo.endCursor }}",
+      "stop": "{{ not response.pageInfo.hasNextPage }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "companies",
+      "records": "data.companies",
+      "request": {
+        "path": "/companies",
+        "query": {
+          "limit": 60,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "position": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedAt"
+        },
+        "name": "string",
+        "domain": {
+          "type": "string",
+          "from": "domainName.primaryLinkUrl"
+        },
+        "employees": "integer",
+        "linkedin_url": {
+          "type": "string",
+          "from": "linkedinLink.primaryLinkUrl"
+        },
+        "arr_micros": {
+          "type": "integer",
+          "from": "annualRecurringRevenue.amountMicros"
+        },
+        "arr_currency": {
+          "type": "string",
+          "from": "annualRecurringRevenue.currencyCode"
+        },
+        "ideal_customer_profile": {
+          "type": "boolean",
+          "from": "idealCustomerProfile"
+        },
+        "address": "json",
+        "account_owner_id": {
+          "type": "string",
+          "from": "accountOwnerId"
+        }
+      }
+    },
+    {
+      "name": "people",
+      "records": "data.people",
+      "request": {
+        "path": "/people",
+        "query": {
+          "limit": 60,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "position": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedAt"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "name.firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "name.lastName"
+        },
+        "email": {
+          "type": "string",
+          "from": "emails.primaryEmail"
+        },
+        "phone": {
+          "type": "string",
+          "from": "phones.primaryPhoneNumber"
+        },
+        "phone_country_code": {
+          "type": "string",
+          "from": "phones.primaryPhoneCallingCode"
+        },
+        "job_title": {
+          "type": "string",
+          "from": "jobTitle"
+        },
+        "city": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        }
+      }
+    },
+    {
+      "name": "opportunities",
+      "records": "data.opportunities",
+      "request": {
+        "path": "/opportunities",
+        "query": {
+          "limit": 60,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "position": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedAt"
+        },
+        "name": "string",
+        "amount_micros": {
+          "type": "integer",
+          "from": "amount.amountMicros"
+        },
+        "amount_currency": {
+          "type": "string",
+          "from": "amount.currencyCode"
+        },
+        "close_date": {
+          "type": "timestamp",
+          "from": "closeDate"
+        },
+        "stage": "string",
+        "company_id": {
+          "type": "string",
+          "from": "companyId"
+        },
+        "point_of_contact_id": {
+          "type": "string",
+          "from": "pointOfContactId"
+        }
+      }
+    },
+    {
+      "name": "tasks",
+      "records": "data.tasks",
+      "request": {
+        "path": "/tasks",
+        "query": {
+          "limit": 60,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "position": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedAt"
+        },
+        "title": "string",
+        "body": {
+          "type": "string",
+          "from": "bodyV2.markdown"
+        },
+        "status": "string",
+        "due_at": {
+          "type": "timestamp",
+          "from": "dueAt"
+        },
+        "assignee_id": {
+          "type": "string",
+          "from": "assigneeId"
+        }
+      }
+    },
+    {
+      "name": "notes",
+      "records": "data.notes",
+      "request": {
+        "path": "/notes",
+        "query": {
+          "limit": 60,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "position": "number",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "deleted_at": {
+          "type": "timestamp",
+          "from": "deletedAt"
+        },
+        "title": "string",
+        "body": {
+          "type": "string",
+          "from": "bodyV2.markdown"
+        }
+      }
+    }
+  ]
+}
