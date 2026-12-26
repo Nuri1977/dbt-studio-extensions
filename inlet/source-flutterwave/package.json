@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-flutterwave",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Flutterwave",
+  "description": "A Flutterwave source for Rosetta Inlet: reads the transactions, transfers and subaccounts of a Flutterwave account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
