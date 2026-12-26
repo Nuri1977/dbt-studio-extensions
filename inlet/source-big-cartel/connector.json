@@ -1,0 +1,267 @@
+{
+  "inlet": 1,
+  "type": "source-big-cartel",
+  "displayName": "Big Cartel",
+  "description": "Reads the orders, products and categories of a Big Cartel store.",
+  "icon": {
+    "badge": "BC",
+    "color": "#222222"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-big-cartel",
+  "spec": {
+    "type": "object",
+    "title": "Big Cartel",
+    "required": [
+      "account_id",
+      "access_token"
+    ],
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "title": "Account ID",
+        "description": "Your Big Cartel account ID (the number GET /v1/accounts answers for your token).",
+        "order": 0
+      },
+      "access_token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "An OAuth access token for your store from a Big Cartel API app (developers.bigcartel.com).",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read orders changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "account": "{{ (config.account_id ?? '') | string | trim | match('^(\\d+)$', 1) }}",
+    "token": "{{ (config.access_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.account }}",
+      "message": "The Big Cartel account ID is a number."
+    },
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Big Cartel access token."
+    }
+  ],
+  "requester": {
+    "base": "https://api.bigcartel.com/v1/accounts/{{ vars.account }}",
+    "headers": {
+      "accept": "application/vnd.api+json",
+      "User-Agent": "Rosetta Inlet (rosetta-studio.inlet-source-big-cartel)"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.errors[0].detail }}",
+      "{{ response.errors[0].title }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": ""
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Big Cartel refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Big Cartel: {{ response.data.attributes.store_name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "offset",
+      "size": 100
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "page[limit]": 100,
+          "page[offset]": "{{ page.offset }}",
+          "sort": "updated_at",
+          "filter[updated_at][from]": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1h"
+      },
+      "columns": {
+        "id": "string",
+        "item_count": {
+          "type": "integer",
+          "from": "attributes.item_count"
+        },
+        "item_total": {
+          "type": "number",
+          "from": "attributes.item_total"
+        },
+        "discount_total": {
+          "type": "number",
+          "from": "attributes.discount_total"
+        },
+        "shipping_total": {
+          "type": "number",
+          "from": "attributes.shipping_total"
+        },
+        "tax_total": {
+          "type": "number",
+          "from": "attributes.tax_total"
+        },
+        "total": {
+          "type": "number",
+          "from": "attributes.total"
+        },
+        "currency": {
+          "type": "string",
+          "from": "relationships.currency.data.id"
+        },
+        "customer_first_name": {
+          "type": "string",
+          "from": "attributes.customer_first_name"
+        },
+        "customer_last_name": {
+          "type": "string",
+          "from": "attributes.customer_last_name"
+        },
+        "customer_email": {
+          "type": "string",
+          "from": "attributes.customer_email"
+        },
+        "shipping_status": {
+          "type": "string",
+          "from": "attributes.shipping_status"
+        },
+        "payment_status": {
+          "type": "string",
+          "from": "attributes.payment_status"
+        },
+        "shipping_country": {
+          "type": "string",
+          "from": "relationships.shipping_address_country.data.id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        },
+        "completed_at": {
+          "type": "timestamp",
+          "from": "attributes.completed_at"
+        }
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products",
+        "query": {
+          "page[limit]": 100,
+          "page[offset]": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "permalink": {
+          "type": "string",
+          "from": "attributes.permalink"
+        },
+        "status": {
+          "type": "string",
+          "from": "attributes.status"
+        },
+        "description": {
+          "type": "string",
+          "from": "attributes.description"
+        },
+        "default_price": {
+          "type": "number",
+          "from": "attributes.default_price"
+        },
+        "on_sale": {
+          "type": "boolean",
+          "from": "attributes.on_sale"
+        },
+        "position": {
+          "type": "integer",
+          "from": "attributes.position"
+        },
+        "url": {
+          "type": "string",
+          "from": "attributes.url"
+        },
+        "options": {
+          "type": "json",
+          "from": "relationships.options.data"
+        },
+        "categories": {
+          "type": "json",
+          "from": "relationships.categories.data"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "attributes.created_at"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "attributes.updated_at"
+        }
+      }
+    },
+    {
+      "name": "categories",
+      "request": {
+        "path": "/categories",
+        "query": {
+          "page[limit]": 100,
+          "page[offset]": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": {
+          "type": "string",
+          "from": "attributes.name"
+        },
+        "permalink": {
+          "type": "string",
+          "from": "attributes.permalink"
+        },
+        "position": {
+          "type": "integer",
+          "from": "attributes.position"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-big-cartel",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Big Cartel",
+  "description": "A Big Cartel source for Rosetta Inlet: reads the orders, products and categories of a Big Cartel store.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
