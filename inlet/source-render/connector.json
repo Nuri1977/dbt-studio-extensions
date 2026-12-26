@@ -1,0 +1,483 @@
+{
+  "inlet": 1,
+  "type": "source-render",
+  "displayName": "Render",
+  "description": "Reads the services with their deploys and custom domains, workspaces, Postgres and Key Value instances, and projects of a Render account.",
+  "icon": {
+    "badge": "RN",
+    "color": "#4b48e5"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-render",
+  "spec": {
+    "type": "object",
+    "title": "Render",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In the Render dashboard, Account Settings → API Keys → Create API Key. It reads every workspace you belong to.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Render API key (Account Settings → API Keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.render.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/owners",
+      "query": {
+        "limit": 100
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Render refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Render: {{ response | length }} workspaces."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "services",
+      "primaryKey": "id",
+      "records": "",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/services",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "service.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "service.name"
+        },
+        "type": {
+          "type": "string",
+          "from": "service.type"
+        },
+        "owner_id": {
+          "type": "string",
+          "from": "service.ownerId"
+        },
+        "slug": {
+          "type": "string",
+          "from": "service.slug"
+        },
+        "repo": {
+          "type": "string",
+          "from": "service.repo"
+        },
+        "branch": {
+          "type": "string",
+          "from": "service.branch"
+        },
+        "auto_deploy": {
+          "type": "string",
+          "from": "service.autoDeploy"
+        },
+        "suspended": {
+          "type": "string",
+          "from": "service.suspended"
+        },
+        "suspenders": {
+          "type": "json",
+          "from": "service.suspenders"
+        },
+        "environment_id": {
+          "type": "string",
+          "from": "service.environmentId"
+        },
+        "dashboard_url": {
+          "type": "string",
+          "from": "service.dashboardUrl"
+        },
+        "service_details": {
+          "type": "json",
+          "from": "service.serviceDetails"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "service.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "service.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "deploys",
+      "primaryKey": "id",
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "services"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/services/{{ slice.parent.id }}/deploys",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "service_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": {
+          "type": "string",
+          "from": "deploy.id"
+        },
+        "status": {
+          "type": "string",
+          "from": "deploy.status"
+        },
+        "trigger": {
+          "type": "string",
+          "from": "deploy.trigger"
+        },
+        "commit": {
+          "type": "json",
+          "from": "deploy.commit"
+        },
+        "image": {
+          "type": "json",
+          "from": "deploy.image"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "deploy.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "deploy.updatedAt"
+        },
+        "finished_at": {
+          "type": "timestamp",
+          "from": "deploy.finishedAt"
+        }
+      }
+    },
+    {
+      "name": "custom_domains",
+      "primaryKey": "id",
+      "records": "",
+      "slices": {
+        "type": "parent",
+        "stream": "services"
+      },
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/services/{{ slice.parent.id }}/custom-domains",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "service_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": {
+          "type": "string",
+          "from": "customDomain.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "customDomain.name"
+        },
+        "domain_type": {
+          "type": "string",
+          "from": "customDomain.domainType"
+        },
+        "public_suffix": {
+          "type": "string",
+          "from": "customDomain.publicSuffix"
+        },
+        "redirect_for_name": {
+          "type": "string",
+          "from": "customDomain.redirectForName"
+        },
+        "verification_status": {
+          "type": "string",
+          "from": "customDomain.verificationStatus"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "customDomain.createdAt"
+        }
+      }
+    },
+    {
+      "name": "owners",
+      "primaryKey": "id",
+      "records": "",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/owners",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "owner.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "owner.name"
+        },
+        "email": {
+          "type": "string",
+          "from": "owner.email"
+        },
+        "type": {
+          "type": "string",
+          "from": "owner.type"
+        },
+        "two_factor_auth_enabled": {
+          "type": "boolean",
+          "from": "owner.twoFactorAuthEnabled"
+        }
+      }
+    },
+    {
+      "name": "postgres",
+      "primaryKey": "id",
+      "records": "",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/postgres",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "postgres.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "postgres.name"
+        },
+        "plan": {
+          "type": "string",
+          "from": "postgres.plan"
+        },
+        "region": {
+          "type": "string",
+          "from": "postgres.region"
+        },
+        "status": {
+          "type": "string",
+          "from": "postgres.status"
+        },
+        "version": {
+          "type": "string",
+          "from": "postgres.version"
+        },
+        "database_name": {
+          "type": "string",
+          "from": "postgres.databaseName"
+        },
+        "database_user": {
+          "type": "string",
+          "from": "postgres.databaseUser"
+        },
+        "disk_size_gb": {
+          "type": "integer",
+          "from": "postgres.diskSizeGB"
+        },
+        "high_availability_enabled": {
+          "type": "boolean",
+          "from": "postgres.highAvailabilityEnabled"
+        },
+        "owner": {
+          "type": "json",
+          "from": "postgres.owner"
+        },
+        "environment_id": {
+          "type": "string",
+          "from": "postgres.environmentId"
+        },
+        "expires_at": {
+          "type": "timestamp",
+          "from": "postgres.expiresAt"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "postgres.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "postgres.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "key_value",
+      "primaryKey": "id",
+      "records": "",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/key-value",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "keyValue.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "keyValue.name"
+        },
+        "plan": {
+          "type": "string",
+          "from": "keyValue.plan"
+        },
+        "region": {
+          "type": "string",
+          "from": "keyValue.region"
+        },
+        "status": {
+          "type": "string",
+          "from": "keyValue.status"
+        },
+        "version": {
+          "type": "string",
+          "from": "keyValue.version"
+        },
+        "owner": {
+          "type": "json",
+          "from": "keyValue.owner"
+        },
+        "environment_id": {
+          "type": "string",
+          "from": "keyValue.environmentId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "keyValue.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "keyValue.updatedAt"
+        }
+      }
+    },
+    {
+      "name": "projects",
+      "primaryKey": "id",
+      "records": "",
+      "paginate": {
+        "type": "token",
+        "token": "{{ page.lastRecord.cursor }}",
+        "stop": "{{ page.count < 100 }}"
+      },
+      "request": {
+        "path": "/projects",
+        "query": {
+          "limit": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": {
+          "type": "string",
+          "from": "project.id"
+        },
+        "name": {
+          "type": "string",
+          "from": "project.name"
+        },
+        "owner": {
+          "type": "json",
+          "from": "project.owner"
+        },
+        "environment_ids": {
+          "type": "json",
+          "from": "project.environmentIds"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "project.createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "project.updatedAt"
+        }
+      }
+    }
+  ]
+}
