@@ -1,0 +1,145 @@
+{
+  "inlet": 1,
+  "type": "source-printful",
+  "displayName": "Printful",
+  "description": "Reads the orders and synced products of a Printful store.",
+  "icon": {
+    "badge": "PF",
+    "color": "#e63946"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-printful",
+  "spec": {
+    "type": "object",
+    "title": "Printful",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Private token",
+        "description": "A Printful private token: in the Printful Developer Portal, Your tokens → Create token, with read access to orders and sync products.",
+        "secret": true,
+        "order": 0
+      },
+      "store_id": {
+        "type": "string",
+        "title": "Store ID",
+        "description": "Only for an account-level token: the store to read. Empty for a store-level token.",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "store": "{{ (config.store_id ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Printful private token (Developer Portal → Your tokens)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.printful.com",
+    "headers": {
+      "X-PF-Store-Id": "{{ vars.store or null }}"
+    },
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.result }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/store"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Printful refused the token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Printful store {{ response.result.name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "result",
+    "paginate": {
+      "type": "offset",
+      "size": 100,
+      "stop": "{{ response.paging.offset + response.paging.limit >= response.paging.total }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "orders",
+      "request": {
+        "path": "/orders",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "external_id": "string",
+        "store": "integer",
+        "status": "string",
+        "shipping": "string",
+        "shipping_service_name": "string",
+        "recipient_name": {
+          "type": "string",
+          "from": "recipient.name"
+        },
+        "recipient_country": {
+          "type": "string",
+          "from": "recipient.country_code"
+        },
+        "total": {
+          "type": "number",
+          "from": "costs.total"
+        },
+        "currency": {
+          "type": "string",
+          "from": "costs.currency"
+        },
+        "retail_total": {
+          "type": "number",
+          "from": "retail_costs.total"
+        },
+        "items": "json",
+        "shipments": "json",
+        "created": "timestamp",
+        "updated": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/store/products",
+        "query": {
+          "limit": 100,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "external_id": "string",
+        "name": "string",
+        "variants": "integer",
+        "synced": "integer",
+        "thumbnail_url": "string",
+        "is_ignored": "boolean"
+      }
+    }
+  ]
+}
