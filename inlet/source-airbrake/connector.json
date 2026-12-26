@@ -1,0 +1,253 @@
+{
+  "inlet": 1,
+  "type": "source-airbrake",
+  "displayName": "Airbrake",
+  "description": "Reads the projects, error groups with their notices, and deploys of an Airbrake account.",
+  "icon": {
+    "badge": "AB",
+    "color": "#f3613a"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-airbrake",
+  "spec": {
+    "type": "object",
+    "title": "Airbrake",
+    "required": [
+      "user_key"
+    ],
+    "properties": {
+      "user_key": {
+        "type": "string",
+        "title": "User API key",
+        "description": "In Airbrake, your avatar → Profile → API keys: your user key. It reads the projects you can see.",
+        "secret": true,
+        "order": 0
+      },
+      "notices_per_group": {
+        "type": "integer",
+        "title": "Notices per group",
+        "description": "How many of the newest notices to read for each error group (100 a page).",
+        "default": 100,
+        "minimum": 1,
+        "maximum": 1000,
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.user_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste an Airbrake user API key (Profile → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.airbrake.io/api/v4",
+    "auth": {
+      "type": "query",
+      "name": "key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/projects"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Airbrake refused the user key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Airbrake: {{ response.count }} projects."
+  },
+  "defaults": {
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "primaryKey": "id",
+      "records": "projects",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "request": {
+        "path": "/projects",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "deploy_count": {
+          "type": "integer",
+          "from": "deployCount"
+        },
+        "group_resolved_count": {
+          "type": "integer",
+          "from": "groupResolvedCount"
+        },
+        "group_unresolved_count": {
+          "type": "integer",
+          "from": "groupUnresolvedCount"
+        },
+        "notice_total_count": {
+          "type": "integer",
+          "from": "noticeTotalCount"
+        },
+        "rejection_count": {
+          "type": "integer",
+          "from": "rejectionCount"
+        },
+        "file_count": {
+          "type": "integer",
+          "from": "fileCount"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "groups",
+      "primaryKey": "id",
+      "records": "groups",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/groups",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "project_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "resolved": "boolean",
+        "muted": "boolean",
+        "notice_count": {
+          "type": "integer",
+          "from": "noticeCount"
+        },
+        "errors": "json",
+        "context": "json",
+        "last_deploy_id": {
+          "type": "string",
+          "from": "lastDeployId"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "last_notice_at": {
+          "type": "timestamp",
+          "from": "lastNoticeAt"
+        }
+      }
+    },
+    {
+      "name": "notices",
+      "primaryKey": "id",
+      "records": "notices",
+      "paginate": {
+        "type": "page_number",
+        "size": 100,
+        "stop": "{{ page.number * 100 >= (config.notices_per_group ?? 100) }}"
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "groups"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.project_id }}/groups/{{ slice.parent.id }}/notices",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "group_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "project_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.project_id }}"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "errors": "json",
+        "context": "json",
+        "environment": "json",
+        "session": "json",
+        "params": "json"
+      }
+    },
+    {
+      "name": "deploys",
+      "primaryKey": "id",
+      "records": "deploys",
+      "paginate": {
+        "type": "page_number",
+        "size": 100
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "path": "/projects/{{ slice.parent.id }}/deploys",
+        "query": {
+          "page": "{{ page.number }}",
+          "limit": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "project_id": {
+          "type": "integer",
+          "value": "{{ slice.parent.id }}"
+        },
+        "environment": "string",
+        "username": "string",
+        "repository": "string",
+        "revision": "string",
+        "version": "string",
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    }
+  ]
+}
