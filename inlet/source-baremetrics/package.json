@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-baremetrics",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Baremetrics",
+  "description": "A Baremetrics source for Rosetta Inlet: reads the data sources, customers, subscriptions and plans of a Baremetrics account.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

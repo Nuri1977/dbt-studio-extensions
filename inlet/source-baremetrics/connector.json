@@ -1,0 +1,200 @@
+{
+  "inlet": 1,
+  "type": "source-baremetrics",
+  "displayName": "Baremetrics",
+  "description": "Reads the data sources, customers, subscriptions and plans of a Baremetrics account.",
+  "icon": {
+    "badge": "BA",
+    "color": "#6078ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-baremetrics",
+  "spec": {
+    "type": "object",
+    "title": "Baremetrics",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Baremetrics, Settings → API, copy the live API key.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Baremetrics API key (Settings → API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.baremetrics.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/sources"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Baremetrics refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Baremetrics: {{ response.sources | length }} data sources."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 0,
+      "stop": "{{ not response.meta.pagination.has_more }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "sources",
+      "records": "sources",
+      "request": {
+        "path": "/sources",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "provider": "string",
+        "provider_id": "string"
+      }
+    },
+    {
+      "name": "customers",
+      "records": "customers",
+      "primaryKey": [
+        "source_id",
+        "oid"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "sources"
+      },
+      "request": {
+        "path": "/{{ slice.parent.id }}/customers",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "source_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "oid": "string",
+        "source": "string",
+        "email": "string",
+        "name": "string",
+        "display_name": "string",
+        "notes": "string",
+        "ltv": "integer",
+        "is_active": "boolean",
+        "created": "timestamp"
+      }
+    },
+    {
+      "name": "subscriptions",
+      "records": "subscriptions",
+      "primaryKey": [
+        "source_id",
+        "oid"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "sources"
+      },
+      "request": {
+        "path": "/{{ slice.parent.id }}/subscriptions",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "source_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "oid": "string",
+        "source": "string",
+        "customer_oid": {
+          "type": "string",
+          "from": "customer.oid"
+        },
+        "plan_oid": {
+          "type": "string",
+          "from": "plan.oid"
+        },
+        "quantity": "integer",
+        "active": "boolean",
+        "discount": "json",
+        "addons": "json",
+        "started_at": "timestamp",
+        "canceled_at": "timestamp",
+        "created_at": "timestamp"
+      }
+    },
+    {
+      "name": "plans",
+      "records": "plans",
+      "primaryKey": [
+        "source_id",
+        "oid"
+      ],
+      "slices": {
+        "type": "parent",
+        "stream": "sources"
+      },
+      "request": {
+        "path": "/{{ slice.parent.id }}/plans",
+        "query": {
+          "per_page": 100,
+          "page": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "source_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "oid": "string",
+        "source": "string",
+        "name": "string",
+        "interval": "string",
+        "interval_count": "integer",
+        "trial_duration": "integer",
+        "trial_duration_unit": "string",
+        "active": "boolean",
+        "amounts": "json"
+      }
+    }
+  ]
+}
