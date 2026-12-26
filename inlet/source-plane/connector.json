@@ -1,0 +1,222 @@
+{
+  "inlet": 1,
+  "type": "source-plane",
+  "displayName": "Plane",
+  "description": "Reads the projects, work items, states, labels and cycles of a Plane workspace.",
+  "icon": {
+    "badge": "PL",
+    "color": "#3f76ff"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-plane",
+  "spec": {
+    "type": "object",
+    "title": "Plane",
+    "required": [
+      "workspace",
+      "api_key"
+    ],
+    "properties": {
+      "workspace": {
+        "type": "string",
+        "title": "Workspace slug",
+        "description": "The workspace part of your Plane address, as in app.plane.so/<slug>/.",
+        "order": 0
+      },
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "In Plane, Workspace settings → API tokens (or Profile settings → Personal access tokens), create a token. It reads what your user can see.",
+        "secret": true,
+        "order": 1
+      },
+      "url": {
+        "type": "string",
+        "title": "API address",
+        "description": "Leave as it is for Plane Cloud; for your own Plane server, its address.",
+        "default": "https://api.plane.so",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "slug": "{{ (config.workspace ?? '') | trim | lower | replace('https://app.plane.so/', '') | match('^([a-z0-9_-]+)', 1) }}",
+    "key": "{{ (config.api_key ?? '') | trim }}",
+    "url": "{{ (config.url or 'https://api.plane.so') | trim | match('^(https?://[^/]+)', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.slug }}",
+      "message": "Fill in your Plane workspace slug, as in app.plane.so/<slug>/."
+    },
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste a Plane API token (Workspace settings → API tokens)."
+    },
+    {
+      "when": "{{ not vars.url }}",
+      "message": "The API address must start with https://."
+    }
+  ],
+  "requester": {
+    "base": "{{ vars.url }}/api/v1",
+    "auth": {
+      "type": "header",
+      "name": "X-API-Key",
+      "value": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.detail }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/users/me/"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Plane refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Plane as {{ response.display_name }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "results",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.next_cursor }}",
+      "stop": "{{ not response.next_page_results }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "projects",
+      "request": {
+        "path": "/workspaces/{{ vars.slug }}/projects/",
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "identifier": "string",
+        "name": "string",
+        "description": "string",
+        "network": "integer",
+        "archived_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "work_items",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        },
+        "path": "/workspaces/{{ vars.slug }}/projects/{{ slice.parent.id }}/work-items/"
+      },
+      "columns": {
+        "id": "string",
+        "project": "string",
+        "sequence_id": "integer",
+        "name": "string",
+        "priority": "string",
+        "state": "string",
+        "assignees": "json",
+        "labels": "json",
+        "parent": "string",
+        "estimate_point": "string",
+        "start_date": "date",
+        "target_date": "date",
+        "completed_at": "timestamp",
+        "archived_at": "timestamp",
+        "is_draft": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "states",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        },
+        "path": "/workspaces/{{ vars.slug }}/projects/{{ slice.parent.id }}/states/"
+      },
+      "columns": {
+        "id": "string",
+        "project": "string",
+        "name": "string",
+        "color": "string",
+        "group": "string",
+        "sequence": "number",
+        "default": "boolean"
+      }
+    },
+    {
+      "name": "labels",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        },
+        "path": "/workspaces/{{ vars.slug }}/projects/{{ slice.parent.id }}/labels/"
+      },
+      "columns": {
+        "id": "string",
+        "project": "string",
+        "name": "string",
+        "color": "string",
+        "parent": "string"
+      }
+    },
+    {
+      "name": "cycles",
+      "slices": {
+        "type": "parent",
+        "stream": "projects"
+      },
+      "request": {
+        "query": {
+          "per_page": 100,
+          "cursor": "{{ page.token }}"
+        },
+        "path": "/workspaces/{{ vars.slug }}/projects/{{ slice.parent.id }}/cycles/"
+      },
+      "columns": {
+        "id": "string",
+        "project": "string",
+        "name": "string",
+        "start_date": "timestamp",
+        "end_date": "timestamp",
+        "owned_by": "string",
+        "total_issues": "integer",
+        "completed_issues": "integer",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
