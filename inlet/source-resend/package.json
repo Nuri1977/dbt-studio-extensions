@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-resend",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Resend",
+  "description": "A Resend source for Rosetta Inlet: reads the sent emails, domains, audiences with their contacts, and broadcasts of a Resend team.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
