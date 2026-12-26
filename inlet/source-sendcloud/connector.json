@@ -1,0 +1,175 @@
+{
+  "inlet": 1,
+  "type": "source-sendcloud",
+  "displayName": "Sendcloud",
+  "description": "Reads the parcels and shipping methods of a Sendcloud account.",
+  "icon": {
+    "badge": "SE",
+    "color": "#1c4cdb"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-sendcloud",
+  "spec": {
+    "type": "object",
+    "title": "Sendcloud",
+    "required": [
+      "public_key",
+      "secret_key"
+    ],
+    "properties": {
+      "public_key": {
+        "type": "string",
+        "title": "Public key",
+        "description": "In Sendcloud, Settings → Integrations → Sendcloud API, connect an integration and copy its public key.",
+        "order": 0
+      },
+      "secret_key": {
+        "type": "string",
+        "title": "Secret key",
+        "description": "The secret key of the same API integration.",
+        "secret": true,
+        "order": 1
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read parcels changed on or after this day (YYYY-MM-DD). Empty for everything.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "user": "{{ (config.public_key ?? '') | trim }}",
+    "pass": "{{ (config.secret_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.user or not vars.pass }}",
+      "message": "Fill in the public and secret key of a Sendcloud API integration (Settings → Integrations)."
+    }
+  ],
+  "requester": {
+    "base": "https://panel.sendcloud.sc/api/v2",
+    "auth": {
+      "type": "basic",
+      "username": "{{ vars.user }}",
+      "password": "{{ vars.pass }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Sendcloud refused the keys ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Sendcloud as {{ response.user.company_name ?? response.user.username }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true
+  },
+  "streams": [
+    {
+      "name": "parcels",
+      "records": "parcels",
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.next }}"
+      },
+      "request": {
+        "path": "/parcels",
+        "query": {
+          "updated_after": "{{ start | iso }}"
+        }
+      },
+      "incremental": {
+        "cursor": "updated_at",
+        "start": "{{ config.start_date or '2000-01-01' }}",
+        "lookback": "1d"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "company_name": "string",
+        "email": "string",
+        "city": "string",
+        "postal_code": "string",
+        "country": {
+          "type": "string",
+          "from": "country.iso_2"
+        },
+        "order_number": "string",
+        "external_order_id": "string",
+        "tracking_number": "string",
+        "tracking_url": "string",
+        "status_id": {
+          "type": "integer",
+          "from": "status.id"
+        },
+        "status": {
+          "type": "string",
+          "from": "status.message"
+        },
+        "carrier": {
+          "type": "string",
+          "from": "carrier.code"
+        },
+        "shipping_method_id": {
+          "type": "integer",
+          "from": "shipment.id"
+        },
+        "shipping_method": {
+          "type": "string",
+          "from": "shipment.name"
+        },
+        "weight": "number",
+        "total_order_value": "number",
+        "total_order_value_currency": "string",
+        "parcel_items": "json",
+        "created_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_created, concat(record.date_created | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 3), '-', record.date_created | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 2), '-', record.date_created | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 1), 'T', record.date_created | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 4), 'Z'), null) }}"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_updated, concat(record.date_updated | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 3), '-', record.date_updated | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 2), '-', record.date_updated | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 1), 'T', record.date_updated | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 4), 'Z'), null) }}"
+        },
+        "announced_at": {
+          "type": "timestamp",
+          "value": "{{ if(record.date_announced, concat(record.date_announced | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 3), '-', record.date_announced | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 2), '-', record.date_announced | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 1), 'T', record.date_announced | match('^(\\d{2})-(\\d{2})-(\\d{4}) (\\d{2}:\\d{2}:\\d{2})', 4), 'Z'), null) }}"
+        }
+      }
+    },
+    {
+      "name": "shipping_methods",
+      "records": "shipping_methods",
+      "paginate": {
+        "type": "none"
+      },
+      "request": {
+        "path": "/shipping_methods"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "carrier": "string",
+        "min_weight": "number",
+        "max_weight": "number",
+        "service_point_input": "string",
+        "countries": "json"
+      }
+    }
+  ]
+}
