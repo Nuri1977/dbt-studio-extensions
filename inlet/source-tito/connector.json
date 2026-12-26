@@ -1,0 +1,209 @@
+{
+  "inlet": 1,
+  "type": "source-tito",
+  "displayName": "Tito",
+  "description": "Reads the registrations, tickets and releases of events on Tito.",
+  "icon": {
+    "badge": "TI",
+    "color": "#2a9d8f"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-tito",
+  "spec": {
+    "type": "object",
+    "title": "Tito",
+    "required": [
+      "api_token",
+      "account",
+      "events"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A Tito secret API token: in Tito, Account → Settings → API access, create a token.",
+        "secret": true,
+        "order": 0
+      },
+      "account": {
+        "type": "string",
+        "title": "Account slug",
+        "description": "The account part of your event addresses, as in ti.to/<account>/<event>.",
+        "order": 1
+      },
+      "events": {
+        "type": "string",
+        "title": "Event slugs",
+        "description": "The events to read, comma-separated, as in ti.to/<account>/<event>.",
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "account": "{{ (config.account ?? '') | trim }}",
+    "events": "{{ (config.events ?? '') | replace(' ', '') | split(',') | compact }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Tito API token (Account → Settings → API access)."
+    },
+    {
+      "when": "{{ not vars.account }}",
+      "message": "Fill in the account slug, as in ti.to/<account>."
+    },
+    {
+      "when": "{{ not (vars.events | length) }}",
+      "message": "List at least one event slug."
+    }
+  ],
+  "requester": {
+    "base": "https://api.tito.io/v3",
+    "headers": {
+      "Authorization": "Token token={{ vars.token }}"
+    },
+    "auth": {
+      "type": "none"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.errors | json }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/hello"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Tito refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Tito: {{ response.accounts | length }} accounts."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "page_number",
+      "size": 100,
+      "startAt": 1,
+      "stop": "{{ not response.meta.next_page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "registrations",
+      "records": "registrations",
+      "slices": {
+        "type": "list",
+        "values": "{{ vars.events }}"
+      },
+      "request": {
+        "path": "/{{ vars.account }}/{{ slice.value }}/registrations",
+        "query": {
+          "page[size]": 100,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "event": {
+          "type": "string",
+          "value": "{{ slice.value }}"
+        },
+        "id": "integer",
+        "slug": "string",
+        "reference": "string",
+        "name": "string",
+        "email": "string",
+        "phone_number": "string",
+        "company_name": "string",
+        "state": "string",
+        "source": "string",
+        "total": "number",
+        "currency": "string",
+        "paid": "boolean",
+        "payment_reference": "string",
+        "tickets_count": "integer",
+        "completed_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tickets",
+      "records": "tickets",
+      "slices": {
+        "type": "list",
+        "values": "{{ vars.events }}"
+      },
+      "request": {
+        "path": "/{{ vars.account }}/{{ slice.value }}/tickets",
+        "query": {
+          "page[size]": 100,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "event": {
+          "type": "string",
+          "value": "{{ slice.value }}"
+        },
+        "id": "integer",
+        "slug": "string",
+        "reference": "string",
+        "state": "string",
+        "name": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "email": "string",
+        "company_name": "string",
+        "release_id": "integer",
+        "release_title": "string",
+        "registration_id": "integer",
+        "price": "number",
+        "responses": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "releases",
+      "records": "releases",
+      "slices": {
+        "type": "list",
+        "values": "{{ vars.events }}"
+      },
+      "request": {
+        "path": "/{{ vars.account }}/{{ slice.value }}/releases",
+        "query": {
+          "page[size]": 100,
+          "page[number]": "{{ page.number }}"
+        }
+      },
+      "columns": {
+        "event": {
+          "type": "string",
+          "value": "{{ slice.value }}"
+        },
+        "id": "integer",
+        "slug": "string",
+        "title": "string",
+        "description": "string",
+        "price": "number",
+        "quantity": "integer",
+        "tickets_count": "integer",
+        "state": "string",
+        "secret": "boolean",
+        "start_at": "timestamp",
+        "end_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}
