@@ -1,0 +1,287 @@
+{
+  "inlet": 1,
+  "type": "source-dixa",
+  "displayName": "Dixa",
+  "description": "Reads the conversations, agents, end users, queues, teams and tags of a Dixa organization.",
+  "icon": {
+    "badge": "DX",
+    "color": "#5644d8"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-dixa",
+  "spec": {
+    "type": "object",
+    "title": "Dixa",
+    "required": [
+      "api_token",
+      "start_date"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "In Dixa, Settings → Integrations → API tokens → Add API token, for the Dixa API version 1.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Conversations created on or after this day are read (YYYY-MM-DD).",
+        "format": "date",
+        "order": 1
+      },
+      "window_days": {
+        "type": "integer",
+        "title": "Days per export",
+        "description": "How many days of conversations one export request covers.",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 31,
+        "order": 2
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Dixa API token (Settings → Integrations → API tokens)."
+    },
+    {
+      "when": "{{ not config.start_date }}",
+      "message": "Set the day to read conversations from (YYYY-MM-DD)."
+    }
+  ],
+  "requester": {
+    "base": "https://dev.dixa.io",
+    "headers": {
+      "Authorization": "{{ vars.token }}"
+    },
+    "auth": {
+      "type": "none"
+    },
+    "error": [
+      "{{ response.message }}",
+      "{{ response.error }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/v1/agents",
+      "query": {
+        "pageLimit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Dixa refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Dixa."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data"
+  },
+  "streams": [
+    {
+      "name": "conversations",
+      "records": "",
+      "request": {
+        "url": "https://exports.dixa.io/v1/conversation_export",
+        "headers": {
+          "Authorization": "Bearer {{ vars.token }}"
+        },
+        "query": {
+          "created_after": "{{ slice.start | date }}",
+          "created_before": "{{ slice.end | date }}"
+        }
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "slices": {
+        "type": "time_windows",
+        "from": "{{ start }}",
+        "to": "{{ now | plus_days(1) | date }}",
+        "step": "{{ config.window_days ?? 7 }}d"
+      },
+      "incremental": {
+        "cursor": "created_at",
+        "start": "{{ config.start_date }}",
+        "lookback": "1d"
+      },
+      "columns": {
+        "id": "integer",
+        "created_at": "timestamp",
+        "closed_at": "timestamp",
+        "status": "string",
+        "initial_channel": "string",
+        "direction": "string",
+        "queue_id": "string",
+        "queue_name": "string",
+        "assignee_id": "string",
+        "assignee_name": "string",
+        "requester_id": "string",
+        "requester_name": "string",
+        "requester_email": "string",
+        "subject": "string",
+        "language": "string",
+        "tags": "json",
+        "total_duration": "integer"
+      }
+    },
+    {
+      "name": "agents",
+      "request": {
+        "path": "/v1/agents",
+        "query": {
+          "pageLimit": 100
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.meta.next }}"
+      },
+      "columns": {
+        "id": "string",
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "email": "string",
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "phone_number": {
+          "type": "string",
+          "from": "phoneNumber"
+        },
+        "roles": "json",
+        "additional_emails": {
+          "type": "json",
+          "from": "additionalEmails"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "end_users",
+      "request": {
+        "path": "/v1/endusers",
+        "query": {
+          "pageLimit": 100
+        }
+      },
+      "paginate": {
+        "type": "next_url",
+        "url": "{{ response.meta.next }}"
+      },
+      "columns": {
+        "id": "string",
+        "display_name": {
+          "type": "string",
+          "from": "displayName"
+        },
+        "email": "string",
+        "phone_number": {
+          "type": "string",
+          "from": "phoneNumber"
+        },
+        "first_name": {
+          "type": "string",
+          "from": "firstName"
+        },
+        "last_name": {
+          "type": "string",
+          "from": "lastName"
+        },
+        "external_id": {
+          "type": "string",
+          "from": "externalId"
+        },
+        "custom_attributes": {
+          "type": "json",
+          "from": "customAttributes"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "queues",
+      "request": {
+        "path": "/v1/queues"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "is_default": {
+          "type": "boolean",
+          "from": "isDefault"
+        },
+        "organization_id": {
+          "type": "string",
+          "from": "organizationId"
+        },
+        "priority": "integer",
+        "queue_thresholds": {
+          "type": "json",
+          "from": "queueThresholds"
+        },
+        "is_do_not_offer_timeout_enabled": {
+          "type": "boolean",
+          "from": "isDoNotOfferTimeoutEnabled"
+        }
+      }
+    },
+    {
+      "name": "teams",
+      "request": {
+        "path": "/v1/teams"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string"
+      }
+    },
+    {
+      "name": "tags",
+      "request": {
+        "path": "/v1/tags"
+      },
+      "paginate": {
+        "type": "none"
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "color": "string",
+        "state": "string"
+      }
+    }
+  ]
+}
