@@ -22,9 +22,9 @@ runRecordedApiSuite({
   badMessage: /Bitrise refused the token \(Unauthorized\)/,
   streams: ['apps', 'builds', 'pipelines', 'organizations'],
   first: { apps: 2, builds: 63, pipelines: 1, organizations: 1 },
-  // Builds from an hour before the newest one read (the newest of the first
-  // app, the newest of the second, and the new one); the old pipeline is kept
-  // too, as it is not older than the saved cursor.
+  // Builds triggered after an hour before the newest one read, in whole
+  // seconds (the two newest of the first app, and the new one); the old
+  // pipeline is kept too, as it is not older than where the read started.
   second: { apps: 2, builds: 3, pipelines: 1, organizations: 1 },
   after: async ({ n, requests }) => {
     assert.ok(requests.some((r) => r.path === '/v0.1/apps/a1/builds' && r.query.get('next') === 'b9'));
