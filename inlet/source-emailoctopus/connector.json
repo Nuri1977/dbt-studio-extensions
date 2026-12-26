@@ -1,0 +1,166 @@
+{
+  "inlet": 1,
+  "type": "source-emailoctopus",
+  "displayName": "EmailOctopus",
+  "description": "Reads the lists, contacts and campaigns of an EmailOctopus account.",
+  "icon": {
+    "badge": "EO",
+    "color": "#3a3eac"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-emailoctopus",
+  "spec": {
+    "type": "object",
+    "title": "EmailOctopus",
+    "required": [
+      "api_key"
+    ],
+    "properties": {
+      "api_key": {
+        "type": "string",
+        "title": "API key",
+        "description": "Your EmailOctopus API key: in EmailOctopus, Integrations & API → API keys. It is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "key": "{{ (config.api_key ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.key }}",
+      "message": "Paste your EmailOctopus API key (Integrations & API → API keys)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.emailoctopus.com",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.key }}"
+    },
+    "error": [
+      "{{ response.detail }}",
+      "{{ response.title }}",
+      "{{ response.error.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/lists",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "EmailOctopus refused the API key ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to EmailOctopus."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "data",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.paging.next.starting_after }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "lists",
+      "request": {
+        "path": "/lists",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "double_opt_in": "boolean",
+        "fields": "json",
+        "tags": "json",
+        "subscribed_count": {
+          "type": "integer",
+          "from": "counts.subscribed"
+        },
+        "pending_count": {
+          "type": "integer",
+          "from": "counts.pending"
+        },
+        "unsubscribed_count": {
+          "type": "integer",
+          "from": "counts.unsubscribed"
+        },
+        "created_at": "timestamp",
+        "last_updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/lists/{{ slice.parent.id }}/contacts",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "lists"
+      },
+      "primaryKey": [
+        "list_id",
+        "id"
+      ],
+      "columns": {
+        "list_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "email_address": "string",
+        "status": "string",
+        "fields": "json",
+        "tags": "json",
+        "created_at": "timestamp",
+        "last_updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "campaigns",
+      "request": {
+        "path": "/campaigns",
+        "query": {
+          "limit": 100,
+          "starting_after": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "status": "string",
+        "subject": "string",
+        "from_name": {
+          "type": "string",
+          "from": "from.name"
+        },
+        "from_email_address": {
+          "type": "string",
+          "from": "from.email_address"
+        },
+        "to": "json",
+        "created_at": "timestamp",
+        "sent_at": "timestamp"
+      }
+    }
+  ]
+}

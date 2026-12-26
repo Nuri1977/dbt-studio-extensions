@@ -1,0 +1,206 @@
+{
+  "inlet": 1,
+  "type": "source-pingdom",
+  "displayName": "Pingdom",
+  "description": "Reads the uptime checks, alerts sent, alerting contacts, maintenance windows and probe servers of a Pingdom account.",
+  "icon": {
+    "badge": "PD",
+    "color": "#fbb03b"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-pingdom",
+  "spec": {
+    "type": "object",
+    "title": "Pingdom",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A read-only API token: in Pingdom, Integrations → The Pingdom API → Add API token. It is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "start_date": {
+        "type": "string",
+        "title": "Start date",
+        "description": "Read alerts sent on or after this day (YYYY-MM-DD). Empty for the last 30 days.",
+        "format": "date",
+        "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Pingdom API token (Integrations → The Pingdom API)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.pingdom.com/api/3.1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error.errormessage }}",
+      "{{ response.error.statusdesc }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/checks",
+      "query": {
+        "limit": 1
+      }
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Pingdom refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Pingdom: {{ response.counts.total }} checks."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "paginate": {
+      "type": "none"
+    }
+  },
+  "streams": [
+    {
+      "name": "checks",
+      "records": "checks",
+      "request": {
+        "path": "/checks",
+        "query": {
+          "limit": 1000,
+          "offset": "{{ page.offset }}",
+          "include_tags": true
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 1000
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "hostname": "string",
+        "type": "string",
+        "status": "string",
+        "resolution": "integer",
+        "paused": {
+          "type": "boolean",
+          "value": "{{ record.status == 'paused' }}"
+        },
+        "created": "timestamp",
+        "lasterrortime": "timestamp",
+        "lasttesttime": "timestamp",
+        "lastresponsetime": "integer",
+        "tags": "json"
+      }
+    },
+    {
+      "name": "alerts",
+      "records": "actions.alerts",
+      "request": {
+        "path": "/actions",
+        "query": {
+          "from": "{{ start | unix }}",
+          "to": "{{ now | unix }}",
+          "limit": 300,
+          "offset": "{{ page.offset }}"
+        }
+      },
+      "paginate": {
+        "type": "offset",
+        "size": 300
+      },
+      "incremental": {
+        "cursor": "time",
+        "start": "{{ config.start_date or (now | minus('30d')) }}"
+      },
+      "primaryKey": [
+        "checkid",
+        "contactid",
+        "time",
+        "via"
+      ],
+      "columns": {
+        "checkid": "integer",
+        "contactid": "integer",
+        "contactname": "string",
+        "time": "timestamp",
+        "via": "string",
+        "status": "string",
+        "messageshort": "string",
+        "messagefull": "string",
+        "sentto": "string",
+        "charged": "boolean"
+      }
+    },
+    {
+      "name": "contacts",
+      "records": "contacts",
+      "request": {
+        "path": "/alerting/contacts"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "type": "string",
+        "paused": "boolean",
+        "owner": "boolean",
+        "notification_targets": "json",
+        "teams": "json"
+      }
+    },
+    {
+      "name": "maintenance",
+      "records": "maintenance",
+      "request": {
+        "path": "/maintenance"
+      },
+      "columns": {
+        "id": "integer",
+        "description": "string",
+        "from": "timestamp",
+        "to": "timestamp",
+        "recurrencetype": "string",
+        "repeatevery": "integer",
+        "effectiveto": "timestamp",
+        "checks": "json"
+      }
+    },
+    {
+      "name": "probes",
+      "records": "probes",
+      "request": {
+        "path": "/probes"
+      },
+      "columns": {
+        "id": "integer",
+        "name": "string",
+        "country": "string",
+        "countryiso": "string",
+        "city": "string",
+        "region": "string",
+        "hostname": "string",
+        "ip": "string",
+        "ipv6": "string",
+        "active": "boolean"
+      }
+    }
+  ]
+}

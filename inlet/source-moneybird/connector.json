@@ -1,0 +1,237 @@
+{
+  "inlet": 1,
+  "type": "source-moneybird",
+  "displayName": "Moneybird",
+  "description": "Reads the contacts, sales invoices, estimates, purchase invoices, products, ledger accounts and tax rates of a Moneybird administration.",
+  "icon": {
+    "badge": "MB",
+    "color": "#1a6fd6"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-moneybird",
+  "spec": {
+    "type": "object",
+    "title": "Moneybird",
+    "required": [
+      "api_token",
+      "administration_id"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "API token",
+        "description": "A personal API token: in Moneybird, your profile menu → Developers → API tokens, with the Sales invoices, Documents and Settings scopes. It is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      },
+      "administration_id": {
+        "type": "string",
+        "title": "Administration ID",
+        "description": "The long number after moneybird.com/ in your address when the administration is open.",
+        "order": 1
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}",
+    "admin": "{{ (config.administration_id ?? '') | trim | match('([0-9]+)', 1) }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a Moneybird API token (profile menu → Developers → API tokens)."
+    },
+    {
+      "when": "{{ not vars.admin }}",
+      "message": "The administration ID is the long number after moneybird.com/ in your address."
+    }
+  ],
+  "requester": {
+    "base": "https://moneybird.com/api/v2/{{ vars.admin }}",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "url": "https://moneybird.com/api/v2/administrations.json"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "Moneybird refused the API token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to Moneybird."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "",
+    "paginate": {
+      "type": "link_header"
+    }
+  },
+  "streams": [
+    {
+      "name": "contacts",
+      "request": {
+        "path": "/contacts.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "company_name": "string",
+        "firstname": "string",
+        "lastname": "string",
+        "email": "string",
+        "phone": "string",
+        "city": "string",
+        "country": "string",
+        "customer_id": "string",
+        "tax_number": "string",
+        "sales_invoices_url": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "sales_invoices",
+      "request": {
+        "path": "/sales_invoices.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "invoice_id": "string",
+        "contact_id": "string",
+        "state": "string",
+        "invoice_date": "date",
+        "due_date": "date",
+        "currency": "string",
+        "total_price_excl_tax": "number",
+        "total_price_incl_tax": "number",
+        "total_unpaid": "number",
+        "paid_at": "date",
+        "details": "json",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "estimates",
+      "request": {
+        "path": "/estimates.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "estimate_id": "string",
+        "contact_id": "string",
+        "state": "string",
+        "estimate_date": "date",
+        "due_date": "date",
+        "currency": "string",
+        "total_price_excl_tax": "number",
+        "total_price_incl_tax": "number",
+        "accepted_at": "timestamp",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "purchase_invoices",
+      "request": {
+        "path": "/documents/purchase_invoices.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "reference": "string",
+        "contact_id": "string",
+        "state": "string",
+        "date": "date",
+        "due_date": "date",
+        "currency": "string",
+        "total_price_excl_tax": "number",
+        "total_price_incl_tax": "number",
+        "paid_at": "date",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "products",
+      "request": {
+        "path": "/products.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "description": "string",
+        "title": "string",
+        "identifier": "string",
+        "price": "number",
+        "currency": "string",
+        "tax_rate_id": "string",
+        "ledger_account_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "ledger_accounts",
+      "request": {
+        "path": "/ledger_accounts.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "account_type": "string",
+        "account_id": "string",
+        "parent_id": "string",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    },
+    {
+      "name": "tax_rates",
+      "request": {
+        "path": "/tax_rates.json",
+        "query": {
+          "per_page": 100
+        }
+      },
+      "columns": {
+        "id": "string",
+        "name": "string",
+        "percentage": "number",
+        "tax_rate_type": "string",
+        "country": "string",
+        "active": "boolean",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      }
+    }
+  ]
+}

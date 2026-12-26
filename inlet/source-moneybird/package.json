@@ -1,0 +1,20 @@
+{
+  "name": "inlet-source-moneybird",
+  "publisher": "rosetta-studio",
+  "displayName": "Inlet source: Moneybird",
+  "description": "A Moneybird source for Rosetta Inlet: reads the contacts, sales invoices, estimates, purchase invoices, products, ledger accounts and tax rates of a Moneybird administration.",
+  "category": "ingestion",
+  "version": "0.1.0",
+  "engines": {
+    "rosettaStudio": ">=2.0.0"
+  },
+  "main": "main.js",
+  "extensionDependencies": [
+    "rosetta-studio.inlet"
+  ],
+  "requiresRestart": false,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "inlet": 1,
+  "type": "source-gitbook",
+  "displayName": "GitBook",
+  "description": "Reads the organizations, spaces, collections, members and change requests of a GitBook account.",
+  "icon": {
+    "badge": "GB",
+    "color": "#346ddb"
+  },
+  "documentationUrl": "https://github.com/Nuri1977/rosetta-studio-extensions/tree/main/inlet/source-gitbook",
+  "spec": {
+    "type": "object",
+    "title": "GitBook",
+    "required": [
+      "api_token"
+    ],
+    "properties": {
+      "api_token": {
+        "type": "string",
+        "title": "Personal access token",
+        "description": "A personal access token: in GitBook, Settings → Developer settings → Personal access tokens. It reads what your user can see, and is sent as a bearer token.",
+        "secret": true,
+        "order": 0
+      }
+    }
+  },
+  "vars": {
+    "token": "{{ (config.api_token ?? '') | trim }}"
+  },
+  "assert": [
+    {
+      "when": "{{ not vars.token }}",
+      "message": "Paste a GitBook personal access token (Settings → Developer settings)."
+    }
+  ],
+  "requester": {
+    "base": "https://api.gitbook.com/v1",
+    "auth": {
+      "type": "bearer",
+      "token": "{{ vars.token }}"
+    },
+    "error": [
+      "{{ response.error.message }}",
+      "{{ response.message }}"
+    ]
+  },
+  "check": {
+    "request": {
+      "path": "/user"
+    },
+    "errors": [
+      {
+        "status": [
+          401,
+          403
+        ],
+        "message": "GitBook refused the access token ({{ error ?? 'unauthorized' }})."
+      }
+    ],
+    "success": "Signed in to GitBook as {{ response.displayName }}."
+  },
+  "defaults": {
+    "primaryKey": "id",
+    "dedupe": true,
+    "records": "items",
+    "paginate": {
+      "type": "token",
+      "token": "{{ response.next.page }}"
+    }
+  },
+  "streams": [
+    {
+      "name": "organizations",
+      "request": {
+        "path": "/orgs",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.token }}"
+        }
+      },
+      "columns": {
+        "id": "string",
+        "title": "string",
+        "type": "string",
+        "app_url": {
+          "type": "string",
+          "from": "urls.app"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        }
+      }
+    },
+    {
+      "name": "spaces",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/spaces",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.token }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "organizations"
+      },
+      "columns": {
+        "id": "string",
+        "organization_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "title": "string",
+        "emoji": "string",
+        "visibility": "string",
+        "parent": "string",
+        "app_url": {
+          "type": "string",
+          "from": "urls.app"
+        },
+        "published_url": {
+          "type": "string",
+          "from": "urls.published"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        }
+      }
+    },
+    {
+      "name": "collections",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/collections",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.token }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "organizations"
+      },
+      "columns": {
+        "id": "string",
+        "organization_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "title": "string",
+        "description": "string",
+        "parent": "string",
+        "app_url": {
+          "type": "string",
+          "from": "urls.app"
+        }
+      }
+    },
+    {
+      "name": "members",
+      "request": {
+        "path": "/orgs/{{ slice.parent.id }}/members",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.token }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "organizations"
+      },
+      "primaryKey": [
+        "organization_id",
+        "id"
+      ],
+      "columns": {
+        "organization_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "id": "string",
+        "role": "string",
+        "display_name": {
+          "type": "string",
+          "from": "user.displayName"
+        },
+        "email": {
+          "type": "string",
+          "from": "user.email"
+        },
+        "joined_at": {
+          "type": "timestamp",
+          "from": "joinedAt"
+        }
+      }
+    },
+    {
+      "name": "change_requests",
+      "request": {
+        "path": "/spaces/{{ slice.parent.id }}/change-requests",
+        "query": {
+          "limit": 100,
+          "page": "{{ page.token }}"
+        }
+      },
+      "slices": {
+        "type": "parent",
+        "stream": "spaces"
+      },
+      "columns": {
+        "id": "string",
+        "space_id": {
+          "type": "string",
+          "value": "{{ slice.parent.id }}"
+        },
+        "number": "integer",
+        "subject": "string",
+        "status": "string",
+        "created_by": {
+          "type": "string",
+          "from": "createdBy.id"
+        },
+        "created_at": {
+          "type": "timestamp",
+          "from": "createdAt"
+        },
+        "updated_at": {
+          "type": "timestamp",
+          "from": "updatedAt"
+        },
+        "merged_at": {
+          "type": "timestamp",
+          "from": "mergedAt"
+        }
+      }
+    }
+  ]
+}
